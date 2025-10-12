@@ -1,0 +1,28 @@
+package com.trading.app.entity
+
+import groovy.transform.ToString
+import javax.persistence.*
+import java.time.LocalDate
+
+@Entity
+@ToString(includeNames = true)
+class CreditEntry {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    Long id
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "party_id")
+    Party party
+
+    LocalDate entryDate = LocalDate.now()
+    BigDecimal amount = 0.0
+    String description
+
+    String type // "RECEIVABLE" or "PAYABLE"
+
+    LocalDate dueDate
+    Boolean settled = false
+
+    Date dateCreated = new Date()
+}

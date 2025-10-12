@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='Reports',
+    content=~{::.content}
+)">
+<head>
+    <title>Reports - Trading App</title>
+</head>
+<body>
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-bar-chart"></i> Business Reports</h2>
+        </div>
+
+        <!-- Daily Summary -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Daily Summary - <span th:text="${#temporals.format(dailySummary.date, 'dd MMM yyyy')}"></span></h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="card text-white bg-success">
+                            <div class="card-body text-center">
+                                <h4 th:text="${'₹' + #numbers.formatDecimal(dailySummary.totalSales, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <p class="mb-0">Total Sales</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-white bg-warning">
+                            <div class="card-body text-center">
+                                <h4 th:text="${'₹' + #numbers.formatDecimal(dailySummary.totalPurchases, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <p class="mb-0">Total Purchases</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-white bg-info">
+                            <div class="card-body text-center">
+                                <h4 th:text="${'₹' + #numbers.formatDecimal(dailySummary.netCashFlow, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <p class="mb-0">Net Cash Flow</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-white bg-primary">
+                            <div class="card-body text-center">
+                                <h4 th:text="${dailySummary.transactionCount}">0</h4>
+                                <p class="mb-0">Transactions</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stock Summary -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Stock Summary</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="card text-white bg-secondary">
+                            <div class="card-body text-center">
+                                <h4 th:text="${stockSummary.totalProducts}">0</h4>
+                                <p class="mb-0">Total Products</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-white bg-success">
+                            <div class="card-body text-center">
+                                <h4 th:text="${stockSummary.totalQuantity + ' KG'}">0 KG</h4>
+                                <p class="mb-0">Total Quantity</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-white bg-info">
+                            <div class="card-body text-center">
+                                <h4 th:text="${'₹' + #numbers.formatDecimal(stockSummary.totalValue, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <p class="mb-0">Total Value</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>/transaction-form

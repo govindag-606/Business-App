@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='Net Position',
+    content=~{::.content}
+)">
+<head>
+    <title>Net Position - Trading App</title>
+</head>
+<body>
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-graph-up"></i> Net Position</h2>
+            <a th:href="@{/parties}" class="btn btn-secondary">Back to Parties</a>
+        </div>
+
+        <div class="card" th:if="${netPosition}">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    Net Position for <span th:text="${netPosition.party.name}"></span>
+                    <small class="text-muted">(<span th:text="${netPosition.period}"></span>)</small>
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card text-white bg-success">
+                            <div class="card-body text-center">
+                                <h4 th:text="${'₹' + #numbers.formatDecimal(netPosition.saleTotal, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <p class="mb-0">Total Sales</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-white bg-warning">
+                            <div class="card-body text-center">
+                                <h4 th:text="${'₹' + #numbers.formatDecimal(netPosition.purchaseTotal, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <p class="mb-0">Total Purchases</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-white" th:classappend="${netPosition.netAmount >= 0} ? 'bg-info' : 'bg-danger'">
+                            <div class="card-body text-center">
+                                <h4 th:text="${'₹' + #numbers.formatDecimal(netPosition.netAmount, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <p class="mb-0">Net Amount</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-white bg-primary">
+                            <div class="card-body text-center">
+                                <h4 th:text="${netPosition.transactionCount}">0</h4>
+                                <p class="mb-0">Transactions</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert" th:classappend="${netPosition.netAmount >= 0} ? 'alert-success' : 'alert-danger'">
+                    <h6>Summary:</h6>
+                    <p class="mb-0">
+                        Net Position: <strong th:text="${'₹' + #numbers.formatDecimal(netPosition.netAmount, 0, 'COMMA', 2, 'POINT')}"></strong>
+                        | Net Quantity: <strong th:text="${#numbers.formatDecimal(netPosition.netQuantity, 0, 'COMMA', 2, 'POINT') + ' KG'}"></strong>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

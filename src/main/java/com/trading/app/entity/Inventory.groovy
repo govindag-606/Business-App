@@ -1,0 +1,21 @@
+package com.trading.app.entity
+
+import groovy.transform.ToString
+import javax.persistence.*
+import java.time.LocalDate
+
+@Entity
+@ToString(includeNames = true)
+class Inventory {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    Long id
+
+    @ManyToOne(fetch = FetchType.EAGER)  // Changed to EAGER for easier loading
+    @JoinColumn(name = "product_id")
+    Product product
+
+    BigDecimal quantity = 0.0
+    BigDecimal averagePrice = 0.0
+    LocalDate lastUpdated = LocalDate.now()
+}

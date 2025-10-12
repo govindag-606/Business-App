@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='Cash Payment',
+    content=~{::.content}
+)">
+<head>
+    <title>Cash Payment - Trading App</title>
+</head>
+<body>
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-cash-coin"></i> Cash Payment</h2>
+            <a th:href="@{/cash-payments}" class="btn btn-secondary">Back to Payments</a>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <!-- Changed from th:object to regular form -->
+                <form th:action="@{/cash-payments}" method="post">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="party" class="form-label">Party *</label>
+                                <select class="form-control" id="party" name="partyId" required>
+                                    <option value="">Select Party</option>
+                                    <option th:each="party : ${parties}"
+                                            th:value="${party.id}"
+                                            th:text="${party.name + ' (' + party.type + ')'}"
+                                            th:selected="${selectedPartyId == party.id}">
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="type" class="form-label">Payment Type *</label>
+                                <select class="form-control" id="type" name="type" required>
+                                    <option value="">Select Type</option>
+                                    <option value="RECEIVED">Received (Customer paid us)</option>
+                                    <option value="PAID">Paid (We paid supplier)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="amount" class="form-label">Amount (₹) *</label>
+                                <input type="number" class="form-control" id="amount" name="amount" step="0.01" min="0.01" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="paymentDate" class="form-label">Payment Date *</label>
+                                <input type="date" class="form-control" id="paymentDate" name="paymentDate"
+                                       th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="paymentMode" class="form-label">Payment Mode</label>
+                                <select class="form-control" id="paymentMode" name="paymentMode">
+                                    <option value="CASH">Cash</option>
+                                    <option value="CHEQUE">Cheque</option>
+                                    <option value="ONLINE">Online</option>
+                                    <option value="BANK_TRANSFER">Bank Transfer</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="referenceNumber" class="form-label">Reference Number</label>
+                                <input type="text" class="form-control" id="referenceNumber" name="referenceNumber"
+                                       placeholder="Cheque no, UTR, Transaction ID...">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="description" class="form-label">Description *</label>
+                                <input type="text" class="form-control" id="description" name="description" required
+                                       placeholder="Payment for goods, Credit settlement...">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="remarks" class="form-label">Remarks</label>
+                        <textarea class="form-control" id="remarks" name="remarks" rows="3"></textarea>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <button type="submit" class="btn btn-primary">Record Payment</button>
+                        <a th:href="@{/cash-payments}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

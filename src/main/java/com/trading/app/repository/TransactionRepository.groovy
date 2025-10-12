@@ -1,0 +1,17 @@
+package com.trading.app.repository
+
+import com.trading.app.entity.Transaction
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.stereotype.Repository
+import java.time.LocalDate
+
+@Repository
+interface TransactionRepository extends JpaRepository<Transaction, Long> {
+    List<Transaction> findByTransactionDateBetween(LocalDate startDate, LocalDate endDate)
+    List<Transaction> findByPartyIdAndTransactionDateBetween(Long partyId, LocalDate startDate, LocalDate endDate)
+    List<Transaction> findByTypeAndTransactionDateBetween(String type, LocalDate startDate, LocalDate endDate)
+    List<Transaction> findByPartyId(Long partyId)
+
+    // Make sure this method exists
+    List<Transaction> findAllByOrderByTransactionDateDesc()
+}

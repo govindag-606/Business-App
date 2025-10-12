@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='New Transaction',
+    content=~{::.content}
+)">
+<head>
+    <title>New Transaction - Trading App</title>
+    <script>
+        function updateTransactionType() {
+            const partySelect = document.getElementById('party');
+            const typeSelect = document.getElementById('type');
+            const selectedPartyId = partySelect.value;
+
+            if (!selectedPartyId) {
+                typeSelect.innerHTML = `
+                    <option value="">Select Type</option>
+                    <option value="PURCHASE">Purchase</option>
+                    <option value="SALE">Sale</option>
+                `;
+                typeSelect.disabled = false;
+                return;
+            }
+
+            // Get party type from data attribute
+            const selectedOption = partySelect.options[partySelect.selectedIndex];
+            const partyType = selectedOption.getAttribute('data-type');
+
+            typeSelect.innerHTML = '';
+
+            if (partyType === 'SUPPLIER') {
+                typeSelect.innerHTML = '<option value="PURCHASE">Purchase (From Supplier)</option>';
+                typeSelect.disabled = true;
+            } else if (partyType === 'BUYER') {
+                typeSelect.innerHTML = '<option value="SALE">Sale (To Buyer)</option>';
+                typeSelect.disabled = true;
+            } else if (partyType === 'BOTH') {
+                typeSelect.innerHTML = `
+                    <option value="">Select Type</option>
+                    <option value="PURCHASE">Purchase</option>
+                    <option value="SALE">Sale</option>
+                `;
+                typeSelect.disabled = false;
+            }
+        }
+    </script>
+</head>
+<body>
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-plus-circle"></i> New Transaction</h2>
+            <a th:href="@{/transactions}" class="btn btn-secondary">Back to Transactions</a>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <form th:action="@{/transactions}" th:object="${transaction}" method="post">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="party" class="form-label">Party *</label>
+                                <select class="form-control" id="party" name="partyId" required onchange="updateTransactionType()">
+                                    <option value="">Select Party</option>
+                                    <option th:each="party : ${parties}"
+                                            th:value="${party.id}"
+                                            th:text="${party.name + ' (' + party.type + ')'}"
+                                            th:selected="${selectedPartyId == party.id}"
+                                            th:attr="data-type=${party.type}">
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="product" class="form-label">Product *</label>
+                                <select class="form-control" id="product" name="productId" required>
+                                    <option value="">Select Product</option>
+                                    <option th:each="product : ${products}"
+                                            th:value="${product.id}"
+                                            th:text="${product.name}">
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="type" class="form-label">Transaction Type *</label>
+                                <select class="form-control" id="type" th:field="*{type}" required>
+                                    <option value="">Select Type</option>
+                                    <option value="PURCHASE">Purchase</option>
+                                    <option value="SALE">Sale</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="quantity" class="form-label">Quantity *</label>
+                                <input type="number" class="form-control" id="quantity" th:field="*{quantity}" step="0.01" min="0.01" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="rate" class="form-label">Rate (₹) *</label>
+                                <input type="number" class="form-control" id="rate" th:field="*{rate}" step="0.01" min="0.01" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="invoiceNumber" class="form-label">Invoice Number</label>
+                                <input type="text" class="form-control" id="invoiceNumber" th:field="*{invoiceNumber}">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="vehicleNumber" class="form-label">Vehicle Number</label>
+                                <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="remarks" class="form-label">Remarks</label>
+                        <textarea class="form-control" id="remarks" th:field="*{remarks}" rows="3"></textarea>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <button type="submit" class="btn btn-primary">Create Transaction</button>
+                        <a th:href="@{/transactions}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='Stock Inventory',
+    content=~{::.content}
+)">
+<head>
+    <title>Stock - Trading App</title>
+</head>
+<body>
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-clipboard-data"></i> Stock Inventory</h2>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card text-white bg-primary">
+                    <div class="card-body">
+                        <h4 th:text="${totalQuantity + ' KG'}">0 KG</h4>
+                        <p class="mb-0">Total Stock Quantity</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-white bg-success">
+                    <div class="card-body">
+                        <h4 th:text="${'₹' + #numbers.formatDecimal(totalValue, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                        <p class="mb-0">Total Stock Value</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-white bg-info">
+                    <div class="card-body">
+                        <h4 th:text="${inventory.size()}">0</h4>
+                        <p class="mb-0">Products in Stock</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Current Stock</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Average Price</th>
+                                <th>Stock Value</th>
+                                <th>Last Updated</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="item : ${inventory}">
+                                <td th:text="${item.product.name}"></td>
+                                <td th:text="${#numbers.formatDecimal(item.quantity, 0, 'COMMA', 2, 'POINT') + ' ' + item.product.unit}"></td>
+                                <td th:text="${'₹' + #numbers.formatDecimal(item.averagePrice, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td th:text="${'₹' + #numbers.formatDecimal(item.quantity * item.averagePrice, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td th:text="${#temporals.format(item.lastUpdated, 'dd MMM yyyy')}"></td>
+                            </tr>
+                            <tr th:if="${inventory.empty}">
+                                <td colspan="5" class="text-center text-muted">No inventory items found</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

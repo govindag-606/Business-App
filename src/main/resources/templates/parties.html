@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='Parties',
+    content=~{::.content}
+)">
+<head>
+    <title>Parties - Trading App</title>
+</head>
+<body>
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-people"></i> Parties Management</h2>
+            <a th:href="@{/parties/new}" class="btn btn-primary">
+                <i class="bi bi-person-plus"></i> Add New Party
+            </a>
+        </div>
+
+        <!-- Parties Table -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">All Parties</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Contact Person</th>
+                                <th>Phone</th>
+                                <th>Type</th>
+                                <th>Current Balance</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="party : ${parties}">
+                                <td th:text="${party.name}"></td>
+                                <td th:text="${party.contactPerson}"></td>
+                                <td th:text="${party.phone}"></td>
+                                <td>
+                                    <span th:switch="${party.type}" class="badge">
+                                        <span th:case="'SUPPLIER'" class="bg-warning">Supplier</span>
+                                        <span th:case="'BUYER'" class="bg-success">Buyer</span>
+                                        <span th:case="'BOTH'" class="bg-info">Both</span>
+                                    </span>
+                                </td>
+                                <td>
+                                    <span th:if="${party.currentBalance > 0}" class="text-danger fw-bold">
+                                        We owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                    </span>
+                                    <span th:if="${party.currentBalance < 0}" class="text-success fw-bold">
+                                        They owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                    </span>
+                                    <span th:if="${party.currentBalance == 0}" class="text-muted">
+                                        Settled
+                                    </span>
+                                </td>
+                                <td>
+                                    <a th:href="@{'/parties/' + ${party.id} + '/net-position'}"
+                                       class="btn btn-sm btn-outline-info" title="View Net Position">
+                                        <i class="bi bi-graph-up"></i>
+                                    </a>
+                                    <a th:href="@{'/transactions/new?partyId=' + ${party.id}}"
+                                       class="btn btn-sm btn-outline-success" title="Add Transaction">
+                                        <i class="bi bi-arrow-left-right"></i>
+                                    </a>
+                                    <a th:href="@{'/cash-payments/new?partyId=' + ${party.id}}"
+                                       class="btn btn-sm btn-outline-warning" title="Add Cash Payment">
+                                        <i class="bi bi-cash"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr th:if="${parties.empty}">
+                                <td colspan="6" class="text-center text-muted">
+                                    No parties found. <a th:href="@{/parties/new}">Add your first party</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

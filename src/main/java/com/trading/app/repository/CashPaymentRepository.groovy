@@ -1,0 +1,15 @@
+package com.trading.app.repository
+
+import com.trading.app.entity.CashPayment
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.stereotype.Repository
+import java.time.LocalDate
+
+@Repository
+interface CashPaymentRepository extends JpaRepository<CashPayment, Long> {
+    List<CashPayment> findByPartyIdAndPaymentDateBetween(Long partyId, LocalDate startDate, LocalDate endDate)
+    List<CashPayment> findByType(String type)
+
+    // ADD THIS METHOD
+    List<CashPayment> findAllByOrderByPaymentDateDesc()
+}
