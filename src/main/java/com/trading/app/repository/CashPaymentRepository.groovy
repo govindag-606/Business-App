@@ -9,7 +9,6 @@ import java.time.LocalDate
 interface CashPaymentRepository extends JpaRepository<CashPayment, Long> {
     List<CashPayment> findByPartyIdAndPaymentDateBetween(Long partyId, LocalDate startDate, LocalDate endDate)
     List<CashPayment> findByType(String type)
-
-    // ADD THIS METHOD
     List<CashPayment> findAllByOrderByPaymentDateDesc()
+    List<CashPayment> findByPaymentDateBetween(LocalDate startDate, LocalDate endDate)
 }

@@ -70,6 +70,9 @@
                     <a class="nav-link" th:href="@{/reports}">
                         <i class="bi bi-bar-chart"></i> Reports
                     </a>
+                    <a class="nav-link" th:href="@{/daily-ledger}">
+                        <i class="bi bi-journal-text"></i> Ledger
+                    </a>
                 </nav>
             </div>
 
@@ -84,6 +87,24 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
+
+        function viewDetails(type, id) {
+            if (type === 'PURCHASE' || type === 'SALE') {
+                window.location.href = '/transactions/' + id + '/edit';
+            } else if (type === 'PAYMENT') {
+                // For payments, redirect to transactions page
+                window.location.href = '/transactions';
+            }
+        }
+
+        function editTransaction(transactionId) {
+            window.location.href = '/transactions/' + transactionId + '/edit';
+        }
+
+        function addPayment(transactionId) {
+            window.location.href = '/transactions/' + transactionId + '/add-payment';
+        }
+
         // Set active nav link
         document.addEventListener('DOMContentLoaded', function() {
             const currentPath = window.location.pathname;

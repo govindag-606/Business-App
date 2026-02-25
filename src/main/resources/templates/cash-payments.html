@@ -29,7 +29,7 @@
                                 <th>Type</th>
                                 <th>Amount</th>
                                 <th>Mode</th>
-                                <th>Description</th>
+                                <th>Purpose</th>
                                 <th>Reference</th>
                             </tr>
                         </thead>
@@ -43,7 +43,10 @@
                                 </td>
                                 <td th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></td>
                                 <td th:text="${payment.paymentMode}"></td>
-                                <td th:text="${payment.description}"></td>
+                                <td>
+                                    <span th:text="${payment.description}"></span>
+                                    <small class="text-info d-block">Advance Payment</small>
+                                </td>
                                 <td th:text="${payment.referenceNumber}"></td>
                             </tr>
                             <tr th:if="${payments.empty}">

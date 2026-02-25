@@ -31,7 +31,10 @@
                                 <th>Quantity</th>
                                 <th>Rate</th>
                                 <th>Amount</th>
-                                <th>Invoice</th>
+                                <th>Paid</th>
+                                <th>Due Amount</th>
+                                <th>Payments</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -46,10 +49,124 @@
                                 <td th:text="${#numbers.formatDecimal(transaction.quantity, 0, 'COMMA', 2, 'POINT') + ' ' + transaction.product.unit}"></td>
                                 <td th:text="${'₹' + #numbers.formatDecimal(transaction.rate, 0, 'COMMA', 2, 'POINT')}"></td>
                                 <td th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')}"></td>
-                                <td th:text="${transaction.invoiceNumber}"></td>
+                                <td th:text="${'₹' + #numbers.formatDecimal(transaction.paidAmount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td>
+                                    <span th:if="${transaction.type == 'PURCHASE'}"
+                                          th:class="${transaction.dueAmount > 0} ? 'text-danger fw-bold' : 'text-success fw-bold'">
+                                        <span th:if="${transaction.dueAmount > 0}">
+                                            I Owe: ₹<span th:text="${#numbers.formatDecimal(transaction.dueAmount, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${transaction.dueAmount <= 0}">
+                                            Paid Fully
+                                        </span>
+                                    </span>
+
+                                    <span th:if="${transaction.type == 'SALE'}"
+                                          th:class="${transaction.dueAmount > 0} ? 'text-warning fw-bold' : 'text-success fw-bold'">
+                                        <span th:if="${transaction.dueAmount > 0}">
+                                            They Owe: ₹<span th:text="${#numbers.formatDecimal(transaction.dueAmount, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${transaction.dueAmount <= 0}">
+                                            Received Fully
+                                        </span>
+                                    </span>
+                                </td>
+                                <td>
+                                    <!-- Payment History Badge -->
+                                    <div th:if="${not transaction.paymentHistory?.empty}">
+                                        <span class="badge bg-info"
+                                              title="View Payment History"
+                                              data-bs-toggle="collapse"
+                                              th:attr="data-bs-target='#paymentHistory_' + ${transaction.id}">
+                                            <i class="bi bi-clock-history"></i>
+                                            <span th:text="${transaction.paymentHistory.size()}"></span> payments
+                                        </span>
+                                    </div>
+                                    <div th:if="${transaction.paymentHistory?.empty}">
+                                        <span class="text-muted">No payments</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a th:href="@{/transactions/{id}/edit(id=${transaction.id})}" class="btn btn-outline-secondary">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+        <!-- Only show cash payment button when due amount exists -->
+        <a th:if="${transaction.dueAmount > 0}"
+           th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
+           class="btn btn-outline-success"
+           title="Add Payment">
+            <i class="bi bi-cash"></i>
+        </a>
+                                    </div>
+                                </td>
                             </tr>
+
+                            <!-- Payment History Rows -->
+                            <tr th:each="transaction : ${transactions}" th:if="${not transaction.paymentHistory?.empty}">
+                                <td colspan="11" class="p-0">
+                                    <div class="collapse" th:id="'paymentHistory_' + ${transaction.id}">
+                                        <div class="card card-body bg-light">
+                                            <h6 class="mb-3">
+                                                <i class="bi bi-clock-history"></i>
+                                                Payment History for
+                                                <span th:text="${transaction.product.name}"></span>
+                                                (<span th:text="${transaction.party.name}"></span>)
+                                            </h6>
+                                            <div class="table-responsive">
+                                                <table class="table table-sm table-borderless">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Date</th>
+                                                            <th>Amount</th>
+                                                            <th>Mode</th>
+                                                            <th>Reference</th>
+                                                            <th>Remarks</th>
+                                                            <th>Remaining Balance</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr th:each="payment, iter : ${transaction.paymentHistory}">
+                                                            <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
+                                                            <td>
+                                                                <span class="fw-bold" th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></span>
+                                                            </td>
+                                                            <td>
+                                                                <span class="badge bg-secondary" th:text="${payment.paymentMode}"></span>
+                                                            </td>
+                                                            <td th:text="${payment.referenceNumber} ?: '-'"></td>
+                                                            <td th:text="${payment.remarks} ?: '-'"></td>
+                                                            <td>
+                                                                <!-- Simple remaining balance calculation -->
+                                                                <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount - (transaction.paidAmount ?: 0), 0, 'COMMA', 2, 'POINT')}"></span>
+                                                            </td>
+                                                        </tr>
+
+                                                        <!-- Final Row -->
+                                                        <tr class="border-top">
+                                                            <td><strong>Total</strong></td>
+                                                            <td>
+                                                                <strong th:text="${'₹' + #numbers.formatDecimal(transaction.paidAmount, 0, 'COMMA', 2, 'POINT')}"></strong>
+                                                            </td>
+                                                            <td colspan="3"></td>
+                                                            <td>
+                                                                <strong th:class="${transaction.dueAmount > 0} ? 'text-danger' : 'text-success'"
+                                                                        th:text="${'₹' + #numbers.formatDecimal(transaction.dueAmount, 0, 'COMMA', 2, 'POINT')}">
+                                                                </strong>
+                                                                <span th:if="${transaction.dueAmount > 0}" class="text-muted"> due</span>
+                                                                <span th:if="${transaction.dueAmount == 0}" class="text-muted"> settled</span>
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+
                             <tr th:if="${transactions.empty}">
-                                <td colspan="8" class="text-center text-muted">No transactions found</td>
+                                <td colspan="11" class="text-center text-muted">No transactions found</td>
                             </tr>
                         </tbody>
                     </table>

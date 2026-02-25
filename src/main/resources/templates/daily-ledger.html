@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="layout :: html(
+          title='Daily Ledger',
+          content=~{::.content}
+)">
+<head>
+    <title>Daily Ledger - Trading App</title>
+</head>
+<body>
+
+<div class="content">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-journal-text"></i> Daily Ledger</h2>
+    </div>
+
+    <!-- FILTER -->
+    <form class="row g-2 mb-4">
+        <div class="col-auto">
+            <input type="date" name="fromDate" class="form-control">
+        </div>
+        <div class="col-auto">
+            <input type="date" name="toDate" class="form-control">
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-primary">Filter</button>
+        </div>
+    </form>
+
+    <div class="row">
+
+        <!-- LEFT SIDE -->
+        <div class="col-md-4">
+
+            <div class="card mb-4">
+                <div class="card-header">
+                    Cash Summary
+                </div>
+                <div class="card-body">
+
+                    <p>Cash From Sales:
+                        <strong class="text-success"
+                                th:text="${ledger.cash.saleCashReceived}"></strong>
+                    </p>
+
+                    <p>Advance Received:
+                        <strong class="text-success"
+                                th:text="${ledger.cash.advanceReceived}"></strong>
+                    </p>
+
+                    <p>Cash Paid For Purchases:
+                        <strong class="text-danger"
+                                th:text="${ledger.cash.purchaseCashPaid}"></strong>
+                    </p>
+
+                    <p>Advance Paid:
+                        <strong class="text-danger"
+                                th:text="${ledger.cash.advancePaid}"></strong>
+                    </p>
+
+                    <hr>
+
+                    <h5>
+                        Net Cash:
+                        <span th:text="${ledger.cash.netCash}"></span>
+                    </h5>
+
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    Stock Summary
+                </div>
+                <div class="card-body">
+
+                    <p>Total Quantity:
+                        <strong th:text="${ledger.stock.totalQuantity}"></strong>
+                    </p>
+
+                    <p>Total Stock Value:
+                        <strong th:text="${ledger.stock.totalValue}"></strong>
+                    </p>
+
+                </div>
+            </div>
+
+        </div>
+
+        <!-- RIGHT SIDE -->
+        <div class="col-md-8">
+
+            <div class="card">
+                <div class="card-header">
+                    Transactions
+                </div>
+                <div class="card-body">
+
+                    <h5 class="text-danger">Purchases</h5>
+                    <table class="table table-sm table-bordered">
+                        <tr th:each="p : ${ledger.purchases}">
+                            <td th:text="${p.transactionDate}"></td>
+                            <td th:text="${p.party.name}"></td>
+                            <td th:text="${p.quantity}"></td>
+                            <td th:text="${p.amount}"></td>
+                        </tr>
+                    </table>
+
+                    <h5 class="text-success mt-4">Sales</h5>
+                    <table class="table table-sm table-bordered">
+                        <tr th:each="s : ${ledger.sales}">
+                            <td th:text="${s.transactionDate}"></td>
+                            <td th:text="${s.party.name}"></td>
+                            <td th:text="${s.quantity}"></td>
+                            <td th:text="${s.amount}"></td>
+                        </tr>
+                    </table>
+
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>

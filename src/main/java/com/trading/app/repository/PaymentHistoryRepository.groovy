@@ -1,0 +1,11 @@
+package com.trading.app.repository
+
+import com.trading.app.entity.PaymentHistory
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.stereotype.Repository
+
+@Repository
+interface PaymentHistoryRepository extends JpaRepository<PaymentHistory, Long> {
+    List<PaymentHistory> findByTransactionIdOrderByPaymentDateDesc(Long transactionId)
+    List<PaymentHistory> findByTransactionIdOrderByPaymentDateAsc(Long transactionId)
+}

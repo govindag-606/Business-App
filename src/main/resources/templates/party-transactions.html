@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='Party Transactions',
+    content=~{::.content}
+)">
+<head>
+    <title>Party Transactions - Trading App</title>
+</head>
+<body>
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-list-ul"></i> Transaction Details</h2>
+            <a th:href="@{/parties}" class="btn btn-secondary">Back to Parties</a>
+        </div>
+
+        <!-- Party Info -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0" th:text="${partyDetails.party.name}"></h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <strong>Party Type:</strong>
+                        <span th:switch="${partyDetails.party.type}" class="badge ms-2">
+                            <span th:case="'SUPPLIER'" class="bg-warning">Supplier</span>
+                            <span th:case="'BUYER'" class="bg-success">Buyer</span>
+                            <span th:case="'BOTH'" class="bg-info">Both</span>
+                        </span>
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Current Balance:</strong>
+                        <span th:class="${partyDetails.party.currentBalance >= 0} ? 'text-danger' : 'text-success'"
+                              th:text="${'₹' + #numbers.formatDecimal(partyDetails.netOutstanding, 0, 'COMMA', 2, 'POINT')}"
+                        </span>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Period:</strong>
+                        <span th:text="${#temporals.format(partyDetails.fromDate, 'dd MMM yyyy') + ' to ' + #temporals.format(partyDetails.toDate, 'dd MMM yyyy')}"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Date Range Filter -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="card-title mb-0">Filter Transactions</h6>
+            </div>
+            <div class="card-body">
+                <form th:action="@{'/parties/' + ${partyDetails.party.id} + '/transactions'}" method="get" class="row g-3">
+                    <div class="col-md-4">
+                        <label for="fromDate" class="form-label">From Date</label>
+                        <input type="date" class="form-control" id="fromDate" name="fromDate"
+                               th:value="${fromDate ?: #dates.format(partyDetails.fromDate, 'yyyy-MM-dd')}">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="toDate" class="form-label">To Date</label>
+                        <input type="date" class="form-control" id="toDate" name="toDate"
+                               th:value="${toDate ?: #dates.format(partyDetails.toDate, 'yyyy-MM-dd')}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">&nbsp;</label>
+                        <div>
+                            <button type="submit" class="btn btn-primary">Apply Filter</button>
+                            <a th:href="@{'/parties/' + ${partyDetails.party.id} + '/transactions'}" class="btn btn-secondary">Reset</a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card text-white bg-warning">
+                    <div class="card-body text-center">
+                        <h4 th:text="${'₹' + #numbers.formatDecimal(partyDetails.totalPurchases, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                        <p class="mb-0">Total Purchases</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-success">
+                    <div class="card-body text-center">
+                        <h4 th:text="${'₹' + #numbers.formatDecimal(partyDetails.totalSales, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                        <p class="mb-0">Total Sales</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-info">
+                    <div class="card-body text-center">
+                        <h4 th:text="${'₹' + #numbers.formatDecimal((partyDetails.purchasePaid ?: 0.0) + (partyDetails.salePaid ?: 0.0), 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                        <p class="mb-0">Total Paid</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-secondary">
+                    <div class="card-body text-center">
+                        <h4 th:text="${partyDetails.transactionCount}">0</h4>
+                        <p class="mb-0">Transactions</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Outstanding Summary -->
+        <div class="card mb-4" th:classappend="${partyDetails.netOutstanding >= 0} ? 'border-danger' : 'border-success'">
+            <div class="card-body text-center">
+                <h5>Net Outstanding</h5>
+                <h2 th:class="${partyDetails.netOutstanding >= 0} ? 'text-danger' : 'text-success'"
+                    th:text="${'₹' + #numbers.formatDecimal(partyDetails.netOutstanding, 0, 'COMMA', 2, 'POINT')}">
+                    ₹0
+                </h2>
+                <div th:if="${partyDetails.netOutstanding > 0}">
+                    <span class="badge bg-danger">You Owe: ₹<span th:text="${#numbers.formatDecimal(partyDetails.netOutstanding, 0, 'COMMA', 2, 'POINT')}"></span></span>
+                </div>
+                <div th:if="${partyDetails.netOutstanding < 0}">
+                    <span class="badge bg-success">They Owe: ₹<span th:text="${#numbers.formatDecimal(-partyDetails.netOutstanding, 0, 'COMMA', 2, 'POINT')}"></span></span>
+                </div>
+                <div th:if="${partyDetails.netOutstanding == 0}">
+                    <span class="badge bg-info">All Settled</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transactions Table -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Transactions (<span th:text="${partyDetails.transactionCount}"></span>)</h5>
+                <a th:href="@{/transactions/new(partyId=${partyDetails.party.id})}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus-circle"></i> New Transaction
+                </a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Product</th>
+                                <th>Type</th>
+                                <th>Quantity</th>
+                                <th>Rate</th>
+                                <th>Amount</th>
+                                <th>Paid</th>
+                                <th>Due</th>
+                                <th>Status</th>
+                                <th>Payment History</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="transaction : ${partyDetails.transactions}">
+                                <td th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></td>
+                                <td th:text="${transaction.product.name}"></td>
+                                <td>
+                                    <span th:if="${transaction.type == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
+                                    <span th:if="${transaction.type == 'SALE'}" class="badge bg-success">Sale</span>
+                                </td>
+                                <td th:text="${#numbers.formatDecimal(transaction.quantity, 0, 'COMMA', 2, 'POINT') + ' ' + transaction.product.unit}"></td>
+                                <td th:text="${'₹' + #numbers.formatDecimal(transaction.rate, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td th:text="${'₹' + #numbers.formatDecimal(transaction.paidAmount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td th:text="${'₹' + #numbers.formatDecimal(transaction.dueAmount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td>
+                                    <span th:if="${transaction.fullyPaid}" class="badge bg-success">Fully Settled</span>
+                                    <span th:if="${!transaction.fullyPaid}" class="badge bg-warning">Pending</span>
+                                </td>
+                                <td>
+                                    <!-- Payment History Badge -->
+                                    <div th:if="${not transaction.paymentHistory?.empty}">
+                                        <span class="badge bg-info"
+                                              title="View Payment History"
+                                              data-bs-toggle="collapse"
+                                              th:attr="data-bs-target='#paymentHistory_' + ${transaction.id}">
+                                            <i class="bi bi-clock-history"></i>
+                                            <span th:text="${transaction.paymentHistory?.size() ?: 0}"></span> payments
+                                        </span>
+                                    </div>
+                                    <div th:if="${transaction.paymentHistory?.empty}">
+                                        <span class="text-muted">No payments</span>
+                                    </div>
+                                </td>
+                                <td>
+    <!-- Only show cash payment button when due amount exists -->
+    <a th:if="${transaction.dueAmount > 0}"
+       th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
+       class="btn btn-sm btn-outline-success"
+       title="Add Payment">
+        <i class="bi bi-cash"></i>
+    </a>
+                                </td>
+                            </tr>
+
+                            <!-- Payment History Rows -->
+                            <tr th:each="transaction : ${partyDetails.transactions}" th:if="${not transaction.paymentHistory?.empty}">
+    <td colspan="11" class="p-0">
+        <div class="collapse" th:id="'paymentHistory_' + ${transaction.id}">
+            <div class="card card-body bg-light">
+                <h6 class="mb-3">
+                    <i class="bi bi-clock-history"></i>
+                    Payment History for
+                    <span th:text="${transaction.product.name}"></span>
+                    - ₹<span th:text="${#numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')}"></span>
+                </h6>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Amount</th>
+                                <th>Mode</th>
+                                <th>Reference</th>
+                                <th>Remarks</th>
+                                <th>Type</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Show ALL payments from paymentHistory -->
+                            <tr th:each="payment : ${transaction.paymentHistory}"
+                                th:if="${payment.amount > 0}">
+                                <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
+                                <td>
+                                    <span class="fw-bold" th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary" th:text="${payment.paymentMode}"></span>
+                                </td>
+                                <td th:text="${payment.referenceNumber} ?: '-'"></td>
+                                <td th:text="${payment.remarks} ?: '-'"></td>
+                                <td>
+                                    <span th:if="${payment.remarks == 'Initial payment'}" class="badge bg-primary">Initial</span>
+                                    <span th:if="${payment.remarks == 'Paid from advance balance'}" class="badge bg-warning">Advance</span>
+                                    <span th:if="${payment.remarks != 'Initial payment' and payment.remarks != 'Paid from advance balance'}" class="badge bg-info">Additional</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </td>
+</tr>
+
+                            <tr th:if="${partyDetails.transactions.empty}">
+                                <td colspan="11" class="text-center text-muted">No transactions found</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

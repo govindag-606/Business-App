@@ -14,4 +14,8 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
 
     // Make sure this method exists
     List<Transaction> findAllByOrderByTransactionDateDesc()
+    List<Transaction> findByProductIdAndType(Long productId, String type)
+    List<Transaction> findByProductIdAndTransactionDateBetween(Long productId, LocalDate startDate, LocalDate endDate)
+
+    List<Transaction> findByPartyIdAndType(Long partyId, String type)
 }

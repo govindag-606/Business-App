@@ -128,7 +128,8 @@
                                     <tr>
                                         <th>Name</th>
                                         <th>Type</th>
-                                        <th>Balance</th>
+                                        <th>Transaction Due</th>
+                                        <th>Advance</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -141,8 +142,33 @@
                                                 <span th:case="'BOTH'" class="bg-info">Both</span>
                                             </span>
                                         </td>
-                                        <td th:class="${party.currentBalance >= 0} ? 'text-success' : 'text-danger'"
-                                            th:text="${'₹' + #numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}">
+                                        <td th:with="isSupplier=${party.type == 'SUPPLIER'}">
+                                            <!-- Supplier: +ve = We owe (Good), Buyer: +ve = They owe (Bad) -->
+                                            <span th:if="${party.currentBalance > 0}"
+                                                  th:class="${isSupplier} ? 'text-success' : 'text-danger'">
+                                                <span th:text="${isSupplier} ? 'We owe: ₹' : 'They owe: ₹'"></span>
+                                                <span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            </span>
+                                            <span th:if="${party.currentBalance < 0}"
+                                                  th:class="${isSupplier} ? 'text-danger' : 'text-success'">
+                                                <span th:text="${isSupplier} ? 'They owe: ₹' : 'We owe: ₹'"></span>
+                                                <span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            </span>
+                                            <span th:if="${party.currentBalance == 0}" class="text-muted">
+                                                Settled
+                                            </span>
+                                        </td>
+                                        <!-- Advance Balance - Show absolute value with red color when negative -->
+                                        <td>
+                                            <span th:if="${party.advanceBalance > 0}" class="text-success">
+                                                They paid: ₹<span th:text="${#numbers.formatDecimal(party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            </span>
+                                            <span th:if="${party.advanceBalance < 0}" class="text-danger">
+                                                We paid: ₹<span th:text="${#numbers.formatDecimal(-party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            </span>
+                                            <span th:if="${party.advanceBalance == 0}" class="text-muted">
+                                                No advance
+                                            </span>
                                         </td>
                                     </tr>
                                 </tbody>

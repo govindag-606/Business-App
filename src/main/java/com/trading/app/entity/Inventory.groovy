@@ -4,6 +4,7 @@ import groovy.transform.ToString
 import javax.persistence.*
 import java.time.LocalDate
 
+
 @Entity
 @ToString(includeNames = true)
 class Inventory {

@@ -20,6 +20,8 @@ class Party {
     // REMOVED: creditLimit
     BigDecimal currentBalance = 0.0
 
+    BigDecimal advanceBalance = 0.0  // Positive = they paid us advance, Negative = we paid them advance
+
     Date dateCreated = new Date()
     Date lastUpdated = new Date()
 }

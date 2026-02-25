@@ -30,7 +30,8 @@
                                 <th>Phone</th>
                                 <th>Type</th>
                                 <th>Current Balance</th>
-                                <th>Actions</th>
+                                <th>Advance Balance</th> <!-- ADD WIDTH -->
+                                <th>Actions</th> <!-- ADD WIDTH -->
                             </tr>
                         </thead>
                         <tbody>
@@ -46,33 +47,87 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <span th:if="${party.currentBalance > 0}" class="text-danger fw-bold">
-                                        We owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                    <!-- For Suppliers -->
+                                    <span th:if="${party.type == 'SUPPLIER'}">
+                                        <span th:if="${party.currentBalance > 0}" class="text-success fw-bold">
+                                            We owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance < 0}" class="text-danger fw-bold">
+                                            They owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance == 0}" class="text-muted">
+                                            Settled
+                                        </span>
                                     </span>
-                                    <span th:if="${party.currentBalance < 0}" class="text-success fw-bold">
-                                        They owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+
+                                    <!-- For Buyers -->
+                                    <span th:if="${party.type == 'BUYER'}">
+                                        <span th:if="${party.currentBalance > 0}" class="text-danger fw-bold">
+                                            They owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance < 0}" class="text-success fw-bold">
+                                            We owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance == 0}" class="text-muted">
+                                            Settled
+                                        </span>
                                     </span>
-                                    <span th:if="${party.currentBalance == 0}" class="text-muted">
-                                        Settled
+
+                                    <!-- For BOTH type -->
+                                    <span th:if="${party.type == 'BOTH'}">
+                                        <span th:if="${party.currentBalance > 0}" class="text-danger fw-bold">
+                                            They owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance < 0}" class="text-success fw-bold">
+                                            We owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance == 0}" class="text-muted">
+                                            Settled
+                                        </span>
                                     </span>
                                 </td>
                                 <td>
-                                    <a th:href="@{'/parties/' + ${party.id} + '/net-position'}"
-                                       class="btn btn-sm btn-outline-info" title="View Net Position">
-                                        <i class="bi bi-graph-up"></i>
-                                    </a>
-                                    <a th:href="@{'/transactions/new?partyId=' + ${party.id}}"
-                                       class="btn btn-sm btn-outline-success" title="Add Transaction">
-                                        <i class="bi bi-arrow-left-right"></i>
-                                    </a>
-                                    <a th:href="@{'/cash-payments/new?partyId=' + ${party.id}}"
-                                       class="btn btn-sm btn-outline-warning" title="Add Cash Payment">
-                                        <i class="bi bi-cash"></i>
-                                    </a>
+                                    <!-- Show advance balance -->
+                                    <span th:if="${party.advanceBalance > 0}" class="text-success fw-bold">
+                                        They paid advance: ₹<span th:text="${#numbers.formatDecimal(party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                    </span>
+                                    <span th:if="${party.advanceBalance < 0}" class="text-danger fw-bold">
+                                        We paid advance: ₹<span th:text="${#numbers.formatDecimal(-party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                    </span>
+                                    <span th:if="${party.advanceBalance == 0}" class="text-muted">
+                                        No advance
+                                    </span>
                                 </td>
+                                <td>
+    <div class="btn-group btn-group-sm">
+        <!-- Transactions Button -->
+        <a th:href="@{'/parties/' + ${party.id} + '/history'}"
+           class="btn btn-outline-info" title="View All Transactions">
+            <i class="bi bi-list-ul"></i>
+        </a>
+
+        <!-- Net Position Button -->
+        <a th:href="@{'/parties/' + ${party.id} + '/summary'}"
+           class="btn btn-outline-primary" title="View Net Position">
+            <i class="bi bi-graph-up"></i>
+        </a>
+
+        <!-- Add Transaction Button -->
+        <a th:href="@{'/transactions/new?partyId=' + ${party.id}}"
+           class="btn btn-outline-success" title="Add Transaction">
+            <i class="bi bi-arrow-left-right"></i>
+        </a>
+
+        <!-- Add Advance Payment Button -->
+        <a th:href="@{'/cash-payments/new?partyId=' + ${party.id}}"
+           class="btn btn-outline-warning" title="Add Advance Payment">
+            <i class="bi bi-cash-coin"></i>
+        </a>
+    </div>
+</td>
                             </tr>
                             <tr th:if="${parties.empty}">
-                                <td colspan="6" class="text-center text-muted">
+                                <td colspan="7" class="text-center text-muted">
                                     No parties found. <a th:href="@{/parties/new}">Add your first party</a>
                                 </td>
                             </tr>

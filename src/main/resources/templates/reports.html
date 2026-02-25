@@ -1,94 +1,255 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
-    title='Reports',
-    content=~{::.content}
-)">
-<head>
-    <title>Reports - Trading App</title>
-</head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="layout :: html(title='Business Reports', content=~{::.content})">
+
 <body>
-    <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-bar-chart"></i> Business Reports</h2>
-        </div>
+<div class="content">
 
-        <!-- Daily Summary -->
-        <div class="card mb-4">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Daily Summary - <span th:text="${#temporals.format(dailySummary.date, 'dd MMM yyyy')}"></span></h5>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-3">
-                        <div class="card text-white bg-success">
-                            <div class="card-body text-center">
-                                <h4 th:text="${'₹' + #numbers.formatDecimal(dailySummary.totalSales, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
-                                <p class="mb-0">Total Sales</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card text-white bg-warning">
-                            <div class="card-body text-center">
-                                <h4 th:text="${'₹' + #numbers.formatDecimal(dailySummary.totalPurchases, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
-                                <p class="mb-0">Total Purchases</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card text-white bg-info">
-                            <div class="card-body text-center">
-                                <h4 th:text="${'₹' + #numbers.formatDecimal(dailySummary.netCashFlow, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
-                                <p class="mb-0">Net Cash Flow</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card text-white bg-primary">
-                            <div class="card-body text-center">
-                                <h4 th:text="${dailySummary.transactionCount}">0</h4>
-                                <p class="mb-0">Transactions</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3>Business Report</h3>
+    </div>
 
-        <!-- Stock Summary -->
-        <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Stock Summary</h5>
+    <!-- PERIOD SELECTOR -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="btn-group">
+                <a th:href="@{/reports(period='today')}" class="btn btn-outline-dark"
+                   th:classappend="${period == 'today'} ? 'active' : ''">Today</a>
+
+                <a th:href="@{/reports(period='week')}" class="btn btn-outline-dark"
+                   th:classappend="${period == 'week'} ? 'active' : ''">This Week</a>
+
+                <a th:href="@{/reports(period='month')}" class="btn btn-outline-dark"
+                   th:classappend="${period == 'month'} ? 'active' : ''">This Month</a>
+
+                <a th:href="@{/reports(period='quarter')}" class="btn btn-outline-dark"
+                   th:classappend="${period == 'quarter'} ? 'active' : ''">Last 3 Months</a>
+
+                <a th:href="@{/reports(period='custom')}" class="btn btn-outline-dark"
+                   th:classappend="${period == 'custom'} ? 'active' : ''">Custom</a>
             </div>
-            <div class="card-body">
-                <div class="row">
+
+            <div th:if="${period == 'custom'}" class="mt-3">
+                <form th:action="@{/reports}" method="get" class="row g-3">
+                    <input type="hidden" name="period" value="custom">
+
                     <div class="col-md-4">
-                        <div class="card text-white bg-secondary">
-                            <div class="card-body text-center">
-                                <h4 th:text="${stockSummary.totalProducts}">0</h4>
-                                <p class="mb-0">Total Products</p>
-                            </div>
-                        </div>
+                        <input type="date" class="form-control" name="fromDate" th:value="${fromDate}">
                     </div>
+
                     <div class="col-md-4">
-                        <div class="card text-white bg-success">
-                            <div class="card-body text-center">
-                                <h4 th:text="${stockSummary.totalQuantity + ' KG'}">0 KG</h4>
-                                <p class="mb-0">Total Quantity</p>
-                            </div>
-                        </div>
+                        <input type="date" class="form-control" name="toDate" th:value="${toDate}">
                     </div>
+
                     <div class="col-md-4">
-                        <div class="card text-white bg-info">
-                            <div class="card-body text-center">
-                                <h4 th:text="${'₹' + #numbers.formatDecimal(stockSummary.totalValue, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
-                                <p class="mb-0">Total Value</p>
-                            </div>
-                        </div>
+                        <button type="submit" class="btn btn-dark w-100">Generate</button>
                     </div>
-                </div>
+                </form>
             </div>
         </div>
     </div>
+
+    <!-- NO DATA -->
+    <div th:unless="${reportData.summary.hasData}" class="alert alert-warning">
+        No transactions found in this period.
+    </div>
+
+    <div th:if="${reportData.summary.hasData}">
+
+        <!-- ================== TOP SUMMARY ================== -->
+        <div class="row mb-4">
+
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <small class="text-muted">Sales</small>
+                        <h4 th:text="|₹${#numbers.formatDecimal(reportData.profit.totalSalesRevenue,0,'COMMA',2,'POINT')}|"></h4>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <small class="text-muted">Purchases</small>
+                        <h4 th:text="|₹${#numbers.formatDecimal(reportData.profit.totalPurchaseCost,0,'COMMA',2,'POINT')}|"></h4>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <small class="text-muted">Gross Profit</small>
+                        <h4 th:classappend="${reportData.profit.grossProfit >= 0} ? 'text-success' : 'text-danger'"
+                            th:text="|₹${#numbers.formatDecimal(reportData.profit.grossProfit,0,'COMMA',2,'POINT')}|"></h4>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <small class="text-muted">Net Cash Flow</small>
+                        <h4 th:classappend="${reportData.cashFlow.netCashFlow >= 0} ? 'text-success' : 'text-danger'"
+                            th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.netCashFlow,0,'COMMA',2,'POINT')}|"></h4>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ================== PROFIT TABLE ================== -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <strong>Profit Summary</strong>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <tr>
+                        <td>Total Sales</td>
+                        <td class="text-end"
+                            th:text="|₹${#numbers.formatDecimal(reportData.profit.totalSalesRevenue,0,'COMMA',2,'POINT')}|"></td>
+                    </tr>
+                    <tr>
+                        <td>Cost of Goods Sold</td>
+                        <td class="text-end"
+                            th:text="|₹${#numbers.formatDecimal(reportData.profit.costOfGoodsSold,0,'COMMA',2,'POINT')}|"></td>
+                    </tr>
+                    <tr class="table-light">
+                        <td><strong>Gross Profit</strong></td>
+                        <td class="text-end fw-bold"
+                            th:text="|₹${#numbers.formatDecimal(reportData.profit.grossProfit,0,'COMMA',2,'POINT')}|"></td>
+                    </tr>
+                    <tr>
+                        <td>Profit Margin</td>
+                        <td class="text-end"
+                            th:text="|${#numbers.formatDecimal(reportData.profit.grossProfitMargin,0,'COMMA',2,'POINT')}%|"></td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- ================== CASH MOVEMENT ================== -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <strong>Cash Movement</strong>
+            </div>
+            <div class="card-body">
+                <div class="row">
+
+                    <div class="col-md-6">
+                        <table class="table table-sm">
+                            <tr>
+                                <td>Cash from Sales</td>
+                                <td class="text-end"
+                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.cashFromSales,0,'COMMA',2,'POINT')}|"></td>
+                            </tr>
+                            <tr>
+                                <td>Advance Received</td>
+                                <td class="text-end"
+                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.advanceReceived,0,'COMMA',2,'POINT')}|"></td>
+                            </tr>
+                            <tr class="table-light">
+                                <td><strong>Total Cash In</strong></td>
+                                <td class="text-end fw-bold"
+                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.totalCashIn,0,'COMMA',2,'POINT')}|"></td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="col-md-6">
+                        <table class="table table-sm">
+                            <tr>
+                                <td>Cash for Purchases</td>
+                                <td class="text-end"
+                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.cashForPurchases,0,'COMMA',2,'POINT')}|"></td>
+                            </tr>
+                            <tr>
+                                <td>Advance Paid</td>
+                                <td class="text-end"
+                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.advancePaid,0,'COMMA',2,'POINT')}|"></td>
+                            </tr>
+                            <tr class="table-light">
+                                <td><strong>Total Cash Out</strong></td>
+                                <td class="text-end fw-bold"
+                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.totalCashOut,0,'COMMA',2,'POINT')}|"></td>
+                            </tr>
+                        </table>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- ================== OUTSTANDING ================== -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <strong>Outstanding Position</strong>
+            </div>
+            <div class="card-body">
+                <div class="row">
+
+                    <div class="col-md-6">
+                        <h6>Receivables</h6>
+                        <table class="table table-sm">
+                            <tr th:each="d : ${reportData.outstanding.debtors}">
+                                <td th:text="${d.name}"></td>
+                                <td class="text-end"
+                                    th:text="|₹${#numbers.formatDecimal(d.due,0,'COMMA',2,'POINT')}|"></td>
+                            </tr>
+                        </table>
+                        <strong>Total:</strong>
+                        <span th:text="|₹${#numbers.formatDecimal(reportData.outstanding.totalDebtors,0,'COMMA',2,'POINT')}|"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <h6>Payables</h6>
+                        <table class="table table-sm">
+                            <tr th:each="c : ${reportData.outstanding.creditors}">
+                                <td th:text="${c.name}"></td>
+                                <td class="text-end"
+                                    th:text="|₹${#numbers.formatDecimal(c.due,0,'COMMA',2,'POINT')}|"></td>
+                            </tr>
+                        </table>
+                        <strong>Total:</strong>
+                        <span th:text="|₹${#numbers.formatDecimal(reportData.outstanding.totalCreditors,0,'COMMA',2,'POINT')}|"></span>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- ================== INVENTORY ================== -->
+        <div class="card">
+            <div class="card-header">
+                <strong>Inventory Position</strong>
+            </div>
+            <div class="card-body">
+                <table class="table table-striped">
+                    <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Quantity</th>
+                        <th>Avg Cost</th>
+                        <th>Stock Value</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="item : ${reportData.stock.stockAnalysis}">
+                        <td th:text="${item.productName}"></td>
+                        <td th:text="|${#numbers.formatDecimal(item.quantity,0,'COMMA',2,'POINT')} ${item.unit}|"></td>
+                        <td th:text="|₹${#numbers.formatDecimal(item.averagePrice,0,'COMMA',2,'POINT')}|"></td>
+                        <td th:text="|₹${#numbers.formatDecimal(item.stockValue,0,'COMMA',2,'POINT')}|"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</div>
 </body>
-</html>/transaction-form
+</html>

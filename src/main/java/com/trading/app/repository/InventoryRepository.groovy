@@ -9,6 +9,6 @@ import org.springframework.stereotype.Repository
 interface InventoryRepository extends JpaRepository<Inventory, Long> {
     Inventory findByProduct(Product product)
 
-    // ADD THIS METHOD - Get all inventory items
+// ADD THIS METHOD - Get all inventory items
     List<Inventory> findAll()
 }

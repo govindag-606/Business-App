@@ -5,6 +5,44 @@
 )">
 <head>
     <title>Cash Payment - Trading App</title>
+    <script>
+        function updatePaymentType() {
+            const partySelect = document.getElementById('party');
+            const typeSelect = document.getElementById('type');
+            const selectedPartyId = partySelect.value;
+
+            if (!selectedPartyId) {
+                typeSelect.innerHTML = `
+                    <option value="">Select Type</option>
+                    <option value="RECEIVED">Received (Customer paid us)</option>
+                    <option value="PAID">Paid (We paid supplier)</option>
+                `;
+                typeSelect.disabled = false;
+                return;
+            }
+
+            // Get party type from data attribute
+            const selectedOption = partySelect.options[partySelect.selectedIndex];
+            const partyType = selectedOption.getAttribute('data-type');
+
+            typeSelect.innerHTML = '';
+
+            if (partyType === 'SUPPLIER') {
+                typeSelect.innerHTML = '<option value="PAID">Paid to Supplier</option>';
+                typeSelect.disabled = true;
+            } else if (partyType === 'BUYER') {
+                typeSelect.innerHTML = '<option value="RECEIVED">Received from Buyer</option>';
+                typeSelect.disabled = true;
+            } else if (partyType === 'BOTH') {
+                typeSelect.innerHTML = `
+                    <option value="">Select Type</option>
+                    <option value="RECEIVED">Received (Customer paid us)</option>
+                    <option value="PAID">Paid (We paid supplier)</option>
+                `;
+                typeSelect.disabled = false;
+            }
+        }
+    </script>
 </head>
 <body>
     <div class="content">
@@ -15,18 +53,18 @@
 
         <div class="card">
             <div class="card-body">
-                <!-- Changed from th:object to regular form -->
                 <form th:action="@{/cash-payments}" method="post">
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="party" class="form-label">Party *</label>
-                                <select class="form-control" id="party" name="partyId" required>
+                                <select class="form-control" id="party" name="partyId" required onchange="updatePaymentType()">
                                     <option value="">Select Party</option>
                                     <option th:each="party : ${parties}"
                                             th:value="${party.id}"
                                             th:text="${party.name + ' (' + party.type + ')'}"
-                                            th:selected="${selectedPartyId == party.id}">
+                                            th:selected="${selectedPartyId == party.id}"
+                                            th:attr="data-type=${party.type}">
                                     </option>
                                 </select>
                             </div>
@@ -82,7 +120,7 @@
                             <div class="mb-3">
                                 <label for="description" class="form-label">Description *</label>
                                 <input type="text" class="form-control" id="description" name="description" required
-                                       placeholder="Payment for goods, Credit settlement...">
+                                       placeholder="Advance payment for future transactions...">
                             </div>
                         </div>
                     </div>

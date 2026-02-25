@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="layout :: html(title='Party Summary', content=~{::.content})">
+
+<body>
+<div class="content">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3>Party Summary</h3>
+        <a th:href="@{/parties}" class="btn btn-secondary">Back</a>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+
+            <h4 th:text="${summary.party.name}"></h4>
+            <p class="text-muted">
+                Last Transaction:
+                <span th:text="${summary.lastTransactionDate != null ? #temporals.format(summary.lastTransactionDate,'dd MMM yyyy') : 'No Transactions'}"></span>
+            </p>
+
+            <hr>
+
+            <div class="row text-center mb-4">
+
+                <div class="col-md-3">
+                    <small>Total Sales</small>
+                    <h5 th:text="|₹${#numbers.formatDecimal(summary.totalSales,0,'COMMA',2,'POINT')}|"></h5>
+                </div>
+
+                <div class="col-md-3">
+                    <small>Total Purchases</small>
+                    <h5 th:text="|₹${#numbers.formatDecimal(summary.totalPurchases,0,'COMMA',2,'POINT')}|"></h5>
+                </div>
+
+                <div class="col-md-3">
+                    <small>They Owe Us</small>
+                    <h5 class="text-success"
+                        th:text="|₹${#numbers.formatDecimal(summary.salesDue,0,'COMMA',2,'POINT')}|"></h5>
+                </div>
+
+                <div class="col-md-3">
+                    <small>We Owe Them</small>
+                    <h5 class="text-danger"
+                        th:text="|₹${#numbers.formatDecimal(summary.purchaseDue,0,'COMMA',2,'POINT')}|"></h5>
+                </div>
+
+            </div>
+
+            <div class="row text-center mb-4">
+
+                <div class="col-md-6">
+                    <small>Advance We Gave</small>
+                    <h5 class="text-primary"
+                        th:text="|₹${#numbers.formatDecimal(summary.advanceGiven,0,'COMMA',2,'POINT')}|"></h5>
+                </div>
+
+                <div class="col-md-6">
+                    <small>Advance They Gave</small>
+                    <h5 class="text-info"
+                        th:text="|₹${#numbers.formatDecimal(summary.advanceReceived,0,'COMMA',2,'POINT')}|"></h5>
+                </div>
+
+            </div>
+
+            <hr>
+
+            <div class="text-center">
+
+                <div th:if="${summary.isSettled}" class="alert alert-info">
+                    Fully Settled ✅
+                </div>
+
+                <div th:if="${summary.finalPayable > 0}" class="alert alert-danger">
+                    <h5>You Need To Pay ₹
+                        <span th:text="${#numbers.formatDecimal(summary.finalPayable,0,'COMMA',2,'POINT')}"></span>
+                    </h5>
+                </div>
+
+                <div th:if="${summary.finalReceivable > 0}" class="alert alert-success">
+                    <h5>You Will Receive ₹
+                        <span th:text="${#numbers.formatDecimal(summary.finalReceivable,0,'COMMA',2,'POINT')}"></span>
+                    </h5>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+</div>
+</body>
+</html>
