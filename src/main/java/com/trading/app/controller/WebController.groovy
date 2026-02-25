@@ -191,48 +191,69 @@ String parties(Model model) {
         return "transaction-form"
     }
 
-@PostMapping("/transactions")
-String createTransaction(@ModelAttribute Transaction transaction,
-                       @RequestParam Long partyId,
-                       @RequestParam Long productId,
-                       @RequestParam(required = false) String type,
-                       @RequestParam(required = false, defaultValue = "0") BigDecimal paidAmount,
-                       @RequestParam(required = false, defaultValue = "false") Boolean useAdvance,
-                       @RequestParam(required = false, defaultValue = "0") BigDecimal advanceAmount) {
+    @PostMapping("/transactions")
+    String createTransaction(@ModelAttribute Transaction transaction,
+                             @RequestParam Long partyId,
+                             @RequestParam Long productId,
+                             @RequestParam(required = false) String type,
+                             @RequestParam(required = false, defaultValue = "0") BigDecimal paidAmount,
+                             @RequestParam(required = false, defaultValue = "false") Boolean useAdvance,
+                             @RequestParam(required = false, defaultValue = "0") BigDecimal advanceAmount) {
 
-      try {
+        // === INPUT LOGGING ===
+        println "\n=== [CREATE TRANSACTION INPUT] ==="
+        println "partyId: ${partyId}"
+        println "productId: ${productId}"
+        println "type: ${type}"
+        println "paidAmount: ${paidAmount}"
+        println "useAdvance: ${useAdvance}"
+        println "advanceAmount: ${advanceAmount}"
+        println "transaction.quantity: ${transaction.quantity}"
+        println "transaction.rate: ${transaction.rate}"
+        println "transaction.invoiceNumber: ${transaction.invoiceNumber}"
+        println "===============================\n"
 
-          def party = partyRepository.findById(partyId).orElse(null)
-          def product = productRepository.findById(productId).orElse(null)
+        try {
+            def party = partyRepository.findById(partyId).orElse(null)
+            def product = productRepository.findById(productId).orElse(null)
 
-          if (party && product) {
-              transaction.party = party
-              transaction.product = product
-              transaction.transactionDate = LocalDate.now()
-              transaction.paidAmount = paidAmount ?: 0.0
+            if (party && product) {
+                // Log party advance balance BEFORE
+                println ">>> Party [${party.name}] Advance Balance BEFORE: ${party.advanceBalance}"
 
-              // Set transaction type
-              if (type != null && !type.isEmpty()) {
-                  transaction.type = type
-              } else if ("SUPPLIER".equals(party.type)) {
-                  transaction.type = "PURCHASE"
-              } else if ("BUYER".equals(party.type)) {
-                  transaction.type = "SALE"
-              }
+                transaction.party = party
+                transaction.product = product
+                transaction.transactionDate = LocalDate.now()
+                transaction.paidAmount = paidAmount ?: 0.0
 
-              // SINGLE method call - handles both initial and advance payments
-              BigDecimal finalAdvanceAmount = (useAdvance && advanceAmount > 0) ? advanceAmount : 0.0
-              transactionService.createTransaction(transaction, finalAdvanceAmount)
-          }
-      } catch (Exception e) {
-        // Handle stock validation errors and other service errors
-        e.printStackTrace()
-        // You might want to return to form with error message
-        return "redirect:/transactions/new?error=" + URLEncoder.encode(e.message, "UTF-8")
+                if (type != null && !type.isEmpty()) {
+                    transaction.type = type
+                } else if ("SUPPLIER".equals(party.type)) {
+                    transaction.type = "PURCHASE"
+                } else if ("BUYER".equals(party.type)) {
+                    transaction.type = "SALE"
+                }
+
+                BigDecimal finalAdvanceAmount = (useAdvance && advanceAmount > 0) ? advanceAmount : 0.0
+                println ">>> Calling service with finalAdvanceAmount: ${finalAdvanceAmount}"
+
+                transactionService.createTransaction(transaction, finalAdvanceAmount)
+
+                // Log party advance balance AFTER
+                def updatedParty = partyRepository.findById(partyId).orElse(null)
+                println ">>> Party [${updatedParty.name}] Advance Balance AFTER: ${updatedParty.advanceBalance}"
+                println ">>> Party Current Balance AFTER: ${updatedParty.currentBalance}"
+            }
+        } catch (Exception e) {
+            println "!!! ERROR in createTransaction: ${e.message}"
+            e.printStackTrace()
+            return "redirect:/transactions/new?error=" + URLEncoder.encode(e.message, "UTF-8")
+        }
+
+        println "=== [CREATE TRANSACTION COMPLETE] ===\n"
+        return "redirect:/transactions"
     }
 
-    return "redirect:/transactions"
-}
 
     @GetMapping("/transactions/{id}/add-payment")
     String addPaymentForm(@PathVariable Long id, Model model) {
@@ -389,34 +410,81 @@ String editTransactionForm(@PathVariable Long id, Model model) {
 }
 
 // In WebController.groovy, replace the updateTransaction method:
-@PostMapping("/transactions/{id}/edit")
-String updateTransaction(@PathVariable Long id, @ModelAttribute Transaction transactionDetails,
-                         @RequestParam Long partyId, @RequestParam Long productId,
-                         @RequestParam(required = false) BigDecimal initialAmount,
-                         @RequestParam(required = false) Boolean useAdvanceEdit,
-                         @RequestParam(required = false) BigDecimal advanceAmountEdit,
-                         RedirectAttributes redirectAttributes) {
-    try {
+    @PostMapping("/transactions/{id}/edit")
+    String updateTransaction(@PathVariable Long id,
+                             @ModelAttribute Transaction transactionDetails,
+                             @RequestParam Long partyId,
+                             @RequestParam Long productId,
+                             @RequestParam(required = false) BigDecimal initialAmount,
+                             @RequestParam(required = false) Boolean useAdvanceEdit,
+                             @RequestParam(required = false) BigDecimal advanceAmountEdit,
+                             RedirectAttributes redirectAttributes) {
 
-        transactionService.updateTransactionFull(
-            id,
-            transactionDetails,
-            partyId,
-            productId,
-            initialAmount,
-            useAdvanceEdit,
-            advanceAmountEdit
-        )
+        // === INPUT LOGGING ===
+        println "\n=== [EDIT TRANSACTION INPUT] ==="
+        println "transactionId: ${id}"
+        println "partyId: ${partyId}"
+        println "productId: ${productId}"
+        println "initialAmount: ${initialAmount}"
+        println "useAdvanceEdit: ${useAdvanceEdit}"
+        println "advanceAmountEdit: ${advanceAmountEdit}"
+        println "new quantity: ${transactionDetails.quantity}"
+        println "new rate: ${transactionDetails.rate}"
+        println "new type: ${transactionDetails.type}"
+        println "===============================\n"
 
-        redirectAttributes.addFlashAttribute("success", "Transaction updated successfully!")
+        try {
+            // Get existing transaction to log old values
+            def existingTxn = transactionRepository.findById(id).orElse(null)
+            if (existingTxn) {
+                println ">>> EXISTING TRANSACTION VALUES:"
+                println "    Old quantity: ${existingTxn.quantity}"
+                println "    Old rate: ${existingTxn.rate}"
+                println "    Old type: ${existingTxn.type}"
 
-    } catch (Exception e) {
-        redirectAttributes.addFlashAttribute("error", e.message)
-        return "redirect:/transactions/" + id + "/edit"
+                // Log existing advance payment if any
+                def existingAdvance = existingTxn.paymentHistory?.find { it.paymentMode == "ADVANCE" }
+                if (existingAdvance) {
+                    println "    Existing advance amount: ${existingAdvance.amount}"
+                } else {
+                    println "    No existing advance payment"
+                }
+            }
+
+            // Log party advance balance BEFORE
+            def party = partyRepository.findById(partyId).orElse(null)
+            if (party) {
+                println ">>> Party [${party.name}] Advance Balance BEFORE edit: ${party.advanceBalance}"
+            }
+
+            transactionService.updateTransactionFull(
+                    id,
+                    transactionDetails,
+                    partyId,
+                    productId,
+                    initialAmount,
+                    useAdvanceEdit,
+                    advanceAmountEdit
+            )
+
+            // Log party advance balance AFTER
+            def updatedParty = partyRepository.findById(partyId).orElse(null)
+            if (updatedParty) {
+                println ">>> Party [${updatedParty.name}] Advance Balance AFTER edit: ${updatedParty.advanceBalance}"
+            }
+
+            redirectAttributes.addFlashAttribute("success", "Transaction updated successfully!")
+
+        } catch (Exception e) {
+            println "!!! ERROR in updateTransaction: ${e.message}"
+            e.printStackTrace()
+            redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/transactions/" + id + "/edit"
+        }
+
+        println "=== [EDIT TRANSACTION COMPLETE] ===\n"
+        return "redirect:/transactions"
     }
-
-    return "redirect:/transactions"
-}
 
     // Reports
 @GetMapping("/reports")
@@ -496,53 +564,53 @@ String partyHistory(@PathVariable Long id, Model model) {
 }
 
 
-@GetMapping("/transactions/{transactionId}/delete-payment/{paymentId}")
-@Transactional
-String deletePayment(@PathVariable Long transactionId,
-                     @PathVariable Long paymentId) {
+    @GetMapping("/transactions/{transactionId}/delete-payment/{paymentId}")
+    @Transactional
+    String deletePayment(@PathVariable Long transactionId,
+                         @PathVariable Long paymentId) {
 
-    def payment = paymentHistoryRepository.findById(paymentId)
-            .orElseThrow { new RuntimeException("Payment not found") }
+        def payment = paymentHistoryRepository.findById(paymentId)
+                .orElseThrow { new RuntimeException("Payment not found") }
 
-    def transaction = payment.transaction
-    def party = transaction.party
+        def transaction = payment.transaction
+        def party = transaction.party
 
-    println "=== DELETING PAYMENT ==="
-    println "Payment Mode: ${payment.paymentMode}"
-    println "Amount: ${payment.amount}"
-    println "Transaction Type: ${transaction.type}"
+        println "=== DELETING PAYMENT ==="
+        println "Payment Mode: ${payment.paymentMode}"
+        println "Amount: ${payment.amount}"
+        println "Transaction Type: ${transaction.type}"
 
-    // 1️⃣ Reverse accounting effect BEFORE delete
-    if (payment.paymentMode == "ADVANCE") {
+        // 1️⃣ Reverse accounting effect BEFORE delete
+        if (payment.paymentMode == "ADVANCE") {
 
-        cashPaymentService.adjustAdvanceBalance(
-                party,
-                transaction.type,
-                payment.amount,
-                true,
-                true
-        )
+            cashPaymentService.adjustAdvanceBalance(
+                    party,
+                    transaction.type,
+                    payment.amount,
+                    true,
+                    true  // This should be isReversal=true
+            )
 
-    } else if (payment.paymentMode == "CASH") {
+        } else if (payment.paymentMode == "CASH") {
 
-        if (transaction.type == "PURCHASE") {
-            party.currentBalance += payment.amount
-        } else if (transaction.type == "SALE") {
-            party.currentBalance -= payment.amount
+            if (transaction.type == "PURCHASE") {
+                party.currentBalance += payment.amount
+            } else if (transaction.type == "SALE") {
+                party.currentBalance -= payment.amount
+            }
         }
+
+        partyRepository.save(party)
+
+        // 2️⃣ REMOVE from transaction collection FIRST
+        transaction.paymentHistory.remove(payment)
+
+        // 4️⃣ Recalculate transaction
+        transaction.updatePaymentState()
+        transactionRepository.save(transaction)
+
+        return "redirect:/transactions/" + transactionId + "/edit"
     }
-
-    partyRepository.save(party)
-
-    // 2️⃣ REMOVE from transaction collection FIRST
-    transaction.paymentHistory.remove(payment)
-
-    // 4️⃣ Recalculate transaction
-    transaction.updatePaymentState()
-    transactionRepository.save(transaction)
-
-    return "redirect:/transactions/" + transactionId + "/edit"
-}
 
 
 
@@ -645,23 +713,35 @@ Map getAvailableStockForEdit(@PathVariable Long transactionId,
 }
 
 
-@GetMapping("/api/parties/{id}/available-advance")
-@ResponseBody
-Map getAvailableAdvance(@PathVariable Long id,
-                       @RequestParam String transactionType,
-                       @RequestParam(required = false) BigDecimal dueAmount,
-                       @RequestParam(required = false) Long transactionId){
-    try {
-        return cashPaymentService.calculateAvailableAdvance(id, dueAmount, transactionType, transactionId)
-    } catch (Exception e) {
-        return [
-            availableAdvance: 0.0,
-            maxAdvance: 0.0,
-            displayText: "Error calculating advance",
-            error: e.getMessage()
-        ]
+    @GetMapping("/api/parties/{id}/available-advance")
+    @ResponseBody
+    Map getAvailableAdvance(@PathVariable Long id,
+                            @RequestParam String transactionType,
+                            @RequestParam(required = false) BigDecimal dueAmount,
+                            @RequestParam(required = false) Long transactionId){
+
+        // === API REQUEST LOGGING ===
+        println "\n>>> [API] getAvailableAdvance called with:"
+        println "    partyId: ${id}"
+        println "    transactionType: ${transactionType}"
+        println "    dueAmount: ${dueAmount}"
+        println "    transactionId: ${transactionId}"
+
+        def party = partyRepository.findById(id).orElse(null)
+        if (party) {
+            println "    Party advance balance: ${party.advanceBalance}"
+        }
+
+        try {
+            def result = cashPaymentService.calculateAvailableAdvance(id, dueAmount, transactionType, transactionId)
+            println "    API Response: ${result}"
+            println "<<< [API] Response sent\n"
+            return result
+        } catch (Exception e) {
+            println "!!! API Error: ${e.message}"
+            return [availableAdvance: 0.0, maxAdvance: 0.0, error: e.message]
+        }
     }
-}
 
 @GetMapping("/transactions/{transactionId}/delete-advance-payment/{paymentId}")
 String deleteAdvancePayment(@PathVariable Long transactionId, @PathVariable Long paymentId, RedirectAttributes redirectAttributes) {

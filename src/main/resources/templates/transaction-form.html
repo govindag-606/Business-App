@@ -5,44 +5,24 @@
 )">
 <head>
     <title>New Transaction - Trading App</title>
-    <script>
-        function updateTransactionType() {
-            const partySelect = document.getElementById('party');
-            const typeSelect = document.getElementById('type');
-            const selectedPartyId = partySelect.value;
-
-            if (!selectedPartyId) {
-                typeSelect.innerHTML = `
-                    <option value="">Select Type</option>
-                    <option value="PURCHASE">Purchase</option>
-                    <option value="SALE">Sale</option>
-                `;
-                typeSelect.disabled = false;
-                return;
-            }
-
-            // Get party type from data attribute
-            const selectedOption = partySelect.options[partySelect.selectedIndex];
-            const partyType = selectedOption.getAttribute('data-type');
-
-            typeSelect.innerHTML = '';
-
-            if (partyType === 'SUPPLIER') {
-                typeSelect.innerHTML = '<option value="PURCHASE">Purchase (From Supplier)</option>';
-                typeSelect.disabled = true;
-            } else if (partyType === 'BUYER') {
-                typeSelect.innerHTML = '<option value="SALE">Sale (To Buyer)</option>';
-                typeSelect.disabled = true;
-            } else if (partyType === 'BOTH') {
-                typeSelect.innerHTML = `
-                    <option value="">Select Type</option>
-                    <option value="PURCHASE">Purchase</option>
-                    <option value="SALE">Sale</option>
-                `;
-                typeSelect.disabled = false;
-            }
+    <style>
+        .stock-info {
+            font-size: 0.875em;
+            margin-top: 4px;
         }
-    </script>
+        .stock-available {
+            color: #28a745;
+        }
+        .stock-error {
+            color: #dc3545;
+        }
+        .advance-section {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+    </style>
 </head>
 <body>
     <div class="content">
@@ -51,9 +31,19 @@
             <a th:href="@{/transactions}" class="btn btn-secondary">Back to Transactions</a>
         </div>
 
+        <div th:if="${param.error}" class="alert alert-danger alert-dismissible fade show">
+            <i class="bi bi-exclamation-triangle"></i>
+            <span th:text="${param.error[0]}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
         <div class="card">
             <div class="card-body">
-                <form th:action="@{/transactions}" th:object="${transaction}" method="post">
+                <form th:action="@{/transactions}" method="post" onsubmit="return validateForm()">
+                    <!-- Hidden fields for advance usage -->
+                    <input type="hidden" id="useAdvanceField" name="useAdvance" value="false">
+                    <input type="hidden" id="advanceAmountField" name="advanceAmount" value="0">
+
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
@@ -72,13 +62,16 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="product" class="form-label">Product *</label>
-                                <select class="form-control" id="product" name="productId" required>
+                                <select class="form-control" id="product" name="productId" required onchange="loadProductStock()">
                                     <option value="">Select Product</option>
                                     <option th:each="product : ${products}"
                                             th:value="${product.id}"
                                             th:text="${product.name}">
                                     </option>
                                 </select>
+                                <div id="stockInfo" class="stock-info" style="display: none;">
+                                    Available: <span id="availableStock" class="stock-available">0</span> <span id="stockUnit"></span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -87,7 +80,7 @@
                         <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="type" class="form-label">Transaction Type *</label>
-                                <select class="form-control" id="type" th:field="*{type}" required>
+                                <select class="form-control" id="type" name="type" required onchange="onTypeChange()">
                                     <option value="">Select Type</option>
                                     <option value="PURCHASE">Purchase</option>
                                     <option value="SALE">Sale</option>
@@ -97,35 +90,107 @@
                         <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="quantity" class="form-label">Quantity *</label>
-                                <input type="number" class="form-control" id="quantity" th:field="*{quantity}" step="0.01" min="0.01" required>
+                                <input type="number" class="form-control" id="quantity" name="quantity"
+                                       step="0.01" min="0.01" required oninput="updateAmounts()">
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="rate" class="form-label">Rate (₹) *</label>
-                                <input type="number" class="form-control" id="rate" th:field="*{rate}" step="0.01" min="0.01" required>
+                                <input type="number" class="form-control" id="rate" name="rate"
+                                       step="0.01" min="0.01" required oninput="updateAmounts()">
                             </div>
                         </div>
                     </div>
 
+                    <!-- Amount Summary (Real-time) -->
+                    <div class="row mb-4">
+                        <div class="col-md-8 offset-md-2">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <div class="row text-center">
+                                        <div class="col-md-4">
+                                            <h6 class="text-muted mb-1">Total Amount</h6>
+                                            <h4 class="text-primary fw-bold" id="totalAmount">₹0.00</h4>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <h6 class="text-muted mb-1">Paid Amount</h6>
+                                            <h4 class="text-success fw-bold" id="paidAmount">₹0.00</h4>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <h6 class="text-muted mb-1">Due Amount</h6>
+                                            <h4 class="text-warning fw-bold" id="dueAmount">₹0.00</h4>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Initial Payment Section -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="initialAmount" class="form-label">Initial Payment (₹)</label>
+                                <input type="number" class="form-control" id="initialAmount" name="paidAmount"
+                                       step="0.01" min="0" value="0" oninput="updateAmounts()">
+                                <small class="text-muted">Cash paid at transaction time</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <!-- Placeholder for alignment -->
+                        </div>
+                    </div>
+
+                    <!-- Advance Payment Section -->
+                    <div class="advance-section">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" id="useAdvanceCheck"
+                                           onchange="toggleAdvance()">
+                                    <label class="form-check-label fw-bold" for="useAdvanceCheck">
+                                        Use Advance Payment
+                                    </label>
+                                </div>
+                                <div id="advanceBalanceInfo" style="display: none;">
+                                    <small class="text-muted">
+                                        Available Advance: <span id="availableAdvance" class="fw-bold text-success">₹0.00</span>
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3" id="advanceAmountSection" style="display: none;">
+                                    <label for="advanceAmount" class="form-label fw-bold">Advance Amount (₹)</label>
+                                    <input type="number" class="form-control" id="advanceAmount"
+                                           step="0.01" min="0" value="0" oninput="updateAmounts()">
+                                    <small class="text-muted">
+                                        Maximum: <span id="maxAdvanceAmount" class="fw-bold">₹0.00</span>
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Additional Details -->
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="invoiceNumber" class="form-label">Invoice Number</label>
-                                <input type="text" class="form-control" id="invoiceNumber" th:field="*{invoiceNumber}">
+                                <input type="text" class="form-control" id="invoiceNumber" name="invoiceNumber">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="vehicleNumber" class="form-label">Vehicle Number</label>
-                                <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">
+                                <input type="text" class="form-control" id="vehicleNumber" name="vehicleNumber">
                             </div>
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label for="remarks" class="form-label">Remarks</label>
-                        <textarea class="form-control" id="remarks" th:field="*{remarks}" rows="3"></textarea>
+                        <textarea class="form-control" id="remarks" name="remarks" rows="3"></textarea>
                     </div>
 
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
@@ -135,6 +200,397 @@
                 </form>
             </div>
         </div>
+
+        <script>
+            // State variables
+            let currentStock = 0;
+            let stockUnit = 'KG';
+            let partyAdvanceTotal = 0;
+
+            // Helper to format currency
+            function formatCurrency(amount) {
+                return '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            // Update transaction type based on party selection (from old form)
+            function updateTransactionType() {
+                const partySelect = document.getElementById('party');
+                const typeSelect = document.getElementById('type');
+                const selectedOption = partySelect.options[partySelect.selectedIndex];
+
+                if (!selectedOption || !selectedOption.value) {
+                    typeSelect.innerHTML = `
+                        <option value="">Select Type</option>
+                        <option value="PURCHASE">Purchase</option>
+                        <option value="SALE">Sale</option>
+                    `;
+                    typeSelect.disabled = false;
+                    return;
+                }
+
+                const partyType = selectedOption.getAttribute('data-type');
+                typeSelect.innerHTML = '';
+
+                if (partyType === 'SUPPLIER') {
+                    typeSelect.innerHTML = '<option value="PURCHASE">Purchase (From Supplier)</option>';
+                    typeSelect.disabled = true;
+                } else if (partyType === 'BUYER') {
+                    typeSelect.innerHTML = '<option value="SALE">Sale (To Buyer)</option>';
+                    typeSelect.disabled = true;
+                } else if (partyType === 'BOTH') {
+                    typeSelect.innerHTML = `
+                        <option value="">Select Type</option>
+                        <option value="PURCHASE">Purchase</option>
+                        <option value="SALE">Sale</option>
+                    `;
+                    typeSelect.disabled = false;
+                }
+
+                // Trigger type change to update stock visibility
+                onTypeChange();
+            }
+
+            // Load product stock when product changes
+            function loadProductStock() {
+                const productId = document.getElementById('product').value;
+                const type = document.getElementById('type').value;
+
+                if (!productId) {
+                    document.getElementById('stockInfo').style.display = 'none';
+                    return;
+                }
+
+                fetch(`/api/products/${productId}/stock`)
+                    .then(response => response.json())
+                    .then(data => {
+                        currentStock = data.quantity || 0;
+                        stockUnit = data.unit || 'KG';
+
+                        // Show stock info only for SALE type
+                        if (type === 'SALE') {
+                            document.getElementById('availableStock').textContent = currentStock.toLocaleString('en-IN');
+                            document.getElementById('stockUnit').textContent = stockUnit;
+                            document.getElementById('stockInfo').style.display = 'block';
+                        } else {
+                            document.getElementById('stockInfo').style.display = 'none';
+                        }
+
+                        updateAmounts(); // re-validate
+                    })
+                    .catch(error => {
+                        console.error('Error loading stock:', error);
+                        document.getElementById('stockInfo').style.display = 'none';
+                    });
+            }
+
+            // Called when transaction type changes
+            function onTypeChange() {
+                const type = document.getElementById('type').value;
+                if (type === 'SALE' && document.getElementById('product').value) {
+                    loadProductStock();
+                } else {
+                    document.getElementById('stockInfo').style.display = 'none';
+                }
+                updateAmounts();
+            }
+
+            // Update total, paid, due amounts and validate stock
+            function updateAmounts() {
+                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
+                const rate = parseFloat(document.getElementById('rate').value) || 0;
+                const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
+                const useAdvance = document.getElementById('useAdvanceCheck').checked;
+                const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
+
+                const total = quantity * rate;
+                const paid = initial + advance;
+                const due = total - paid;
+
+                document.getElementById('totalAmount').textContent = formatCurrency(total);
+                document.getElementById('paidAmount').textContent = formatCurrency(paid);
+                document.getElementById('dueAmount').textContent = formatCurrency(due);
+
+                // Update hidden fields for submission
+                document.getElementById('useAdvanceField').value = useAdvance ? 'true' : 'false';
+                document.getElementById('advanceAmountField').value = advance;
+
+                // Stock validation for SALE
+                const type = document.getElementById('type').value;
+                if (type === 'SALE') {
+                    const stockAvailable = currentStock;
+                    if (quantity > stockAvailable) {
+                        document.getElementById('availableStock').classList.add('stock-error');
+                        document.getElementById('availableStock').classList.remove('stock-available');
+                    } else {
+                        document.getElementById('availableStock').classList.add('stock-available');
+                        document.getElementById('availableStock').classList.remove('stock-error');
+                    }
+                }
+
+                // If advance is enabled, reload advance balance with new due
+                if (useAdvance) {
+                    loadAdvanceBalance();
+                }
+            }
+
+            // Toggle advance section and load balance
+            function toggleAdvance() {
+                const useAdvance = document.getElementById('useAdvanceCheck').checked;
+                const advanceSection = document.getElementById('advanceAmountSection');
+                const advanceInfo = document.getElementById('advanceBalanceInfo');
+
+                if (useAdvance) {
+                    advanceSection.style.display = 'block';
+                    advanceInfo.style.display = 'block';
+                    loadAdvanceBalance();
+                } else {
+                    advanceSection.style.display = 'none';
+                    advanceInfo.style.display = 'none';
+                    document.getElementById('advanceAmount').value = 0;
+                    updateAmounts();
+                }
+            }
+
+            // Load advance balance from party
+            function loadAdvanceBalance() {
+                const partyId = document.getElementById('party').value;
+                const type = document.getElementById('type').value;
+                const due = parseFloat(document.getElementById('dueAmount').textContent.replace('₹', '').replace(/,/g, '')) || 0;
+
+                if (!partyId || !type) {
+                    return;
+                }
+
+                fetch(`/api/parties/${partyId}/available-advance?dueAmount=${due}&transactionType=${type}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        const available = data.availableAdvance || 0;
+                        const maxAdvance = data.maxAdvance || 0;
+
+                        document.getElementById('availableAdvance').textContent = formatCurrency(available);
+                        document.getElementById('maxAdvanceAmount').textContent = formatCurrency(maxAdvance);
+
+                        // Set max attribute on advance input
+                        document.getElementById('advanceAmount').max = maxAdvance;
+
+                        // If current advance exceeds max, adjust
+                        const currentAdvance = parseFloat(document.getElementById('advanceAmount').value) || 0;
+                        if (currentAdvance > maxAdvance) {
+                            document.getElementById('advanceAmount').value = maxAdvance;
+                            updateAmounts();
+                        }
+
+                        partyAdvanceTotal = available;
+                    })
+                    .catch(error => {
+                        console.error('Error loading advance balance:', error);
+                    });
+            }
+
+            // Form validation before submit
+            function validateForm() {
+                const party = document.getElementById('party').value;
+                const product = document.getElementById('product').value;
+                const type = document.getElementById('type').value;
+                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
+                const rate = parseFloat(document.getElementById('rate').value) || 0;
+                const useAdvance = document.getElementById('useAdvanceCheck').checked;
+                const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
+
+                if (!party || !product || !type || quantity <= 0 || rate <= 0) {
+                    alert('Please fill all required fields with valid values');
+                    return false;
+                }
+
+                // Stock validation for SALE
+                if (type === 'SALE' && quantity > currentStock) {
+                    alert(`Insufficient stock! Available: ${currentStock} ${stockUnit}`);
+                    return false;
+                }
+
+                // Advance validation
+                if (useAdvance && advance > 0) {
+                    const maxAdvance = parseFloat(document.getElementById('advanceAmount').max) || 0;
+                    if (advance > maxAdvance) {
+                        alert(`Advance amount cannot exceed available advance: ${formatCurrency(maxAdvance)}`);
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            // Attach event listeners on page load
+            document.addEventListener('DOMContentLoaded', function() {
+                // Load stock if product already selected (rare)
+                if (document.getElementById('product').value) {
+                    loadProductStock();
+                }
+
+                // If party pre-selected via URL param, trigger type update
+                if (document.getElementById('party').value) {
+                    updateTransactionType();
+                }
+
+                // Add listener to party change to reload advance if advance section open
+                document.getElementById('party').addEventListener('change', function() {
+                    if (document.getElementById('useAdvanceCheck').checked) {
+                        loadAdvanceBalance();
+                    }
+                });
+
+                // Add listener to type change for advance
+                document.getElementById('type').addEventListener('change', function() {
+                    if (document.getElementById('useAdvanceCheck').checked) {
+                        loadAdvanceBalance();
+                    }
+                });
+
+                // Initial update
+                updateAmounts();
+            });
+        </script>
     </div>
 </body>
 </html>
+
+<!--<!DOCTYPE html>-->
+<!--<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(-->
+<!--    title='New Transaction',-->
+<!--    content=~{::.content}-->
+<!--)">-->
+<!--<head>-->
+<!--    <title>New Transaction - Trading App</title>-->
+<!--    <script>-->
+<!--        function updateTransactionType() {-->
+<!--            const partySelect = document.getElementById('party');-->
+<!--            const typeSelect = document.getElementById('type');-->
+<!--            const selectedPartyId = partySelect.value;-->
+
+<!--            if (!selectedPartyId) {-->
+<!--                typeSelect.innerHTML = `-->
+<!--                    <option value="">Select Type</option>-->
+<!--                    <option value="PURCHASE">Purchase</option>-->
+<!--                    <option value="SALE">Sale</option>-->
+<!--                `;-->
+<!--                typeSelect.disabled = false;-->
+<!--                return;-->
+<!--            }-->
+
+<!--            // Get party type from data attribute-->
+<!--            const selectedOption = partySelect.options[partySelect.selectedIndex];-->
+<!--            const partyType = selectedOption.getAttribute('data-type');-->
+
+<!--            typeSelect.innerHTML = '';-->
+
+<!--            if (partyType === 'SUPPLIER') {-->
+<!--                typeSelect.innerHTML = '<option value="PURCHASE">Purchase (From Supplier)</option>';-->
+<!--                typeSelect.disabled = true;-->
+<!--            } else if (partyType === 'BUYER') {-->
+<!--                typeSelect.innerHTML = '<option value="SALE">Sale (To Buyer)</option>';-->
+<!--                typeSelect.disabled = true;-->
+<!--            } else if (partyType === 'BOTH') {-->
+<!--                typeSelect.innerHTML = `-->
+<!--                    <option value="">Select Type</option>-->
+<!--                    <option value="PURCHASE">Purchase</option>-->
+<!--                    <option value="SALE">Sale</option>-->
+<!--                `;-->
+<!--                typeSelect.disabled = false;-->
+<!--            }-->
+<!--        }-->
+<!--    </script>-->
+<!--</head>-->
+<!--<body>-->
+<!--    <div class="content">-->
+<!--        <div class="d-flex justify-content-between align-items-center mb-4">-->
+<!--            <h2><i class="bi bi-plus-circle"></i> New Transaction</h2>-->
+<!--            <a th:href="@{/transactions}" class="btn btn-secondary">Back to Transactions</a>-->
+<!--        </div>-->
+
+<!--        <div class="card">-->
+<!--            <div class="card-body">-->
+<!--                <form th:action="@{/transactions}" th:object="${transaction}" method="post">-->
+<!--                    <div class="row">-->
+<!--                        <div class="col-md-6">-->
+<!--                            <div class="mb-3">-->
+<!--                                <label for="party" class="form-label">Party *</label>-->
+<!--                                <select class="form-control" id="party" name="partyId" required onchange="updateTransactionType()">-->
+<!--                                    <option value="">Select Party</option>-->
+<!--                                    <option th:each="party : ${parties}"-->
+<!--                                            th:value="${party.id}"-->
+<!--                                            th:text="${party.name + ' (' + party.type + ')'}"-->
+<!--                                            th:selected="${selectedPartyId == party.id}"-->
+<!--                                            th:attr="data-type=${party.type}">-->
+<!--                                    </option>-->
+<!--                                </select>-->
+<!--                            </div>-->
+<!--                        </div>-->
+<!--                        <div class="col-md-6">-->
+<!--                            <div class="mb-3">-->
+<!--                                <label for="product" class="form-label">Product *</label>-->
+<!--                                <select class="form-control" id="product" name="productId" required>-->
+<!--                                    <option value="">Select Product</option>-->
+<!--                                    <option th:each="product : ${products}"-->
+<!--                                            th:value="${product.id}"-->
+<!--                                            th:text="${product.name}">-->
+<!--                                    </option>-->
+<!--                                </select>-->
+<!--                            </div>-->
+<!--                        </div>-->
+<!--                    </div>-->
+
+<!--                    <div class="row">-->
+<!--                        <div class="col-md-4">-->
+<!--                            <div class="mb-3">-->
+<!--                                <label for="type" class="form-label">Transaction Type *</label>-->
+<!--                                <select class="form-control" id="type" th:field="*{type}" required>-->
+<!--                                    <option value="">Select Type</option>-->
+<!--                                    <option value="PURCHASE">Purchase</option>-->
+<!--                                    <option value="SALE">Sale</option>-->
+<!--                                </select>-->
+<!--                            </div>-->
+<!--                        </div>-->
+<!--                        <div class="col-md-4">-->
+<!--                            <div class="mb-3">-->
+<!--                                <label for="quantity" class="form-label">Quantity *</label>-->
+<!--                                <input type="number" class="form-control" id="quantity" th:field="*{quantity}" step="0.01" min="0.01" required>-->
+<!--                            </div>-->
+<!--                        </div>-->
+<!--                        <div class="col-md-4">-->
+<!--                            <div class="mb-3">-->
+<!--                                <label for="rate" class="form-label">Rate (₹) *</label>-->
+<!--                                <input type="number" class="form-control" id="rate" th:field="*{rate}" step="0.01" min="0.01" required>-->
+<!--                            </div>-->
+<!--                        </div>-->
+<!--                    </div>-->
+
+<!--                    <div class="row">-->
+<!--                        <div class="col-md-6">-->
+<!--                            <div class="mb-3">-->
+<!--                                <label for="invoiceNumber" class="form-label">Invoice Number</label>-->
+<!--                                <input type="text" class="form-control" id="invoiceNumber" th:field="*{invoiceNumber}">-->
+<!--                            </div>-->
+<!--                        </div>-->
+<!--                        <div class="col-md-6">-->
+<!--                            <div class="mb-3">-->
+<!--                                <label for="vehicleNumber" class="form-label">Vehicle Number</label>-->
+<!--                                <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">-->
+<!--                            </div>-->
+<!--                        </div>-->
+<!--                    </div>-->
+
+<!--                    <div class="mb-3">-->
+<!--                        <label for="remarks" class="form-label">Remarks</label>-->
+<!--                        <textarea class="form-control" id="remarks" th:field="*{remarks}" rows="3"></textarea>-->
+<!--                    </div>-->
+
+<!--                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">-->
+<!--                        <button type="submit" class="btn btn-primary">Create Transaction</button>-->
+<!--                        <a th:href="@{/transactions}" class="btn btn-secondary">Cancel</a>-->
+<!--                    </div>-->
+<!--                </form>-->
+<!--            </div>-->
+<!--        </div>-->
+<!--    </div>-->
+<!--</body>-->
+<!--</html>-->
