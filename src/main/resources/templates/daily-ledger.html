@@ -11,20 +11,48 @@
 
 <div class="content">
 
+    <style>
+        @media print {
+            /* Hide everything except the ledger content */
+            .navbar, .sidebar, nav.nav, #ledgerFilterForm, .no-print {
+                display: none !important;
+            }
+            /* Make content full width */
+            .col-md-10 { width: 100% !important; max-width: 100% !important; flex: 0 0 100% !important; }
+            .col-md-2  { display: none !important; }
+            /* Clean up card borders for print */
+            .card { box-shadow: none !important; border: 1px solid #ccc !important; }
+            body { font-size: 12px; }
+            h2 { font-size: 16px; }
+        }
+    </style>
+
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="bi bi-journal-text"></i> Daily Ledger</h2>
+        <h2><i class="bi bi-journal-text"></i> Daily Ledger
+            <small class="text-muted fs-6"
+                   th:text="${ledger.fromDate} + ' to ' + ${ledger.toDate}"></small>
+        </h2>
+        <button class="btn btn-outline-secondary no-print" onclick="window.print()">
+            <i class="bi bi-printer"></i> Print / Save as PDF
+        </button>
     </div>
 
     <!-- FILTER -->
-    <form class="row g-2 mb-4">
+    <form class="row g-2 mb-4 no-print" id="ledgerFilterForm">
         <div class="col-auto">
-            <input type="date" name="fromDate" class="form-control">
+            <input type="date" name="fromDate" class="form-control" th:value="${ledger.fromDate}">
         </div>
         <div class="col-auto">
-            <input type="date" name="toDate" class="form-control">
+            <input type="date" name="toDate" class="form-control" th:value="${ledger.toDate}">
         </div>
         <div class="col-auto">
-            <button class="btn btn-primary">Filter</button>
+            <button class="btn btn-primary"><i class="bi bi-funnel"></i> Filter</button>
+        </div>
+        <div class="col-auto">
+            <a th:href="@{/daily-ledger/export(fromDate=${ledger.fromDate}, toDate=${ledger.toDate})}"
+               class="btn btn-outline-success">
+                <i class="bi bi-download"></i> Export CSV
+            </a>
         </div>
     </form>
 

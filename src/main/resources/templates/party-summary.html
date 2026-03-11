@@ -6,8 +6,24 @@
 <div class="content">
 
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3>Party Summary</h3>
-        <a th:href="@{/parties}" class="btn btn-secondary">Back</a>
+        <h3><i class="bi bi-person-lines-fill"></i> Party Summary</h3>
+        <div>
+            <a th:href="@{'/parties/' + ${summary.party.id} + '/history'}"
+               class="btn btn-outline-info btn-sm" title="View Full Ledger">
+                <i class="bi bi-book"></i> Ledger
+            </a>
+            <a th:href="@{'/transactions/new?partyId=' + ${summary.party.id}}"
+               class="btn btn-outline-success btn-sm" title="New Transaction">
+                <i class="bi bi-arrow-left-right"></i> Transaction
+            </a>
+            <a th:href="@{'/cash-payments/new?partyId=' + ${summary.party.id}}"
+               class="btn btn-outline-warning btn-sm" title="Advance Cash Payment">
+                <i class="bi bi-cash-coin"></i> Cash Payment
+            </a>
+            <a th:href="@{/parties}" class="btn btn-secondary btn-sm">
+                <i class="bi bi-arrow-left"></i> Back
+            </a>
+        </div>
     </div>
 
     <div class="card mb-4">
@@ -24,23 +40,23 @@
             <div class="row text-center mb-4">
 
                 <div class="col-md-3">
-                    <small>Total Sales</small>
+                    <small><i class="bi bi-cart-check text-success"></i> Total Sales</small>
                     <h5 th:text="|₹${#numbers.formatDecimal(summary.totalSales,0,'COMMA',2,'POINT')}|"></h5>
                 </div>
 
                 <div class="col-md-3">
-                    <small>Total Purchases</small>
+                    <small><i class="bi bi-cart text-warning"></i> Total Purchases</small>
                     <h5 th:text="|₹${#numbers.formatDecimal(summary.totalPurchases,0,'COMMA',2,'POINT')}|"></h5>
                 </div>
 
                 <div class="col-md-3">
-                    <small>They Owe Us</small>
+                    <small><i class="bi bi-arrow-down-circle text-success"></i> They Owe Us</small>
                     <h5 class="text-success"
                         th:text="|₹${#numbers.formatDecimal(summary.salesDue,0,'COMMA',2,'POINT')}|"></h5>
                 </div>
 
                 <div class="col-md-3">
-                    <small>We Owe Them</small>
+                    <small><i class="bi bi-arrow-up-circle text-danger"></i> We Owe Them</small>
                     <h5 class="text-danger"
                         th:text="|₹${#numbers.formatDecimal(summary.purchaseDue,0,'COMMA',2,'POINT')}|"></h5>
                 </div>
@@ -50,17 +66,27 @@
             <div class="row text-center mb-4">
 
                 <div class="col-md-6">
-                    <small>Advance We Gave</small>
+                    <small><i class="bi bi-cash-stack text-primary"></i> Advance We Gave</small>
                     <h5 class="text-primary"
                         th:text="|₹${#numbers.formatDecimal(summary.advanceGiven,0,'COMMA',2,'POINT')}|"></h5>
                 </div>
 
                 <div class="col-md-6">
-                    <small>Advance They Gave</small>
+                    <small><i class="bi bi-cash-stack text-info"></i> Advance They Gave</small>
                     <h5 class="text-info"
                         th:text="|₹${#numbers.formatDecimal(summary.advanceReceived,0,'COMMA',2,'POINT')}|"></h5>
                 </div>
 
+            </div>
+
+            <div th:if="${summary.openingBalance != 0}" class="row text-center mb-4">
+                <div class="col-md-12">
+                    <small>Opening Balance</small>
+                    <h5 th:if="${summary.openingBalance > 0}" class="text-success"
+                        th:text="|They owed ₹${#numbers.formatDecimal(summary.openingBalance,0,'COMMA',2,'POINT')} (brought forward)|"></h5>
+                    <h5 th:if="${summary.openingBalance < 0}" class="text-danger"
+                        th:text="|You owed ₹${#numbers.formatDecimal(summary.openingBalance.abs(),0,'COMMA',2,'POINT')} (brought forward)|"></h5>
+                </div>
             </div>
 
             <hr>
@@ -68,7 +94,7 @@
             <div class="text-center">
 
                 <div th:if="${summary.isSettled}" class="alert alert-info">
-                    Fully Settled ✅
+                    <i class="bi bi-check-circle-fill"></i> Fully Settled
                 </div>
 
                 <div th:if="${summary.finalPayable > 0}" class="alert alert-danger">

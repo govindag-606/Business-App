@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository
 
 @Repository
 interface PaymentHistoryRepository extends JpaRepository<PaymentHistory, Long> {
+    List<PaymentHistory> findByTransactionId(Long transactionId)
     List<PaymentHistory> findByTransactionIdOrderByPaymentDateDesc(Long transactionId)
     List<PaymentHistory> findByTransactionIdOrderByPaymentDateAsc(Long transactionId)
 }

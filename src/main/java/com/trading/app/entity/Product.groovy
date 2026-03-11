@@ -14,5 +14,8 @@ class Product {
     String grade = "STANDARD"
     String unit = "KG"
 
+    BigDecimal openingStock = 0.0       // Stock quantity before app usage
+    BigDecimal openingStockRate = 0.0   // Avg purchase price of that opening stock
+
     Date dateCreated = new Date()
 }

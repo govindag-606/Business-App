@@ -15,6 +15,28 @@
             </a>
         </div>
 
+        <!-- FILTER -->
+        <form class="row g-2 mb-3" method="get" action="/transactions">
+            <div class="col-auto">
+                <select name="type" class="form-select">
+                    <option value="" th:selected="${filterType == null}">All Types</option>
+                    <option value="PURCHASE" th:selected="${filterType == 'PURCHASE'}">Purchase</option>
+                    <option value="SALE"     th:selected="${filterType == 'SALE'}">Sale</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <select name="partyId" class="form-select">
+                    <option value="" th:selected="${filterPartyId == null}">All Parties</option>
+                    <option th:each="p : ${parties}" th:value="${p.id}" th:text="${p.name}"
+                            th:selected="${filterPartyId == p.id}"></option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-primary"><i class="bi bi-funnel"></i> Filter</button>
+                <a href="/transactions" class="btn btn-outline-secondary"><i class="bi bi-x"></i> Clear</a>
+            </div>
+        </form>
+
         <div class="card">
             <div class="card-header">
                 <h5 class="card-title mb-0">All Transactions</h5>

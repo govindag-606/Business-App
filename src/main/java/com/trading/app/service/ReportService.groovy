@@ -28,15 +28,15 @@ class ReportService {
     def purchaseTransactions = transactions.findAll { it.type == "PURCHASE" }
 
     BigDecimal totalSalesRevenue = salesTransactions.sum { it.amount } ?: 0.0
-    BigDecimal totalPurchaseCost = purchaseTransactions.sum { it.amount } ?: 0.0
+    BigDecimal totalPurchaseCost = purchaseTransactions.sum { it.amount } ?: 0.0  // period purchases (for display)
 
     BigDecimal quantitySold = salesTransactions.sum { it.quantity } ?: 0.0
-    BigDecimal totalPurchaseQuantity = purchaseTransactions.sum { it.quantity } ?: 0.0
 
-    BigDecimal weightedAvgPurchasePrice = totalPurchaseQuantity > 0 ?
-            (totalPurchaseCost / totalPurchaseQuantity) : 0.0
-
-    BigDecimal costOfGoodsSold = quantitySold * weightedAvgPurchasePrice
+    // Use inventory weighted-average price per product (accurate COGS, not period-only)
+    BigDecimal costOfGoodsSold = salesTransactions.sum { sale ->
+        def inv = inventoryRepository.findByProduct(sale.product)
+        (inv?.averagePrice ?: 0.0) * sale.quantity
+    } ?: 0.0
 
     BigDecimal grossProfit = totalSalesRevenue - costOfGoodsSold
     BigDecimal grossProfitMargin = totalSalesRevenue > 0 ?

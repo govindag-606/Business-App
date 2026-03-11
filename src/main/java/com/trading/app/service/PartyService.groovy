@@ -7,280 +7,230 @@ import com.trading.app.repository.TransactionRepository
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-
-import java.time.LocalDate  // ADD THIS IMPORT
+import java.time.LocalDate
 
 @Service
 @Transactional
 class PartyService {
 
-    @Autowired PartyRepository partyRepository
+    @Autowired PartyRepository       partyRepository
     @Autowired TransactionRepository transactionRepository
     @Autowired CashPaymentRepository cashPaymentRepository
 
+    // ─── CRUD ────────────────────────────────────────────────────────────────
+
     Party createParty(Party party) {
-        partyRepository.save(party)
+        def saved = partyRepository.save(party)
+        recalculatePartyBalance(saved.id)
+        return getById(saved.id)
+    }
+
+    Party getById(Long id) {
+        partyRepository.findById(id).orElseThrow { new RuntimeException("Party not found: $id") }
     }
 
     List<Party> getAllParties() {
         partyRepository.findAll()
     }
 
-    // In PartyService.groovy, update the calculateNetPosition method:
-    Map calculateNetPosition(Long partyId, LocalDate fromDate = LocalDate.now().minusDays(30),
-                           LocalDate toDate = LocalDate.now()) {
+    Party updateParty(Long id, Party details) {
+        def party = getById(id)
+        party.name           = details.name
+        party.contactPerson  = details.contactPerson
+        party.phone          = details.phone
+        party.address        = details.address
+        party.type           = details.type
+        party.openingBalance = details.openingBalance ?: 0.0
+        party.lastUpdated    = new Date()
+        partyRepository.save(party)
+        recalculatePartyBalance(id)
+        return getById(id)
+    }
 
-        def party = partyRepository.findById(partyId).orElseThrow {
-            new RuntimeException("Party not found with id: $partyId")
-        }
+    // ─── BALANCE ─────────────────────────────────────────────────────────────
 
-        def transactions = transactionRepository.findByPartyIdAndTransactionDateBetween(partyId, fromDate, toDate)
-        def cashPayments = cashPaymentRepository.findByPartyIdAndPaymentDateBetween(partyId, fromDate, toDate)
+    BigDecimal getAdvanceBalance(Long partyId) {
+        partyRepository.findById(partyId).map { it.advanceBalance ?: 0.0 }.orElse(0.0)
+    }
 
-        def purchaseTotal = transactions.findAll { it.type == "PURCHASE" }.sum { it.amount } ?: 0.0
-        def saleTotal = transactions.findAll { it.type == "SALE" }.sum { it.amount } ?: 0.0
-        def purchasePaid = transactions.findAll { it.type == "PURCHASE" }.sum { it.paidAmount } ?: 0.0
-        def salePaid = transactions.findAll { it.type == "SALE" }.sum { it.paidAmount } ?: 0.0
+    void recalculatePartyBalance(Long partyId) {
+        def party        = getById(partyId)
+        def transactions = transactionRepository.findByPartyId(party.id)
 
-        // Calculate net outstanding based ONLY on transactions (ignore advance payments)
-        def netOutstanding
+        BigDecimal purchaseDue = transactions.findAll { it.type == "PURCHASE" }.sum { it.dueAmount } ?: 0.0
+        BigDecimal saleDue     = transactions.findAll { it.type == "SALE"     }.sum { it.dueAmount } ?: 0.0
+        BigDecimal ob          = party.openingBalance ?: 0.0
+
         if (party.type == "SUPPLIER") {
-            // For SUPPLIER: Positive = We owe them, Negative = They owe us
-            netOutstanding = (purchaseTotal - purchasePaid)
+            // positive currentBalance = we owe them; opening positive (they owe us) reduces it
+            party.currentBalance = purchaseDue - ob
         } else if (party.type == "BUYER") {
-            // For BUYER: Positive = They owe us, Negative = We owe them
-            netOutstanding = (saleTotal - salePaid)
+            // positive currentBalance = they owe us; opening positive adds to it
+            party.currentBalance = saleDue + ob
         } else { // BOTH
-            // For BOTH: Positive = Net they owe us, Negative = Net we owe them
-            netOutstanding = (saleTotal - salePaid) - (purchaseTotal - purchasePaid)
+            party.currentBalance = saleDue - purchaseDue + ob
         }
-        // Advance balance is separate
-        def advanceBalance = party.advanceBalance ?: 0.0
+
+        party.lastUpdated = new Date()
+        partyRepository.save(party)
+    }
+
+    // ─── SUMMARY & LEDGER ────────────────────────────────────────────────────
+
+    Map calculateNetPosition(Long partyId) {
+        def party        = getById(partyId)
+        def transactions = transactionRepository.findByPartyIdAndTransactionDateBetween(
+            partyId, LocalDate.now().minusDays(30), LocalDate.now()
+        )
+
+        BigDecimal purchaseTotal = transactions.findAll { it.type == "PURCHASE" }.sum { it.amount }       ?: 0.0
+        BigDecimal saleTotal     = transactions.findAll { it.type == "SALE"     }.sum { it.amount }       ?: 0.0
+        BigDecimal purchasePaid  = transactions.findAll { it.type == "PURCHASE" }.sum { it.paidAmount }   ?: 0.0
+        BigDecimal salePaid      = transactions.findAll { it.type == "SALE"     }.sum { it.paidAmount }   ?: 0.0
+
+        BigDecimal netOutstanding = party.type == "SUPPLIER" ? (purchaseTotal - purchasePaid)
+                                  : party.type == "BUYER"    ? (saleTotal     - salePaid)
+                                  : (saleTotal - salePaid) - (purchaseTotal - purchasePaid)
 
         return [
-            party: party,
-            period: "$fromDate to $toDate",
-            purchaseTotal: purchaseTotal,
-            saleTotal: saleTotal,
-            purchasePaid: purchasePaid,
-            salePaid: salePaid,
-            netOutstanding: netOutstanding,  // Only transaction dues
-            advanceBalance: party.advanceBalance ?: 0.0,  // Separate advance balance
+            party           : party,
+            purchaseTotal   : purchaseTotal,
+            saleTotal       : saleTotal,
+            purchasePaid    : purchasePaid,
+            salePaid        : salePaid,
+            netOutstanding  : netOutstanding,
+            advanceBalance  : party.advanceBalance ?: 0.0,
             transactionCount: transactions.size()
         ]
     }
 
+    Map getPartySummary(Long partyId) {
+        def party        = getById(partyId)
+        def transactions = transactionRepository.findByPartyId(party.id)
 
+        if (transactions.empty) {
+            BigDecimal ob = party.openingBalance ?: 0.0
+            BigDecimal adv = party.advanceBalance ?: 0.0
+            BigDecimal netPos = ob - adv
+            return [
+                party: party, lastTransactionDate: null,
+                totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
+                advanceGiven  : adv < 0 ? adv.abs() : 0.0,
+                advanceReceived: adv > 0 ? adv : 0.0,
+                openingBalance: ob,
+                finalPayable  : netPos < 0 ? netPos.abs() : 0.0,
+                finalReceivable: netPos > 0 ? netPos : 0.0,
+                isSettled     : (ob == 0.0 && adv == 0.0)
+            ]
+        }
 
-Map getPartySummary(Long partyId) {
+        BigDecimal totalSales     = transactions.findAll { it.type == "SALE"     }.sum { it.amount }     ?: 0.0
+        BigDecimal totalPurchases = transactions.findAll { it.type == "PURCHASE" }.sum { it.amount }     ?: 0.0
+        BigDecimal salesPaid      = transactions.findAll { it.type == "SALE"     }.sum { it.paidAmount } ?: 0.0
+        BigDecimal purchasePaid   = transactions.findAll { it.type == "PURCHASE" }.sum { it.paidAmount } ?: 0.0
 
-    def party = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found") }
+        BigDecimal salesDue       = totalSales - salesPaid
+        BigDecimal purchaseDue    = totalPurchases - purchasePaid
+        BigDecimal openingBalance = party.openingBalance ?: 0.0
+        BigDecimal advanceGiven   = party.advanceBalance < 0 ? party.advanceBalance.abs() : 0.0
+        BigDecimal advanceReceived = party.advanceBalance > 0 ? party.advanceBalance      : 0.0
 
-    def transactions = transactionRepository.findByPartyId(party.id)
+        BigDecimal netPosition = salesDue - purchaseDue - party.advanceBalance + openingBalance
 
-    BigDecimal totalSales = transactions.findAll { it.type == "SALE" }
-            .sum { it.amount } ?: 0G
-
-    BigDecimal totalPurchases = transactions.findAll { it.type == "PURCHASE" }
-            .sum { it.amount } ?: 0G
-
-    BigDecimal salesPaid = transactions.findAll { it.type == "SALE" }
-            .sum { it.paidAmount } ?: 0G
-
-    BigDecimal purchasePaid = transactions.findAll { it.type == "PURCHASE" }
-            .sum { it.paidAmount } ?: 0G
-
-    BigDecimal salesDue = totalSales - salesPaid
-    BigDecimal purchaseDue = totalPurchases - purchasePaid
-
-    BigDecimal advanceGiven = party.advanceBalance < 0 ? party.advanceBalance.abs() : 0G
-    BigDecimal advanceReceived = party.advanceBalance > 0 ? party.advanceBalance : 0G
-
-    BigDecimal netPosition = salesDue - purchaseDue - party.advanceBalance
-
-    BigDecimal finalPayable = 0G
-    BigDecimal finalReceivable = 0G
-
-    if (netPosition < 0) {
-        finalPayable = netPosition.abs()
-    } else if (netPosition > 0) {
-        finalReceivable = netPosition
-    }
-
-    boolean isSettled = (netPosition == 0G)
-
-    def lastTxn = transactions.sort { it.transactionDate }.last()
-
-    return [
+        return [
             party              : party,
-            lastTransactionDate: lastTxn?.transactionDate,
+            lastTransactionDate: transactions.sort { it.transactionDate }.last()?.transactionDate,
             totalSales         : totalSales,
             totalPurchases     : totalPurchases,
             salesDue           : salesDue,
             purchaseDue        : purchaseDue,
             advanceGiven       : advanceGiven,
             advanceReceived    : advanceReceived,
-            finalPayable       : finalPayable,
-            finalReceivable    : finalReceivable,
-            isSettled          : isSettled
-    ]
-
-}
-
-Map getPartyLedger(Long partyId) {
-
-    def party = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found") }
-
-    def transactions = transactionRepository.findByPartyId(partyId)
-    def cashPayments = cashPaymentRepository.findByPartyIdAndPaymentDateBetween(
-            partyId,
-            LocalDate.of(2020,1,1),
-            LocalDate.now()
-    )
-
-    def entries = []
-
-    // -----------------------------
-    // 1️⃣ Advance Cash Entries
-    // -----------------------------
-    cashPayments.each { payment ->
-
-        BigDecimal debit = 0G
-        BigDecimal credit = 0G
-
-        if (payment.type.toString() == "PAID") {
-            // We gave advance
-            debit = payment.amount
-        } else if (payment.type.toString() == "RECEIVED") {
-            // Party gave advance
-            credit = payment.amount
-        }
-
-        entries << [
-                date       : payment.paymentDate,
-                description: "Advance " + payment.type,
-                debit      : debit,
-                credit     : credit
+            openingBalance     : openingBalance,
+            finalPayable       : netPosition < 0 ? netPosition.abs() : 0.0,
+            finalReceivable    : netPosition > 0 ? netPosition       : 0.0,
+            isSettled          : netPosition == 0.0
         ]
     }
 
-    // -----------------------------
-    // 2️⃣ Transactions
-    // -----------------------------
-    transactions.each { txn ->
+    Map getPartyLedger(Long partyId) {
+        def party        = getById(partyId)
+        def transactions = transactionRepository.findByPartyId(partyId)
+        def cashPayments = cashPaymentRepository.findByPartyIdAndPaymentDateBetween(
+            partyId, LocalDate.of(2000, 1, 1), LocalDate.now()
+        )
 
-        BigDecimal debit = 0G
-        BigDecimal credit = 0G
+        def entries = []
 
-        if (txn.type == "PURCHASE") {
-            credit = txn.amount
-        } else if (txn.type == "SALE") {
-            debit = txn.amount
+        // Opening balance — always first
+        BigDecimal ob = party.openingBalance ?: 0.0
+        if (ob != 0.0) {
+            entries << [
+                date       : LocalDate.of(1900, 1, 1),
+                description: "Opening Balance",
+                debit      : ob > 0 ? ob : 0.0,
+                credit     : ob < 0 ? ob.abs() : 0.0,
+                isOpening  : true
+            ]
         }
 
-        entries << [
+        // Advance cash entries
+        cashPayments.each { p ->
+            entries << [
+                date       : p.paymentDate,
+                description: "Advance ${p.type}",
+                debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
+                credit     : p.type.toString() == "RECEIVED" ? p.amount : 0.0,
+                isOpening  : false
+            ]
+        }
+
+        // Transaction entries + payment sub-entries
+        transactions.each { txn ->
+            entries << [
                 date       : txn.transactionDate,
-                description: txn.type + " - " + txn.product.name,
-                debit      : debit,
-                credit     : credit
-        ]
+                description: "${txn.type} – ${txn.product.name}",
+                debit      : txn.type == "SALE"     ? txn.amount : 0.0,
+                credit     : txn.type == "PURCHASE" ? txn.amount : 0.0,
+                isOpening  : false
+            ]
 
-        // -----------------------------
-        // 3️⃣ Transaction Payments
-        // -----------------------------
+            txn.paymentHistory?.each { p ->
+                boolean isAdvance = p.paymentMode == "ADVANCE"
+                BigDecimal pDebit  = 0.0
+                BigDecimal pCredit = 0.0
 
-        txn.paymentHistory?.each { p ->
+                if (isAdvance) {
+                    // Advance adjustment — opposite direction to the transaction
+                    if (txn.type == "PURCHASE") pCredit = p.amount
+                    else                        pDebit  = p.amount
+                } else {
+                    // Cash payment
+                    if (txn.type == "PURCHASE") pDebit  = p.amount
+                    else                        pCredit = p.amount
+                }
 
-    BigDecimal pDebit = 0G
-    BigDecimal pCredit = 0G
-
-    boolean isAdvanceAdjustment =
-            p.paymentMode == "ADVANCE" ||
-            (p.remarks?.toLowerCase()?.contains("advance"))
-
-    if (isAdvanceAdjustment) {
-
-        // Advance was already recorded earlier
-        // Now we are adjusting it
-
-        if (txn.type == "PURCHASE") {
-            // Reduce advance given → credit
-            pCredit = p.amount
-        } else if (txn.type == "SALE") {
-            // Reduce advance received → debit
-            pDebit = p.amount
+                entries << [
+                    date       : p.paymentDate,
+                    description: p.remarks ?: "Payment",
+                    debit      : pDebit,
+                    credit     : pCredit,
+                    isOpening  : false
+                ]
+            }
         }
 
-    } else {
+        // Sort: opening entry first (date 1900), then by actual date
+        entries = entries.sort { it.date }
 
-        // Normal cash payment
-
-        if (txn.type == "PURCHASE") {
-            pDebit = p.amount
-        } else if (txn.type == "SALE") {
-            pCredit = p.amount
+        // Running balance
+        BigDecimal balance = 0.0
+        entries.each { e ->
+            balance += (e.debit  ?: 0.0)
+            balance -= (e.credit ?: 0.0)
+            e.balance = balance
         }
+
+        return [party: party, entries: entries]
     }
-
-    entries << [
-            date       : p.paymentDate,
-            description: p.remarks ?: "Payment",
-            debit      : pDebit,
-            credit     : pCredit
-    ]
-}
-
-    }
-
-    // -----------------------------
-    // 4️⃣ Sort by Date
-    // -----------------------------
-    entries = entries.sort { it.date }
-
-    // -----------------------------
-    // 5️⃣ Running Balance
-    // -----------------------------
-    BigDecimal balance = 0G
-
-    entries.each { e ->
-        balance += (e.debit ?: 0G)
-        balance -= (e.credit ?: 0G)
-        e.balance = balance
-    }
-
-    return [
-            party  : party,
-            entries: entries
-    ]
-}
-
-void recalculatePartyBalance(Long partyId) {
-
-    def party = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found") }
-
-    def transactions = transactionRepository.findByPartyId(party.id)
-
-    BigDecimal purchaseDue = transactions
-            .findAll { it.type == "PURCHASE" }
-            .sum { it.dueAmount } ?: 0.0
-
-    BigDecimal saleDue = transactions
-            .findAll { it.type == "SALE" }
-            .sum { it.dueAmount } ?: 0.0
-
-    if (party.type == "SUPPLIER") {
-        party.currentBalance = purchaseDue
-    } else if (party.type == "BUYER") {
-        party.currentBalance = saleDue
-    } else {
-        party.currentBalance = saleDue - purchaseDue
-    }
-
-    party.lastUpdated = new Date()
-    partyRepository.save(party)
-}
-
 }

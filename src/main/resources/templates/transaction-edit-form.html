@@ -10,7 +10,7 @@
     <div class="content">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2><i class="bi bi-pencil"></i> Edit Transaction</h2>
-            <a th:href="@{/transactions}" class="btn btn-secondary">Back to Transactions</a>
+            <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
         </div>
 
         <div class="card">
@@ -92,17 +92,15 @@
                                        th:value="${transaction.rate}">
                             </div>
                         </div>
-<div class="col-md-3">
-    <div class="mb-3">
-        <label for="initialAmount" class="form-label">Initial Amount (₹)</label>
-        <input type="number" class="form-control" id="initialAmount" name="initialAmount"
-               step="0.01" min="0"
-               th:value="${initialAmount}" max="0"> <!-- ADD THIS MAX ATTRIBUTE -->
-        <small class="text-muted">Initial payment when transaction was created</small>
-        <!-- Add help text showing maximum allowed -->
-        <small class="text-info" id="maxInitialAmountHelp"></small>
-    </div>
-</div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="initialAmount" class="form-label">Initial Amount (₹)</label>
+                                <input type="number" class="form-control" id="initialAmount" name="initialAmount"
+                                       step="0.01" min="0"
+                                       th:value="${initialAmount}">
+                                <small class="text-muted" id="maxInitialAmountHelp"></small>
+                            </div>
+                        </div>
                     </div>
 
 <!-- Amount Summary (Display Only) -->
@@ -198,7 +196,7 @@
                                         <label for="advanceAmountEdit" class="form-label fw-bold">Advance Amount (₹)</label>
                                         <input type="number" class="form-control" id="advanceAmountEdit"
                                                name="advanceAmountEdit" step="0.01" min="0"
-                                               th:value="${existingAdvanceUsed}" max="0">
+                                               th:value="${existingAdvanceUsed}">
                                         <small class="text-muted">
                                             Maximum: <span id="maxAdvanceAmountEdit" class="fw-bold">₹0.00</span>
                                         </small>
@@ -245,8 +243,8 @@
                     </div>
 
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <button type="submit" class="btn btn-primary">Update Transaction</button>
-                        <a th:href="@{/transactions}" class="btn btn-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Update Transaction</button>
+                        <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
                     </div>
                 </form>
             </div>
@@ -272,51 +270,62 @@
             // Use the transaction ID from Thymeleaf
             const transactionId = currentTransactionId;
 
-            function loadProductStockForEdit(productId, transactionType, editQuantity = null) {
-                if (!productId || !transactionId) {
-                    hideStockInfo();
-                    return;
+function loadProductStockForEdit(productId, transactionType, editQuantity = null) {
+    if (!productId || !transactionId) {
+        hideStockInfo();
+        return;
+    }
+
+    let url = `/api/transactions/${transactionId}/stock?productId=${productId}`;
+    if (editQuantity !== null) {
+        url += `&editQuantity=${editQuantity}`;
+    }
+
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            currentStock = data.quantity || 0;
+            availableForEdit = data.availableForEdit;
+            existingTransactionQty = data.existingTransactionQty || 0;
+            stockUnit = data.unit || 'KG';
+
+            // Only show stock info for SALE transactions with available stock data
+            // Re-read from DOM in case user changed type while fetch was in-flight
+            if (document.getElementById('type').value === 'SALE' && availableForEdit !== null) {
+                // 🔥 SIMPLIFIED DISPLAY - REMOVED THE EXTRA LINES
+                document.getElementById('stockInfo').style.display = 'none';
+
+                // Add user-friendly message near quantity field
+                const quantityField = document.getElementById('quantity').parentNode;
+
+                // Remove existing message if any
+                const existingMsg = document.getElementById('quantityMessage');
+                if (existingMsg) existingMsg.remove();
+
+                // Create new message
+                const messageEl = document.createElement('div');
+                messageEl.id = 'quantityMessage';
+                messageEl.className = 'form-text text-success fw-bold';
+
+                if (availableForEdit > 0) {
+                    messageEl.innerHTML = `✓ You can edit up to <strong>${availableForEdit.toLocaleString('en-IN')} ${stockUnit}</strong> from current stock`;
+                } else if (availableForEdit === 0) {
+                    messageEl.innerHTML = `⚠️ No stock available for editing this sale!`;
                 }
 
-                let url = `/api/transactions/${transactionId}/stock?productId=${productId}`;
-                if (editQuantity !== null) {
-                    url += `&editQuantity=${editQuantity}`;
-                }
+                quantityField.appendChild(messageEl);
 
-                fetch(url)
-                    .then(response => response.json())
-                    .then(data => {
-                        currentStock = data.quantity || 0;
-                        availableForEdit = data.availableForEdit;
-                        existingTransactionQty = data.existingTransactionQty || 0;
-                        stockUnit = data.unit || 'KG';
-
-                        if (transactionType === 'SALE' && availableForEdit !== null) {
-                            document.getElementById('availableStock').textContent = availableForEdit.toLocaleString('en-IN');
-                            document.getElementById('stockUnit').textContent = stockUnit;
-                            document.getElementById('stockInfo').style.display = 'block';
-
-                            const stockBreakdown = document.getElementById('stockBreakdown');
-                            if (data.userMessage) {
-                                stockBreakdown.innerHTML = `<div class="alert ${data.canEdit ? 'alert-info' : 'alert-warning'} p-2 mb-2">${data.userMessage}</div>`;
-                                if (data.breakdown) {
-                                    stockBreakdown.innerHTML += `<small class="text-muted">${data.breakdown}</small>`;
-                                }
-                            } else {
-                                stockBreakdown.innerHTML = data.breakdown || '';
-                            }
-                            stockBreakdown.style.display = 'block';
-                        } else {
-                            hideStockInfo();
-                        }
-
-                        validateStock();
-                    })
-                    .catch(error => {
-                        console.error('Error loading stock:', error);
-                        hideStockInfo();
-                    });
+            } else {
+                hideStockInfo();
             }
+
+            validateStock();
+        })
+        .catch(error => {
+            console.error('Error loading stock:', error);
+            hideStockInfo();
+        });
+}
 
             function validateStock() {
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
@@ -333,11 +342,14 @@
                 }
             }
 
-            function hideStockInfo() {
-                document.getElementById('stockInfo').style.display = 'none';
-                document.getElementById('stockBreakdown').style.display = 'none';
-                document.getElementById('quantity').removeAttribute('max');
-            }
+function hideStockInfo() {
+    document.getElementById('stockInfo').style.display = 'none';
+    document.getElementById('quantity').removeAttribute('max');
+
+    // Remove message if exists
+    const messageEl = document.getElementById('quantityMessage');
+    if (messageEl) messageEl.remove();
+}
 
             function handleQuantityChange() {
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
@@ -351,54 +363,78 @@
                 }
             }
 
-            function updateAmountDisplay() {
-                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
-                const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const initialInput = parseFloat(document.getElementById('initialAmount').value) || 0;
-                const useAdvance = document.getElementById('useAdvanceEdit').checked;
-                const advanceInput = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
+function updateAmountDisplay() {
+    const quantity = parseFloat(document.getElementById('quantity').value) || 0;
+    const rate = parseFloat(document.getElementById('rate').value) || 0;
+    const initialInput = parseFloat(document.getElementById('initialAmount').value) || 0;
+    const useAdvance = document.getElementById('useAdvanceEdit').checked;
+    const advanceInput = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
 
-                const totalAmount = quantity * rate;
+    const totalAmount = quantity * rate;
 
-                let additionalPaymentsTotal = 0;
-                document.querySelectorAll('table tbody tr').forEach(row => {
-                    const remarks = row.cells[4]?.textContent || "";
-                    const amountText = row.cells[1]?.textContent.replace('₹','').replace(/,/g,'') || "0";
-                    const amount = parseFloat(amountText) || 0;
+    // Calculate ALL payments from history table
+    let paymentsTotal = 0;
+    document.querySelectorAll('table tbody tr').forEach(row => {
+        const amountText = row.cells[1]?.textContent.replace('₹','').replace(/,/g,'') || "0";
+        paymentsTotal += parseFloat(amountText) || 0;
+    });
 
-                    if (!remarks.includes("Initial payment") && !remarks.includes("ADVANCE")) {
-                        additionalPaymentsTotal += amount;
-                    }
-                });
+    // MAX INITIAL = totalAmount - (payments already in history) - (advance being added now)
+    // But we need to subtract the current initial amount if it's already in history
+    let currentInitialInHistory = 0;
+    let currentAdvanceInHistory = 0;
 
-                // MAX INITIAL
-                let maxInitial = totalAmount - additionalPaymentsTotal - (useAdvance ? advanceInput : 0);
-                if (maxInitial < 0) maxInitial = 0;
-                document.getElementById('initialAmount').max = maxInitial.toFixed(2);
-                document.getElementById('maxInitialAmountHelp').textContent =
-                    "Maximum: ₹" + maxInitial.toLocaleString('en-IN',{minimumFractionDigits:2});
+    document.querySelectorAll('table tbody tr').forEach(row => {
+        const remarks = row.cells[4]?.textContent || "";
+        const amountText = row.cells[1]?.textContent.replace('₹','').replace(/,/g,'') || "0";
+        const amount = parseFloat(amountText) || 0;
 
-                // MAX ADVANCE
-                let maxAdvance = Math.min(
-                    partyAdvanceTotal,
-                    totalAmount - additionalPaymentsTotal - initialInput
-                );
-                if (maxAdvance < 0) maxAdvance = 0;
-                document.getElementById('advanceAmountEdit').max = maxAdvance.toFixed(2);
-                document.getElementById('maxAdvanceAmountEdit').textContent =
-                    "₹" + maxAdvance.toLocaleString('en-IN',{minimumFractionDigits:2});
+        if (remarks.includes("Initial payment")) {
+            currentInitialInHistory = amount;
+        }
+        if (remarks.includes("ADVANCE") || remarks.includes("advance balance")) {
+            currentAdvanceInHistory = amount;
+        }
+    });
 
-                // DISPLAY
-                let totalPaid = additionalPaymentsTotal + initialInput + (useAdvance ? advanceInput : 0);
-                let dueAmount = totalAmount - totalPaid;
+    // Payments excluding current initial and advance (to avoid double counting)
+    let otherPaymentsTotal = paymentsTotal - currentInitialInHistory - currentAdvanceInHistory;
 
-                document.getElementById('amountDisplay').textContent =
-                    "₹" + totalAmount.toLocaleString('en-IN',{minimumFractionDigits:2});
-                document.getElementById('paidAmountDisplay').textContent =
-                    "₹" + totalPaid.toLocaleString('en-IN',{minimumFractionDigits:2});
-                document.getElementById('dueAmountDisplay').textContent =
-                    "₹" + dueAmount.toLocaleString('en-IN',{minimumFractionDigits:2});
-            }
+    // MAX INITIAL = totalAmount - other payments - advance being used
+    let maxInitial = totalAmount - otherPaymentsTotal - (useAdvance ? advanceInput : 0);
+    if (maxInitial < 0) maxInitial = 0;
+    document.getElementById('initialAmount').max = maxInitial.toFixed(2);
+    document.getElementById('maxInitialAmountHelp').innerHTML =
+    '<span class="text-muted">Maximum: ₹' + maxInitial.toLocaleString('en-IN',{minimumFractionDigits:2}) + '</span>';
+
+    // MAX ADVANCE
+    let maxAdvance = Math.min(
+        partyAdvanceTotal,
+        totalAmount - otherPaymentsTotal - initialInput
+    );
+    if (maxAdvance < 0) maxAdvance = 0;
+    document.getElementById('advanceAmountEdit').max = maxAdvance.toFixed(2);
+    document.getElementById('maxAdvanceAmountEdit').textContent =
+        "₹" + maxAdvance.toLocaleString('en-IN',{minimumFractionDigits:2});
+
+    // DISPLAY - use payments from history + new changes
+    let newInitial = initialInput;
+    let newAdvance = useAdvance ? advanceInput : 0;
+
+    // If initial input matches what's in history, don't double count
+    let totalPaid = otherPaymentsTotal;
+    if (newInitial > 0) totalPaid += newInitial;
+    if (newAdvance > 0) totalPaid += newAdvance;
+
+    let dueAmount = totalAmount - totalPaid;
+
+    document.getElementById('amountDisplay').textContent =
+        "₹" + totalAmount.toLocaleString('en-IN',{minimumFractionDigits:2});
+    document.getElementById('paidAmountDisplay').textContent =
+        "₹" + totalPaid.toLocaleString('en-IN',{minimumFractionDigits:2});
+    document.getElementById('dueAmountDisplay').textContent =
+        "₹" + dueAmount.toLocaleString('en-IN',{minimumFractionDigits:2});
+}
 
             function deletePayment(paymentId) {
                 if (confirm('Are you sure you want to delete this payment?')) {
@@ -443,26 +479,27 @@
                         advanceInput.value = existingAdvanceUsed || 0;
                     }
 
+                    // Fetch resolves partyAdvanceTotal, then calls updateAmountDisplay()
                     loadPartyAdvanceBalanceEdit();
                 } else {
                     advanceSection.style.display = 'none';
                     advanceInfo.style.display = 'none';
                     advanceInput.value = 0;
+                    partyAdvanceTotal = 0;
+                    updateAmountDisplay();
                 }
-                updateAmountDisplay();
             }
 
             function loadPartyAdvanceBalanceEdit() {
                 const partyId = document.getElementById('party').value;
                 const transactionType = document.getElementById('type').value;
-                const dueAmount = parseFloat(document.getElementById('dueAmountDisplay').textContent.replace('₹', '').replace(/,/g, '')) || 0;
+                const dueAmount = transactionDue;
 
                 if (!partyId) return;
 
                 fetch(`/api/parties/${partyId}/available-advance?transactionType=${transactionType}&dueAmount=${dueAmount}&transactionId=${transactionId}`)
                     .then(res => res.json())
                     .then(data => {
-                        console.log('Advance data:', data);
                         document.getElementById('availableAdvanceEdit').textContent =
                             '₹' + (data.availableAdvance || 0).toLocaleString('en-IN', {
                                 minimumFractionDigits: 2,
@@ -477,6 +514,7 @@
 
                         document.getElementById('advanceAmountEdit').max = data.maxAdvance || 0;
                         partyAdvanceTotal = data.maxAdvance || 0;
+                        updateAmountDisplay();
                     });
             }
 
@@ -536,13 +574,11 @@
 
             // DOM Content Loaded
             document.addEventListener('DOMContentLoaded', function() {
-                console.log('DEBUG: DOM loaded, transactionId:', transactionId);
 
                 document.getElementById('quantity').addEventListener('input', recalculateAll);
                 document.getElementById('rate').addEventListener('input', recalculateAll);
                 document.getElementById('initialAmount').addEventListener('input', recalculateAll);
                 document.getElementById('advanceAmountEdit').addEventListener('input', recalculateAll);
-                document.getElementById('useAdvanceEdit').addEventListener('change', recalculateAll);
 
                 const initialProductId = document.getElementById('product').value;
                 const initialTransactionType = document.getElementById('type').value;
@@ -562,7 +598,9 @@
                     const transactionType = this.value;
                     const productId = document.getElementById('product').value;
                     const quantity = parseFloat(document.getElementById('quantity').value) || 0;
-                    if (productId) {
+                    if (transactionType !== 'SALE') {
+                        hideStockInfo();
+                    } else if (productId) {
                         loadProductStockForEdit(productId, transactionType, quantity);
                     }
                 });
@@ -583,7 +621,6 @@
 
                 // Set existing advance amount
                 if (existingAdvanceUsed > 0) {
-                    console.log('DEBUG: Setting existing advance amount:', existingAdvanceUsed);
                     document.getElementById('useAdvanceEdit').checked = true;
                     document.getElementById('advanceAmountEdit').value = existingAdvanceUsed;
                     setTimeout(function() {
@@ -592,31 +629,6 @@
                 }
             });
 
-            function debugPayments() {
-                console.log('=== DEBUG PAYMENTS ===');
-                let payments = [];
-                document.querySelectorAll('table tbody tr').forEach((row, index) => {
-                    const remarksCell = row.cells[4];
-                    const amountCell = row.cells[1];
-                    if (remarksCell && amountCell) {
-                        const remarks = remarksCell.textContent.trim();
-                        const amountText = amountCell.textContent.replace('₹', '').replace(/,/g, '');
-                        const paymentAmount = parseFloat(amountText) || 0;
-
-                        let type = 'ADDITIONAL';
-                        if (remarks.includes('Initial payment')) type = 'INITIAL';
-                        else if (remarks.includes('advance balance') || remarks.includes('Paid from advance') || remarks.includes('ADVANCE')) type = 'ADVANCE';
-
-                        payments.push({
-                            index: index,
-                            remarks: remarks,
-                            amount: paymentAmount,
-                            type: type
-                        });
-                    }
-                });
-                console.table(payments);
-            }
         </script>
 
     </div>

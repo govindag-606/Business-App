@@ -100,27 +100,24 @@
                                 </td>
                                 <td>
     <div class="btn-group btn-group-sm">
-        <!-- Transactions Button -->
         <a th:href="@{'/parties/' + ${party.id} + '/history'}"
-           class="btn btn-outline-info" title="View All Transactions">
-            <i class="bi bi-list-ul"></i>
+           class="btn btn-outline-info" title="Ledger">
+            <i class="bi bi-journal-text"></i>
         </a>
-
-        <!-- Net Position Button -->
         <a th:href="@{'/parties/' + ${party.id} + '/summary'}"
-           class="btn btn-outline-primary" title="View Net Position">
-            <i class="bi bi-graph-up"></i>
+           class="btn btn-outline-primary" title="Summary">
+            <i class="bi bi-clipboard-data"></i>
         </a>
-
-        <!-- Add Transaction Button -->
+        <a th:href="@{'/parties/' + ${party.id} + '/edit'}"
+           class="btn btn-outline-secondary" title="Edit Party">
+            <i class="bi bi-pencil"></i>
+        </a>
         <a th:href="@{'/transactions/new?partyId=' + ${party.id}}"
-           class="btn btn-outline-success" title="Add Transaction">
+           class="btn btn-outline-success" title="New Transaction">
             <i class="bi bi-arrow-left-right"></i>
         </a>
-
-        <!-- Add Advance Payment Button -->
         <a th:href="@{'/cash-payments/new?partyId=' + ${party.id}}"
-           class="btn btn-outline-warning" title="Add Advance Payment">
+           class="btn btn-outline-warning" title="Cash Payment">
             <i class="bi bi-cash-coin"></i>
         </a>
     </div>

@@ -198,10 +198,10 @@
                                 </thead>
                                 <tbody>
                                     <tr th:each="item : ${stockItems}">
-                                        <td th:text="${item.product.name}"></td>
-                                        <td th:text="${#numbers.formatDecimal(item.quantity, 0, 'COMMA', 2, 'POINT') + ' ' + item.product.unit}"></td>
+                                        <td th:text="${item.productName}"></td>
+                                        <td th:text="${#numbers.formatDecimal(item.quantity, 0, 'COMMA', 2, 'POINT') + ' ' + item.unit}"></td>
                                         <td th:text="${'₹' + #numbers.formatDecimal(item.averagePrice, 0, 'COMMA', 2, 'POINT')}"></td>
-                                        <td th:text="${'₹' + #numbers.formatDecimal(item.quantity * item.averagePrice, 0, 'COMMA', 2, 'POINT')}"></td>
+                                        <td th:text="${'₹' + #numbers.formatDecimal(item.stockValue, 0, 'COMMA', 2, 'POINT')}"></td>
                                     </tr>
                                 </tbody>
                             </table>

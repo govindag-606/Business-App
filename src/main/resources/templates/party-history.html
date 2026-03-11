@@ -5,12 +5,28 @@
 <body>
 <div class="content">
 
+    <style>
+        @media print {
+            .navbar, .sidebar, nav.nav, .no-print { display: none !important; }
+            .col-md-10 { width: 100% !important; max-width: 100% !important; flex: 0 0 100% !important; }
+            .col-md-2  { display: none !important; }
+            .card { box-shadow: none !important; border: 1px solid #ccc !important; }
+            body { font-size: 12px; }
+            h3 { font-size: 16px; }
+        }
+    </style>
+
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3>Party Ledger</h3>
         <div>
+            <button class="btn btn-outline-secondary btn-sm no-print" onclick="window.print()">
+                <i class="bi bi-printer"></i> Print / Save as PDF
+            </button>
             <a th:href="@{'/parties/' + ${ledger.party.id} + '/summary'}"
-               class="btn btn-outline-dark btn-sm">Back to Summary</a>
-            <a th:href="@{/parties}" class="btn btn-secondary btn-sm">Parties</a>
+               class="btn btn-outline-dark btn-sm no-print">
+                <i class="bi bi-person-lines-fill"></i> Summary</a>
+            <a th:href="@{/parties}" class="btn btn-secondary btn-sm no-print">
+                <i class="bi bi-people"></i> All Parties</a>
         </div>
     </div>
 
@@ -38,8 +54,9 @@
                     </thead>
 
                     <tbody>
-                    <tr th:each="entry : ${ledger.entries}">
-                        <td th:text="${#temporals.format(entry.date,'dd MMM yyyy')}"></td>
+                    <tr th:each="entry : ${ledger.entries}"
+                        th:classappend="${entry.isOpening} ? 'table-secondary fw-bold' : ''">
+                        <td th:text="${entry.isOpening} ? 'Opening' : ${#temporals.format(entry.date,'dd MMM yyyy')}"></td>
                         <td th:text="${entry.description}"></td>
 
                         <td class="text-end"

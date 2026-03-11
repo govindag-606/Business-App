@@ -18,6 +18,7 @@ class Party {
     String type // "SUPPLIER", "BUYER", "BOTH"
 
     // REMOVED: creditLimit
+    BigDecimal openingBalance = 0.0  // Positive = they owe us, Negative = we owe them (from before app usage)
     BigDecimal currentBalance = 0.0
 
     BigDecimal advanceBalance = 0.0  // Positive = they paid us advance, Negative = we paid them advance
