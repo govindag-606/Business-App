@@ -3,19 +3,7 @@
     title='Account',
     content=~{::.content}
 )">
-<head>
-    <title>Account</title>
-    <script>
-        function toggleBankFields() {
-            const type = document.getElementById('type').value;
-            const bankFields = document.getElementById('bankFields');
-            bankFields.style.display = (type === 'BANK') ? 'block' : 'none';
-        }
-        document.addEventListener('DOMContentLoaded', function() {
-            toggleBankFields();
-        });
-    </script>
-</head>
+<head><title>Account</title></head>
 <body>
 <div class="content">
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -57,8 +45,8 @@
                     </div>
                 </div>
 
-                <!-- Bank-specific fields -->
-                <div id="bankFields" style="display: none;">
+                <!-- Bank-specific fields — shown/hidden by JS below -->
+                <div id="bankFields">
                     <hr>
                     <h6 class="text-muted mb-3">Bank Details</h6>
                     <div class="row">
@@ -87,7 +75,7 @@
                     </div>
                 </div>
 
-                <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-3">
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-check-circle"></i> Save Account
                     </button>
@@ -98,6 +86,17 @@
             </form>
         </div>
     </div>
+
+    <!-- Script inside .content so Thymeleaf layout includes it -->
+    <script th:inline="none">
+        function toggleBankFields() {
+            const type = document.getElementById('type').value;
+            document.getElementById('bankFields').style.display = (type === 'BANK') ? 'block' : 'none';
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            toggleBankFields();
+        });
+    </script>
 </div>
 </body>
 </html>
