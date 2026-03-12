@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='Expenses',
+    content=~{::.content}
+)">
+<head><title>Expenses</title></head>
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-receipt"></i> Expenses &amp; Owner Drawings</h2>
+        <a th:href="@{/expenses/new}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Record Expense
+        </a>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Summary Row -->
+    <div class="row mb-4" th:if="${!expenses.empty}">
+        <div class="col-md-4">
+            <div class="card text-white bg-danger">
+                <div class="card-body text-center">
+                    <h5 th:text="${'₹' + #numbers.formatDecimal(totalExpenses, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                    <p class="mb-0">Total Expenses</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-warning">
+                <div class="card-body text-center">
+                    <h5 th:text="${'₹' + #numbers.formatDecimal(totalOwnerDrawings, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                    <p class="mb-0">Owner Drawings</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-secondary">
+                <div class="card-body text-center">
+                    <h5 th:text="${'₹' + #numbers.formatDecimal(totalBusinessExpenses, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                    <p class="mb-0">Business Expenses</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Expense List -->
+    <div class="card">
+        <div class="card-body">
+            <div th:if="${expenses.empty}" class="text-center text-muted py-4">
+                <i class="bi bi-receipt fs-1"></i>
+                <p class="mt-2">No expenses recorded yet.</p>
+                <a th:href="@{/expenses/new}" class="btn btn-primary">Record First Expense</a>
+            </div>
+
+            <div class="table-responsive" th:unless="${expenses.empty}">
+                <table class="table table-hover">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Date</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th>Paid To</th>
+                            <th>Account</th>
+                            <th class="text-end">Amount</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="exp : ${expenses}">
+                            <td th:text="${#temporals.format(exp.expenseDate, 'dd MMM yyyy')}"></td>
+                            <td>
+                                <span th:switch="${exp.category}">
+                                    <span th:case="'OWNER_DRAWING'" class="badge bg-warning text-dark">Owner Drawing</span>
+                                    <span th:case="'TRANSPORT'"     class="badge bg-info text-dark">Transport</span>
+                                    <span th:case="'RENT'"          class="badge bg-secondary">Rent</span>
+                                    <span th:case="'SALARY'"        class="badge bg-primary">Salary</span>
+                                    <span th:case="*"               class="badge bg-light text-dark" th:text="${exp.category}">Misc</span>
+                                </span>
+                            </td>
+                            <td th:text="${exp.description}"></td>
+                            <td th:text="${exp.paidTo ?: '-'}"></td>
+                            <td>
+                                <span th:if="${exp.account != null}" th:text="${exp.account.name}"></span>
+                                <span th:if="${exp.account == null}" class="text-muted">—</span>
+                            </td>
+                            <td class="text-end fw-bold text-danger"
+                                th:text="${'₹' + #numbers.formatDecimal(exp.amount, 0, 'COMMA', 2, 'POINT')}"></td>
+                            <td>
+                                <a th:href="@{/expenses/{id}/delete(id=${exp.id})}"
+                                   class="btn btn-sm btn-outline-danger"
+                                   onclick="return confirm('Delete this expense?')">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-danger">
+                            <td colspan="5" class="fw-bold">Total</td>
+                            <td class="text-end fw-bold"
+                                th:text="${'₹' + #numbers.formatDecimal(totalExpenses, 0, 'COMMA', 2, 'POINT')}"></td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

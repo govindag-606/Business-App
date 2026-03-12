@@ -77,6 +77,74 @@
             </div>
         </div>
 
+        <!-- Firm Position -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-dark">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-building"></i>
+                            <span th:text="${firmSettings.firmName + ' — Firm Position'}">Firm Position</span>
+                        </h5>
+                        <a th:href="@{/accounts}" class="btn btn-sm btn-outline-light">Manage Accounts</a>
+                    </div>
+                    <div class="card-body">
+                        <div th:if="${accountSummary.accounts.empty}" class="text-muted">
+                            No accounts set up yet.
+                            <a th:href="@{/accounts/new}">Add opening cash balance</a> to see firm position.
+                        </div>
+                        <div th:unless="${accountSummary.accounts.empty}" class="row">
+                            <!-- Cash & Bank Balances -->
+                            <div class="col-md-4">
+                                <h6 class="text-muted mb-2">Cash &amp; Bank</h6>
+                                <div th:each="item : ${accountSummary.accounts}" class="d-flex justify-content-between mb-1">
+                                    <span th:text="${item.account.name}"></span>
+                                    <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
+                                          th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                </div>
+                                <hr class="my-1">
+                                <div class="d-flex justify-content-between">
+                                    <strong>Total Liquid</strong>
+                                    <strong th:class="${accountSummary.grandTotal >= 0} ? 'text-success' : 'text-danger'"
+                                            th:text="${'₹' + #numbers.formatDecimal(accountSummary.grandTotal, 0, 'COMMA', 2, 'POINT')}"></strong>
+                                </div>
+                            </div>
+                            <!-- Stock Value -->
+                            <div class="col-md-4">
+                                <h6 class="text-muted mb-2">Stock Value</h6>
+                                <div class="d-flex justify-content-between">
+                                    <span>Current Stock</span>
+                                    <span class="fw-bold text-primary"
+                                          th:text="${'₹' + #numbers.formatDecimal(totalStockValue, 0, 'COMMA', 2, 'POINT')}"></span>
+                                </div>
+                                <hr class="my-1">
+                                <div class="d-flex justify-content-between">
+                                    <strong>Total Assets</strong>
+                                    <strong class="text-primary"
+                                            th:text="${'₹' + #numbers.formatDecimal(accountSummary.grandTotal + totalStockValue, 0, 'COMMA', 2, 'POINT')}"></strong>
+                                </div>
+                            </div>
+                            <!-- Quick Links -->
+                            <div class="col-md-4">
+                                <h6 class="text-muted mb-2">Quick Links</h6>
+                                <div class="d-grid gap-1">
+                                    <a th:href="@{/expenses/new}" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-receipt"></i> Record Expense / Drawing
+                                    </a>
+                                    <a th:href="@{/expenses}" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-list-ul"></i> View All Expenses
+                                    </a>
+                                    <a th:href="@{/accounts/new}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-bank"></i> Add Bank Account
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
        <!-- Quick Actions -->
         <div class="row mb-4">
             <div class="col-12">

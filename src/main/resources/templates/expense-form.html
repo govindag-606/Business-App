@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='Record Expense',
+    content=~{::.content}
+)">
+<head><title>Record Expense</title></head>
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-receipt"></i> Record Expense / Drawing</h2>
+        <a th:href="@{/expenses}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+    </div>
+
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form th:action="@{/expenses}" method="post">
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="expenseDate" class="form-label">Date *</label>
+                            <input type="date" class="form-control" id="expenseDate" name="expenseDate"
+                                   th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="category" class="form-label">Category *</label>
+                            <select class="form-control" id="category" name="category" required>
+                                <option value="">Select Category</option>
+                                <option value="OWNER_DRAWING">Owner Drawing (Personal)</option>
+                                <option value="TRANSPORT">Transport / Freight</option>
+                                <option value="RENT">Rent</option>
+                                <option value="SALARY">Salary / Labour</option>
+                                <option value="MISC">Miscellaneous</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="amount" class="form-label">Amount (₹) *</label>
+                            <input type="number" class="form-control" id="amount" name="amount"
+                                   step="0.01" min="0.01" required placeholder="0.00">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description *</label>
+                            <input type="text" class="form-control" id="description" name="description" required
+                                   placeholder="e.g. Govind personal use, March transport + misc...">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="paidTo" class="form-label">Paid To <span class="text-muted">(optional)</span></label>
+                            <input type="text" class="form-control" id="paidTo" name="paidTo"
+                                   placeholder="Name of person / vendor receiving the amount">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="accountId" class="form-label">Paid From Account <span class="text-muted">(optional)</span></label>
+                            <select class="form-control" id="accountId" name="accountId">
+                                <option value="">-- Not tracked --</option>
+                                <option th:each="acc : ${accounts}"
+                                        th:value="${acc.id}"
+                                        th:text="${acc.name + ' (' + acc.type + ')'}">
+                                </option>
+                            </select>
+                            <div class="form-text">Selecting an account will deduct this amount from its balance.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-check-circle"></i> Record Expense
+                    </button>
+                    <a th:href="@{/expenses}" class="btn btn-secondary">
+                        <i class="bi bi-x-circle"></i> Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>

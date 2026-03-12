@@ -15,29 +15,36 @@ import java.time.LocalDate
 @Controller
 class WebController {
 
-    @Autowired PartyService       partyService
-    @Autowired ProductService     productService
-    @Autowired TransactionService transactionService
-    @Autowired CashPaymentService cashPaymentService
-    @Autowired ReportService      reportService
-    @Autowired InventoryService   inventoryService
+    @Autowired PartyService        partyService
+    @Autowired ProductService      productService
+    @Autowired TransactionService  transactionService
+    @Autowired CashPaymentService  cashPaymentService
+    @Autowired ReportService       reportService
+    @Autowired InventoryService    inventoryService
+    @Autowired AccountService      accountService
+    @Autowired ExpenseService      expenseService
+    @Autowired FirmSettingsService firmSettingsService
 
     // ─── DASHBOARD ───────────────────────────────────────────────────────────
 
     @GetMapping("/")
     String dashboard(Model model) {
-        def parties  = partyService.getAllParties()
-        def products = productService.getAllProducts()
-        def stock    = inventoryService.getProductWiseSummary()
-        def today    = LocalDate.now()
-        def ledger   = reportService.getDailyLedger(today, today)
+        def parties       = partyService.getAllParties()
+        def products      = productService.getAllProducts()
+        def stock         = inventoryService.getProductWiseSummary()
+        def today         = LocalDate.now()
+        def ledger        = reportService.getDailyLedger(today, today)
+        def accountSum    = accountService.getBalanceSummary()
+        def firmSettings  = firmSettingsService.getSettings()
 
-        model.addAttribute("totalParties",       parties.size())
-        model.addAttribute("totalProducts",      products.size())
-        model.addAttribute("totalStockValue",    stock.totalValue)
-        model.addAttribute("todayTransactions",  (ledger.purchases?.size() ?: 0) + (ledger.sales?.size() ?: 0))
-        model.addAttribute("recentParties",      parties.take(5))
-        model.addAttribute("stockItems",         stock.stockSummary)
+        model.addAttribute("totalParties",      parties.size())
+        model.addAttribute("totalProducts",     products.size())
+        model.addAttribute("totalStockValue",   stock.totalValue)
+        model.addAttribute("todayTransactions", (ledger.purchases?.size() ?: 0) + (ledger.sales?.size() ?: 0))
+        model.addAttribute("recentParties",     parties.take(5))
+        model.addAttribute("stockItems",        stock.stockSummary)
+        model.addAttribute("accountSummary",    accountSum)
+        model.addAttribute("firmSettings",      firmSettings)
         return "dashboard"
     }
 
@@ -286,8 +293,9 @@ class WebController {
     @GetMapping("/cash-payments/new")
     String newCashPaymentForm(Model model,
                               @RequestParam(required = false) Long partyId) {
-        model.addAttribute("payment",        new CashPayment())
-        model.addAttribute("parties",        partyService.getAllParties())
+        model.addAttribute("payment",         new CashPayment())
+        model.addAttribute("parties",         partyService.getAllParties())
+        model.addAttribute("accounts",        accountService.getAllAccounts())
         model.addAttribute("selectedPartyId", partyId)
         return "cash-payment-form"
     }
@@ -301,6 +309,7 @@ class WebController {
                              @RequestParam String description,
                              @RequestParam(required = false) String referenceNumber,
                              @RequestParam(required = false) String remarks,
+                             @RequestParam(required = false) Long accountId,
                              RedirectAttributes redirectAttributes) {
         try {
             def party   = partyService.getById(partyId)
@@ -314,6 +323,9 @@ class WebController {
                 referenceNumber: referenceNumber,
                 remarks        : remarks
             )
+            if (accountId) {
+                payment.account = accountService.getById(accountId)
+            }
             cashPaymentService.createCashPayment(payment)
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("error", e.message)
@@ -434,5 +446,135 @@ class WebController {
         } catch (Exception e) {
             [availableAdvance: 0.0, maxAdvance: 0.0, error: e.message]
         }
+    }
+
+    // ─── ACCOUNTS ────────────────────────────────────────────────────────────
+
+    @GetMapping("/accounts")
+    String accounts(Model model) {
+        model.addAttribute("summary", accountService.getBalanceSummary())
+        return "accounts"
+    }
+
+    @GetMapping("/accounts/new")
+    String newAccountForm(Model model) {
+        model.addAttribute("account", new Account())
+        return "account-form"
+    }
+
+    @PostMapping("/accounts")
+    String createAccount(@ModelAttribute Account account,
+                         RedirectAttributes redirectAttributes) {
+        try {
+            accountService.createAccount(account)
+            redirectAttributes.addFlashAttribute("success", "Account created successfully.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/accounts"
+    }
+
+    @GetMapping("/accounts/{id}/edit")
+    String editAccountForm(@PathVariable Long id, Model model) {
+        model.addAttribute("account", accountService.getById(id))
+        return "account-form"
+    }
+
+    @PostMapping("/accounts/{id}")
+    String updateAccount(@PathVariable Long id,
+                         @ModelAttribute Account details,
+                         RedirectAttributes redirectAttributes) {
+        try {
+            accountService.updateAccount(id, details)
+            redirectAttributes.addFlashAttribute("success", "Account updated successfully.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/accounts"
+    }
+
+    // ─── EXPENSES ────────────────────────────────────────────────────────────
+
+    @GetMapping("/expenses")
+    String expenses(Model model) {
+        def all = expenseService.getAllExpenses()
+        BigDecimal total         = all.sum { it.amount } ?: 0.0
+        BigDecimal ownerDrawings = all.findAll { it.category == "OWNER_DRAWING" }.sum { it.amount } ?: 0.0
+        model.addAttribute("expenses",             all)
+        model.addAttribute("totalExpenses",        total)
+        model.addAttribute("totalOwnerDrawings",   ownerDrawings)
+        model.addAttribute("totalBusinessExpenses", total - ownerDrawings)
+        return "expenses"
+    }
+
+    @GetMapping("/expenses/new")
+    String newExpenseForm(Model model) {
+        model.addAttribute("accounts", accountService.getAllAccounts())
+        return "expense-form"
+    }
+
+    @PostMapping("/expenses")
+    String createExpense(@RequestParam String expenseDate,
+                         @RequestParam BigDecimal amount,
+                         @RequestParam String category,
+                         @RequestParam String description,
+                         @RequestParam(required = false) String paidTo,
+                         @RequestParam(required = false) Long accountId,
+                         RedirectAttributes redirectAttributes) {
+        try {
+            def expense = new Expense(
+                expenseDate : LocalDate.parse(expenseDate),
+                amount      : amount,
+                category    : category,
+                description : description,
+                paidTo      : paidTo
+            )
+            if (accountId) {
+                expense.account = accountService.getById(accountId)
+            }
+            expenseService.createExpense(expense)
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/expenses/new"
+        }
+        return "redirect:/expenses"
+    }
+
+    @GetMapping("/expenses/{id}/delete")
+    String deleteExpense(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            expenseService.deleteExpense(id)
+            redirectAttributes.addFlashAttribute("success", "Expense deleted.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/expenses"
+    }
+
+    // ─── FIRM SETTINGS ────────────────────────────────────────────────────────
+
+    @GetMapping("/settings")
+    String firmSettings(Model model) {
+        model.addAttribute("settings", firmSettingsService.getSettings())
+        return "firm-settings-form"
+    }
+
+    @PostMapping("/settings")
+    String saveFirmSettings(@RequestParam String firmName,
+                            @RequestParam(required = false) String ownerName,
+                            @RequestParam(required = false) String financialYearStart,
+                            RedirectAttributes redirectAttributes) {
+        try {
+            def settings = new FirmSettings(
+                firmName           : firmName,
+                ownerName          : ownerName ?: "",
+                financialYearStart : financialYearStart ? LocalDate.parse(financialYearStart) : LocalDate.now().withMonth(4).withDayOfMonth(1)
+            )
+            firmSettingsService.saveSettings(settings)
+            redirectAttributes.addFlashAttribute("success", "Settings saved successfully.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/settings"
     }
 }

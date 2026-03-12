@@ -136,6 +136,18 @@
                         <textarea class="form-control" id="remarks" name="remarks" rows="3"></textarea>
                     </div>
 
+                    <div class="mb-3">
+                        <label for="accountId" class="form-label">Account <span class="text-muted">(optional)</span></label>
+                        <select class="form-control" id="accountId" name="accountId">
+                            <option value="">-- Not tracked --</option>
+                            <option th:each="acc : ${accounts}"
+                                    th:value="${acc.id}"
+                                    th:text="${acc.name + ' (' + acc.type + ')'}">
+                            </option>
+                        </select>
+                        <div class="form-text">Which cash/bank account does this payment go into or come from?</div>
+                    </div>
+
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                         <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Record Payment</button>
                         <a th:href="@{/cash-payments}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>

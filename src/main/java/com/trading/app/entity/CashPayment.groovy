@@ -26,6 +26,12 @@ class CashPayment {
     String referenceNumber
     String remarks
 
+    // Which cash/bank account this payment went into or came from.
+    // Nullable — existing payments without account tracking are unaffected.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id")
+    Account account
+
     Date dateCreated = new Date()
 }
 

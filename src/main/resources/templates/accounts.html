@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+    title='Accounts',
+    content=~{::.content}
+)">
+<head><title>Accounts</title></head>
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-bank"></i> Cash &amp; Bank Accounts</h2>
+        <a th:href="@{/accounts/new}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Add Account
+        </a>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card text-white bg-success">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 th:text="${'₹' + #numbers.formatDecimal(summary.cashTotal, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                            <p class="mb-0">Total Cash in Hand</p>
+                        </div>
+                        <i class="bi bi-cash-stack fs-2"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-primary">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 th:text="${'₹' + #numbers.formatDecimal(summary.bankTotal, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                            <p class="mb-0">Total Bank Balance</p>
+                        </div>
+                        <i class="bi bi-bank fs-2"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-dark">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 th:text="${'₹' + #numbers.formatDecimal(summary.grandTotal, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                            <p class="mb-0">Grand Total (Cash + Bank)</p>
+                        </div>
+                        <i class="bi bi-wallet2 fs-2"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cash Accounts -->
+    <div class="card mb-4">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0"><i class="bi bi-cash-stack"></i> Cash Accounts</h5>
+        </div>
+        <div class="card-body">
+            <div th:if="${summary.accounts.findAll { it.account.type == 'CASH' }.empty}" class="text-muted">
+                No cash accounts yet. <a th:href="@{/accounts/new}">Add one.</a>
+            </div>
+            <div class="table-responsive" th:unless="${summary.accounts.findAll { it.account.type == 'CASH' }.empty}">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Account Name</th>
+                            <th>Opening Balance</th>
+                            <th>Current Balance</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="item : ${summary.accounts}" th:if="${item.account.type == 'CASH'}">
+                            <td th:text="${item.account.name}"></td>
+                            <td th:text="${'₹' + #numbers.formatDecimal(item.account.openingBalance, 0, 'COMMA', 2, 'POINT')}"></td>
+                            <td>
+                                <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
+                                      th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>
+                            </td>
+                            <td>
+                                <a th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-pencil"></i> Edit
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bank Accounts -->
+    <div class="card">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="bi bi-bank"></i> Bank Accounts</h5>
+        </div>
+        <div class="card-body">
+            <div th:if="${summary.accounts.findAll { it.account.type == 'BANK' }.empty}" class="text-muted">
+                No bank accounts yet. <a th:href="@{/accounts/new}">Add one.</a>
+            </div>
+            <div class="table-responsive" th:unless="${summary.accounts.findAll { it.account.type == 'BANK' }.empty}">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Account Name</th>
+                            <th>Bank</th>
+                            <th>Account No.</th>
+                            <th>Opening Balance</th>
+                            <th>Current Balance</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="item : ${summary.accounts}" th:if="${item.account.type == 'BANK'}">
+                            <td th:text="${item.account.name}"></td>
+                            <td th:text="${item.account.bankName ?: '-'}"></td>
+                            <td th:text="${item.account.accountNumber ?: '-'}"></td>
+                            <td th:text="${'₹' + #numbers.formatDecimal(item.account.openingBalance, 0, 'COMMA', 2, 'POINT')}"></td>
+                            <td>
+                                <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
+                                      th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>
+                            </td>
+                            <td>
+                                <a th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-pencil"></i> Edit
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
