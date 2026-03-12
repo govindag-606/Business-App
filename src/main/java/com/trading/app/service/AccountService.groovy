@@ -13,19 +13,28 @@ class AccountService {
     @Autowired AccountRepository accountRepository
 
     Account createAccount(Account account) {
+        account.name = deriveName(account)
         accountRepository.save(account)
     }
 
     Account updateAccount(Long id, Account details) {
         def account = getById(id)
-        account.name          = details.name
         account.type          = details.type
         account.bankName      = details.bankName
         account.accountNumber = details.accountNumber
         account.ifscCode      = details.ifscCode
         account.openingBalance = details.openingBalance ?: 0.0
         account.active        = details.active != null ? details.active : true
+        account.name          = deriveName(account)
         accountRepository.save(account)
+    }
+
+    // CASH → "Cash in Hand"  |  BANK → bank name (e.g. "SBI")
+    private String deriveName(Account account) {
+        if (account.type == 'BANK') {
+            return account.bankName?.trim() ?: 'Bank Account'
+        }
+        return 'Cash in Hand'
     }
 
     Account getById(Long id) {
