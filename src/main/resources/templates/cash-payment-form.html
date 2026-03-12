@@ -33,6 +33,13 @@
             } else if (partyType === 'BUYER') {
                 typeSelect.innerHTML = '<option value="RECEIVED">Received from Buyer</option>';
                 typeSelect.disabled = true;
+            } else if (partyType === 'CASH_PARTY') {
+                typeSelect.innerHTML = `
+                    <option value="">Select Type</option>
+                    <option value="PAID">We Paid Them (loan given / repayment to them)</option>
+                    <option value="RECEIVED">We Received (loan repaid to us / borrowing from them)</option>
+                `;
+                typeSelect.disabled = false;
             } else if (partyType === 'BOTH') {
                 typeSelect.innerHTML = `
                     <option value="">Select Type</option>

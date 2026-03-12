@@ -12,7 +12,8 @@
                class="btn btn-outline-info btn-sm" title="View Full Ledger">
                 <i class="bi bi-book"></i> Ledger
             </a>
-            <a th:href="@{'/transactions/new?partyId=' + ${summary.party.id}}"
+            <a th:unless="${summary.isCashParty}"
+               th:href="@{'/transactions/new?partyId=' + ${summary.party.id}}"
                class="btn btn-outline-success btn-sm" title="New Transaction">
                 <i class="bi bi-arrow-left-right"></i> Transaction
             </a>
@@ -26,7 +27,52 @@
         </div>
     </div>
 
-    <div class="card mb-4">
+    <!-- Cash Party — simplified balance view, no stock metrics -->
+    <div class="card mb-4" th:if="${summary.isCashParty}">
+        <div class="card-body">
+            <h4 th:text="${summary.party.name}"></h4>
+            <span class="badge bg-secondary mb-3">Cash Party</span>
+
+            <hr>
+
+            <div class="row text-center mb-4">
+                <div class="col-md-4">
+                    <small>Opening Balance</small>
+                    <h5 th:text="${'₹' + #numbers.formatDecimal(summary.openingBalance, 0, 'COMMA', 2, 'POINT')}"></h5>
+                </div>
+                <div class="col-md-4">
+                    <small><i class="bi bi-arrow-up-circle text-primary"></i> Net Cash Balance</small>
+                    <h5 th:class="${summary.cashBalance >= 0} ? 'text-success' : 'text-danger'"
+                        th:text="${'₹' + #numbers.formatDecimal(summary.cashBalance.abs(), 0, 'COMMA', 2, 'POINT')}"></h5>
+                    <small th:if="${summary.cashBalance > 0}"  class="text-success">They owe us</small>
+                    <small th:if="${summary.cashBalance < 0}"  class="text-danger">We owe them</small>
+                    <small th:if="${summary.cashBalance == 0}" class="text-muted">Settled</small>
+                </div>
+                <div class="col-md-4">
+                    <div th:if="${summary.isSettled}" class="alert alert-success py-2">
+                        <i class="bi bi-check-circle-fill"></i> Fully Settled
+                    </div>
+                    <div th:if="${summary.finalReceivable > 0}" class="alert alert-success py-2">
+                        Receivable: ₹<span th:text="${#numbers.formatDecimal(summary.finalReceivable, 0, 'COMMA', 2, 'POINT')}"></span>
+                    </div>
+                    <div th:if="${summary.finalPayable > 0}" class="alert alert-danger py-2">
+                        Payable: ₹<span th:text="${#numbers.formatDecimal(summary.finalPayable, 0, 'COMMA', 2, 'POINT')}"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle"></i>
+                <strong>Positive balance</strong> = they owe us &nbsp;|&nbsp;
+                <strong>Negative balance</strong> = we owe them.<br>
+                Use <strong>We Paid Them</strong> to record money given (loan out / repayment to them).<br>
+                Use <strong>We Received</strong> to record money received (repayment from them / borrowing).
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Party — full transaction summary -->
+    <div class="card mb-4" th:unless="${summary.isCashParty}">
         <div class="card-body">
 
             <h4 th:text="${summary.party.name}"></h4>
@@ -113,6 +159,7 @@
 
         </div>
     </div>
+    <!-- end th:unless stock party card -->
 
 </div>
 </body>

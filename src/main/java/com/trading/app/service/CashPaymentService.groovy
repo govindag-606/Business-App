@@ -22,8 +22,18 @@ class CashPaymentService {
         def party = partyRepository.findById(payment.party.id)
             .orElseThrow { new RuntimeException("Party not found") }
 
-        String txnType = (payment.type == PaymentType.RECEIVED) ? "SALE" : "PURCHASE"
-        adjustAdvanceBalance(party, txnType, payment.amount, false)
+        if (party.type == 'CASH_PARTY') {
+            // No stock transactions involved — track running balance in currentBalance.
+            // PAID (we give them money) → they owe us more → +
+            // RECEIVED (they give us money) → they owe us less → -
+            if (payment.type == PaymentType.PAID)     party.currentBalance += payment.amount
+            if (payment.type == PaymentType.RECEIVED) party.currentBalance -= payment.amount
+        } else {
+            // Existing advance balance logic for SUPPLIER / BUYER / BOTH
+            String txnType = (payment.type == PaymentType.RECEIVED) ? "SALE" : "PURCHASE"
+            adjustAdvanceBalance(party, txnType, payment.amount, false)
+        }
+
         party.lastUpdated = new Date()
         partyRepository.save(party)
 

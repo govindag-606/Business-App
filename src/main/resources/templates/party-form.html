@@ -45,9 +45,10 @@
                                 <label for="type" class="form-label">Type *</label>
                                 <select class="form-control" id="type" th:field="*{type}" required>
                                     <option value="">Select Type</option>
-                                    <option value="SUPPLIER">Supplier</option>
-                                    <option value="BUYER">Buyer</option>
-                                    <option value="BOTH">Both</option>
+                                    <option value="SUPPLIER">Supplier (stock)</option>
+                                    <option value="BUYER">Buyer (stock)</option>
+                                    <option value="BOTH">Both (stock)</option>
+                                    <option value="CASH_PARTY">Cash Party (no stock — loans, borrowings, misc)</option>
                                 </select>
                             </div>
                         </div>

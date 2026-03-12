@@ -54,21 +54,28 @@ class PartyService {
     }
 
     void recalculatePartyBalance(Long partyId) {
-        def party        = getById(partyId)
-        def transactions = transactionRepository.findByPartyId(party.id)
+        def party = getById(partyId)
+        BigDecimal ob = party.openingBalance ?: 0.0
 
-        BigDecimal purchaseDue = transactions.findAll { it.type == "PURCHASE" }.sum { it.dueAmount } ?: 0.0
-        BigDecimal saleDue     = transactions.findAll { it.type == "SALE"     }.sum { it.dueAmount } ?: 0.0
-        BigDecimal ob          = party.openingBalance ?: 0.0
+        if (party.type == 'CASH_PARTY') {
+            // No stock transactions — balance is derived entirely from CashPayments.
+            // PAID (we gave them) → currentBalance +; RECEIVED (they gave us) → currentBalance -
+            def payments     = cashPaymentRepository.findByPartyId(party.id)
+            BigDecimal paid  = payments.findAll { it.type.toString() == "PAID"     }.sum { it.amount } ?: 0.0
+            BigDecimal recvd = payments.findAll { it.type.toString() == "RECEIVED" }.sum { it.amount } ?: 0.0
+            party.currentBalance = ob + paid - recvd
+        } else {
+            def transactions   = transactionRepository.findByPartyId(party.id)
+            BigDecimal purchaseDue = transactions.findAll { it.type == "PURCHASE" }.sum { it.dueAmount } ?: 0.0
+            BigDecimal saleDue     = transactions.findAll { it.type == "SALE"     }.sum { it.dueAmount } ?: 0.0
 
-        if (party.type == "SUPPLIER") {
-            // positive currentBalance = we owe them; opening positive (they owe us) reduces it
-            party.currentBalance = purchaseDue - ob
-        } else if (party.type == "BUYER") {
-            // positive currentBalance = they owe us; opening positive adds to it
-            party.currentBalance = saleDue + ob
-        } else { // BOTH
-            party.currentBalance = saleDue - purchaseDue + ob
+            if (party.type == "SUPPLIER") {
+                party.currentBalance = purchaseDue - ob
+            } else if (party.type == "BUYER") {
+                party.currentBalance = saleDue + ob
+            } else { // BOTH
+                party.currentBalance = saleDue - purchaseDue + ob
+            }
         }
 
         party.lastUpdated = new Date()
@@ -105,7 +112,25 @@ class PartyService {
     }
 
     Map getPartySummary(Long partyId) {
-        def party        = getById(partyId)
+        def party = getById(partyId)
+
+        // Cash-only party — skip all stock metrics
+        if (party.type == 'CASH_PARTY') {
+            BigDecimal balance = party.currentBalance ?: 0.0
+            return [
+                party           : party,
+                isCashParty     : true,
+                cashBalance     : balance,
+                lastTransactionDate: null,
+                totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
+                advanceGiven: 0, advanceReceived: 0,
+                openingBalance  : party.openingBalance ?: 0.0,
+                finalPayable    : balance < 0 ? balance.abs() : 0.0,
+                finalReceivable : balance > 0 ? balance       : 0.0,
+                isSettled       : (balance == 0.0)
+            ]
+        }
+
         def transactions = transactionRepository.findByPartyId(party.id)
 
         if (transactions.empty) {
