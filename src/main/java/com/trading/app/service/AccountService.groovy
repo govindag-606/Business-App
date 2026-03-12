@@ -63,16 +63,22 @@ class AccountService {
         }
     }
 
-    // Totals by account type (for dashboard summary cards)
+    // Totals by account type (for dashboard + accounts page).
+    // Pre-filters cash/bank lists here so Thymeleaf templates never need
+    // Groovy closure syntax (which SpringEL doesn't support).
     Map getBalanceSummary() {
-        def all = getAllAccountsWithBalance()
-        BigDecimal cash = all.findAll { it.account.type == 'CASH' }.sum { it.balance } ?: 0.0
-        BigDecimal bank = all.findAll { it.account.type == 'BANK' }.sum { it.balance } ?: 0.0
+        def all          = getAllAccountsWithBalance()
+        def cashAccounts = all.findAll { it.account.type == 'CASH' }
+        def bankAccounts = all.findAll { it.account.type == 'BANK' }
+        BigDecimal cash  = cashAccounts.sum { it.balance } ?: 0.0
+        BigDecimal bank  = bankAccounts.sum { it.balance } ?: 0.0
         [
-            cashTotal: cash,
-            bankTotal: bank,
-            grandTotal: cash + bank,
-            accounts: all
+            cashTotal   : cash,
+            bankTotal   : bank,
+            grandTotal  : cash + bank,
+            accounts    : all,
+            cashAccounts: cashAccounts,
+            bankAccounts: bankAccounts
         ]
     }
 }
