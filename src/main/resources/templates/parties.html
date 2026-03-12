@@ -41,9 +41,10 @@
                                 <td th:text="${party.phone}"></td>
                                 <td>
                                     <span th:switch="${party.type}" class="badge">
-                                        <span th:case="'SUPPLIER'" class="bg-warning">Supplier</span>
-                                        <span th:case="'BUYER'" class="bg-success">Buyer</span>
-                                        <span th:case="'BOTH'" class="bg-info">Both</span>
+                                        <span th:case="'SUPPLIER'"   class="bg-warning">Supplier</span>
+                                        <span th:case="'BUYER'"      class="bg-success">Buyer</span>
+                                        <span th:case="'BOTH'"       class="bg-info">Both</span>
+                                        <span th:case="'CASH_PARTY'" class="bg-secondary">Cash Party</span>
                                     </span>
                                 </td>
                                 <td>
@@ -87,15 +88,15 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <!-- Show advance balance -->
-                                    <span th:if="${party.advanceBalance > 0}" class="text-success fw-bold">
-                                        They paid advance: ₹<span th:text="${#numbers.formatDecimal(party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
-                                    </span>
-                                    <span th:if="${party.advanceBalance < 0}" class="text-danger fw-bold">
-                                        We paid advance: ₹<span th:text="${#numbers.formatDecimal(-party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
-                                    </span>
-                                    <span th:if="${party.advanceBalance == 0}" class="text-muted">
-                                        No advance
+                                    <span th:if="${party.type == 'CASH_PARTY'}" class="text-muted">—</span>
+                                    <span th:unless="${party.type == 'CASH_PARTY'}">
+                                        <span th:if="${party.advanceBalance > 0}" class="text-success fw-bold">
+                                            They paid: ₹<span th:text="${#numbers.formatDecimal(party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${party.advanceBalance < 0}" class="text-danger fw-bold">
+                                            We paid: ₹<span th:text="${#numbers.formatDecimal(-party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        </span>
+                                        <span th:if="${party.advanceBalance == 0}" class="text-muted">No advance</span>
                                     </span>
                                 </td>
                                 <td>
@@ -112,7 +113,8 @@
            class="btn btn-outline-secondary" title="Edit Party">
             <i class="bi bi-pencil"></i>
         </a>
-        <a th:href="@{'/transactions/new?partyId=' + ${party.id}}"
+        <a th:unless="${party.type == 'CASH_PARTY'}"
+           th:href="@{'/transactions/new?partyId=' + ${party.id}}"
            class="btn btn-outline-success" title="New Transaction">
             <i class="bi bi-arrow-left-right"></i>
         </a>

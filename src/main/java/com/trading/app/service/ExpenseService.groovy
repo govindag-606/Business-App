@@ -33,21 +33,14 @@ class ExpenseService {
     // Summary for a date range — used by reports and dashboard
     Map getSummary(LocalDate from, LocalDate to) {
         def expenses = expenseRepository.findByExpenseDateBetween(from, to)
-
         def byCategory = expenses.groupBy { it.category }
         def categorySums = byCategory.collectEntries { cat, list ->
             [(cat): list.sum { it.amount } ?: 0.0]
         }
-
-        BigDecimal ownerDrawings    = categorySums.getOrDefault("OWNER_DRAWING", 0.0)
-        BigDecimal businessExpenses = (expenses.sum { it.amount } ?: 0.0) - ownerDrawings
-
         return [
-            expenses        : expenses,
-            total           : expenses.sum { it.amount } ?: 0.0,
-            byCategory      : categorySums,
-            ownerDrawings   : ownerDrawings,
-            businessExpenses: businessExpenses
+            expenses  : expenses,
+            total     : expenses.sum { it.amount } ?: 0.0,
+            byCategory: categorySums
         ]
     }
 }

@@ -117,11 +117,13 @@ class PartyService {
         // Cash-only party — skip all stock metrics
         if (party.type == 'CASH_PARTY') {
             BigDecimal balance = party.currentBalance ?: 0.0
+            def lastPayment = cashPaymentRepository.findByPartyId(party.id)
+                .max { it.paymentDate }
             return [
                 party           : party,
                 isCashParty     : true,
                 cashBalance     : balance,
-                lastTransactionDate: null,
+                lastTransactionDate: lastPayment?.paymentDate,
                 totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
                 advanceGiven: 0, advanceReceived: 0,
                 openingBalance  : party.openingBalance ?: 0.0,
@@ -199,11 +201,14 @@ class PartyService {
             ]
         }
 
-        // Advance cash entries
+        // Cash entries (advance for stock parties, running ledger for CASH_PARTY)
         cashPayments.each { p ->
+            String label = party.type == 'CASH_PARTY'
+                ? (p.type.toString() == 'PAID' ? 'Cash Paid' : 'Cash Received')
+                : "Advance ${p.type}"
             entries << [
                 date       : p.paymentDate,
-                description: "Advance ${p.type}",
+                description: label,
                 debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
                 credit     : p.type.toString() == "RECEIVED" ? p.amount : 0.0,
                 isOpening  : false

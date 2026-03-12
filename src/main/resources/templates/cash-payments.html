@@ -45,7 +45,8 @@
                                 <td th:text="${payment.paymentMode}"></td>
                                 <td>
                                     <span th:text="${payment.description}"></span>
-                                    <small class="text-info d-block">Advance Payment</small>
+                                    <small th:unless="${payment.party.type == 'CASH_PARTY'}" class="text-info d-block">Advance Payment</small>
+                                    <small th:if="${payment.party.type == 'CASH_PARTY'}" class="text-secondary d-block">Cash Entry</small>
                                 </td>
                                 <td th:text="${payment.referenceNumber}"></td>
                             </tr>

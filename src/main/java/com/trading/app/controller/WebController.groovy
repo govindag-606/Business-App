@@ -153,7 +153,7 @@ class WebController {
     @GetMapping("/transactions/new")
     String newTransactionForm(Model model,
                               @RequestParam(required = false) Long partyId) {
-        def parties  = partyService.getAllParties()
+        def parties  = partyService.getAllParties().findAll { it.type != 'CASH_PARTY' }
         def products = productService.getAllProducts()
         model.addAttribute("transaction",    new Transaction())
         model.addAttribute("parties",        parties)
@@ -203,7 +203,7 @@ class WebController {
         def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == "ADVANCE"       }?.amount ?: 0.0
 
         model.addAttribute("transaction",       transaction)
-        model.addAttribute("parties",           partyService.getAllParties())
+        model.addAttribute("parties",           partyService.getAllParties().findAll { it.type != 'CASH_PARTY' })
         model.addAttribute("products",          productService.getAllProducts())
         model.addAttribute("initialAmount",     initialAmount)
         model.addAttribute("existingAdvanceUsed", existingAdvance)
@@ -498,12 +498,8 @@ class WebController {
     @GetMapping("/expenses")
     String expenses(Model model) {
         def all = expenseService.getAllExpenses()
-        BigDecimal total         = all.sum { it.amount } ?: 0.0
-        BigDecimal ownerDrawings = all.findAll { it.category == "OWNER_DRAWING" }.sum { it.amount } ?: 0.0
-        model.addAttribute("expenses",             all)
-        model.addAttribute("totalExpenses",        total)
-        model.addAttribute("totalOwnerDrawings",   ownerDrawings)
-        model.addAttribute("totalBusinessExpenses", total - ownerDrawings)
+        model.addAttribute("expenses",      all)
+        model.addAttribute("totalExpenses", all.sum { it.amount } ?: 0.0)
         return "expenses"
     }
 
