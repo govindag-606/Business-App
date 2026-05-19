@@ -90,7 +90,7 @@ class PartyService {
 
         // Opening balance is stored in CashPayment records for audit trail
         // But currentBalance should still include it (it's a pre-app balance, not an advance)
-        BigDecimal ob = party.openingBalance ?: 0.0
+        BigDecimal ob = getOpeningBalanceFromCashPayments(party.id)
 
         if (party.type == "SUPPLIER") {
             party.currentBalance = ob - purchaseDue  // opening + what we owe from purchases
@@ -136,20 +136,20 @@ class PartyService {
     Map getPartySummary(Long partyId) {
         def party = getById(partyId)
         def transactions = transactionRepository.findByPartyId(party.id)
+        BigDecimal openingBalance = getOpeningBalanceFromCashPayments(party.id)
 
         if (transactions.empty) {
-            BigDecimal ob = party.openingBalance ?: 0.0
             BigDecimal adv = party.advanceBalance ?: 0.0
-            BigDecimal netPos = ob - adv
+            BigDecimal netPos = openingBalance - adv
             return [
                 party: party, lastTransactionDate: null,
                 totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
                 advanceGiven  : adv < 0 ? adv.abs() : 0.0,
                 advanceReceived: adv > 0 ? adv : 0.0,
-                openingBalance: ob,
+                openingBalance: openingBalance,
                 finalPayable  : netPos < 0 ? netPos.abs() : 0.0,
                 finalReceivable: netPos > 0 ? netPos : 0.0,
-                isSettled     : (ob == 0.0 && adv == 0.0)
+                isSettled     : (openingBalance == 0.0 && adv == 0.0)
             ]
         }
 
@@ -160,7 +160,6 @@ class PartyService {
 
         BigDecimal salesDue       = totalSales - salesPaid
         BigDecimal purchaseDue    = totalPurchases - purchasePaid
-        BigDecimal openingBalance = party.openingBalance ?: 0.0
         BigDecimal advanceGiven   = party.advanceBalance < 0 ? party.advanceBalance.abs() : 0.0
         BigDecimal advanceReceived = party.advanceBalance > 0 ? party.advanceBalance      : 0.0
 
@@ -255,6 +254,16 @@ class PartyService {
     }
 
     // ─── HELPER: Opening Balance as CashPayment ──────────────────────────────
+
+    private BigDecimal getOpeningBalanceFromCashPayments(Long partyId) {
+        def payment = cashPaymentRepository.findByPartyId(partyId)
+            .find { it.paymentMode == "OPENING" && it.description == "Opening Balance" }
+
+        if (!payment) return 0.0
+
+        // Opening balance sign: positive = they owe us, negative = we owe them
+        return payment.type.toString() == "RECEIVED" ? payment.amount : -payment.amount
+    }
 
     private void createOpeningBalanceCashPayment(Party party, BigDecimal amount) {
         if (!amount || amount == 0.0) return
