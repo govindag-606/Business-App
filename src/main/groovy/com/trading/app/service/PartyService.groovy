@@ -88,14 +88,16 @@ class PartyService {
         BigDecimal purchaseDue = transactions.findAll { it.type == "PURCHASE" }.sum { it.dueAmount } ?: 0.0
         BigDecimal saleDue     = transactions.findAll { it.type == "SALE"     }.sum { it.dueAmount } ?: 0.0
 
-        // Note: Opening balance is now recorded as CashPayment, not stored separately
-        // currentBalance only reflects transaction dues (purchase/sale)
+        // Opening balance is stored in CashPayment records for audit trail
+        // But currentBalance should still include it (it's a pre-app balance, not an advance)
+        BigDecimal ob = party.openingBalance ?: 0.0
+
         if (party.type == "SUPPLIER") {
-            party.currentBalance = -purchaseDue  // Negative = we owe them
+            party.currentBalance = ob - purchaseDue  // opening + what we owe from purchases
         } else if (party.type == "BUYER") {
-            party.currentBalance = saleDue       // Positive = they owe us
+            party.currentBalance = saleDue + ob      // what they owe from sales + opening
         } else { // BOTH
-            party.currentBalance = saleDue - purchaseDue
+            party.currentBalance = saleDue + ob - purchaseDue
         }
 
         party.lastUpdated = new Date()
@@ -136,15 +138,18 @@ class PartyService {
         def transactions = transactionRepository.findByPartyId(party.id)
 
         if (transactions.empty) {
+            BigDecimal ob = party.openingBalance ?: 0.0
             BigDecimal adv = party.advanceBalance ?: 0.0
+            BigDecimal netPos = ob - adv
             return [
                 party: party, lastTransactionDate: null,
                 totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
                 advanceGiven  : adv < 0 ? adv.abs() : 0.0,
                 advanceReceived: adv > 0 ? adv : 0.0,
-                finalPayable  : adv < 0 ? adv.abs() : 0.0,
-                finalReceivable: adv > 0 ? adv : 0.0,
-                isSettled     : (adv == 0.0)
+                openingBalance: ob,
+                finalPayable  : netPos < 0 ? netPos.abs() : 0.0,
+                finalReceivable: netPos > 0 ? netPos : 0.0,
+                isSettled     : (ob == 0.0 && adv == 0.0)
             ]
         }
 
@@ -155,10 +160,11 @@ class PartyService {
 
         BigDecimal salesDue       = totalSales - salesPaid
         BigDecimal purchaseDue    = totalPurchases - purchasePaid
+        BigDecimal openingBalance = party.openingBalance ?: 0.0
         BigDecimal advanceGiven   = party.advanceBalance < 0 ? party.advanceBalance.abs() : 0.0
         BigDecimal advanceReceived = party.advanceBalance > 0 ? party.advanceBalance      : 0.0
 
-        BigDecimal netPosition = salesDue - purchaseDue - party.advanceBalance
+        BigDecimal netPosition = salesDue - purchaseDue - party.advanceBalance + openingBalance
 
         return [
             party              : party,
@@ -169,6 +175,7 @@ class PartyService {
             purchaseDue        : purchaseDue,
             advanceGiven       : advanceGiven,
             advanceReceived    : advanceReceived,
+            openingBalance     : openingBalance,
             finalPayable       : netPosition < 0 ? netPosition.abs() : 0.0,
             finalReceivable    : netPosition > 0 ? netPosition       : 0.0,
             isSettled          : netPosition == 0.0
@@ -266,18 +273,14 @@ class PartyService {
         )
 
         cashPaymentRepository.save(payment)
-
-        // Update advanceBalance: opening balance functions like a pre-app cash payment
-        String txnType = (type == PaymentType.RECEIVED) ? "SALE" : "PURCHASE"
-        cashPaymentService.adjustAdvanceBalance(party, txnType, absAmount, false)
+        // Note: Opening balance is NOT an advance — it's a pre-app balance
+        // It only appears in ledger for audit trail, does not affect advanceBalance
     }
 
     private void deleteOpeningBalanceCashPayment(Party party) {
         def payments = cashPaymentRepository.findByPartyId(party.id)
         payments.findAll { it.description == "Opening Balance" && it.paymentMode == "OPENING" }.each { payment ->
-            // Reverse the advance balance adjustment before deleting
-            String txnType = (payment.type == PaymentType.RECEIVED) ? "SALE" : "PURCHASE"
-            cashPaymentService.adjustAdvanceBalance(party, txnType, payment.amount, false, true)  // isReversal=true
+            // Simply delete without adjusting advanceBalance (opening balance doesn't affect it)
             cashPaymentRepository.delete(payment)
         }
     }

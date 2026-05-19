@@ -22,7 +22,7 @@ class CashPaymentService {
         def party = partyRepository.findById(payment.party.id)
             .orElseThrow { new RuntimeException("Party not found") }
 
-        String txnType = (payment.type == PaymentType.RECEIVED) ? "SALE" : "PURCHASE"
+        String txnType = (payment.type == PaymentType.RECEIVED) ? "PURCHASE" : "SALE"
         adjustAdvanceBalance(party, txnType, payment.amount, false)
 
         party.lastUpdated = new Date()
