@@ -1,6 +1,8 @@
 package com.trading.app.service
 
+import com.trading.app.entity.CashPayment
 import com.trading.app.entity.Party
+import com.trading.app.entity.PaymentType
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
@@ -20,7 +22,17 @@ class PartyService {
     // ─── CRUD ────────────────────────────────────────────────────────────────
 
     Party createParty(Party party) {
+        BigDecimal openingBal = party.openingBalance ?: 0.0
+
         def saved = partyRepository.save(party)
+
+        // Convert opening balance to CashPayment record for audit trail
+        if (openingBal != 0.0) {
+            createOpeningBalanceCashPayment(saved, openingBal)
+            saved.openingBalance = 0.0
+            saved = partyRepository.save(saved)
+        }
+
         recalculatePartyBalance(saved.id)
         return getById(saved.id)
     }
@@ -35,13 +47,28 @@ class PartyService {
 
     Party updateParty(Long id, Party details) {
         def party = getById(id)
+        BigDecimal newOpeningBal = details.openingBalance ?: 0.0
+
         party.name           = details.name
         party.contactPerson  = details.contactPerson
         party.phone          = details.phone
         party.address        = details.address
         party.type           = details.type
-        party.openingBalance = details.openingBalance ?: 0.0
         party.lastUpdated    = new Date()
+
+        // Handle opening balance changes
+        if (newOpeningBal != 0.0) {
+            // Delete old opening balance CashPayment if it exists
+            deleteOpeningBalanceCashPayment(party)
+            // Create new one with updated amount
+            createOpeningBalanceCashPayment(party, newOpeningBal)
+            party.openingBalance = 0.0
+        } else {
+            // If setting to zero, remove any opening balance CashPayment
+            deleteOpeningBalanceCashPayment(party)
+            party.openingBalance = 0.0
+        }
+
         partyRepository.save(party)
         recalculatePartyBalance(id)
         return getById(id)
@@ -55,27 +82,19 @@ class PartyService {
 
     void recalculatePartyBalance(Long partyId) {
         def party = getById(partyId)
-        BigDecimal ob = party.openingBalance ?: 0.0
 
-        if (party.type == 'CASH_PARTY') {
-            // No stock transactions — balance is derived entirely from CashPayments.
-            // PAID (we gave them) → currentBalance +; RECEIVED (they gave us) → currentBalance -
-            def payments     = cashPaymentRepository.findByPartyId(party.id)
-            BigDecimal paid  = payments.findAll { it.type.toString() == "PAID"     }.sum { it.amount } ?: 0.0
-            BigDecimal recvd = payments.findAll { it.type.toString() == "RECEIVED" }.sum { it.amount } ?: 0.0
-            party.currentBalance = ob + paid - recvd
-        } else {
-            def transactions   = transactionRepository.findByPartyId(party.id)
-            BigDecimal purchaseDue = transactions.findAll { it.type == "PURCHASE" }.sum { it.dueAmount } ?: 0.0
-            BigDecimal saleDue     = transactions.findAll { it.type == "SALE"     }.sum { it.dueAmount } ?: 0.0
+        def transactions   = transactionRepository.findByPartyId(party.id)
+        BigDecimal purchaseDue = transactions.findAll { it.type == "PURCHASE" }.sum { it.dueAmount } ?: 0.0
+        BigDecimal saleDue     = transactions.findAll { it.type == "SALE"     }.sum { it.dueAmount } ?: 0.0
 
-            if (party.type == "SUPPLIER") {
-                party.currentBalance = purchaseDue - ob
-            } else if (party.type == "BUYER") {
-                party.currentBalance = saleDue + ob
-            } else { // BOTH
-                party.currentBalance = saleDue - purchaseDue + ob
-            }
+        // Note: Opening balance is now recorded as CashPayment, not stored separately
+        // currentBalance only reflects transaction dues (purchase/sale)
+        if (party.type == "SUPPLIER") {
+            party.currentBalance = -purchaseDue  // Negative = we owe them
+        } else if (party.type == "BUYER") {
+            party.currentBalance = saleDue       // Positive = they owe us
+        } else { // BOTH
+            party.currentBalance = saleDue - purchaseDue
         }
 
         party.lastUpdated = new Date()
@@ -113,41 +132,18 @@ class PartyService {
 
     Map getPartySummary(Long partyId) {
         def party = getById(partyId)
-
-        // Cash-only party — skip all stock metrics
-        if (party.type == 'CASH_PARTY') {
-            BigDecimal balance = party.currentBalance ?: 0.0
-            def lastPayment = cashPaymentRepository.findByPartyId(party.id)
-                .max { it.paymentDate }
-            return [
-                party           : party,
-                isCashParty     : true,
-                cashBalance     : balance,
-                lastTransactionDate: lastPayment?.paymentDate,
-                totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
-                advanceGiven: 0, advanceReceived: 0,
-                openingBalance  : party.openingBalance ?: 0.0,
-                finalPayable    : balance < 0 ? balance.abs() : 0.0,
-                finalReceivable : balance > 0 ? balance       : 0.0,
-                isSettled       : (balance == 0.0)
-            ]
-        }
-
         def transactions = transactionRepository.findByPartyId(party.id)
 
         if (transactions.empty) {
-            BigDecimal ob = party.openingBalance ?: 0.0
             BigDecimal adv = party.advanceBalance ?: 0.0
-            BigDecimal netPos = ob - adv
             return [
                 party: party, lastTransactionDate: null,
                 totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
                 advanceGiven  : adv < 0 ? adv.abs() : 0.0,
                 advanceReceived: adv > 0 ? adv : 0.0,
-                openingBalance: ob,
-                finalPayable  : netPos < 0 ? netPos.abs() : 0.0,
-                finalReceivable: netPos > 0 ? netPos : 0.0,
-                isSettled     : (ob == 0.0 && adv == 0.0)
+                finalPayable  : adv < 0 ? adv.abs() : 0.0,
+                finalReceivable: adv > 0 ? adv : 0.0,
+                isSettled     : (adv == 0.0)
             ]
         }
 
@@ -158,11 +154,10 @@ class PartyService {
 
         BigDecimal salesDue       = totalSales - salesPaid
         BigDecimal purchaseDue    = totalPurchases - purchasePaid
-        BigDecimal openingBalance = party.openingBalance ?: 0.0
         BigDecimal advanceGiven   = party.advanceBalance < 0 ? party.advanceBalance.abs() : 0.0
         BigDecimal advanceReceived = party.advanceBalance > 0 ? party.advanceBalance      : 0.0
 
-        BigDecimal netPosition = salesDue - purchaseDue - party.advanceBalance + openingBalance
+        BigDecimal netPosition = salesDue - purchaseDue - party.advanceBalance
 
         return [
             party              : party,
@@ -173,7 +168,6 @@ class PartyService {
             purchaseDue        : purchaseDue,
             advanceGiven       : advanceGiven,
             advanceReceived    : advanceReceived,
-            openingBalance     : openingBalance,
             finalPayable       : netPosition < 0 ? netPosition.abs() : 0.0,
             finalReceivable    : netPosition > 0 ? netPosition       : 0.0,
             isSettled          : netPosition == 0.0
@@ -189,29 +183,17 @@ class PartyService {
 
         def entries = []
 
-        // Opening balance — always first
-        BigDecimal ob = party.openingBalance ?: 0.0
-        if (ob != 0.0) {
-            entries << [
-                date       : LocalDate.of(1900, 1, 1),
-                description: "Opening Balance",
-                debit      : ob > 0 ? ob : 0.0,
-                credit     : ob < 0 ? ob.abs() : 0.0,
-                isOpening  : true
-            ]
-        }
-
-        // Cash entries (advance for stock parties, running ledger for CASH_PARTY)
+        // Cash payment entries (includes opening balance as OPENING mode payment)
         cashPayments.each { p ->
-            String label = party.type == 'CASH_PARTY'
-                ? (p.type.toString() == 'PAID' ? 'Cash Paid' : 'Cash Received')
-                : "Advance ${p.type}"
+            String label = p.paymentMode == "OPENING" ? "Opening Balance"
+                         : p.type.toString() == 'PAID' ? 'Cash Paid'
+                         : 'Cash Received'
             entries << [
                 date       : p.paymentDate,
                 description: label,
                 debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
                 credit     : p.type.toString() == "RECEIVED" ? p.amount : 0.0,
-                isOpening  : false
+                isOpening  : p.paymentMode == "OPENING"
             ]
         }
 
@@ -262,5 +244,33 @@ class PartyService {
         }
 
         return [party: party, entries: entries]
+    }
+
+    // ─── HELPER: Opening Balance as CashPayment ──────────────────────────────
+
+    private void createOpeningBalanceCashPayment(Party party, BigDecimal amount) {
+        if (!amount || amount == 0.0) return
+
+        PaymentType type = amount > 0 ? PaymentType.RECEIVED : PaymentType.PAID
+        BigDecimal absAmount = amount.abs()
+
+        def payment = new CashPayment(
+            party          : party,
+            type           : type,
+            amount         : absAmount,
+            paymentDate    : LocalDate.now(),
+            paymentMode    : "OPENING",
+            description    : "Opening Balance",
+            remarks        : "Opening Balance Entry"
+        )
+
+        cashPaymentRepository.save(payment)
+    }
+
+    private void deleteOpeningBalanceCashPayment(Party party) {
+        def payments = cashPaymentRepository.findByPartyId(party.id)
+        payments.findAll { it.description == "Opening Balance" && it.paymentMode == "OPENING" }.each {
+            cashPaymentRepository.delete(it)
+        }
     }
 }

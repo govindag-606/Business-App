@@ -48,7 +48,6 @@
                                     <option value="SUPPLIER">Supplier (stock)</option>
                                     <option value="BUYER">Buyer (stock)</option>
                                     <option value="BOTH">Both (stock)</option>
-                                    <option value="CASH_PARTY">Cash Party (no stock — loans, borrowings, misc)</option>
                                 </select>
                             </div>
                         </div>
@@ -64,9 +63,11 @@
                         <input type="number" step="0.01" class="form-control" id="openingBalance"
                                th:field="*{openingBalance}" placeholder="0.00">
                         <div class="form-text">
-                            Enter the balance from before you started using this app.
+                            Pre-app debt/credit from before you started using this system.
                             <strong>Positive</strong> = they owe you &nbsp;|&nbsp;
                             <strong>Negative</strong> = you owe them
+                            <br/>
+                            <em class="text-info">This will be recorded as a "Cash Payment" for audit trail & reporting.</em>
                         </div>
                     </div>
 

@@ -153,7 +153,7 @@ class WebController {
     @GetMapping("/transactions/new")
     String newTransactionForm(Model model,
                               @RequestParam(required = false) Long partyId) {
-        def parties  = partyService.getAllParties().findAll { it.type != 'CASH_PARTY' }
+        def parties  = partyService.getAllParties()
         def products = productService.getAllProducts()
         model.addAttribute("transaction",    new Transaction())
         model.addAttribute("parties",        parties)
@@ -203,7 +203,7 @@ class WebController {
         def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == "ADVANCE"       }?.amount ?: 0.0
 
         model.addAttribute("transaction",       transaction)
-        model.addAttribute("parties",           partyService.getAllParties().findAll { it.type != 'CASH_PARTY' })
+        model.addAttribute("parties",           partyService.getAllParties())
         model.addAttribute("products",          productService.getAllProducts())
         model.addAttribute("initialAmount",     initialAmount)
         model.addAttribute("existingAdvanceUsed", existingAdvance)
