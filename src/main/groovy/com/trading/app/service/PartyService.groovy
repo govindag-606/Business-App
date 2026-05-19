@@ -18,6 +18,7 @@ class PartyService {
     @Autowired PartyRepository       partyRepository
     @Autowired TransactionRepository transactionRepository
     @Autowired CashPaymentRepository cashPaymentRepository
+    @Autowired CashPaymentService    cashPaymentService
 
     // ─── CRUD ────────────────────────────────────────────────────────────────
 
@@ -265,12 +266,19 @@ class PartyService {
         )
 
         cashPaymentRepository.save(payment)
+
+        // Update advanceBalance: opening balance functions like a pre-app cash payment
+        String txnType = (type == PaymentType.RECEIVED) ? "SALE" : "PURCHASE"
+        cashPaymentService.adjustAdvanceBalance(party, txnType, absAmount, false)
     }
 
     private void deleteOpeningBalanceCashPayment(Party party) {
         def payments = cashPaymentRepository.findByPartyId(party.id)
-        payments.findAll { it.description == "Opening Balance" && it.paymentMode == "OPENING" }.each {
-            cashPaymentRepository.delete(it)
+        payments.findAll { it.description == "Opening Balance" && it.paymentMode == "OPENING" }.each { payment ->
+            // Reverse the advance balance adjustment before deleting
+            String txnType = (payment.type == PaymentType.RECEIVED) ? "SALE" : "PURCHASE"
+            cashPaymentService.adjustAdvanceBalance(party, txnType, payment.amount, false, true)  // isReversal=true
+            cashPaymentRepository.delete(payment)
         }
     }
 }
