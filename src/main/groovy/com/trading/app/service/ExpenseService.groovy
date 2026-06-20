@@ -14,6 +14,8 @@ class ExpenseService {
     @Autowired ExpenseRepository expenseRepository
 
     Expense createExpense(Expense expense) {
+        if (expense.account == null)
+            throw new RuntimeException("Expense account is required — balances cannot reconcile without it.")
         expenseRepository.save(expense)
     }
 

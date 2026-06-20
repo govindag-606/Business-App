@@ -2,6 +2,7 @@ package com.trading.app.entity
 
 import groovy.transform.ToString
 import javax.persistence.*
+import javax.persistence.Version
 import java.time.LocalDate
 
 @Entity
@@ -32,6 +33,7 @@ class CashPayment {
     @JoinColumn(name = "account_id")
     Account account
 
+    @Version Long version = 0L
     Date dateCreated = new Date()
 }
 

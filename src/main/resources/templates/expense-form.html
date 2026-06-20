@@ -69,15 +69,15 @@
                 <div class="row">
                     <div class="col-md-6">
                         <div class="mb-3">
-                            <label for="accountId" class="form-label">Paid From Account <span class="text-muted">(optional)</span></label>
-                            <select class="form-control" id="accountId" name="accountId">
-                                <option value="">-- Not tracked --</option>
+                            <label for="accountId" class="form-label">Paid From Account *</label>
+                            <select class="form-control" id="accountId" name="accountId" required>
+                                <option value="">Select Account</option>
                                 <option th:each="acc : ${accounts}"
                                         th:value="${acc.id}"
                                         th:text="${acc.name + ' (' + acc.type + ')'}">
                                 </option>
                             </select>
-                            <div class="form-text">Selecting an account will deduct this amount from its balance.</div>
+                            <div class="form-text">This amount will be deducted from the selected account's balance.</div>
                         </div>
                     </div>
                 </div>

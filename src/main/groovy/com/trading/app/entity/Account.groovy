@@ -2,6 +2,7 @@ package com.trading.app.entity
 
 import groovy.transform.ToString
 import javax.persistence.*
+import javax.persistence.Version
 
 @Entity
 @ToString(includeNames = true)
@@ -21,5 +22,6 @@ class Account {
 
     Boolean active = true        // soft delete / deactivate
 
+    @Version Long version = 0L
     Date dateCreated = new Date()
 }

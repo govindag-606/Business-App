@@ -2,6 +2,7 @@ package com.trading.app.entity
 
 import groovy.transform.ToString
 import javax.persistence.*
+import javax.persistence.Version
 
 @Entity
 @ToString(includeNames = true)
@@ -23,6 +24,7 @@ class Party {
 
     BigDecimal advanceBalance = 0.0  // Positive = they paid us advance, Negative = we paid them advance
 
+    @Version Long version = 0L
     Date dateCreated = new Date()
     Date lastUpdated = new Date()
 }

@@ -50,10 +50,10 @@
                                     <!-- For Suppliers -->
                                     <span th:if="${party.type == 'SUPPLIER'}">
                                         <span th:if="${party.currentBalance > 0}" class="text-success fw-bold">
-                                            We owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            They owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
                                         </span>
                                         <span th:if="${party.currentBalance < 0}" class="text-danger fw-bold">
-                                            They owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            We owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
                                         </span>
                                         <span th:if="${party.currentBalance == 0}" class="text-muted">
                                             Settled

@@ -82,11 +82,11 @@
 
             <div th:if="${summary.openingBalance != 0}" class="row text-center mb-4">
                 <div class="col-md-12">
-                    <small>Opening Balance (Pre-App)</small>
-                    <h5 th:if="${summary.openingBalance > 0}" class="text-success"
-                        th:text="|They owed ₹${#numbers.formatDecimal(summary.openingBalance,0,'COMMA',2,'POINT')}|"></h5>
-                    <h5 th:if="${summary.openingBalance < 0}" class="text-danger"
-                        th:text="|You owed ₹${#numbers.formatDecimal(summary.openingBalance.abs(),0,'COMMA',2,'POINT')}|"></h5>
+                    <small>Opening Balance (Pre-App, included in Advance)</small>
+                    <h5 th:if="${summary.openingBalance > 0}" class="text-info"
+                        th:text="|They paid advance ₹${#numbers.formatDecimal(summary.openingBalance,0,'COMMA',2,'POINT')}|"></h5>
+                    <h5 th:if="${summary.openingBalance < 0}" class="text-primary"
+                        th:text="|We paid advance ₹${#numbers.formatDecimal(summary.openingBalance.abs(),0,'COMMA',2,'POINT')}|"></h5>
                 </div>
             </div>
 

@@ -14,6 +14,12 @@
             <a th:href="@{/parties}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
         </div>
 
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+            <i class="bi bi-exclamation-triangle"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
         <div class="card">
             <div class="card-body">
                 <form th:action="${party.id == null} ? @{/parties} : @{/parties/{id}(id=${party.id})}"
@@ -58,16 +64,31 @@
                         <textarea class="form-control" id="address" th:field="*{address}" rows="3"></textarea>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="openingBalance" class="form-label">Opening Balance</label>
+                    <!-- Opening Balance — purely an advance position, NOT tied to any cash/bank
+                         account. Immutable after creation; edit screen disables it. -->
+                    <div class="mb-3" th:if="${party.id == null}">
+                        <label for="openingBalance" class="form-label">Opening Advance</label>
                         <input type="number" step="0.01" class="form-control" id="openingBalance"
                                th:field="*{openingBalance}" placeholder="0.00">
                         <div class="form-text">
-                            Pre-app debt/credit from before you started using this system.
-                            <strong>Positive</strong> = they owe you &nbsp;|&nbsp;
-                            <strong>Negative</strong> = you owe them
+                            Pre-app advance position with this party.
+                            <strong>Positive</strong> = they paid you advance &nbsp;|&nbsp;
+                            <strong>Negative</strong> = you paid them advance
                             <br/>
-                            <em class="text-info">This will be recorded as a "Cash Payment" for audit trail & reporting.</em>
+                            <em class="text-info">Updates the party's Advance Balance only. Does not affect any
+                                cash/bank account balance — those track current values, not historical opening.</em>
+                        </div>
+                    </div>
+
+                    <div class="mb-3" th:unless="${party.id == null}">
+                        <label class="form-label">Opening Balance</label>
+                        <div class="alert alert-secondary mb-0 py-2 small" th:if="${hasOpening}">
+                            <i class="bi bi-lock"></i> Opening balance is locked after creation. See the party ledger.
+                            To correct it, post a normal cash payment in the opposite direction.
+                        </div>
+                        <div class="alert alert-secondary mb-0 py-2 small" th:unless="${hasOpening}">
+                            <i class="bi bi-lock"></i> No opening balance was set when this party was created.
+                            Add cash movements via the Cash Payments page.
                         </div>
                     </div>
 

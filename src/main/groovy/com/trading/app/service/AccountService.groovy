@@ -42,6 +42,18 @@ class AccountService {
             .orElseThrow { new RuntimeException("Account not found: $id") }
     }
 
+    // Returns the default cash account ("Cash in Hand") used as the implicit destination
+    // for transaction initial payments. Seeded at app startup via StartupSeed.
+    Account getDefaultCashAccount() {
+        def cash = accountRepository.findAll()
+            .findAll { it.active != false && it.type == "CASH" }
+            .sort { it.id }
+            .find { true }
+        if (cash == null)
+            throw new RuntimeException("No CASH account configured. Create one on the Accounts page.")
+        return cash
+    }
+
     // Returns all active accounts sorted: CASH first, then BANK, then by name
     List<Account> getAllAccounts() {
         accountRepository.findAll()
@@ -58,6 +70,8 @@ class AccountService {
         BigDecimal balance = account.openingBalance ?: 0.0
         balance += accountRepository.sumCashReceivedByAccountId(account.id) ?: 0.0
         balance -= accountRepository.sumCashPaidByAccountId(account.id) ?: 0.0
+        balance += accountRepository.sumPaymentHistoryReceivedByAccountId(account.id) ?: 0.0
+        balance -= accountRepository.sumPaymentHistoryPaidByAccountId(account.id) ?: 0.0
         balance -= accountRepository.sumExpensesByAccountId(account.id) ?: 0.0
         return balance
     }

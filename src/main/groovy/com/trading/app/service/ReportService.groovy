@@ -2,6 +2,8 @@ package com.trading.app.service
 
 import com.trading.app.entity.PaymentType
 import com.trading.app.repository.*
+import com.trading.app.util.PaymentAggregator
+import com.trading.app.util.BalanceCalculator
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,6 +18,8 @@ class ReportService {
     @Autowired ProductRepository productRepository
     @Autowired InventoryRepository inventoryRepository
     @Autowired CashPaymentRepository cashPaymentRepository
+    @Autowired PaymentAggregator paymentAggregator
+    @Autowired BalanceCalculator balanceCalculator
 
     Map getEnhancedReports(LocalDate fromDate, LocalDate toDate) {
 
@@ -53,32 +57,7 @@ class ReportService {
 
     // ================= CASH MOVEMENT =================
 
-    BigDecimal cashFromSales = 0.0
-    BigDecimal cashForPurchases = 0.0
-
-    transactions.each { transaction ->
-        transaction.paymentHistory?.each { payment ->
-            if (payment?.paymentMode == "CASH") {
-                if (transaction.type == "SALE") {
-                    cashFromSales += payment.amount ?: 0.0
-                } else if (transaction.type == "PURCHASE") {
-                    cashForPurchases += payment.amount ?: 0.0
-                }
-            }
-        }
-    }
-
-    BigDecimal advanceReceived = cashPayments.findAll {
-        it.type?.toString() == "RECEIVED"
-    }.sum { it.amount } ?: 0.0
-
-    BigDecimal advancePaid = cashPayments.findAll {
-        it.type?.toString() == "PAID"
-    }.sum { it.amount } ?: 0.0
-
-    BigDecimal totalCashIn = cashFromSales + advanceReceived
-    BigDecimal totalCashOut = cashForPurchases + advancePaid
-    BigDecimal netCashFlow = totalCashIn - totalCashOut
+    Map cashFlow = paymentAggregator.getCashFlowForPeriod(transactions, cashPayments)
 
 
     // ================= OUTSTANDING =================
@@ -90,7 +69,10 @@ class ReportService {
 
     allParties.each { party ->
 
+        // Date-bound outstanding: only transactions up to toDate (otherwise historical reports
+        // show current-state outstanding, not the snapshot at the end of the reporting window).
         def partyTransactions = transactionRepository.findByPartyId(party.id)
+                .findAll { it.transactionDate <= toDate }
 
         BigDecimal saleDue = partyTransactions
                 .findAll { it.type == "SALE" }
@@ -208,11 +190,12 @@ def stockAnalysis = []
             it.type == PaymentType.RECEIVED
         }.sum { it.amount } ?: 0.0
 
-        // Calculate cash received from transaction payments
+        // Calculate cash received from transaction payments.
+        // Exclude ADVANCE-mode rows — those reuse advance already counted as cashPayments above.
         def transactionPaymentsReceived = transactions.findAll {
             it.type == "SALE" && it.paymentHistory != null
         }.sum { transaction ->
-            transaction.paymentHistory.sum { payment -> payment.amount } ?: 0.0
+            transaction.paymentHistory.findAll { it.paymentMode != "ADVANCE" }.sum { payment -> payment.amount } ?: 0.0
         } ?: 0.0
 
         def totalCashReceived = advanceReceived + transactionPaymentsReceived
@@ -269,9 +252,10 @@ def stockAnalysis = []
                 LocalDate.of(2020, 1, 1), date // From beginning to target date
             ).findAll { it.product.id == product.id }
 
+            def opening = product.openingStock ?: 0.0
             def purchases = transactionsUntilDate.findAll { it.type == "PURCHASE" }.sum { it.quantity } ?: 0.0
             def sales = transactionsUntilDate.findAll { it.type == "SALE" }.sum { it.quantity } ?: 0.0
-            def quantity = purchases - sales
+            def quantity = opening + purchases - sales
 
             return [
                 productName: product.name,

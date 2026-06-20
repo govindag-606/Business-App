@@ -2,6 +2,7 @@ package com.trading.app.entity
 
 
 import javax.persistence.*
+import javax.persistence.Version
 import java.time.LocalDate
 
 @Entity
@@ -32,6 +33,7 @@ class Transaction {
     String invoiceNumber
     String vehicleNumber
     String remarks
+    @Version Long version = 0L
     Date dateCreated = new Date()
 
     @OneToMany(mappedBy = "transaction", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)

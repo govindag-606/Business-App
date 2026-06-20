@@ -20,6 +20,12 @@ class PaymentHistory {
     String referenceNumber
     String remarks
 
+    // Cash/bank account this payment moved through. Null only for ADVANCE-mode payments
+    // (no real cash moves — advance balance is just reused).
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id")
+    Account account
+
     // Simple toString for debugging
     @Override
     String toString() {

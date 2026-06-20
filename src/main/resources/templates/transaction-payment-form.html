@@ -123,10 +123,9 @@
                                 <label for="paymentMode" class="form-label">Payment Mode *</label>
                                 <select class="form-control" id="paymentMode" name="paymentMode" required>
                                     <option value="CASH">Cash</option>
-                                    <option value="BANK">Bank Transfer</option>
-                                    <option value="UPI">UPI</option>
                                     <option value="CHEQUE">Cheque</option>
-                                    <option value="OTHER">Other</option>
+                                    <option value="ONLINE">Online</option>
+                                    <option value="BANK_TRANSFER">Bank Transfer</option>
                                 </select>
                             </div>
                         </div>
@@ -152,6 +151,22 @@
                                 <label for="remarks" class="form-label">Remarks</label>
                                 <input type="text" class="form-control" id="remarks" name="remarks"
                                        placeholder="Payment purpose...">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="accountId" class="form-label">Account</label>
+                                <select class="form-control" id="accountId" name="accountId">
+                                    <option value="">— Select account —</option>
+                                    <option th:each="acc : ${accounts}"
+                                            th:value="${acc.id}"
+                                            th:text="${acc.name + ' (' + acc.type + ')'}">
+                                    </option>
+                                </select>
+                                <small class="text-muted">Required for cash/cheque/online; not used when "Use Advance Payment" is on.</small>
                             </div>
                         </div>
                     </div>
