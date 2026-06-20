@@ -4,6 +4,7 @@ package com.trading.app.entity
 import javax.persistence.*
 import javax.persistence.Version
 import java.time.LocalDate
+import com.trading.app.entity.TransactionCategory
 
 @Entity
 class Transaction {
@@ -25,6 +26,9 @@ class Transaction {
     BigDecimal rate = 0.0
     BigDecimal amount = 0.0
     String type // "PURCHASE", "SALE"
+
+    @Enumerated(EnumType.STRING)
+    TransactionCategory transactionCategory = TransactionCategory.STOCK
 
     BigDecimal paidAmount = 0.0
     BigDecimal dueAmount = 0.0

@@ -18,7 +18,10 @@ class InventoryService {
 
     // Full recalculation from all transactions + opening stock.
     // Always consistent — call this after any transaction create/update.
+    // Safe to call with product=null for CASH_ONLY transactions.
     void recalculate(Product product) {
+        if (product == null) return
+
         def purchases = transactionRepository.findByProductIdAndType(product.id, "PURCHASE")
         def sales     = transactionRepository.findByProductIdAndType(product.id, "SALE")
 
@@ -41,6 +44,7 @@ class InventoryService {
 
     // Initialise inventory when a product is created with opening stock.
     void initialize(Product product) {
+        if (product == null) return
         if ((product.openingStock ?: 0.0) <= 0) return
         def inventory = inventoryRepository.findByProduct(product) ?: new Inventory(product: product)
         inventory.quantity     = product.openingStock
@@ -50,10 +54,12 @@ class InventoryService {
     }
 
     BigDecimal getQuantity(Product product) {
+        if (product == null) return 0.0
         inventoryRepository.findByProduct(product)?.quantity ?: 0.0
     }
 
     BigDecimal getAveragePrice(Product product) {
+        if (product == null) return 0.0
         inventoryRepository.findByProduct(product)?.averagePrice ?: 0.0
     }
 
@@ -64,6 +70,7 @@ class InventoryService {
 
     // Max quantity available when editing an existing sale (excluding the transaction being edited).
     BigDecimal availableForEditSale(Product product, Long excludeTransactionId) {
+        if (product == null) return 0.0
         def purchases  = transactionRepository.findByProductIdAndType(product.id, "PURCHASE")
         def allSales   = transactionRepository.findByProductIdAndType(product.id, "SALE")
 
@@ -97,6 +104,7 @@ class InventoryService {
 
     // Stock info map for the API endpoint used by the edit-transaction form.
     Map stockInfoForEdit(Long transactionId, Product product) {
+        if (product == null) return [:]
         def transaction = transactionRepository.findById(transactionId).orElse(null)
         BigDecimal available = availableForEditSale(product, transactionId)
 

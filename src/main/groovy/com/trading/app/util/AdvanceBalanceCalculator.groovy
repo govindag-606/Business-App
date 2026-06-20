@@ -100,14 +100,4 @@ class AdvanceBalanceCalculator {
         }
     }
 
-    /**
-     * Validate that CASH_ONLY parties only use direct CashPayments.
-     * They should never have advance payments on transactions.
-     */
-    void validateCashOnlyParty(Party party) {
-        if (party.type == "CASH_ONLY") {
-            // CASH_ONLY parties should only use CashPayment, not transaction advances
-            return // Validation passed for CASH_ONLY
-        }
-    }
 }

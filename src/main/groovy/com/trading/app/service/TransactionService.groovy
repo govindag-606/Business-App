@@ -28,10 +28,13 @@ class TransactionService {
     Transaction createTransaction(Transaction transaction,
                                   BigDecimal advanceAmount = 0.0,
                                   Long initialPaymentAccountId = null) {
-        inputValidator.validateQuantity(transaction.quantity)
-        inputValidator.validateRate(transaction.rate)
+        // Skip product/inventory validations for CASH_ONLY transactions
+        if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
+            inputValidator.validateQuantity(transaction.quantity)
+            inputValidator.validateRate(transaction.rate)
+            validateStock(transaction, null)
+        }
 
-        validateStock(transaction, null)
         validatePartyType(transaction.party, transaction.type)
 
         transaction.calculateAmount()
@@ -62,7 +65,12 @@ class TransactionService {
         transaction.updatePaymentState()
 
         def saved = transactionRepository.save(transaction)
-        inventoryService.recalculate(transaction.product)
+
+        // Only recalculate inventory for STOCK transactions
+        if (transaction.transactionCategory == TransactionCategory.STOCK) {
+            inventoryService.recalculate(transaction.product)
+        }
+
         def transactions = transactionRepository.findByPartyIdWithPayments(transaction.party.id)
         balanceCalculator.recalculatePartyBalance(transaction.party, transactions)
         partyRepository.save(transaction.party)
@@ -103,25 +111,28 @@ class TransactionService {
             )
         }
 
-        // Stock validation
-        validateStock(details, transactionId)
-        validatePartyType(newParty, details.type)
+        // Stock validation - skip for CASH_ONLY transactions
+        if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
+            validateStock(details, transactionId)
 
-        // Purchase-reduction guard: total stock must stay >= total sales
-        if (transaction.type == "PURCHASE" && details.quantity < transaction.quantity) {
-            def allSales   = transactionRepository.findByProductIdAndType(oldProduct.id, "SALE")
-            def allPurchases = transactionRepository.findByProductIdAndType(oldProduct.id, "PURCHASE")
-            BigDecimal openingQty     = oldProduct.openingStock ?: 0.0
-            BigDecimal otherPurchases = allPurchases.findAll { it.id != transactionId }.sum { it.quantity } ?: 0.0
-            BigDecimal newTotal       = openingQty + otherPurchases + details.quantity
-            BigDecimal totalSales     = allSales.sum { it.quantity } ?: 0.0
-            if (newTotal < totalSales) {
-                BigDecimal min = [totalSales - openingQty - otherPurchases, 0.0].max()
-                throw new RuntimeException(
-                    "Cannot reduce purchase quantity. Total stock (${newTotal}) would be below total sales (${totalSales}). Minimum required: ${min}"
-                )
+            // Purchase-reduction guard: total stock must stay >= total sales
+            if (transaction.type == "PURCHASE" && details.quantity < transaction.quantity) {
+                def allSales   = transactionRepository.findByProductIdAndType(oldProduct.id, "SALE")
+                def allPurchases = transactionRepository.findByProductIdAndType(oldProduct.id, "PURCHASE")
+                BigDecimal openingQty     = oldProduct.openingStock ?: 0.0
+                BigDecimal otherPurchases = allPurchases.findAll { it.id != transactionId }.sum { it.quantity } ?: 0.0
+                BigDecimal newTotal       = openingQty + otherPurchases + details.quantity
+                BigDecimal totalSales     = allSales.sum { it.quantity } ?: 0.0
+                if (newTotal < totalSales) {
+                    BigDecimal min = [totalSales - openingQty - otherPurchases, 0.0].max()
+                    throw new RuntimeException(
+                        "Cannot reduce purchase quantity. Total stock (${newTotal}) would be below total sales (${totalSales}). Minimum required: ${min}"
+                    )
+                }
             }
         }
+
+        validatePartyType(newParty, details.type)
 
         // Update core fields
         transaction.quantity      = details.quantity
@@ -179,8 +190,11 @@ class TransactionService {
         transaction.updatePaymentState()
         def saved = transactionRepository.save(transaction)
 
-        inventoryService.recalculate(saved.product)
-        if (productChanged) inventoryService.recalculate(oldProduct)
+        // Only recalculate inventory for STOCK transactions
+        if (transaction.transactionCategory == TransactionCategory.STOCK) {
+            inventoryService.recalculate(saved.product)
+            if (productChanged) inventoryService.recalculate(oldProduct)
+        }
 
         def transactionsNewParty = transactionRepository.findByPartyIdWithPayments(partyId)
         balanceCalculator.recalculatePartyBalance(newParty, transactionsNewParty)
@@ -332,14 +346,6 @@ class TransactionService {
     }
 
     private void validatePartyType(Party party, String transactionType) {
-        // CASH_ONLY parties cannot have inventory transactions
-        if (party.type == "CASH_ONLY") {
-            throw new RuntimeException(
-                "Invalid transaction: CASH_ONLY parties cannot have inventory transactions. " +
-                "Party '${party.name}' is for cash advances only. Use CashPayment instead."
-            )
-        }
-
         if (party.type == "SUPPLIER" && transactionType == "SALE") {
             throw new RuntimeException(
                 "Invalid transaction: SUPPLIER parties can only have PURCHASE transactions. " +
