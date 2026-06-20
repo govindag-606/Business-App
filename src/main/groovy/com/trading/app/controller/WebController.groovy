@@ -263,9 +263,8 @@ class WebController {
     @PostMapping("/transactions")
     String createTransaction(@ModelAttribute Transaction transaction,
                              @RequestParam Long partyId,
-                             @RequestParam(required = false) Long productId,
+                             @RequestParam Long productId,
                              @RequestParam(required = false) String type,
-                             @RequestParam(required = false, defaultValue = "STOCK") String transactionCategory,
                              @RequestParam(required = false, defaultValue = "0") BigDecimal paidAmount,
                              @RequestParam(required = false, defaultValue = "false") Boolean useAdvance,
                              @RequestParam(required = false, defaultValue = "0") BigDecimal advanceAmount,
@@ -274,29 +273,18 @@ class WebController {
             if (!partyId || partyId <= 0) {
                 throw new RuntimeException("Invalid party ID")
             }
-
-            def party = partyService.getById(partyId)
-            def product = null
-
-            // Product is required only for STOCK transactions
-            if (transactionCategory == 'STOCK') {
-                if (!productId || productId <= 0) {
-                    throw new RuntimeException("Product must be selected for STOCK transactions")
-                }
-                product = productService.getById(productId)
-            } else if (transactionCategory == 'CASH_ONLY') {
-                // Product is optional for CASH_ONLY; if provided, load it
-                if (productId && productId > 0) {
-                    product = productService.getById(productId)
-                }
+            if (!productId || productId <= 0) {
+                throw new RuntimeException("Invalid product ID")
             }
+
+            def party   = partyService.getById(partyId)
+            def product = productService.getById(productId)
 
             transaction.party           = party
             transaction.product         = product
             transaction.transactionDate = LocalDate.now()
             transaction.paidAmount      = paidAmount ?: 0.0
             transaction.type = type ?: (party.type == "SUPPLIER" ? "PURCHASE" : "SALE")
-            transaction.transactionCategory = TransactionCategory.valueOf(transactionCategory ?: "STOCK")
 
             inputValidator.validateTransaction(transaction)
             inputValidator.validateAmount(transaction.paidAmount, true)
@@ -342,8 +330,7 @@ class WebController {
     String updateTransaction(@PathVariable Long id,
                              @ModelAttribute Transaction transactionDetails,
                              @RequestParam Long partyId,
-                             @RequestParam(required = false) Long productId,
-                             @RequestParam(required = false, defaultValue = "STOCK") String transactionCategory,
+                             @RequestParam Long productId,
                              @RequestParam(required = false) BigDecimal initialAmount,
                              @RequestParam(required = false) Boolean useAdvanceEdit,
                              @RequestParam(required = false) BigDecimal advanceAmountEdit,
@@ -355,21 +342,11 @@ class WebController {
             if (!partyId || partyId <= 0) {
                 throw new RuntimeException("Invalid party ID")
             }
-
-            def product = null
-            if (transactionCategory == 'STOCK') {
-                if (!productId || productId <= 0) {
-                    throw new RuntimeException("Product must be selected for STOCK transactions")
-                }
-                product = productService.getById(productId)
-            } else if (transactionCategory == 'CASH_ONLY') {
-                if (productId && productId > 0) {
-                    product = productService.getById(productId)
-                }
+            if (!productId || productId <= 0) {
+                throw new RuntimeException("Invalid product ID")
             }
 
-            transactionDetails.product = product
-            transactionDetails.transactionCategory = TransactionCategory.valueOf(transactionCategory ?: "STOCK")
+            transactionDetails.product = productService.getById(productId)
             inputValidator.validateTransaction(transactionDetails)
             if (initialAmount != null) {
                 inputValidator.validateAmount(initialAmount, true)

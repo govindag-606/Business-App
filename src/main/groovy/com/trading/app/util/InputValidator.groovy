@@ -100,6 +100,10 @@ class InputValidator {
             throw new RuntimeException("Party must be selected")
         }
 
+        if (!transaction.product) {
+            throw new RuntimeException("Product must be selected")
+        }
+
         if (!transaction.type || transaction.type.trim().isEmpty()) {
             throw new RuntimeException("Transaction type must be specified")
         }
@@ -109,39 +113,20 @@ class InputValidator {
             throw new RuntimeException("Invalid transaction type. Must be PURCHASE or SALE")
         }
 
+        if (!transaction.quantity || transaction.quantity <= 0) {
+            throw new RuntimeException("Quantity must be greater than zero")
+        }
+
+        if (!transaction.amount || transaction.amount <= 0) {
+            throw new RuntimeException("Amount must be greater than zero")
+        }
+
         if (!transaction.transactionDate) {
             throw new RuntimeException("Transaction date cannot be empty")
         }
 
         if (transaction.transactionDate.isAfter(LocalDate.now())) {
             throw new RuntimeException("Transaction date cannot be in the future")
-        }
-
-        // Category-specific validation
-        if (!transaction.transactionCategory) {
-            throw new RuntimeException("Transaction category must be specified")
-        }
-
-        if (transaction.transactionCategory.toString() == 'STOCK') {
-            // STOCK transactions require product, quantity, and rate
-            if (!transaction.product) {
-                throw new RuntimeException("Product must be selected for STOCK transactions")
-            }
-
-            if (!transaction.quantity || transaction.quantity <= 0) {
-                throw new RuntimeException("Quantity must be greater than zero for STOCK transactions")
-            }
-
-            if (!transaction.rate || transaction.rate <= 0) {
-                throw new RuntimeException("Rate must be greater than zero for STOCK transactions")
-            }
-
-            if (!transaction.amount || transaction.amount <= 0) {
-                throw new RuntimeException("Amount must be greater than zero")
-            }
-        } else if (transaction.transactionCategory.toString() == 'CASH_ONLY') {
-            // CASH_ONLY transactions: product is optional, amount is optional (can be zero)
-            // Validation of payment amounts happens elsewhere
         }
     }
 

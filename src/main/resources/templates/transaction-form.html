@@ -22,22 +22,6 @@
             border-radius: 5px;
             margin: 15px 0;
         }
-        .category-selector {
-            background-color: #e7f3ff;
-            padding: 15px;
-            border-radius: 5px;
-            margin: 15px 0;
-            border-left: 4px solid #0d6efd;
-        }
-        .category-radio {
-            margin-right: 20px;
-        }
-        .product-section {
-            transition: opacity 0.3s ease;
-        }
-        .product-section.hidden {
-            display: none;
-        }
     </style>
 </head>
 <body>
@@ -77,28 +61,7 @@
                         </div>
                     </div>
 
-                    <!-- Transaction Category Selector -->
-                    <div class="category-selector">
-                        <label class="form-label fw-bold mb-3">Transaction Category *</label>
-                        <div>
-                            <div class="form-check category-radio">
-                                <input class="form-check-input" type="radio" name="transactionCategory" id="categoryStock"
-                                       value="STOCK" checked onchange="onCategoryChange()">
-                                <label class="form-check-label" for="categoryStock">
-                                    <strong>STOCK</strong> - Stock Transaction (purchase/sale with inventory)
-                                </label>
-                            </div>
-                            <div class="form-check category-radio">
-                                <input class="form-check-input" type="radio" name="transactionCategory" id="categoryCashOnly"
-                                       value="CASH_ONLY" onchange="onCategoryChange()">
-                                <label class="form-check-label" for="categoryCashOnly">
-                                    <strong>CASH_ONLY</strong> - Cash Only (advance/payment without inventory tracking)
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Product Section (shown only for STOCK category) -->
+                    <!-- Product Section -->
                     <div class="product-section" id="productSection">
                         <div class="row">
                             <div class="col-md-6">
@@ -133,8 +96,8 @@
                         </div>
                     </div>
 
-                    <!-- Quantity and Rate (hidden for CASH_ONLY category) -->
-                    <div class="product-section" id="quantityRateSection">
+                    <!-- Quantity and Rate -->
+                    <div class="row">
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
@@ -253,50 +216,9 @@
             let currentStock = 0;
             let stockUnit = 'KG';
             let partyAdvanceTotal = 0;
-            let currentCategory = 'STOCK'; // Track the current transaction category
-
             // Helper to format currency
             function formatCurrency(amount) {
                 return '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            }
-
-            // Handle transaction category change (STOCK vs CASH_ONLY)
-            function onCategoryChange() {
-                currentCategory = document.querySelector('input[name="transactionCategory"]:checked').value;
-                const productSection = document.getElementById('productSection');
-                const quantityRateSection = document.getElementById('quantityRateSection');
-
-                if (currentCategory === 'STOCK') {
-                    // Show product, quantity, and rate fields
-                    productSection.classList.remove('hidden');
-                    quantityRateSection.classList.remove('hidden');
-
-                    // Make product, quantity, rate required
-                    document.getElementById('product').required = true;
-                    document.getElementById('quantity').required = true;
-                    document.getElementById('rate').required = true;
-                } else {
-                    // Hide product, quantity, and rate fields for CASH_ONLY
-                    productSection.classList.add('hidden');
-                    quantityRateSection.classList.add('hidden');
-
-                    // Remove required attribute
-                    document.getElementById('product').required = false;
-                    document.getElementById('quantity').required = false;
-                    document.getElementById('rate').required = false;
-
-                    // Clear values
-                    document.getElementById('product').value = '';
-                    document.getElementById('quantity').value = '';
-                    document.getElementById('rate').value = '';
-                    document.getElementById('stockInfo').style.display = 'none';
-
-                    // Remove any quantity message
-                    const messageEl = document.getElementById('quantityMessage');
-                    if (messageEl) messageEl.remove();
-                }
-
-                updateAmounts();
             }
 
             // Update transaction type based on party selection (from old form)
@@ -509,40 +431,22 @@ function loadProductStock() {
             function validateForm() {
                 const party = document.getElementById('party').value;
                 const type = document.getElementById('type').value;
-                const category = document.querySelector('input[name="transactionCategory"]:checked').value;
+                const product = document.getElementById('product').value;
+                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
+                const rate = parseFloat(document.getElementById('rate').value) || 0;
                 const useAdvance = document.getElementById('useAdvanceCheck').checked;
                 const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
 
-                // Validate common fields
-                if (!party || !type) {
-                    alert('Please fill in Party and Transaction Type');
+                // Validate required fields
+                if (!party || !type || !product || quantity <= 0 || rate <= 0) {
+                    alert('Please fill in all required fields with valid values');
                     return false;
                 }
 
-                // Validate STOCK category specific fields
-                if (category === 'STOCK') {
-                    const product = document.getElementById('product').value;
-                    const quantity = parseFloat(document.getElementById('quantity').value) || 0;
-                    const rate = parseFloat(document.getElementById('rate').value) || 0;
-
-                    if (!product || quantity <= 0 || rate <= 0) {
-                        alert('For Stock transactions, please fill in Product, Quantity, and Rate with valid values');
-                        return false;
-                    }
-
-                    // Stock validation for SALE
-                    if (type === 'SALE' && quantity > currentStock) {
-                        alert(`Insufficient stock! Available: ${currentStock} ${stockUnit}`);
-                        return false;
-                    }
-                } else {
-                    // For CASH_ONLY: quantity and rate are optional (not tracked)
-                    // But ensure at least some amount is being recorded
-                    const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
-                    if (initial <= 0 && advance <= 0) {
-                        alert('For Cash Only transactions, please specify Initial Payment or Advance Amount');
-                        return false;
-                    }
+                // Stock validation for SALE
+                if (type === 'SALE' && quantity > currentStock) {
+                    alert(`Insufficient stock! Available: ${currentStock} ${stockUnit}`);
+                    return false;
                 }
 
                 // Advance validation
@@ -559,9 +463,6 @@ function loadProductStock() {
 
             // Attach event listeners on page load
             document.addEventListener('DOMContentLoaded', function() {
-                // Initialize category visibility
-                onCategoryChange();
-
                 // Load stock if product already selected (rare)
                 if (document.getElementById('product').value) {
                     loadProductStock();
