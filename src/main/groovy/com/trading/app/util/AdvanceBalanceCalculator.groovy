@@ -44,9 +44,9 @@ class AdvanceBalanceCalculator {
                 else                               party.advanceBalance += amount
             }
         } else {
-            // Direct cash advance payment (CashPayment) - opposite semantics
-            if (transactionType == "SALE")     party.advanceBalance += amount
-            if (transactionType == "PURCHASE") party.advanceBalance -= amount
+            // Direct cash advance payment (CashPayment)
+            if (transactionType == "SALE")     party.advanceBalance -= amount
+            if (transactionType == "PURCHASE") party.advanceBalance += amount
         }
 
         party.lastUpdated = new Date()
