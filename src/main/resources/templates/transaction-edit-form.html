@@ -16,6 +16,7 @@
         <div class="card">
             <div class="card-body">
                 <form th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post">
+                <div id="validationErrors" style="display: none;"></div>
                     <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mb-4">
                         <i class="bi bi-exclamation-triangle"></i>
                         <span th:text="${error}"></span>
@@ -534,7 +535,7 @@ function validateAdvanceInputEdit() {
                                 maximumFractionDigits: 2
                             });
 
-                        document.getElementById('advanceAmountEdit').max = data.maxAdvance || 0;
+                        // Validation happens on form submission only
                         partyAdvanceTotal = data.maxAdvance || 0;
                         updateAmountDisplay();
                     });
@@ -646,5 +647,170 @@ function validateAdvanceInputEdit() {
         </script>
 
     </div>
-</body>
+
+        <script>
+/**
+ * Centralized Transaction Validator
+ * Mirrors backend InputValidator.validateTransaction() logic
+ * Called on form submission ONLY
+ */
+
+function validateTransactionForm(formId) {
+    const errors = [];
+
+    // Get form values
+    const party = document.getElementById('party')?.value;
+    const product = document.getElementById('product')?.value;
+    const type = document.getElementById('type')?.value;
+    const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
+    const rate = parseFloat(document.getElementById('rate')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
+    const useAdvance = document.getElementById('useAdvanceCheck')?.checked;
+    const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmount')?.value) || 0) : 0;
+    
+    // Validation rules (mirrors backend InputValidator)
+    if (!party) {
+        errors.push("Party must be selected");
+    }
+
+    if (!product) {
+        errors.push("Product must be selected");
+    }
+
+    if (!type) {
+        errors.push("Transaction type must be specified");
+    } else if (!['PURCHASE', 'SALE'].includes(type)) {
+        errors.push("Invalid transaction type. Must be PURCHASE or SALE");
+    }
+
+    if (quantity <= 0) {
+        errors.push("Quantity must be greater than zero");
+    }
+
+    if (rate <= 0) {
+        errors.push("Rate must be greater than zero");
+    }
+
+    const amount = quantity * rate;
+    if (amount <= 0) {
+        errors.push("Amount must be greater than zero");
+    }
+
+    // Advance validation
+    const maxAdvance = parseFloat(document.getElementById('advanceAmount')?.max) || 0;
+    if (useAdvance && advanceAmount > maxAdvance && maxAdvance > 0) {
+        errors.push(`Advance amount (₹${advanceAmount.toFixed(2)}) exceeds maximum (₹${maxAdvance.toFixed(2)})`);
+    }
+
+    // Stock validation for SALE
+    if (type === 'SALE') {
+        const currentStock = window.currentStock || 0;
+        if (quantity > currentStock) {
+            errors.push(`Insufficient stock! Available: ${currentStock}, Requested: ${quantity}`);
+        }
+    }
+
+    // Display errors or allow submission
+    return displayValidationErrors(errors);
+}
+
+function displayValidationErrors(errors) {
+    const errorContainer = document.getElementById('validationErrors');
+    
+    if (errors.length === 0) {
+        // No errors - hide error container and allow submission
+        if (errorContainer) {
+            errorContainer.style.display = 'none';
+            errorContainer.innerHTML = '';
+        }
+        return true;
+    }
+
+    // Errors found - display them and prevent submission
+    if (!errorContainer) {
+        console.error("Error container not found!");
+        return false;
+    }
+
+    let errorHTML = '<div class="alert alert-danger alert-dismissible fade show" role="alert">' +
+        '<strong>Please fix the following errors:</strong>' +
+        '<ul class="mb-0 mt-2">';
+    
+    errors.forEach(error => {
+        errorHTML += `<li>${error}</li>`;
+    });
+
+    errorHTML += '</ul>' +
+        '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>' +
+        '</div>';
+
+    errorContainer.innerHTML = errorHTML;
+    errorContainer.style.display = 'block';
+    
+    // Scroll to errors
+    errorContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    
+    return false;
+}
+
+// Similar validator for edit form
+function validateTransactionEditForm(formId) {
+    const errors = [];
+
+    const party = document.getElementById('party')?.value;
+    const product = document.getElementById('product')?.value;
+    const type = document.getElementById('type')?.value;
+    const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
+    const rate = parseFloat(document.getElementById('rate')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
+    const useAdvance = document.getElementById('useAdvanceEdit')?.checked;
+    const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmountEdit')?.value) || 0) : 0;
+
+    if (!party) {
+        errors.push("Party must be selected");
+    }
+
+    if (!product) {
+        errors.push("Product must be selected");
+    }
+
+    if (!type) {
+        errors.push("Transaction type must be specified");
+    } else if (!['PURCHASE', 'SALE'].includes(type)) {
+        errors.push("Invalid transaction type");
+    }
+
+    if (quantity <= 0) {
+        errors.push("Quantity must be greater than zero");
+    }
+
+    if (rate <= 0) {
+        errors.push("Rate must be greater than zero");
+    }
+
+    const amount = quantity * rate;
+    if (amount <= 0) {
+        errors.push("Amount must be greater than zero");
+    }
+
+    // Advance validation
+    const maxAdvance = parseFloat(document.getElementById('advanceAmountEdit')?.max) || 0;
+    if (useAdvance && advanceAmount > maxAdvance && maxAdvance > 0) {
+        errors.push(`Advance amount exceeds maximum`);
+    }
+
+    // Stock validation
+    if (type === 'SALE') {
+        const availableForEdit = window.availableForEdit || 0;
+        if (quantity > availableForEdit) {
+            errors.push(`Quantity exceeds available stock for editing`);
+        }
+    }
+
+    return displayValidationErrors(errors);
+}
+
+        </script>
+
+    </body>
 </html>
