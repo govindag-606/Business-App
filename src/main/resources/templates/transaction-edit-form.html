@@ -22,6 +22,27 @@
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
 
+                    <!-- Transaction Category Display (Read-only) -->
+                    <div class="row mb-4">
+                        <div class="col-md-12">
+                            <div class="alert alert-info d-flex align-items-center">
+                                <i class="bi bi-info-circle me-2"></i>
+                                <div>
+                                    <strong>Transaction Category:</strong>
+                                    <span th:if="${transaction.transactionCategory.toString() == 'STOCK'}" class="badge bg-primary ms-2">
+                                        Stock Transaction
+                                    </span>
+                                    <span th:if="${transaction.transactionCategory.toString() == 'CASH_ONLY'}" class="badge bg-success ms-2">
+                                        Cash Only
+                                    </span>
+                                    <small class="text-muted d-block mt-1">Category cannot be changed after creation.</small>
+                                </div>
+                            </div>
+                            <!-- Hidden field to pass category to backend -->
+                            <input type="hidden" name="transactionCategory" th:value="${transaction.transactionCategory.toString()}">
+                        </div>
+                    </div>
+
                     <!-- Party and Product Selection -->
                     <div class="row">
                         <div class="col-md-6">
@@ -38,9 +59,9 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="product" class="form-label">Product *</label>
-                                <select class="form-control" id="product" name="productId" required>
+                            <div class="mb-3" th:classappend="${transaction.transactionCategory.toString() == 'STOCK'} ? '' : 'd-none'">
+                                <label for="product" class="form-label" th:classappend="${transaction.transactionCategory.toString() == 'STOCK'} ? '' : ''">Product <span th:if="${transaction.transactionCategory.toString() == 'STOCK'}">*</span></label>
+                                <select class="form-control" id="product" name="productId" th:required="${transaction.transactionCategory.toString() == 'STOCK'}">
                                     <option value="">Select Product</option>
                                     <option th:each="product : ${products}"
                                             th:value="${product.id}"
@@ -63,32 +84,32 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-3" th:classappend="${transaction.transactionCategory.toString() == 'STOCK'} ? '' : 'd-none'">
                             <div class="mb-3">
-    <label for="quantity" class="form-label">Quantity *</label>
-    <input type="number" class="form-control" id="quantity" name="quantity"
-           step="0.01" min="0.01" required
-           th:value="${transaction.quantity}"
-           oninput="handleQuantityChange()">
+                                <label for="quantity" class="form-label">Quantity <span th:if="${transaction.transactionCategory.toString() == 'STOCK'}">*</span></label>
+                                <input type="number" class="form-control" id="quantity" name="quantity"
+                                       step="0.01" min="0.01" th:required="${transaction.transactionCategory.toString() == 'STOCK'}"
+                                       th:value="${transaction.quantity}"
+                                       oninput="handleQuantityChange()">
 
-    <!-- STOCK INFO FOR EDIT MODE - matches initial amount styling -->
-    <div id="stockInfo" style="display: none;">
-        <div class="form-text">
-            Available: <span id="availableStock" class="fw-bold text-success">0</span>
-            <span id="stockUnit"></span>
-        </div>
-        <div id="stockBreakdown" class="form-text text-muted small" style="display: none;">
-            <!-- Will show: (Current Stock: X + Current Transaction: Y) -->
-        </div>
-        <small class="text-danger" id="stockError" style="display: none;"></small>
-    </div>
-</div>
+                                <!-- STOCK INFO FOR EDIT MODE -->
+                                <div id="stockInfo" style="display: none;">
+                                    <div class="form-text">
+                                        Available: <span id="availableStock" class="fw-bold text-success">0</span>
+                                        <span id="stockUnit"></span>
+                                    </div>
+                                    <div id="stockBreakdown" class="form-text text-muted small" style="display: none;">
+                                        <!-- Will show: (Current Stock: X + Current Transaction: Y) -->
+                                    </div>
+                                    <small class="text-danger" id="stockError" style="display: none;"></small>
+                                </div>
+                            </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-3" th:classappend="${transaction.transactionCategory.toString() == 'STOCK'} ? '' : 'd-none'">
                             <div class="mb-3">
-                                <label for="rate" class="form-label">Rate (₹) *</label>
+                                <label for="rate" class="form-label">Rate (₹) <span th:if="${transaction.transactionCategory.toString() == 'STOCK'}">*</span></label>
                                 <input type="number" class="form-control" id="rate" name="rate"
-                                       step="0.01" min="0.01" required
+                                       step="0.01" min="0.01" th:required="${transaction.transactionCategory.toString() == 'STOCK'}"
                                        th:value="${transaction.rate}">
                             </div>
                         </div>
@@ -365,13 +386,19 @@ function hideStockInfo() {
             }
 
 function updateAmountDisplay() {
-    const quantity = parseFloat(document.getElementById('quantity').value) || 0;
-    const rate = parseFloat(document.getElementById('rate').value) || 0;
+    const transactionCategory = document.querySelector('input[name="transactionCategory"]').value;
+    let totalAmount = transactionAmount; // Start with original amount from server
+
+    // For STOCK transactions, recalculate from quantity * rate
+    if (transactionCategory === 'STOCK') {
+        const quantity = parseFloat(document.getElementById('quantity').value) || 0;
+        const rate = parseFloat(document.getElementById('rate').value) || 0;
+        totalAmount = quantity * rate;
+    }
+
     const initialInput = parseFloat(document.getElementById('initialAmount').value) || 0;
     const useAdvance = document.getElementById('useAdvanceEdit').checked;
     const advanceInput = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
-
-    const totalAmount = quantity * rate;
 
     // Calculate ALL payments from history table
     let paymentsTotal = 0;
@@ -523,6 +550,7 @@ function updateAmountDisplay() {
                 const useAdvance = document.getElementById('useAdvanceEdit').checked;
                 const advanceAmount = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
                 const initialAmount = parseFloat(document.getElementById('initialAmount').value) || 0;
+                const transactionCategory = document.querySelector('input[name="transactionCategory"]').value;
 
                 let additionalPaymentsTotal = 0;
                 document.querySelectorAll('table tbody tr').forEach(row => {
@@ -534,36 +562,49 @@ function updateAmountDisplay() {
                     }
                 });
 
-                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
-                const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const totalAmount = quantity * rate;
-
-                if (useAdvance && advanceAmount > 0) {
-                    const maxAdvance = parseFloat(document.getElementById('advanceAmountEdit').max) || 0;
-                    if (advanceAmount > maxAdvance) {
-                        alert('Advance amount cannot exceed available balance: ₹' + maxAdvance.toLocaleString('en-IN'));
-                        return false;
-                    }
-                }
-
-                const transactionType = document.getElementById('type').value;
-                if (transactionType === 'SALE') {
-                    const currentQuantity = parseFloat(document.getElementById('quantity').value) || 0;
-                    if (currentQuantity > availableForEdit) {
-                        alert(`Quantity cannot exceed available stock! Maximum: ${availableForEdit.toLocaleString('en-IN')} ${stockUnit}`);
-                        document.getElementById('quantity').focus();
-                        return false;
-                    }
-                }
-
                 const party = document.getElementById('party').value;
-                const product = document.getElementById('product').value;
-                const quantityField = document.getElementById('quantity').value;
-                const rateField = document.getElementById('rate').value;
 
-                if (!party || !product || !quantityField || !rateField) {
-                    alert('Please fill all required fields');
+                // Validate party is selected
+                if (!party) {
+                    alert('Please select a party');
                     return false;
+                }
+
+                // Category-specific validation
+                if (transactionCategory === 'STOCK') {
+                    const product = document.getElementById('product').value;
+                    const quantityField = document.getElementById('quantity').value;
+                    const rateField = document.getElementById('rate').value;
+
+                    if (!product || !quantityField || !rateField) {
+                        alert('Please fill all required fields for STOCK transactions');
+                        return false;
+                    }
+
+                    const quantity = parseFloat(quantityField) || 0;
+                    const rate = parseFloat(rateField) || 0;
+                    const totalAmount = quantity * rate;
+
+                    if (useAdvance && advanceAmount > 0) {
+                        const maxAdvance = parseFloat(document.getElementById('advanceAmountEdit').max) || 0;
+                        if (advanceAmount > maxAdvance) {
+                            alert('Advance amount cannot exceed available balance: ₹' + maxAdvance.toLocaleString('en-IN'));
+                            return false;
+                        }
+                    }
+
+                    const transactionType = document.getElementById('type').value;
+                    if (transactionType === 'SALE') {
+                        const currentQuantity = parseFloat(document.getElementById('quantity').value) || 0;
+                        if (currentQuantity > availableForEdit) {
+                            alert(`Quantity cannot exceed available stock! Maximum: ${availableForEdit.toLocaleString('en-IN')} ${stockUnit}`);
+                            document.getElementById('quantity').focus();
+                            return false;
+                        }
+                    }
+                } else if (transactionCategory === 'CASH_ONLY') {
+                    // For CASH_ONLY, just ensure party is selected
+                    // Product, quantity, rate are not required
                 }
 
                 return true;
