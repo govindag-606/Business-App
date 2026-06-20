@@ -173,7 +173,8 @@
                                 <div class="mb-3" id="advanceAmountSection" style="display: none;">
                                     <label for="advanceAmount" class="form-label fw-bold">Advance Amount (₹)</label>
                                     <input type="number" class="form-control" id="advanceAmount"
-                                           step="0.01" min="0" value="0" oninput="updateAmounts()">
+                                           step="0.01" min="0" value="0" oninput="validateAdvanceInput()">
+                                    <small class="text-danger" id="advanceError" style="display: none;"></small>
                                     <small class="text-muted">
                                         Maximum: <span id="maxAdvanceAmount" class="fw-bold">₹0.00</span>
                                     </small>
@@ -331,6 +332,27 @@ function loadProductStock() {
                     const msg = document.getElementById('quantityMessage');
                     if (msg) msg.remove();
                 }
+                updateAmounts();
+            }
+
+            // Validate and clamp advance amount input
+            function validateAdvanceInput() {
+                const advanceInput = document.getElementById('advanceAmount');
+                const advanceError = document.getElementById('advanceError');
+                let value = parseFloat(advanceInput.value) || 0;
+                const maxAdvance = parseFloat(advanceInput.max) || 0;
+
+                // If value exceeds max, show error and clamp it
+                if (value > maxAdvance && maxAdvance > 0) {
+                    advanceError.textContent = `Maximum advance allowed: ₹${maxAdvance.toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
+                    advanceError.style.display = 'block';
+                    advanceInput.value = maxAdvance;
+                    advanceInput.classList.add('is-invalid');
+                } else {
+                    advanceError.style.display = 'none';
+                    advanceInput.classList.remove('is-invalid');
+                }
+
                 updateAmounts();
             }
 
