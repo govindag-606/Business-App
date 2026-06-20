@@ -49,6 +49,7 @@
                                 <th>Date</th>
                                 <th>Party</th>
                                 <th>Product</th>
+                                <th>Category</th>
                                 <th>Type</th>
                                 <th>Quantity</th>
                                 <th>Rate</th>
@@ -63,13 +64,17 @@
                             <tr th:each="transaction : ${transactions}">
                                 <td th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></td>
                                 <td th:text="${transaction.party.name}"></td>
-                                <td th:text="${transaction.product.name}"></td>
+                                <td th:text="${transaction.product?.name ?: '-'}"></td>
+                                <td>
+                                    <span th:if="${transaction.transactionCategory.toString() == 'STOCK'}" class="badge bg-primary">Stock</span>
+                                    <span th:if="${transaction.transactionCategory.toString() == 'CASH_ONLY'}" class="badge bg-success">Cash Only</span>
+                                </td>
                                 <td>
                                     <span th:if="${transaction.type == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
-                                    <span th:if="${transaction.type == 'SALE'}" class="badge bg-success">Sale</span>
+                                    <span th:if="${transaction.type == 'SALE'}" class="badge bg-info">Sale</span>
                                 </td>
-                                <td th:text="${#numbers.formatDecimal(transaction.quantity, 0, 'COMMA', 2, 'POINT') + ' ' + transaction.product.unit}"></td>
-                                <td th:text="${'₹' + #numbers.formatDecimal(transaction.rate, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td th:text="${transaction.product != null ? (#numbers.formatDecimal(transaction.quantity, 0, 'COMMA', 2, 'POINT') + ' ' + transaction.product.unit) : '-'}"></td>
+                                <td th:text="${transaction.product != null ? ('₹' + #numbers.formatDecimal(transaction.rate, 0, 'COMMA', 2, 'POINT')) : '-'}"></td>
                                 <td th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')}"></td>
                                 <td th:text="${'₹' + #numbers.formatDecimal(transaction.paidAmount, 0, 'COMMA', 2, 'POINT')}"></td>
                                 <td>
