@@ -32,8 +32,20 @@ class TransactionService {
         inputValidator.validateRate(transaction.rate)
 
         validateStock(transaction, null)
+        validatePartyType(transaction.party, transaction.type)
 
         transaction.calculateAmount()
+
+        // Validate credit limit for SALE transactions
+        if (transaction.type == "SALE") {
+            if (!transaction.party.canExtendMoreCredit(transaction.amount)) {
+                throw new RuntimeException(
+                    "Cannot create transaction: Would exceed credit limit of ₹${transaction.party.creditLimit}. " +
+                    "Current due: ₹${transaction.party.currentBalance > 0 ? transaction.party.currentBalance : 0}. " +
+                    "Available credit: ₹${transaction.party.creditHeadroom}"
+                )
+            }
+        }
 
         inputValidator.validateAmount(transaction.paidAmount ?: 0.0, true)
 
@@ -93,6 +105,7 @@ class TransactionService {
 
         // Stock validation
         validateStock(details, transactionId)
+        validatePartyType(newParty, details.type)
 
         // Purchase-reduction guard: total stock must stay >= total sales
         if (transaction.type == "PURCHASE" && details.quantity < transaction.quantity) {
@@ -318,6 +331,29 @@ class TransactionService {
         }
     }
 
+    private void validatePartyType(Party party, String transactionType) {
+        // CASH_ONLY parties cannot have inventory transactions
+        if (party.type == "CASH_ONLY") {
+            throw new RuntimeException(
+                "Invalid transaction: CASH_ONLY parties cannot have inventory transactions. " +
+                "Party '${party.name}' is for cash advances only. Use CashPayment instead."
+            )
+        }
+
+        if (party.type == "SUPPLIER" && transactionType == "SALE") {
+            throw new RuntimeException(
+                "Invalid transaction: SUPPLIER parties can only have PURCHASE transactions. " +
+                "Party '${party.name}' is configured as SUPPLIER but transaction type is SALE."
+            )
+        }
+        if (party.type == "BUYER" && transactionType == "PURCHASE") {
+            throw new RuntimeException(
+                "Invalid transaction: BUYER parties can only have SALE transactions. " +
+                "Party '${party.name}' is configured as BUYER but transaction type is PURCHASE."
+            )
+        }
+    }
+
     private void addPaymentRecord(Transaction transaction, BigDecimal amount,
                                    LocalDate date, String mode, String ref, String remarks,
                                    Account account = null) {
@@ -330,6 +366,28 @@ class TransactionService {
             remarks        : remarks,
             account        : account
         ))
+    }
+
+    private void applyAdvanceToTransaction(Transaction transaction, BigDecimal advanceAmount) {
+        def party = transaction.party
+
+        // Calculate usable advance
+        BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type)
+        BigDecimal alreadyPaid = (transaction.paymentHistory?.findAll { it.paymentMode != "ADVANCE" }.sum { it.amount } ?: 0.0) as BigDecimal
+        BigDecimal remaining = transaction.amount - alreadyPaid
+        BigDecimal maxAdvance = [usableAdvance, remaining].min()
+
+        // Validate
+        if (advanceAmount > maxAdvance) {
+            throw new RuntimeException("Advance amount cannot exceed available advance or remaining due. Maximum: ₹${maxAdvance}")
+        }
+
+        // Apply advance
+        advanceBalanceCalculator.adjustAdvanceBalance(party, transaction.type, advanceAmount, true)
+        partyRepository.save(party)
+
+        // Record as payment
+        addPaymentRecord(transaction, advanceAmount, transaction.transactionDate, "ADVANCE", null, "Paid from advance balance")
     }
 
 }

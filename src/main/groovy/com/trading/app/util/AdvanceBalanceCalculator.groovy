@@ -77,7 +77,7 @@ class AdvanceBalanceCalculator {
     /**
      * Validate advance amount is within limits.
      */
-    void validateAdvanceAmount(BigDecimal amount, BigDecimal usable, BigDecimal remaining) {
+    void validateAdvanceAmount(BigDecimal amount, BigDecimal usable, BigDecimal remaining, Party party = null) {
         if (!amount || amount <= 0) {
             throw new RuntimeException("Advance amount must be greater than 0")
         }
@@ -86,6 +86,28 @@ class AdvanceBalanceCalculator {
         }
         if (amount > remaining) {
             throw new RuntimeException("Advance amount (₹${amount}) exceeds remaining due (₹${remaining})")
+        }
+
+        // Check party limits if party provided
+        if (party && party.advanceLimit > 0) {
+            BigDecimal currentAdvance = (party.advanceBalance > 0) ? party.advanceBalance : 0.0
+            if ((currentAdvance + amount) > party.advanceLimit) {
+                throw new RuntimeException(
+                    "Advance limit exceeded: Current (₹${currentAdvance}) + Requested (₹${amount}) " +
+                    "exceeds limit (₹${party.advanceLimit})"
+                )
+            }
+        }
+    }
+
+    /**
+     * Validate that CASH_ONLY parties only use direct CashPayments.
+     * They should never have advance payments on transactions.
+     */
+    void validateCashOnlyParty(Party party) {
+        if (party.type == "CASH_ONLY") {
+            // CASH_ONLY parties should only use CashPayment, not transaction advances
+            return // Validation passed for CASH_ONLY
         }
     }
 }

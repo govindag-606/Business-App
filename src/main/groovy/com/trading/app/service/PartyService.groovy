@@ -245,4 +245,72 @@ class PartyService {
         )
         cashPaymentService.createCashPayment(payment)
     }
+
+    /**
+     * Get comprehensive advance summary for a party.
+     * Separates opening balance (historical, immutable) from live transaction advances (current).
+     * Optionally calculates usable advance for a specific transaction type.
+     *
+     * @param partyId Party ID
+     * @param transactionType Optional transaction type ("SALE" or "PURCHASE") for usable advance calculation
+     * @return Map with opening balance, live advance, total position, and usable advance
+     */
+    Map getAdvanceSummary(Long partyId, String transactionType = null) {
+        def party = getById(partyId)
+
+        // Read opening balance from the OPENING CashPayment (signed value)
+        BigDecimal openingBalance = readOpeningCashPaymentAmount(partyId)
+
+        // Calculate live advance: total minus opening
+        BigDecimal totalAdvancePosition = party.advanceBalance ?: 0.0
+        BigDecimal liveAdvance = totalAdvancePosition - openingBalance
+
+        // Calculate usable advance for specific transaction type (if provided)
+        BigDecimal usableAdvance = 0.0
+        if (transactionType) {
+            usableAdvance = balanceCalculator.calculateUsableAdvance(party, transactionType)
+        }
+
+        return [
+            party                  : party,
+            openingBalance         : openingBalance,           // Historical (immutable)
+            liveAdvance            : liveAdvance,              // Current advances applied
+            totalAdvancePosition   : totalAdvancePosition,     // Sum of opening + live
+            usableAdvance          : usableAdvance,            // Available for new txn (if transactionType provided)
+            summary                : [
+                "Opening Balance"   : openingBalance,
+                "Live Advances"     : liveAdvance,
+                "Total Position"    : totalAdvancePosition,
+                "Available for New" : usableAdvance
+            ]
+        ]
+    }
+
+    /**
+     * Get party status including limit compliance.
+     *
+     * @param partyId Party ID
+     * @return Map with party, advance status (current, limit, headroom, percent used), and credit status
+     */
+    Map getPartyLimitStatus(Long partyId) {
+        def party = getById(partyId)
+
+        return [
+            party: party,
+            advanceStatus: [
+                current: party.advanceBalance > 0 ? party.advanceBalance : 0,
+                limit: party.advanceLimit,
+                headroom: party.advanceHeadroom,
+                percentUsed: party.advanceLimit > 0 ?
+                    ((party.advanceBalance / party.advanceLimit) * 100).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
+            ],
+            creditStatus: [
+                current: party.currentBalance > 0 ? party.currentBalance : 0,
+                limit: party.creditLimit,
+                headroom: party.creditHeadroom,
+                percentUsed: party.creditLimit > 0 ?
+                    ((party.currentBalance / party.creditLimit) * 100).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
+            ]
+        ]
+    }
 }

@@ -28,6 +28,37 @@ class CashPaymentService {
 
         inputValidator.validateAmount(payment.amount)
 
+        /*
+        OPENING BALANCE HANDLING:
+        ────────────────────────
+        Opening balances (historical dues from before app usage) are stored as CashPayment entities
+        with paymentMode="OPENING" to maintain audit trail, but they:
+        • Do NOT affect bank/cash accounts (account field is NULL)
+        • DO affect party balance (stored in advanceBalance)
+        • Are IMMUTABLE after creation
+        • Help track historical positions without transaction records
+
+        PAYMENT TYPE TO TXN TYPE MAPPING:
+        ────────────────────────────────
+        PaymentType.RECEIVED → "PURCHASE" context
+          e.g., we received ₹1000 from a supplier (they gave us advance)
+          → advanceBalance += 1000 (we have credit with them)
+
+        PaymentType.PAID → "SALE" context
+          e.g., we paid ₹500 to a buyer (we gave them advance)
+          → advanceBalance -= 500 (we owe them goods)
+        */
+
+        // Check advance limits before accepting advance payment (skip for opening balance)
+        if (payment.type == PaymentType.RECEIVED && payment.paymentMode != "OPENING" &&
+            !party.canAcceptMoreAdvance(payment.amount)) {
+            throw new RuntimeException(
+                "Cannot accept advance: Would exceed advance limit of ₹${party.advanceLimit}. " +
+                "Current advance: ₹${party.advanceBalance > 0 ? party.advanceBalance : 0}. " +
+                "Available headroom: ₹${party.advanceHeadroom}"
+            )
+        }
+
         String txnType = (payment.type == PaymentType.RECEIVED) ? "PURCHASE" : "SALE"
         advanceBalanceCalculator.adjustAdvanceBalance(party, txnType, payment.amount, false)
 
@@ -41,7 +72,45 @@ class CashPaymentService {
         cashPaymentRepository.findAllByOrderByPaymentDateDesc()
     }
 
-    // Calculate how much advance is available for a transaction (for the UI).
+    /**
+     * Calculate how much advance is available for a transaction (for the UI).
+     *
+     * ADVANCE LOGIC EXPLANATION (THE CONFUSING INVERSION):
+     * ────────────────────────────────────────────────────
+     *
+     * advanceBalance stores both opening balance AND live advances using a sign convention:
+     *
+     *   POSITIVE (+) = We received advance/credit
+     *     • Supplier gave us advance (we can use on PURCHASE)
+     *     • Opening balance where supplier owes us
+     *
+     *   NEGATIVE (-) = We gave advance/credit
+     *     • We gave supplier advance (they can use on PURCHASE)
+     *     • Opening balance where we owe supplier
+     *
+     * WHY IT'S INVERTED (KEY INSIGHT):
+     * ────────────────────────────────
+     *
+     * For PURCHASE (buying from supplier):
+     *   IF advanceBalance < 0 → We previously gave them advance
+     *     → They have credit with us
+     *     → They can use it (usable = abs(advanceBalance))
+     *   IF advanceBalance > 0 → Supplier gave us advance
+     *     → We can't use advance on purchase (wrong direction)
+     *
+     * For SALE (selling to buyer):
+     *   IF advanceBalance > 0 → We received advance from buyer
+     *     → We have credit to apply to their sale
+     *     → They can use it (usable = advanceBalance)
+     *   IF advanceBalance < 0 → We gave buyer advance
+     *     → They don't need advance on sale (wrong direction)
+     *
+     * USAGE IN UI:
+     * ───────────
+     * • New transaction: uses current party.advanceBalance
+     * • Edit transaction: includes advance already applied to this transaction
+     *   (prevents double-counting when user adjusts advance field)
+     */
     Map calculateAvailableAdvance(Long partyId, BigDecimal dueAmount,
                                   String transactionType, Long transactionId = null) {
         def party = partyRepository.findById(partyId)

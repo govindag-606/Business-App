@@ -12,8 +12,16 @@ class BalanceCalculator {
      * For SUPPLIER: balance = -purchaseDue (we owe them)
      * For BUYER: balance = saleDue (they owe us)
      * For BOTH: balance = saleDue - purchaseDue
+     * For CASH_ONLY: balance = 0.0 (no inventory transactions allowed)
      */
     void recalculatePartyBalance(Party party, List<Transaction> transactions) {
+        // CASH_ONLY parties don't do inventory transactions; currentBalance stays 0
+        if (party.type == "CASH_ONLY") {
+            party.currentBalance = 0.0
+            party.lastUpdated = new Date()
+            return
+        }
+
         BigDecimal purchaseDue = (transactions.findAll { it.type == "PURCHASE" }.sum { it.dueAmount } ?: 0.0) as BigDecimal
         BigDecimal saleDue = (transactions.findAll { it.type == "SALE" }.sum { it.dueAmount } ?: 0.0) as BigDecimal
 

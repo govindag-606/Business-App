@@ -150,15 +150,7 @@ def stockAnalysis = []
                     currentStockValue : currentStockValue
             ],
 
-            cashFlow: [
-                    cashFromSales   : cashFromSales,
-                    advanceReceived : advanceReceived,
-                    totalCashIn     : totalCashIn,
-                    cashForPurchases: cashForPurchases,
-                    advancePaid     : advancePaid,
-                    totalCashOut    : totalCashOut,
-                    netCashFlow     : netCashFlow
-            ],
+            cashFlow: cashFlow,
 
             outstanding: [
                     debtors       : debtors,
@@ -320,42 +312,19 @@ def stockAnalysis = []
 
 
     // -----------------------------
-    // CASH PAYMENTS
+    // CASH FLOW
     // -----------------------------
     def cashPayments = cashPaymentRepository
             .findByPaymentDateBetween(fromDate, toDate)
 
-    BigDecimal advanceReceived = cashPayments
-            .findAll { it.type.toString() == "RECEIVED" }
-            .sum { it.amount } ?: 0G
-
-    BigDecimal advancePaid = cashPayments
-            .findAll { it.type.toString() == "PAID" }
-            .sum { it.amount } ?: 0G
-
-
-    // -----------------------------
-    // TRANSACTION CASH (PaymentHistory)
-    // -----------------------------
-    BigDecimal saleCashReceived = 0G
-    BigDecimal purchaseCashPaid = 0G
-
-    transactions.each { txn ->
-        txn.paymentHistory?.each { p ->
-            if (p.paymentMode == "CASH") {
-                if (txn.type == "SALE") {
-                    saleCashReceived += p.amount
-                }
-                if (txn.type == "PURCHASE") {
-                    purchaseCashPaid += p.amount
-                }
-            }
-        }
-    }
-
-    BigDecimal totalCashIn = saleCashReceived + advanceReceived
-    BigDecimal totalCashOut = purchaseCashPaid + advancePaid
-    BigDecimal netCash = totalCashIn - totalCashOut
+    Map cashFlowData = paymentAggregator.getCashFlowForPeriod(transactions, cashPayments)
+    BigDecimal saleCashReceived = cashFlowData.cashFromSales
+    BigDecimal purchaseCashPaid = cashFlowData.cashForPurchases
+    BigDecimal advanceReceived = cashFlowData.advanceReceived
+    BigDecimal advancePaid = cashFlowData.advancePaid
+    BigDecimal totalCashIn = cashFlowData.totalCashIn
+    BigDecimal totalCashOut = cashFlowData.totalCashOut
+    BigDecimal netCash = cashFlowData.netCashFlow
 
 
     // -----------------------------

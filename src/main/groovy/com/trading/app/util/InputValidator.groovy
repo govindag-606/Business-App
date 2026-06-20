@@ -81,8 +81,8 @@ class InputValidator {
         }
 
         String type = party.type.trim().toUpperCase()
-        if (!(type in ['SUPPLIER', 'BUYER', 'CASH_PARTY'])) {
-            throw new RuntimeException("Invalid party type. Must be SUPPLIER, BUYER, or CASH_PARTY")
+        if (!(type in ['SUPPLIER', 'BUYER', 'BOTH', 'CASH_ONLY'])) {
+            throw new RuntimeException("Invalid party type. Must be SUPPLIER, BUYER, BOTH, or CASH_ONLY")
         }
     }
 

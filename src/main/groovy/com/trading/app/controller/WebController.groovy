@@ -210,9 +210,17 @@ class WebController {
     @GetMapping("/products/{id}/delete")
     String deleteProduct(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
+            if (!id || id <= 0) {
+                throw new RuntimeException("Invalid product ID")
+            }
             productService.deleteProduct(id)
-        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("success", "Product deleted successfully.")
+        } catch (RuntimeException e) {
+            log.error("Error deleting product {}: {}", id, e.message)
             redirectAttributes.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected error deleting product {}: ", id, e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
         }
         return "redirect:/products"
     }
@@ -422,9 +430,20 @@ class WebController {
                          @PathVariable Long paymentId,
                          RedirectAttributes redirectAttributes) {
         try {
+            if (!transactionId || transactionId <= 0) {
+                throw new RuntimeException("Invalid transaction ID")
+            }
+            if (!paymentId || paymentId <= 0) {
+                throw new RuntimeException("Invalid payment ID")
+            }
             transactionService.deletePayment(transactionId, paymentId)
-        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("success", "Payment deleted successfully.")
+        } catch (RuntimeException e) {
+            log.error("Error deleting payment {} from transaction {}: {}", paymentId, transactionId, e.message)
             redirectAttributes.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected error deleting payment {} from transaction {}: ", paymentId, transactionId, e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
         }
         return "redirect:/transactions/${transactionId}/edit"
     }
@@ -640,27 +659,63 @@ class WebController {
     @GetMapping("/api/parties/{id}/advance-balance")
     @ResponseBody
     Map getPartyAdvanceBalance(@PathVariable Long id) {
-        [advanceBalance: partyService.getAdvanceBalance(id)]
+        try {
+            if (!id || id <= 0) {
+                return [error: "Invalid party ID", advanceBalance: 0.0]
+            }
+            [advanceBalance: partyService.getAdvanceBalance(id)]
+        } catch (RuntimeException e) {
+            log.warn("Error retrieving advance balance for party {}: {}", id, e.message)
+            [error: e.message, advanceBalance: 0.0]
+        } catch (Exception e) {
+            log.error("Unexpected error retrieving advance balance for party {}: ", id, e)
+            [error: "An unexpected error occurred.", advanceBalance: 0.0]
+        }
     }
 
     @GetMapping("/api/products/{id}/stock")
     @ResponseBody
     Map getProductStock(@PathVariable Long id) {
-        def product = productService.getById(id)
-        [
-            quantity   : inventoryService.getQuantity(product),
-            unit       : product.unit,
-            productName: product.name
-        ]
+        try {
+            if (!id || id <= 0) {
+                return [error: "Invalid product ID", quantity: 0, unit: "", productName: ""]
+            }
+            def product = productService.getById(id)
+            [
+                quantity   : inventoryService.getQuantity(product),
+                unit       : product.unit,
+                productName: product.name
+            ]
+        } catch (RuntimeException e) {
+            log.warn("Error retrieving stock for product {}: {}", id, e.message)
+            [error: e.message, quantity: 0, unit: "", productName: ""]
+        } catch (Exception e) {
+            log.error("Unexpected error retrieving stock for product {}: ", id, e)
+            [error: "An unexpected error occurred.", quantity: 0, unit: "", productName: ""]
+        }
     }
 
     @GetMapping("/api/transactions/{transactionId}/stock")
     @ResponseBody
     Map getAvailableStockForEdit(@PathVariable Long transactionId,
                                  @RequestParam(required = false) Long productId) {
-        def transaction = transactionService.getById(transactionId)
-        def product     = productId ? productService.getById(productId) : transaction.product
-        return inventoryService.stockInfoForEdit(transactionId, product)
+        try {
+            if (!transactionId || transactionId <= 0) {
+                return [error: "Invalid transaction ID"]
+            }
+            def transaction = transactionService.getById(transactionId)
+            if (productId && productId <= 0) {
+                return [error: "Invalid product ID"]
+            }
+            def product     = productId ? productService.getById(productId) : transaction.product
+            return inventoryService.stockInfoForEdit(transactionId, product)
+        } catch (RuntimeException e) {
+            log.warn("Error retrieving available stock for edit - transaction {}, product {}: {}", transactionId, productId, e.message)
+            [error: e.message]
+        } catch (Exception e) {
+            log.error("Unexpected error retrieving available stock for edit - transaction {}, product {}: ", transactionId, productId, e)
+            [error: "An unexpected error occurred."]
+        }
     }
 
     @GetMapping("/api/parties/{id}/available-advance")
@@ -694,10 +749,23 @@ class WebController {
     String createAccount(@ModelAttribute Account account,
                          RedirectAttributes redirectAttributes) {
         try {
+            if (!account || !account.name || account.name.trim().isEmpty()) {
+                throw new RuntimeException("Account name cannot be empty")
+            }
+            if (account.name.length() > 255) {
+                throw new RuntimeException("Account name cannot exceed 255 characters")
+            }
+            if (!account.accountType || account.accountType.trim().isEmpty()) {
+                throw new RuntimeException("Account type must be specified")
+            }
             accountService.createAccount(account)
             redirectAttributes.addFlashAttribute("success", "Account created successfully.")
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            log.error("Error creating account: {}", e.message)
             redirectAttributes.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected error creating account: ", e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
         }
         return "redirect:/accounts"
     }
@@ -713,10 +781,26 @@ class WebController {
                          @ModelAttribute Account details,
                          RedirectAttributes redirectAttributes) {
         try {
+            if (!id || id <= 0) {
+                throw new RuntimeException("Invalid account ID")
+            }
+            if (!details || !details.name || details.name.trim().isEmpty()) {
+                throw new RuntimeException("Account name cannot be empty")
+            }
+            if (details.name.length() > 255) {
+                throw new RuntimeException("Account name cannot exceed 255 characters")
+            }
+            if (!details.accountType || details.accountType.trim().isEmpty()) {
+                throw new RuntimeException("Account type must be specified")
+            }
             accountService.updateAccount(id, details)
             redirectAttributes.addFlashAttribute("success", "Account updated successfully.")
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            log.error("Error updating account {}: {}", id, e.message)
             redirectAttributes.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected error updating account {}: ", id, e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
         }
         return "redirect:/accounts"
     }
@@ -746,8 +830,24 @@ class WebController {
                          @RequestParam Long accountId,
                          RedirectAttributes redirectAttributes) {
         try {
+            if (!category || category.trim().isEmpty()) {
+                throw new RuntimeException("Expense category cannot be empty")
+            }
+            if (!description || description.trim().isEmpty()) {
+                throw new RuntimeException("Description cannot be empty")
+            }
+            if (!accountId || accountId <= 0) {
+                throw new RuntimeException("Invalid account ID")
+            }
+
+            inputValidator.validateAmount(amount)
+            LocalDate parsedDate = inputValidator.validateLocalDate(expenseDate)
+            inputValidator.validateStringLength(category, "Category", 100)
+            inputValidator.validateStringLength(description, "Description", 500)
+            inputValidator.validateStringLength(paidTo, "Paid to", 255)
+
             def expense = new Expense(
-                expenseDate : LocalDate.parse(expenseDate),
+                expenseDate : parsedDate,
                 amount      : amount,
                 category    : category,
                 description : description,
@@ -755,8 +855,14 @@ class WebController {
                 account     : accountService.getById(accountId)
             )
             expenseService.createExpense(expense)
-        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("success", "Expense recorded successfully.")
+        } catch (RuntimeException e) {
+            log.error("Error creating expense: {}", e.message)
             redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/expenses/new"
+        } catch (Exception e) {
+            log.error("Unexpected error creating expense: ", e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
             return "redirect:/expenses/new"
         }
         return "redirect:/expenses"
@@ -765,10 +871,17 @@ class WebController {
     @GetMapping("/expenses/{id}/delete")
     String deleteExpense(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
+            if (!id || id <= 0) {
+                throw new RuntimeException("Invalid expense ID")
+            }
             expenseService.deleteExpense(id)
-            redirectAttributes.addFlashAttribute("success", "Expense deleted.")
-        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("success", "Expense deleted successfully.")
+        } catch (RuntimeException e) {
+            log.error("Error deleting expense {}: {}", id, e.message)
             redirectAttributes.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected error deleting expense {}: ", id, e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
         }
         return "redirect:/expenses"
     }
@@ -787,15 +900,27 @@ class WebController {
                             @RequestParam(required = false) String financialYearStart,
                             RedirectAttributes redirectAttributes) {
         try {
+            if (!firmName || firmName.trim().isEmpty()) {
+                throw new RuntimeException("Firm name cannot be empty")
+            }
+            inputValidator.validateStringLength(firmName, "Firm name", 255)
+            inputValidator.validateStringLength(ownerName, "Owner name", 255)
+
+            LocalDate financialYear = financialYearStart ? inputValidator.validateLocalDate(financialYearStart) : LocalDate.now().withMonth(4).withDayOfMonth(1)
+
             def settings = new FirmSettings(
                 firmName           : firmName,
                 ownerName          : ownerName ?: "",
-                financialYearStart : financialYearStart ? LocalDate.parse(financialYearStart) : LocalDate.now().withMonth(4).withDayOfMonth(1)
+                financialYearStart : financialYear
             )
             firmSettingsService.saveSettings(settings)
             redirectAttributes.addFlashAttribute("success", "Settings saved successfully.")
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            log.error("Error saving firm settings: {}", e.message)
             redirectAttributes.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected error saving firm settings: ", e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
         }
         return "redirect:/settings"
     }
