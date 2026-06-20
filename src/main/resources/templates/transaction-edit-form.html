@@ -198,8 +198,7 @@
                                         <label for="advanceAmountEdit" class="form-label fw-bold">Advance Amount (₹)</label>
                                         <input type="number" class="form-control" id="advanceAmountEdit"
                                                name="advanceAmountEdit" step="0.01" min="0"
-                                               th:value="${existingAdvanceUsed}" oninput="validateAdvanceInputEdit()">
-                                        <small class="text-danger" id="advanceErrorEdit" style="display: none;"></small>
+                                               th:value="${existingAdvanceUsed}">
                                         <small class="text-muted">
                                             Maximum: <span id="maxAdvanceAmountEdit" class="fw-bold">₹0.00</span>
                                         </small>
@@ -364,26 +363,6 @@ function hideStockInfo() {
                 } else {
                     updateAmountDisplay();
                 }
-            }
-
-function validateAdvanceInputEdit() {
-                const advanceInput = document.getElementById('advanceAmountEdit');
-                const advanceError = document.getElementById('advanceErrorEdit');
-                let value = parseFloat(advanceInput.value) || 0;
-                const maxAdvance = parseFloat(advanceInput.max) || 0;
-
-                // If value exceeds max, show error and clamp it
-                if (value > maxAdvance && maxAdvance > 0) {
-                    advanceError.textContent = `Maximum advance allowed: ₹${maxAdvance.toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
-                    advanceError.style.display = 'block';
-                    advanceInput.value = maxAdvance;
-                    advanceInput.classList.add('is-invalid');
-                } else {
-                    advanceError.style.display = 'none';
-                    advanceInput.classList.remove('is-invalid');
-                }
-
-                updateAmountDisplay();
             }
 
             function updateAmountDisplay() {
