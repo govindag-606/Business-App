@@ -24,36 +24,29 @@ class CashPaymentService {
 
     /**
      * Record a cash payment or opening balance entry.
-     * Updates party's advance balance atomically with payment creation.
-     * Opening balance entries do not affect accounts (account field remains null).
+     * IMPORTANT: This method creates the payment record ONLY.
+     * It does NOT mutate party state — that is handled by PartyService.
+     * This breaks the circular dependency between services.
+     *
+     * Caller (PartyService) is responsible for:
+     * • Validating advance limits
+     * • Mutating party.advanceBalance
+     * • Saving the party
      */
     @Transactional
     CashPayment createCashPayment(CashPayment payment) {
-        def party = partyRepository.findById(payment.party.id)
-            .orElseThrow { new RuntimeException("Party not found") }
-
         inputValidator.validateAmount(payment.amount)
+        return cashPaymentRepository.save(payment)
+    }
 
-        /*
-        OPENING BALANCE HANDLING:
-        ────────────────────────
-        Opening balances (historical dues from before app usage) are stored as CashPayment entities
-        with paymentMode="OPENING" to maintain audit trail, but they:
-        • Do NOT affect bank/cash accounts (account field is NULL)
-        • DO affect party balance (stored in advanceBalance)
-        • Are IMMUTABLE after creation
-        • Help track historical positions without transaction records
-
-        PAYMENT TYPE TO TXN TYPE MAPPING:
-        ────────────────────────────────
-        PaymentType.RECEIVED → "PURCHASE" context
-          e.g., we received ₹1000 from a supplier (they gave us advance)
-          → advanceBalance += 1000 (we have credit with them)
-
-        PaymentType.PAID → "SALE" context
-          e.g., we paid ₹500 to a buyer (we gave them advance)
-          → advanceBalance -= 500 (we owe them goods)
-        */
+    /**
+     * Record a cash payment with advance balance mutation.
+     * Used internally by PartyService when creating opening balance.
+     * Party mutation is handled atomically by caller within its transaction.
+     */
+    @Transactional
+    CashPayment createCashPaymentWithAdvanceUpdate(CashPayment payment, Party party) {
+        inputValidator.validateAmount(payment.amount)
 
         // Check advance limits before accepting advance payment (skip for opening balance)
         if (payment.type == PaymentType.RECEIVED && payment.paymentMode != PaymentMode.OPENING &&
@@ -67,8 +60,6 @@ class CashPaymentService {
 
         String txnType = (payment.type == PaymentType.RECEIVED) ? "PURCHASE" : "SALE"
         advanceBalanceCalculator.adjustAdvanceBalance(party, txnType, payment.amount, false)
-
-        partyRepository.save(party)
 
         payment.party = party
         return cashPaymentRepository.save(payment)
@@ -137,7 +128,7 @@ class CashPaymentService {
             // Touch the LAZY paymentHistory inside the tx; this method runs read-only
             // but the lookup below would fail with no session if @Transactional is missing.
             existingAdvance = transaction?.paymentHistory
-                ?.find { it.paymentMode == "ADVANCE" }?.amount ?: 0.0
+                ?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
         }
 
         return advanceBalanceCalculator.calculateAvailableAdvance(party, transactionType, dueAmount, existingAdvance)

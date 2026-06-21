@@ -325,18 +325,21 @@ class PartyService {
     // Records the opening purely as an advance — no Account linkage. A bank/cash account
     // tracks live cash on hand; an opening balance is a pre-app advance position, not a
     // current cash movement, so it must not bump any account balance.
+    // IMPORTANT: PartyService owns the party mutation; CashPaymentService just creates the payment record.
     private void createOpeningAdvance(Party party, BigDecimal openingBal) {
         def payment = new CashPayment(
             party       : party,
             type        : openingBal > 0 ? PaymentType.RECEIVED : PaymentType.PAID,
             amount      : openingBal.abs(),
-            paymentMode : "OPENING",                                  // display tag only
+            paymentMode : PaymentMode.OPENING,                        // display tag only
             description : "Opening Balance",
             paymentDate : firmSettingsService.getSettings().financialYearStart ?: LocalDate.now(),
             account     : null,                                       // intentionally not tied to a cash/bank account
             remarks     : "Pre-app opening balance"
         )
-        cashPaymentService.createCashPayment(payment)
+        // Use the version that also updates party's advance balance
+        // PartyService owns this mutation; CashPaymentService just records payment
+        cashPaymentService.createCashPaymentWithAdvanceUpdate(payment, party)
     }
 
     /**
