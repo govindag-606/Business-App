@@ -1,0 +1,57 @@
+package com.trading.app.dto
+
+import com.trading.app.entity.Transaction
+import com.trading.app.entity.TransactionType
+import com.trading.app.entity.TransactionCategory
+import java.io.Serializable
+import java.time.LocalDate
+
+/**
+ * Data Transfer Object for Transaction.
+ * Includes only essential fields; prevents lazy-load of paymentHistory collection.
+ */
+class TransactionDTO implements Serializable {
+    Long id
+    Long partyId
+    String partyName
+    Long productId
+    String productName
+    LocalDate transactionDate
+    BigDecimal quantity
+    BigDecimal rate
+    BigDecimal amount
+    TransactionType type
+    TransactionCategory transactionCategory
+    BigDecimal paidAmount
+    BigDecimal dueAmount
+    Boolean fullyPaid
+    String invoiceNumber
+    String vehicleNumber
+    String remarks
+    Date dateCreated
+    Date lastUpdated
+    Integer paymentCount
+
+    TransactionDTO(Transaction txn, Integer paymentCount = 0) {
+        this.id = txn.id
+        this.partyId = txn.party?.id
+        this.partyName = txn.party?.name
+        this.productId = txn.product?.id
+        this.productName = txn.product?.name
+        this.transactionDate = txn.transactionDate
+        this.quantity = txn.quantity
+        this.rate = txn.rate
+        this.amount = txn.amount
+        this.type = txn.type
+        this.transactionCategory = txn.transactionCategory
+        this.paidAmount = txn.paidAmount
+        this.dueAmount = txn.dueAmount
+        this.fullyPaid = txn.fullyPaid
+        this.invoiceNumber = txn.invoiceNumber
+        this.vehicleNumber = txn.vehicleNumber
+        this.remarks = txn.remarks
+        this.dateCreated = txn.dateCreated
+        this.lastUpdated = txn.lastUpdated
+        this.paymentCount = paymentCount
+    }
+}

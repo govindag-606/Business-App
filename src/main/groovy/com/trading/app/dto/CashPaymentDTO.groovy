@@ -1,0 +1,45 @@
+package com.trading.app.dto
+
+import com.trading.app.entity.CashPayment
+import com.trading.app.entity.PaymentType
+import com.trading.app.entity.PaymentMode
+import java.io.Serializable
+import java.time.LocalDate
+
+/**
+ * Data Transfer Object for CashPayment.
+ * Excludes lazy-loaded Party and Account relationships.
+ */
+class CashPaymentDTO implements Serializable {
+    Long id
+    Long partyId
+    String partyName
+    LocalDate paymentDate
+    BigDecimal amount
+    String description
+    PaymentMode paymentMode
+    PaymentType type
+    String referenceNumber
+    String remarks
+    Long accountId
+    String accountName
+    Date dateCreated
+    Date lastUpdated
+
+    CashPaymentDTO(CashPayment payment) {
+        this.id = payment.id
+        this.partyId = payment.party?.id
+        this.partyName = payment.party?.name
+        this.paymentDate = payment.paymentDate
+        this.amount = payment.amount
+        this.description = payment.description
+        this.paymentMode = payment.paymentMode
+        this.type = payment.type
+        this.referenceNumber = payment.referenceNumber
+        this.remarks = payment.remarks
+        this.accountId = payment.account?.id
+        this.accountName = payment.account?.name
+        this.dateCreated = payment.dateCreated
+        this.lastUpdated = payment.lastUpdated
+    }
+}

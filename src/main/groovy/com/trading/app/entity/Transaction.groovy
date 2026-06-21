@@ -45,13 +45,17 @@ class Transaction {
     @Enumerated(EnumType.STRING)
     TransactionCategory transactionCategory = TransactionCategory.STOCK
 
-    @DecimalMin(value = "0", message = "Paid amount cannot be negative")
+    // Computed field: derives paidAmount from paymentHistory collection
+    // Using @Formula to prevent stale-data bugs from cached values
+    @Formula("(SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id)")
     BigDecimal paidAmount = 0.0
 
-    @DecimalMin(value = "0", message = "Due amount cannot be negative")
+    // Computed field: dueAmount = amount - paidAmount (amount - SUM of paymentHistory)
+    @Formula("CASE WHEN amount - (SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id) < 0 THEN 0 ELSE amount - (SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id) END")
     BigDecimal dueAmount = 0.0
 
-    Boolean fullyPaid = false
+    @Transient
+    Boolean fullyPaid = false  // Computed property: true if dueAmount <= 0
 
     @Size(max = 50, message = "Invoice number cannot exceed 50 characters")
     String invoiceNumber

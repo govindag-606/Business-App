@@ -47,10 +47,12 @@ class PartyService {
         return getById(saved.id)
     }
 
+    @Transactional(readOnly = true)
     Party getById(Long id) {
         partyRepository.findById(id).orElseThrow { new RuntimeException("Party not found: $id") }
     }
 
+    @Transactional(readOnly = true)
     List<Party> getAllParties() {
         partyRepository.findAll()
     }
