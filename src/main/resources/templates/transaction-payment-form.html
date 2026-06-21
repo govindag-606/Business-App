@@ -52,7 +52,8 @@
                                 </thead>
                                 <tbody>
                                     <tr th:each="payment : ${transaction.paymentHistory}"
-                                        th:if="${payment.amount > 0}">
+                                        th:if="${payment.amount > 0}"
+                                        th:attr="data-payment-mode=${payment.paymentMode}">
                                         <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
                                         <td th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></td>
                                         <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
@@ -324,9 +325,9 @@ function updatePaymentAmountWithAdvance() {
 
 
 document.addEventListener('DOMContentLoaded', function() {
-    // Add this check at the end
+    // Check if advance was already used in previous payments
     const hasAdvance = Array.from(document.querySelectorAll('table tbody tr'))
-        .some(row => row.cells[2]?.textContent.includes('ADVANCE'));
+        .some(row => row.getAttribute('data-payment-mode') === 'ADVANCE');
 
     if (hasAdvance) {
         document.getElementById('useAdvancePayment').disabled = true;
