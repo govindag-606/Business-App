@@ -139,15 +139,16 @@
                     </div>
 
                     <div class="mb-3">
-                        <label for="accountId" class="form-label">Account <span class="text-muted">(optional)</span></label>
-                        <select class="form-control" id="accountId" name="accountId">
-                            <option value="">-- Not tracked --</option>
+                        <label for="accountId" class="form-label">Account *</label>
+                        <select class="form-control" id="accountId" name="accountId" required>
+                            <option value="">— Select account —</option>
                             <option th:each="acc : ${accounts}"
                                     th:value="${acc.id}"
+                                    th:selected="${acc.id == defaultAccountId}"
                                     th:text="${acc.name + ' (' + acc.type + ')'}">
                             </option>
                         </select>
-                        <div class="form-text">Which cash/bank account does this payment go into or come from?</div>
+                        <div class="form-text">Which cash/bank account does this payment go into or come from? Required so /accounts reflects the cash movement.</div>
                     </div>
 
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">

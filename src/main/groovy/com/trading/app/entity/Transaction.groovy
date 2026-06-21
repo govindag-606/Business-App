@@ -8,6 +8,7 @@ import com.trading.app.entity.TransactionCategory
 import javax.validation.constraints.*
 
 @Entity
+@Table(name = "transaction")
 class Transaction {
 
     @Id
@@ -36,9 +37,9 @@ class Transaction {
     @DecimalMin(value = "0", message = "Amount cannot be negative")
     BigDecimal amount = 0.0
 
-    @NotBlank(message = "Transaction type must be specified")
-    @Pattern(regexp = '^(PURCHASE|SALE)$', message = 'Transaction type must be PURCHASE or SALE')
-    String type // "PURCHASE", "SALE"
+    @NotNull(message = "Transaction type must be specified")
+    @Enumerated(EnumType.STRING)
+    TransactionType type
 
     @NotNull(message = "Transaction category must be specified")
     @Enumerated(EnumType.STRING)
@@ -62,6 +63,7 @@ class Transaction {
     String remarks
     @Version Long version = 0L
     Date dateCreated = new Date()
+    Date lastUpdated = new Date()
 
     @OneToMany(mappedBy = "transaction", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
     List<PaymentHistory> paymentHistory = []
@@ -87,12 +89,19 @@ class Transaction {
         updatePaymentState()
     }
 
-    // Add this to ensure it's called before any save
     @PrePersist
-    @PreUpdate
-    private void beforeSave() {
+    private void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
         calculateAmount()
-        updatePaymentState()  // ADD THIS LINE
+        updatePaymentState()
+    }
+
+    @PreUpdate
+    private void onUpdate() {
+        this.lastUpdated = new Date()
+        calculateAmount()
+        updatePaymentState()
     }
 
     // ===== CENTRALIZED PAYMENT CALCULATION =====

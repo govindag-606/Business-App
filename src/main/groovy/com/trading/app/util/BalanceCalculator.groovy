@@ -2,6 +2,8 @@ package com.trading.app.util
 
 import com.trading.app.entity.Party
 import com.trading.app.entity.Transaction
+import com.trading.app.entity.TransactionType
+import com.trading.app.entity.PartyType
 import org.springframework.stereotype.Component
 
 @Component
@@ -14,12 +16,22 @@ class BalanceCalculator {
      * For BOTH: balance = saleDue - purchaseDue
      */
     void recalculatePartyBalance(Party party, List<Transaction> transactions) {
-        BigDecimal purchaseDue = (transactions.findAll { it.type == "PURCHASE" }.sum { it.dueAmount } ?: 0.0) as BigDecimal
-        BigDecimal saleDue = (transactions.findAll { it.type == "SALE" }.sum { it.dueAmount } ?: 0.0) as BigDecimal
+        // Defensive: derive paidAmount + dueAmount from each transaction's actual
+        // paymentHistory before summing. The persisted dueAmount column can drift
+        // (e.g. a transaction was inserted before its child payments were cascaded,
+        // leaving the parent row with a stale paid/due) — this guarantees the sum
+        // reflects current payments regardless. Must run inside an open session
+        // since paymentHistory is LAZY; all callers are @Transactional.
+        transactions.each { t ->
+            t.paymentHistory?.size()      // force-load lazy collection
+            t.updatePaymentState()        // recompute paidAmount + dueAmount in-memory
+        }
+        BigDecimal purchaseDue = (transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.dueAmount } ?: 0.0) as BigDecimal
+        BigDecimal saleDue = (transactions.findAll { it.type == TransactionType.SALE }.sum { it.dueAmount } ?: 0.0) as BigDecimal
 
-        if (party.type == "SUPPLIER") {
+        if (party.type == PartyType.SUPPLIER) {
             party.currentBalance = -purchaseDue
-        } else if (party.type == "BUYER") {
+        } else if (party.type == PartyType.BUYER) {
             party.currentBalance = saleDue
         } else { // BOTH
             party.currentBalance = saleDue - purchaseDue
@@ -32,13 +44,13 @@ class BalanceCalculator {
      * Calculate net position (last 30 days or custom period).
      */
     Map calculateNetPosition(Party party, List<Transaction> transactions, int periodDays = 30) {
-        BigDecimal purchaseTotal = (transactions.findAll { it.type == "PURCHASE" }.sum { it.amount } ?: 0.0) as BigDecimal
-        BigDecimal saleTotal = (transactions.findAll { it.type == "SALE" }.sum { it.amount } ?: 0.0) as BigDecimal
-        BigDecimal purchasePaid = (transactions.findAll { it.type == "PURCHASE" }.sum { it.paidAmount } ?: 0.0) as BigDecimal
-        BigDecimal salePaid = (transactions.findAll { it.type == "SALE" }.sum { it.paidAmount } ?: 0.0) as BigDecimal
+        BigDecimal purchaseTotal = (transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.amount } ?: 0.0) as BigDecimal
+        BigDecimal saleTotal = (transactions.findAll { it.type == TransactionType.SALE }.sum { it.amount } ?: 0.0) as BigDecimal
+        BigDecimal purchasePaid = (transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.paidAmount } ?: 0.0) as BigDecimal
+        BigDecimal salePaid = (transactions.findAll { it.type == TransactionType.SALE }.sum { it.paidAmount } ?: 0.0) as BigDecimal
 
-        BigDecimal netOutstanding = party.type == "SUPPLIER" ? (purchaseTotal - purchasePaid)
-                                  : party.type == "BUYER" ? (saleTotal - salePaid)
+        BigDecimal netOutstanding = party.type == PartyType.SUPPLIER ? (purchaseTotal - purchasePaid)
+                                  : party.type == PartyType.BUYER ? (saleTotal - salePaid)
                                   : (saleTotal - salePaid) - (purchaseTotal - purchasePaid)
 
         return [

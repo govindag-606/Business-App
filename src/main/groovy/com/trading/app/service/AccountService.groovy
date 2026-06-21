@@ -152,6 +152,10 @@ class AccountService {
         def all          = getAllAccountsWithBalance()
         def cashAccounts = all.findAll { it.account.type == 'CASH' }
         def bankAccounts = all.findAll { it.account.type == 'BANK' }
+        // Pre-compute the negative-balance subset for the warning banner —
+        // Thymeleaf's SpEL .?[balance < 0] projection on a List<Map> returns null
+        // (no MapAccessor inside the filter), so it must be done in Groovy.
+        def negatives    = all.findAll { it.balance < 0 }
         BigDecimal cash  = cashAccounts.sum { it.balance } ?: 0.0
         BigDecimal bank  = bankAccounts.sum { it.balance } ?: 0.0
         [
@@ -160,7 +164,8 @@ class AccountService {
             grandTotal  : cash + bank,
             accounts    : all,
             cashAccounts: cashAccounts,
-            bankAccounts: bankAccounts
+            bankAccounts: bankAccounts,
+            negatives   : negatives
         ]
     }
 }

@@ -73,8 +73,16 @@ class CashPaymentService {
         return cashPaymentRepository.save(payment)
     }
 
+    @Transactional(readOnly = true)
     List<CashPayment> getAllCashPayments() {
-        cashPaymentRepository.findAllByOrderByPaymentDateDesc()
+        def payments = cashPaymentRepository.findAllByOrderByPaymentDateDesc()
+        // Force-load LAZY @ManyToOne associations — templates (cash-payments.html)
+        // render payment.party.name; OSIV is off so post-return access would fail.
+        payments.each { p ->
+            p.party?.name
+            p.account?.name
+        }
+        return payments
     }
 
     /**
@@ -116,6 +124,7 @@ class CashPaymentService {
      * • Edit transaction: includes advance already applied to this transaction
      *   (prevents double-counting when user adjusts advance field)
      */
+    @Transactional(readOnly = true)
     Map calculateAvailableAdvance(Long partyId, BigDecimal dueAmount,
                                   String transactionType, Long transactionId = null) {
         def party = partyRepository.findById(partyId)
@@ -124,6 +133,8 @@ class CashPaymentService {
         BigDecimal existingAdvance = 0.0
         if (transactionId) {
             def transaction = transactionRepository.findById(transactionId).orElse(null)
+            // Touch the LAZY paymentHistory inside the tx; this method runs read-only
+            // but the lookup below would fail with no session if @Transactional is missing.
             existingAdvance = transaction?.paymentHistory
                 ?.find { it.paymentMode == "ADVANCE" }?.amount ?: 0.0
         }

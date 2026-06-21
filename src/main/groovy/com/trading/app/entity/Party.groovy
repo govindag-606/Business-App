@@ -7,6 +7,7 @@ import javax.validation.constraints.*
 
 @Entity
 @ToString(includeNames = true)
+@Table(name = "party", uniqueConstraints = @UniqueConstraint(columnNames = "name", name = "uk_party_name"))
 class Party {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -26,15 +27,16 @@ class Party {
     @Size(max = 500, message = "Address cannot exceed 500 characters")
     String address
 
-    @NotBlank(message = "Party type must be specified")
-    @Pattern(regexp = '^(SUPPLIER|BUYER|BOTH)$', message = 'Party type must be SUPPLIER, BUYER, or BOTH')
-    String type // "SUPPLIER", "BUYER", "BOTH"
+    @NotNull(message = "Party type must be specified")
+    @Enumerated(EnumType.STRING)
+    PartyType type
 
     // REMOVED: creditLimit
     @DecimalMin(value = "0", message = "Opening balance cannot be negative")
     BigDecimal openingBalance = 0.0  // Positive = they owe us, Negative = we owe them (from before app usage)
 
-    @DecimalMin(value = "0", message = "Current balance cannot be negative")
+    // currentBalance is signed: positive = they owe us (BUYER sales due),
+    // negative = we owe them (SUPPLIER purchase due). See BalanceCalculator.recalculatePartyBalance.
     BigDecimal currentBalance = 0.0
 
     // Note: advanceBalance is SIGNED - can be positive (they owe us) or negative (we owe them)
@@ -50,6 +52,17 @@ class Party {
     @Version Long version = 0L
     Date dateCreated = new Date()
     Date lastUpdated = new Date()
+
+    @PrePersist
+    void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.lastUpdated = new Date()
+    }
 
     /**
      * Check if we can accept more advance from this party.

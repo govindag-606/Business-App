@@ -6,10 +6,12 @@ import java.time.LocalDate
 // Singleton entity — always uses id = 1L.
 // Stores firm-level identity info. Opening cash lives in Account entity.
 @Entity
+@Table(name = "firm_settings", uniqueConstraints = @UniqueConstraint(columnNames = "id", name = "uk_firm_settings_singleton"))
 class FirmSettings {
 
     @Id
-    Long id = 1L
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    Long id
 
     String firmName  = "My Trading Firm"
     String ownerName = "Owner"

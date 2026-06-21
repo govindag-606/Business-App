@@ -7,6 +7,7 @@ import javax.validation.constraints.*
 
 @Entity
 @ToString(includeNames = true)
+@Table(name = "account", uniqueConstraints = @UniqueConstraint(columnNames = "accountNumber", name = "uk_account_number"))
 class Account {
 
     @Id
@@ -17,9 +18,9 @@ class Account {
     @Size(min = 2, max = 255, message = "Account name must be between 2 and 255 characters")
     String name                  // e.g. "Cash in Hand", "SBI Current Account"
 
-    @NotBlank(message = 'Account type must be specified')
-    @Pattern(regexp = '^(CASH|BANK)$', message = 'Account type must be CASH or BANK')
-    String type                  // CASH, BANK
+    @NotNull(message = 'Account type must be specified')
+    @Enumerated(EnumType.STRING)
+    AccountType type                  // CASH, BANK
 
     @Size(max = 100, message = "Bank name cannot exceed 100 characters")
     String bankName              // for BANK type only
@@ -38,4 +39,17 @@ class Account {
 
     @Version Long version = 0L
     Date dateCreated = new Date()
+    Date lastUpdated = new Date()
+
+    @PrePersist
+    void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.lastUpdated = new Date()
+    }
 }
+

@@ -37,7 +37,8 @@ class WebController {
 
     @GetMapping("/")
     String dashboard(Model model) {
-        def parties       = partyService.getAllParties()
+        // Refresh-on-read so dashboard balance figures match /transactions.
+        def parties       = partyService.getAllPartiesWithRefreshedBalances()
         def products      = productService.getAllProducts()
         def stock         = inventoryService.getProductWiseSummary()
         def today         = LocalDate.now()
@@ -60,7 +61,8 @@ class WebController {
 
     @GetMapping("/parties")
     String parties(Model model) {
-        model.addAttribute("parties", partyService.getAllParties())
+        // Refresh-on-read so /parties always agrees with /transactions.
+        model.addAttribute("parties", partyService.getAllPartiesWithRefreshedBalances())
         return "parties"
     }
 
@@ -441,6 +443,12 @@ class WebController {
         if (!transaction.fullyPaid) {
             model.addAttribute("transaction", transaction)
             model.addAttribute("accounts",    accountService.getAllAccounts())
+            // Pre-select the default cash account so CASH payments work without manual picking.
+            try {
+                model.addAttribute("defaultAccountId", accountService.getDefaultCashAccount().id)
+            } catch (RuntimeException ignored) {
+                // No cash account configured — leave unselected, user will see the validation error.
+            }
             return "transaction-payment-form"
         }
         return "redirect:/transactions"
@@ -542,6 +550,14 @@ class WebController {
         model.addAttribute("parties",         partyService.getAllParties())
         model.addAttribute("accounts",        accountService.getAllAccounts())
         model.addAttribute("selectedPartyId", partyId)
+        // Pre-select the default cash account so PAID/RECEIVED entries always
+        // get tied to an account — without this, payments with account=null are
+        // invisible to AccountService.computeBalance and /accounts shows wrong totals.
+        try {
+            model.addAttribute("defaultAccountId", accountService.getDefaultCashAccount().id)
+        } catch (RuntimeException ignored) {
+            // No cash account — user will see the validation error.
+        }
         return "cash-payment-form"
     }
 
@@ -580,6 +596,11 @@ class WebController {
             }
             if (!['CASH', 'CHEQUE', 'ONLINE', 'BANK_TRANSFER'].contains(paymentMode)) {
                 throw new RuntimeException("Payment mode must be CASH, CHEQUE, ONLINE, or BANK_TRANSFER")
+            }
+            // Account must be selected so the cash movement shows up on /accounts.
+            // (Internal opening-balance entries bypass this controller and set account=null deliberately.)
+            if (!accountId || accountId <= 0) {
+                throw new RuntimeException("Account is required so the cash movement is tracked on the Accounts page.")
             }
 
             // Validate other fields

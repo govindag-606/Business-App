@@ -8,6 +8,7 @@ import javax.validation.constraints.*
 
 @Entity
 @ToString(includeNames = true)
+@Table(name = "cash_payment")
 class CashPayment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,9 +31,9 @@ class CashPayment {
     @Size(max = 500, message = "Description cannot exceed 500 characters")
     String description
 
-    @NotBlank(message = "Payment mode must be specified")
-    @Pattern(regexp = '^(CASH|CHEQUE|ONLINE|BANK_TRANSFER)$', message = 'Payment mode must be CASH, CHEQUE, ONLINE, or BANK_TRANSFER')
-    String paymentMode = "CASH"
+    @NotNull(message = "Payment mode must be specified")
+    @Enumerated(EnumType.STRING)
+    PaymentMode paymentMode = PaymentMode.CASH
 
     @NotNull(message = "Payment type must be specified")
     @Enumerated(EnumType.STRING)
@@ -52,6 +53,18 @@ class CashPayment {
 
     @Version Long version = 0L
     Date dateCreated = new Date()
+    Date lastUpdated = new Date()
+
+    @PrePersist
+    void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.lastUpdated = new Date()
+    }
 }
 
 enum PaymentType {

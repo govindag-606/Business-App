@@ -56,6 +56,25 @@ class PartyService {
     }
 
     /**
+     * Like getAllParties() but recomputes each party's currentBalance from its current
+     * transactions before returning. Use this for listing pages (/parties, dashboard)
+     * where the displayed balance must match what /transactions shows. The cached
+     * party.currentBalance field can drift if any prior write path didn't recalc
+     * (or wrote in a buggy state); this method makes that drift invisible to readers.
+     * Cheap form-dropdown callers should keep using getAllParties().
+     */
+    @Transactional
+    List<Party> getAllPartiesWithRefreshedBalances() {
+        def parties = partyRepository.findAll()
+        parties.each { party ->
+            def txns = transactionRepository.findByPartyId(party.id)
+            balanceCalculator.recalculatePartyBalance(party, txns)
+        }
+        partyRepository.saveAll(parties)
+        return parties
+    }
+
+    /**
      * Update party details. Does not allow opening balance modification.
      * All updates are atomic within a single transaction.
      */
@@ -117,12 +136,22 @@ class PartyService {
     /**
      * Recalculate party balance from all transactions and payments.
      * Reads all transaction history and atomically updates balance in one transaction.
+     * CRITICAL: Includes opening balance in final calculation (opening is stored as CashPayment).
      */
     @Transactional
     void recalculatePartyBalance(Long partyId) {
         def party = getById(partyId)
-        def transactions = transactionRepository.findByPartyIdWithPayments(partyId)
+        // Use findByPartyId (no JOIN FETCH) — BalanceCalculator only reads
+        // it.type and it.dueAmount (scalar fields). LEFT JOIN FETCH on the
+        // paymentHistory bag would double-populate the collection of a
+        // just-mutated transaction in the same session, breaking @PreUpdate.
+        def transactions = transactionRepository.findByPartyId(partyId)
         balanceCalculator.recalculatePartyBalance(party, transactions)
+
+        // CRITICAL: Add opening balance to currentBalance (opening is stored as CashPayment)
+        BigDecimal openingBal = readOpeningCashPaymentAmount(partyId)
+        party.currentBalance = (party.currentBalance ?: 0.0) + openingBal
+
         partyRepository.save(party)
     }
 
@@ -187,6 +216,7 @@ class PartyService {
         ]
     }
 
+    @Transactional(readOnly = true)
     Map getPartyLedger(Long partyId) {
         def party        = getById(partyId)
         def transactions = transactionRepository.findByPartyId(partyId)
@@ -199,7 +229,7 @@ class PartyService {
         // Cash payment entries — opening uses paymentMode="OPENING" purely as a display tag.
         // The PaymentType (RECEIVED / PAID) determines the debit / credit column.
         cashPayments.each { p ->
-            boolean isOpening = (p.paymentMode == "OPENING")
+            boolean isOpening = (p.paymentMode == PaymentMode.OPENING)
             String label = isOpening ? "Opening Balance"
                          : p.type.toString() == 'PAID' ? 'Cash Paid'
                          : 'Cash Received'
@@ -223,17 +253,17 @@ class PartyService {
             ]
 
             txn.paymentHistory?.each { p ->
-                boolean isAdvance = p.paymentMode == "ADVANCE"
+                boolean isAdvance = p.paymentMode == PaymentMode.ADVANCE
                 BigDecimal pDebit  = 0.0
                 BigDecimal pCredit = 0.0
 
                 if (isAdvance) {
                     // Advance adjustment — opposite direction to the transaction
-                    if (txn.type == "PURCHASE") pCredit = p.amount
+                    if (txn.type == TransactionType.PURCHASE) pCredit = p.amount
                     else                        pDebit  = p.amount
                 } else {
                     // Cash payment
-                    if (txn.type == "PURCHASE") pDebit  = p.amount
+                    if (txn.type == TransactionType.PURCHASE) pDebit  = p.amount
                     else                        pCredit = p.amount
                 }
 
@@ -261,7 +291,7 @@ class PartyService {
 
     // True if this party already has an opening-balance entry — used by the UI to lock the field.
     boolean hasOpeningBalance(Long partyId) {
-        cashPaymentRepository.findByPartyId(partyId).any { it.paymentMode == "OPENING" }
+        cashPaymentRepository.findByPartyId(partyId).any { it.paymentMode == PaymentMode.OPENING }
     }
 
     // ─── HELPERS ─────────────────────────────────────────────────────────────

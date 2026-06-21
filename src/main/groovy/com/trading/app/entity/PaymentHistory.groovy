@@ -5,6 +5,7 @@ import java.time.LocalDate
 import javax.validation.constraints.*
 
 @Entity
+@Table(name = "payment_history")
 class PaymentHistory {
 
     @Id
@@ -24,10 +25,9 @@ class PaymentHistory {
     @PastOrPresent(message = "Payment date cannot be in the future")
     LocalDate paymentDate
 
-    @NotBlank(message = "Payment mode must be specified")
-    @Pattern(regexp = '^(CASH|CHEQUE|ONLINE|BANK_TRANSFER|ADVANCE)$',
-             message = 'Payment mode must be CASH, CHEQUE, ONLINE, BANK_TRANSFER, or ADVANCE')
-    String paymentMode
+    @NotNull(message = "Payment mode must be specified")
+    @Enumerated(EnumType.STRING)
+    PaymentMode paymentMode
 
     @Size(max = 100, message = "Reference number cannot exceed 100 characters")
     String referenceNumber
@@ -41,9 +41,24 @@ class PaymentHistory {
     @JoinColumn(name = "account_id")
     Account account
 
-    // Simple toString for debugging
+    // Audit fields
+    Date dateCreated = new Date()
+    Date lastUpdated = new Date()
+
+    @PrePersist
+    void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.lastUpdated = new Date()
+    }
+
     @Override
     String toString() {
         return "PaymentHistory[id=$id, amount=$amount, date=$paymentDate, mode=$paymentMode]"
     }
 }
+

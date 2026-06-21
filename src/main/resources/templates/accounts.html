@@ -22,10 +22,25 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 
-    <!-- Summary Cards -->
+    <!-- Negative-balance warning: a payment debited an account below zero.
+         No validation blocks this (by design) — just surface it so it isn't missed. -->
+    <div th:if="${not #lists.isEmpty(summary.negatives)}"
+         class="alert alert-warning alert-dismissible fade show">
+        <i class="bi bi-exclamation-triangle"></i>
+        <strong>Negative balance detected.</strong>
+        Cash paid out exceeds available funds on:
+        <span th:each="item, iter : ${summary.negatives}">
+            <span th:text="${item.account.name}"></span>
+            (<span class="fw-bold" th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>)<th:block th:unless="${iter.last}">, </th:block>
+        </span>.
+        <span class="d-block small mt-1">Record the missing opening balance or a cash-received entry to reconcile.</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Summary Cards — flip to bg-danger when the total is negative -->
     <div class="row mb-4">
         <div class="col-md-4">
-            <div class="card text-white bg-success">
+            <div class="card text-white" th:classappend="${summary.cashTotal < 0} ? 'bg-danger' : 'bg-success'">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
@@ -38,7 +53,7 @@
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card text-white bg-primary">
+            <div class="card text-white" th:classappend="${summary.bankTotal < 0} ? 'bg-danger' : 'bg-primary'">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
@@ -51,7 +66,7 @@
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card text-white bg-dark">
+            <div class="card text-white" th:classappend="${summary.grandTotal < 0} ? 'bg-danger' : 'bg-dark'">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
