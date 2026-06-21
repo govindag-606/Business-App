@@ -283,12 +283,18 @@ class WebController {
             def party   = partyService.getById(partyId)
             def product = productService.getById(productId)
 
+            // Validate/default transaction type BEFORE creating entity
+            String transactionType = type ?: (party.type == "SUPPLIER" ? "PURCHASE" : "SALE")
+            if (!['PURCHASE', 'SALE'].contains(transactionType)) {
+                throw new RuntimeException("Transaction type must be PURCHASE or SALE")
+            }
+
             def transaction = new Transaction(
                 party           : party,
                 product         : product,
                 transactionDate : LocalDate.now(),
                 paidAmount      : paidAmount ?: 0.0,
-                type            : type ?: (party.type == "SUPPLIER" ? "PURCHASE" : "SALE"),
+                type            : transactionType,
                 invoiceNumber   : invoiceNumber,
                 vehicleNumber   : vehicleNumber,
                 remarks         : remarks
@@ -526,6 +532,7 @@ class WebController {
                              @RequestParam(required = false) Long accountId,
                              RedirectAttributes redirectAttributes) {
         try {
+            // Validate required fields
             if (!partyId || partyId <= 0) {
                 throw new RuntimeException("Invalid party ID")
             }
@@ -539,6 +546,15 @@ class WebController {
                 throw new RuntimeException("Description cannot be empty")
             }
 
+            // Validate enum values BEFORE trying to persist
+            if (!['RECEIVED', 'PAID'].contains(type)) {
+                throw new RuntimeException("Payment type must be RECEIVED or PAID")
+            }
+            if (!['CASH', 'CHEQUE', 'ONLINE', 'BANK_TRANSFER'].contains(paymentMode)) {
+                throw new RuntimeException("Payment mode must be CASH, CHEQUE, ONLINE, or BANK_TRANSFER")
+            }
+
+            // Validate other fields
             inputValidator.validateAmount(amount)
             LocalDate parsedDate = inputValidator.validateLocalDate(paymentDate)
             inputValidator.validateStringLength(description, "Description", 500)
