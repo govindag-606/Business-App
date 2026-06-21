@@ -47,7 +47,7 @@
                         <tbody>
                             <tr th:each="payment : ${payments}">
                                 <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
-                                <td th:text="${payment.party.name}"></td>
+                                <td th:text="${payment.partyName}"></td>
                                 <td>
                                     <span th:if="${payment.type == 'RECEIVED'}" class="badge bg-success">Received</span>
                                     <span th:if="${payment.type == 'PAID'}" class="badge bg-warning">Paid</span>
