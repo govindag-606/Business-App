@@ -37,7 +37,8 @@ class Party {
     @DecimalMin(value = "0", message = "Current balance cannot be negative")
     BigDecimal currentBalance = 0.0
 
-    @DecimalMin(value = "0", message = "Advance balance cannot be negative")
+    // Note: advanceBalance is SIGNED - can be positive (they owe us) or negative (we owe them)
+    // Do NOT add @DecimalMin constraint as it must allow negative values for business logic
     BigDecimal advanceBalance = 0.0  // Positive = they paid us advance, Negative = we paid them advance
 
     @DecimalMin(value = "0", message = "Advance limit must be non-negative")
