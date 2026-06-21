@@ -26,12 +26,13 @@ class CashPayment {
     @DecimalMin(value = "0.01", message = "Payment amount must be greater than zero")
     BigDecimal amount = 0.0
 
+    @NotBlank(message = "Description cannot be empty")
     @Size(max = 500, message = "Description cannot exceed 500 characters")
     String description
 
     @NotBlank(message = "Payment mode must be specified")
-    @Pattern(regexp = '^(CASH|CHEQUE|ONLINE)$', message = 'Payment mode must be CASH, CHEQUE, or ONLINE')
-    String paymentMode = "CASH" // CASH, CHEQUE, ONLINE
+    @Pattern(regexp = '^(CASH|CHEQUE|ONLINE|BANK_TRANSFER)$', message = 'Payment mode must be CASH, CHEQUE, ONLINE, or BANK_TRANSFER')
+    String paymentMode = "CASH"
 
     @NotNull(message = "Payment type must be specified")
     @Enumerated(EnumType.STRING)

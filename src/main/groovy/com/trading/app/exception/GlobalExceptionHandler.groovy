@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.orm.ObjectOptimisticLockingFailureException
+import javax.persistence.RollbackException
+import javax.validation.ConstraintViolationException
 import java.time.LocalDateTime
 
 /**
@@ -69,6 +71,57 @@ class GlobalExceptionHandler {
         )
 
         return new ResponseEntity<>(errorResponse, status)
+    }
+
+    /**
+     * Handle JPA rollback exceptions (entity validation failures).
+     * These occur when entity validations fail during transaction commit.
+     */
+    @ExceptionHandler(RollbackException)
+    ResponseEntity<ErrorResponse> handleRollbackException(
+            RollbackException ex,
+            WebRequest request) {
+
+        String cause = ex.cause?.message ?: ex.message
+        String errorMessage = extractValidationMessage(cause)
+
+        ErrorResponse errorResponse = new ErrorResponse(
+            timestamp: LocalDateTime.now(),
+            status: HttpStatus.BAD_REQUEST.value(),
+            error: "Validation Error",
+            message: errorMessage ?: "Transaction validation failed. Please check your input.",
+            path: request.getDescription(false).replace("uri=", "")
+        )
+
+        return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST)
+    }
+
+    /**
+     * Handle constraint violation exceptions (validation failures).
+     * These occur when entity @NotNull, @NotBlank, @Pattern validations fail.
+     */
+    @ExceptionHandler(ConstraintViolationException)
+    ResponseEntity<ErrorResponse> handleConstraintViolationException(
+            ConstraintViolationException ex,
+            WebRequest request) {
+
+        Map<String, String> fieldErrors = [:]
+        ex.constraintViolations.forEach { violation ->
+            String fieldName = violation.propertyPath.toString()
+            String message = violation.message
+            fieldErrors[fieldName] = message
+        }
+
+        ErrorResponse errorResponse = new ErrorResponse(
+            timestamp: LocalDateTime.now(),
+            status: HttpStatus.BAD_REQUEST.value(),
+            error: "Validation Error",
+            message: "Input validation failed. Please check the field errors.",
+            path: request.getDescription(false).replace("uri=", ""),
+            fieldErrors: fieldErrors
+        )
+
+        return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST)
     }
 
     /**
@@ -192,5 +245,49 @@ class GlobalExceptionHandler {
             return HttpStatus.BAD_REQUEST
 
         return HttpStatus.BAD_REQUEST
+    }
+
+    /**
+     * Extract validation message from nested exception causes.
+     * Helps surface meaningful error messages from JPA constraint violations.
+     */
+    private String extractValidationMessage(String message) {
+        if (!message) return null
+
+        // Extract field-level validation messages
+        if (message.contains('cannot be null'))
+            return extractFieldName(message) + ' cannot be empty'
+        if (message.contains('cannot be blank'))
+            return extractFieldName(message) + ' cannot be empty'
+        if (message.contains('must be'))
+            return message
+        if (message.contains('cannot exceed'))
+            return message
+        if (message.contains('Payment mode'))
+            return 'Payment mode must be CASH, CHEQUE, ONLINE, or BANK_TRANSFER'
+        if (message.contains('Payment type'))
+            return 'Payment type must be RECEIVED or PAID'
+
+        return message
+    }
+
+    /**
+     * Extract field name from validation message.
+     */
+    private String extractFieldName(String message) {
+        if (message.contains('party'))
+            return 'Party'
+        if (message.contains('amount'))
+            return 'Amount'
+        if (message.contains('date'))
+            return 'Date'
+        if (message.contains('type'))
+            return 'Type'
+        if (message.contains('mode'))
+            return 'Mode'
+        if (message.contains('description'))
+            return 'Description'
+
+        return 'Field'
     }
 }
