@@ -314,10 +314,7 @@ class WebController {
 
                 // Prevent overpayment
                 if (totalPaid > transaction.amount) {
-                    throw new RuntimeException(
-                        "❌ OVERPAYMENT ERROR: Total paid (₹${totalPaid}) cannot exceed transaction amount (₹${transaction.amount}). " +
-                        "You would overpay by ₹${(totalPaid - transaction.amount)}. Reduce initial payment or advance amount."
-                    )
+                    throw new RuntimeException("Payment amount cannot exceed transaction total")
                 }
 
                 BigDecimal usable = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type)
@@ -338,10 +335,7 @@ class WebController {
             } else {
                 // Even without advance, check if initial payment alone exceeds amount
                 if (totalPaid > transaction.amount) {
-                    throw new RuntimeException(
-                        "❌ OVERPAYMENT ERROR: Initial payment (₹${totalPaid}) cannot exceed transaction amount (₹${transaction.amount}). " +
-                        "You would overpay by ₹${(totalPaid - transaction.amount)}. Reduce initial payment."
-                    )
+                    throw new RuntimeException("Payment amount cannot exceed transaction total")
                 }
             }
             Long initialAccountId = (transaction.paidAmount > 0) ? accountService.getDefaultCashAccount().id : null

@@ -371,20 +371,13 @@ function loadProductStock() {
                 if (paid > total) {
                     paidAmountDisplay.classList.add('text-danger');
                     paidAmountDisplay.classList.remove('text-success');
-
-                    // Show overpayment error message
-                    const overpaymentAmount = paid - total;
-                    document.getElementById('overpaymentMessage').textContent =
-                        `You are trying to pay ${formatCurrency(paid)} but the transaction total is only ${formatCurrency(total)}. ` +
-                        `This would result in an overpayment of ${formatCurrency(overpaymentAmount)}. Please reduce the paid amount.`;
+                    document.getElementById('overpaymentMessage').textContent = 'Payment amount exceeds transaction total';
                     overpaymentAlert.style.display = 'block';
                     submitBtn.disabled = true;
                     submitBtn.classList.add('disabled');
                 } else {
                     paidAmountDisplay.classList.remove('text-danger');
                     paidAmountDisplay.classList.add('text-success');
-
-                    // Hide overpayment error message
                     overpaymentAlert.style.display = 'none';
                     submitBtn.disabled = false;
                     submitBtn.classList.remove('disabled');
