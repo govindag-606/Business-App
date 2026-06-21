@@ -532,6 +532,9 @@ class WebController {
                              @RequestParam(required = false) Long accountId,
                              RedirectAttributes redirectAttributes) {
         try {
+            log.info("Creating cash payment - partyId: {}, type: {}, amount: {}, paymentDate: {}, paymentMode: {}, description: {}",
+                partyId, type, amount, paymentDate, paymentMode, description)
+
             // Validate required fields
             if (!partyId || partyId <= 0) {
                 throw new RuntimeException("Invalid party ID")
@@ -560,6 +563,8 @@ class WebController {
             inputValidator.validateStringLength(description, "Description", 500)
             inputValidator.validateStringLength(remarks, "Remarks", 500)
 
+            log.debug("All validations passed for cash payment")
+
             def party   = partyService.getById(partyId)
             def payment = new CashPayment(
                 party          : party,
@@ -578,6 +583,16 @@ class WebController {
             redirectAttributes.addFlashAttribute("success", "Cash payment created successfully.")
         } catch (RuntimeException e) {
             log.error("Error creating cash payment: {}", e.message)
+            // Extract root cause from nested exceptions
+            Throwable rootCause = e.cause
+            while (rootCause?.cause != null) {
+                rootCause = rootCause.cause
+            }
+            if (rootCause != null && rootCause != e) {
+                log.error("Root cause: {}", rootCause.message)
+                log.error("Root cause class: {}", rootCause.class.simpleName)
+            }
+            log.error("Full stack trace:", e)
             redirectAttributes.addFlashAttribute("error", e.message)
             return "redirect:/cash-payments/new"
         } catch (Exception e) {

@@ -82,14 +82,40 @@ class GlobalExceptionHandler {
             RollbackException ex,
             WebRequest request) {
 
-        String cause = ex.cause?.message ?: ex.message
-        String errorMessage = extractValidationMessage(cause)
+        // Dig deep into the exception chain to find the root cause
+        Throwable cause = ex.cause
+        String errorMessage = null
+        String rootCauseMessage = ex.message
+
+        if (cause != null) {
+            rootCauseMessage = cause.message
+            // Check for constraint violation or validation errors
+            if (cause instanceof ConstraintViolationException) {
+                Map<String, String> fieldErrors = [:]
+                ((ConstraintViolationException)cause).constraintViolations.forEach { violation ->
+                    String fieldName = violation.propertyPath.toString()
+                    String message = violation.message
+                    fieldErrors[fieldName] = message
+                }
+                ErrorResponse errorResponse = new ErrorResponse(
+                    timestamp: LocalDateTime.now(),
+                    status: HttpStatus.BAD_REQUEST.value(),
+                    error: "Validation Error",
+                    message: "Validation failed. Please check the field errors.",
+                    path: request.getDescription(false).replace("uri=", ""),
+                    fieldErrors: fieldErrors
+                )
+                return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST)
+            }
+        }
+
+        errorMessage = extractValidationMessage(rootCauseMessage)
 
         ErrorResponse errorResponse = new ErrorResponse(
             timestamp: LocalDateTime.now(),
             status: HttpStatus.BAD_REQUEST.value(),
             error: "Validation Error",
-            message: errorMessage ?: "Transaction validation failed. Please check your input.",
+            message: errorMessage ?: "Transaction validation failed. Please check your input: " + rootCauseMessage,
             path: request.getDescription(false).replace("uri=", "")
         )
 
