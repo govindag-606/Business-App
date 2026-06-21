@@ -3,6 +3,7 @@ package com.trading.app.service
 import com.trading.app.entity.CashPayment
 import com.trading.app.entity.Party
 import com.trading.app.entity.PaymentType
+import com.trading.app.dto.PartyDTO
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
@@ -34,7 +35,7 @@ class PartyService {
      * All operations roll back together on any failure.
      */
     @Transactional
-    Party createParty(Party party) {
+    PartyDTO createParty(Party party) {
         inputValidator.validateParty(party)
         BigDecimal openingBal = party.openingBalance ?: 0.0
         party.openingBalance = 0.0     // never persist on Party — lives as a CashPayment
@@ -48,13 +49,15 @@ class PartyService {
     }
 
     @Transactional(readOnly = true)
-    Party getById(Long id) {
-        partyRepository.findById(id).orElseThrow { new RuntimeException("Party not found: $id") }
+    PartyDTO getById(Long id) {
+        def party = partyRepository.findById(id).orElseThrow { new RuntimeException("Party not found: $id") }
+        return new PartyDTO(party)
     }
 
     @Transactional(readOnly = true)
-    List<Party> getAllParties() {
-        partyRepository.findAll()
+    List<PartyDTO> getAllParties() {
+        def parties = partyRepository.findAll()
+        return parties.collect { new PartyDTO(it) }
     }
 
     /**
@@ -66,14 +69,14 @@ class PartyService {
      * Cheap form-dropdown callers should keep using getAllParties().
      */
     @Transactional
-    List<Party> getAllPartiesWithRefreshedBalances() {
+    List<PartyDTO> getAllPartiesWithRefreshedBalances() {
         def parties = partyRepository.findAll()
         parties.each { party ->
             def txns = transactionRepository.findByPartyId(party.id)
             balanceCalculator.recalculatePartyBalance(party, txns)
         }
         partyRepository.saveAll(parties)
-        return parties
+        return parties.collect { new PartyDTO(it) }
     }
 
     /**
@@ -81,7 +84,7 @@ class PartyService {
      * All updates are atomic within a single transaction.
      */
     @Transactional
-    Party updateParty(Long id, Party details) {
+    PartyDTO updateParty(Long id, Party details) {
         // Pessimistic lock to prevent concurrent modifications
         def party = partyRepository.findByIdForUpdate(id)
             .orElseThrow { new RuntimeException("Party not found: $id") }

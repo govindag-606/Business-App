@@ -40,9 +40,35 @@ class Party {
     // negative = we owe them (SUPPLIER purchase due). See BalanceCalculator.recalculatePartyBalance.
     BigDecimal currentBalance = 0.0
 
-    // Note: advanceBalance is SIGNED - can be positive (they owe us) or negative (we owe them)
-    // Do NOT add @DecimalMin constraint as it must allow negative values for business logic
-    BigDecimal advanceBalance = 0.0  // Positive = they paid us advance, Negative = we paid them advance
+    /**
+     * Advance balance with SIGNED convention (inverted and counterintuitive).
+     *
+     * POSITIVE (+) = "We received advance credit"
+     *   - Supplier/buyer gave us advance money
+     *   - Opening balance where party owes us (from before app usage)
+     *   - For PURCHASE: we CANNOT use this (wrong direction)
+     *   - For SALE: we CAN use this (they can apply to settlement)
+     *
+     * NEGATIVE (-) = "We gave advance credit"
+     *   - We gave supplier/buyer advance money
+     *   - Opening balance where we owe them (from before app usage)
+     *   - For PURCHASE: we CAN use this (they can apply to settlement)
+     *   - For SALE: we CANNOT use this (wrong direction)
+     *
+     * ZERO (0) = "No advance outstanding"
+     *   - No advance given or received
+     *   - All previous advances settled
+     *
+     * See ADVANCE_BALANCE_SEMANTICS.md for detailed explanation, examples,
+     * and debugging guide. This field is updated via:
+     *   - AdvanceBalanceCalculator.adjustAdvanceBalance()
+     *   - AdvanceRefundService.refundAdvance()
+     *   - PartyService.recalculatePartyBalance()
+     *
+     * CRITICAL: Do NOT modify this field directly. Always use the service methods above.
+     * Direct modification breaks audit trail and balance consistency.
+     */
+    BigDecimal advanceBalance = 0.0
 
     @DecimalMin(value = "0", message = "Advance limit must be non-negative")
     BigDecimal advanceLimit = 0.0         // Max advance we'll accept from this party (0 = unlimited)

@@ -4,6 +4,7 @@ import com.trading.app.entity.CashPayment
 import com.trading.app.entity.Party
 import com.trading.app.entity.PaymentType
 import com.trading.app.entity.PaymentMode
+import com.trading.app.dto.CashPaymentDTO
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
@@ -66,7 +67,7 @@ class CashPaymentService {
     }
 
     @Transactional(readOnly = true)
-    List<CashPayment> getAllCashPayments() {
+    List<CashPaymentDTO> getAllCashPayments() {
         def payments = cashPaymentRepository.findAllByOrderByPaymentDateDesc()
         // Force-load LAZY @ManyToOne associations — templates (cash-payments.html)
         // render payment.party.name; OSIV is off so post-return access would fail.
@@ -74,7 +75,7 @@ class CashPaymentService {
             p.party?.name
             p.account?.name
         }
-        return payments
+        return payments.collect { new CashPaymentDTO(it) }
     }
 
     /**

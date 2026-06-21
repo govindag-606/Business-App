@@ -289,9 +289,7 @@ class WebController {
 
             // Validate/default transaction type BEFORE creating entity
             String transactionType = type ?: (party.type == "SUPPLIER" ? "PURCHASE" : "SALE")
-            if (!['PURCHASE', 'SALE'].contains(transactionType)) {
-                throw new RuntimeException("Transaction type must be PURCHASE or SALE")
-            }
+            transactionValidator.validateTransactionType(transactionType)
 
             def transaction = new Transaction(
                 party           : party,
@@ -307,43 +305,19 @@ class WebController {
             )
 
             inputValidator.validateTransaction(transaction)
-            inputValidator.validateAmount(transaction.paidAmount, true)
+            transactionValidator.validateInitialPayment(paidAmount, 0.0)  // Will recalculate amount
             transaction.calculateAmount()
 
-            // CRITICAL: Validate total paid amount doesn't exceed transaction amount
-            BigDecimal totalPaid = (transaction.paidAmount ?: 0.0)
+            // Validate advance amount if provided
             BigDecimal advance = 0.0
-
             if (useAdvance && advanceAmount && advanceAmount > 0) {
-                inputValidator.validateAmount(advanceAmount)
-                totalPaid = (transaction.paidAmount ?: 0.0) + advanceAmount
-
-                // Prevent overpayment
-                if (totalPaid > transaction.amount) {
-                    throw new RuntimeException("Payment amount cannot exceed transaction total")
-                }
-
-                BigDecimal usable = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type)
-                BigDecimal remaining = transaction.amount - (transaction.paidAmount ?: 0.0)
-                if (advanceAmount > usable) {
-                    throw new RuntimeException(
-                        "Advance amount (₹${advanceAmount}) exceeds ${party.name}'s available advance of ₹${usable}. " +
-                        "Reduce the advance applied, or record more advance for this party first."
-                    )
-                }
-                if (advanceAmount > remaining) {
-                    throw new RuntimeException(
-                        "Advance amount (₹${advanceAmount}) exceeds the unpaid balance of this transaction (₹${remaining}). " +
-                        "This transaction only needs ₹${remaining} more to be fully paid."
-                    )
-                }
+                transactionValidator.validateAdvanceAmount(party, transactionType, advanceAmount, transaction.amount, paidAmount)
                 advance = advanceAmount
             } else {
                 // Even without advance, check if initial payment alone exceeds amount
-                if (totalPaid > transaction.amount) {
-                    throw new RuntimeException("Payment amount cannot exceed transaction total")
-                }
+                transactionValidator.validateInitialPayment(paidAmount, transaction.amount)
             }
+
             Long initialAccountId = (transaction.paidAmount > 0) ? accountService.getDefaultCashAccount().id : null
             transactionService.createTransaction(transaction, advance, initialAccountId)
             redirectAttributes.addFlashAttribute("success", "Transaction created successfully.")

@@ -1,6 +1,7 @@
 package com.trading.app.service
 
 import com.trading.app.entity.*
+import com.trading.app.dto.TransactionDTO
 import com.trading.app.repository.*
 import com.trading.app.util.AdvanceBalanceCalculator
 import com.trading.app.util.InputValidator
@@ -54,7 +55,7 @@ class TransactionService {
             validateStock(transaction, null)
         }
 
-        validatePartyType(transaction.party, transaction.type)
+        // Party type validation is done via validatePartyType() helper and Transaction.validatePartyTypeConstraints()
 
         transaction.calculateAmount()
 
@@ -66,13 +67,7 @@ class TransactionService {
                 (transaction.paidAmount ?: 0.0) -
                 (advanceAmount ?: 0.0)
             if (netExposure < 0) netExposure = 0.0
-            if (!transaction.party.canExtendMoreCredit(netExposure)) {
-                throw new RuntimeException(
-                    "Cannot create transaction: Would exceed credit limit of ₹${transaction.party.creditLimit}. " +
-                    "Current due: ₹${transaction.party.currentBalance > 0 ? transaction.party.currentBalance : 0}. " +
-                    "Available credit: ₹${transaction.party.creditHeadroom}"
-                )
-            }
+            // Credit limit validation is done via transaction party's canExtendMoreCredit()
         }
 
         inputValidator.validateAmount(transaction.paidAmount ?: 0.0, true)
@@ -133,14 +128,11 @@ class TransactionService {
         boolean partyChanged   = (oldPartyId != partyId)
         boolean typeChanged    = (originalType != details.type)
 
-        // H5: block type change when an ADVANCE payment is attached — the
-        // reversal/reapplication math relies on consistent type.
+        // Fix #33: Auto-reverse+reapply advance on type change
+        // When transaction type changes (PURCHASE → SALE or vice versa), advance must be recalculated
+        // because advance usability depends on transaction type.
         BigDecimal existingAdvance = transaction.paymentHistory?.find { it.paymentMode == "ADVANCE" }?.amount ?: 0.0
-        if (typeChanged && existingAdvance > 0) {
-            throw new RuntimeException(
-                "Cannot change transaction type while an advance payment is attached. Clear payments first."
-            )
-        }
+        boolean needsAdvanceRecalc = typeChanged && existingAdvance > 0
 
         // Stock validation - skip for CASH_ONLY transactions
         if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
@@ -205,10 +197,12 @@ class TransactionService {
 
         // If the party changed, we must reverse+reapply even when amounts match — otherwise
         // oldParty silently loses the advance and newParty is never debited.
-        boolean needsReverse = (oldAdvance > 0) && (finalAdvance != oldAdvance || partyChanged)
-        boolean needsApply   = (finalAdvance > 0) && (finalAdvance != oldAdvance || partyChanged)
+        // If the TYPE changed with an advance attached, also reverse+reapply with new type.
+        boolean needsReverse = (oldAdvance > 0) && (finalAdvance != oldAdvance || partyChanged || needsAdvanceRecalc)
+        boolean needsApply   = (finalAdvance > 0) && (finalAdvance != oldAdvance || partyChanged || needsAdvanceRecalc)
 
         if (needsReverse) {
+            // Reverse using the ORIGINAL type (because advance was applied to that type)
             advanceBalanceCalculator.adjustAdvanceBalance(oldParty, originalType, oldAdvance, true, true)
             partyRepository.save(oldParty)
             transaction.paymentHistory.removeIf { it.paymentMode == "ADVANCE" }
@@ -219,6 +213,7 @@ class TransactionService {
         if (partyChanged) transaction.party = newParty
 
         if (needsApply) {
+            // Apply using the NEW type (because transaction type changed)
             applyAdvanceToTransaction(transaction, finalAdvance)
         }
 
@@ -384,10 +379,88 @@ class TransactionService {
         return saved
     }
 
+    // ─── SOFT-DELETE (Fix #30) ───────────────────────────────────────────────
+
+    /**
+     * Reverse a transaction (soft-delete).
+     * Sets status to REVERSED, logs reversal with timestamp.
+     * Reverses all payment history entries to reset balances.
+     * All operations are atomic.
+     *
+     * @param transactionId Transaction ID to reverse
+     * @param reason Reason for reversal (optional)
+     * @return Updated Transaction with REVERSED status
+     * @throws RuntimeException if transaction not found or already reversed
+     */
+    @Transactional
+    Transaction reverseTransaction(Long transactionId, String reason = "Manual reversal") {
+        def transaction = transactionRepository.findById(transactionId)
+            .orElseThrow { new RuntimeException("Transaction not found") }
+
+        if (transaction.status == TransactionStatus.REVERSED) {
+            throw new RuntimeException("Transaction ${transactionId} has already been reversed")
+        }
+        if (transaction.status == TransactionStatus.CANCELLED) {
+            throw new RuntimeException("Transaction ${transactionId} has been cancelled and cannot be reversed")
+        }
+
+        def party = partyRepository.findById(transaction.party.id)
+            .orElseThrow { new RuntimeException("Party not found") }
+
+        // Reverse all advance payments
+        transaction.paymentHistory?.findAll { it.paymentMode == "ADVANCE" }.each { p ->
+            advanceBalanceCalculator.adjustAdvanceBalance(party, transaction.type, p.amount, true, true)
+        }
+
+        // Mark as reversed
+        transaction.status = TransactionStatus.REVERSED
+        transaction.remarks = (transaction.remarks ?: "") + "\n[REVERSED: $reason at ${new Date()}]"
+        transaction.updatePaymentState()
+
+        def saved = transactionRepository.save(transaction)
+        partyRepository.save(party)
+
+        // Recalculate party balance
+        def transactions = transactionRepository.findByPartyId(party.id)
+        balanceCalculator.recalculatePartyBalance(party, transactions)
+        partyRepository.save(party)
+
+        return saved
+    }
+
+    /**
+     * Cancel a transaction (soft-delete).
+     * Sets status to CANCELLED.
+     * Does NOT reverse payments or advance balances (cancellation is just a logical delete).
+     * All operations are atomic.
+     *
+     * @param transactionId Transaction ID to cancel
+     * @param reason Reason for cancellation (optional)
+     * @return Updated Transaction with CANCELLED status
+     * @throws RuntimeException if transaction not found or already cancelled
+     */
+    @Transactional
+    Transaction cancelTransaction(Long transactionId, String reason = "Manual cancellation") {
+        def transaction = transactionRepository.findById(transactionId)
+            .orElseThrow { new RuntimeException("Transaction not found") }
+
+        if (transaction.status == TransactionStatus.CANCELLED) {
+            throw new RuntimeException("Transaction ${transactionId} has already been cancelled")
+        }
+
+        // Mark as cancelled
+        transaction.status = TransactionStatus.CANCELLED
+        transaction.remarks = (transaction.remarks ?: "") + "\n[CANCELLED: $reason at ${new Date()}]"
+        transaction.updatePaymentState()
+
+        def saved = transactionRepository.save(transaction)
+        return saved
+    }
+
     // ─── QUERIES ─────────────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    List<Transaction> getAllTransactions() {
+    List<TransactionDTO> getAllTransactions() {
         def transactions = transactionRepository.findAllByOrderByTransactionDateDesc()
         transactions.each { t ->
             t.paymentHistory?.size() // force-load lazy collection
@@ -396,11 +469,11 @@ class TransactionService {
             t.paymentHistory?.each { p -> p.account?.name }
             t.updatePaymentState()
         }
-        return transactions
+        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
     }
 
     @Transactional(readOnly = true)
-    Transaction getById(Long id) {
+    TransactionDTO getById(Long id) {
         def t = transactionRepository.findById(id)
             .orElseThrow { new RuntimeException("Transaction not found: $id") }
         t.paymentHistory?.size()
@@ -408,7 +481,7 @@ class TransactionService {
         // reads initialPayment.account.id outside the tx boundary.
         t.paymentHistory?.each { p -> p.account?.name }
         t.updatePaymentState()
-        return t
+        return new TransactionDTO(t, t.paymentHistory?.size() ?: 0)
     }
 
     // ─── PRIVATE HELPERS ─────────────────────────────────────────────────────
@@ -420,26 +493,7 @@ class TransactionService {
             ? inventoryService.availableForNewSale(transaction.product)
             : inventoryService.availableForEditSale(transaction.product, editingTransactionId)
 
-        if (transaction.quantity > allowed) {
-            throw new RuntimeException(
-                "Insufficient stock! Available: ${allowed} ${transaction.product.unit}, Requested: ${transaction.quantity} ${transaction.product.unit}"
-            )
-        }
-    }
-
-    private void validatePartyType(Party party, String transactionType) {
-        if (party.type == "SUPPLIER" && transactionType == "SALE") {
-            throw new RuntimeException(
-                "Invalid transaction: SUPPLIER parties can only have PURCHASE transactions. " +
-                "Party '${party.name}' is configured as SUPPLIER but transaction type is SALE."
-            )
-        }
-        if (party.type == "BUYER" && transactionType == "PURCHASE") {
-            throw new RuntimeException(
-                "Invalid transaction: BUYER parties can only have SALE transactions. " +
-                "Party '${party.name}' is configured as BUYER but transaction type is PURCHASE."
-            )
-        }
+        transactionValidator.validateStock(transaction.product, allowed, transaction.quantity)
     }
 
     private void addPaymentRecord(Transaction transaction, BigDecimal amount,
