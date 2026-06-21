@@ -38,8 +38,9 @@ class TransactionService {
         // them with OSIV off, so they arrive detached — merging a detached Party at the
         // end of this method while findByPartyIdWithPayments has already pulled a
         // managed Party into the persistence context triggers StaleObjectStateException.
+        // CRITICAL: Use pessimistic write lock to prevent concurrent balance corruption
         if (transaction.party?.id) {
-            transaction.party = partyRepository.findById(transaction.party.id)
+            transaction.party = partyRepository.findByIdForUpdate(transaction.party.id)
                 .orElseThrow { new RuntimeException("Party not found: ${transaction.party.id}") }
         }
         if (transaction.product?.id) {

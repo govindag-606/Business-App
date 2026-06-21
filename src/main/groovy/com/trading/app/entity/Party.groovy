@@ -33,7 +33,8 @@ class Party {
 
     // REMOVED: creditLimit
     @DecimalMin(value = "0", message = "Opening balance cannot be negative")
-    BigDecimal openingBalance = 0.0  // Positive = they owe us, Negative = we owe them (from before app usage)
+    BigDecimal openingBalance = 0.0  // IMMUTABLE after creation. Positive = they owe us, Negative = we owe them (from before app usage)
+                                     // Stored as CashPayment(paymentMode=OPENING) for audit trail
 
     // currentBalance is signed: positive = they owe us (BUYER sales due),
     // negative = we owe them (SUPPLIER purchase due). See BalanceCalculator.recalculatePartyBalance.

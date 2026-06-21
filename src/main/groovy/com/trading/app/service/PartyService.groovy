@@ -80,14 +80,26 @@ class PartyService {
      */
     @Transactional
     Party updateParty(Long id, Party details) {
-        def party = getById(id)
+        // Pessimistic lock to prevent concurrent modifications
+        def party = partyRepository.findByIdForUpdate(id)
+            .orElseThrow { new RuntimeException("Party not found: $id") }
+
+        // CRITICAL: Opening balance is immutable after party creation
+        // If form contains a different opening balance, reject the update
+        if (details.openingBalance != null && details.openingBalance != 0.0) {
+            throw new RuntimeException(
+                "Cannot modify opening balance for party '${party.name}'. " +
+                "Opening balance is immutable after party creation. " +
+                "To change historical balance, delete and recreate the party."
+            )
+        }
 
         party.name           = details.name
         party.contactPerson  = details.contactPerson
         party.phone          = details.phone
         party.address        = details.address
         party.type           = details.type
-        party.openingBalance = 0.0     // opening is immutable after creation; ignore form input
+        // Preserve existing opening balance (never allow modification)
         party.lastUpdated    = new Date()
 
         partyRepository.save(party)
@@ -137,10 +149,13 @@ class PartyService {
      * Recalculate party balance from all transactions and payments.
      * Reads all transaction history and atomically updates balance in one transaction.
      * CRITICAL: Includes opening balance in final calculation (opening is stored as CashPayment).
+     * CRITICAL: Uses pessimistic write lock to prevent concurrent balance corruption.
      */
     @Transactional
     void recalculatePartyBalance(Long partyId) {
-        def party = getById(partyId)
+        // Pessimistic lock to prevent concurrent updates while recalculating
+        def party = partyRepository.findByIdForUpdate(partyId)
+            .orElseThrow { new RuntimeException("Party not found: $partyId") }
         // Use findByPartyId (no JOIN FETCH) — BalanceCalculator only reads
         // it.type and it.dueAmount (scalar fields). LEFT JOIN FETCH on the
         // paymentHistory bag would double-populate the collection of a
