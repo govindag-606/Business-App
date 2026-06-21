@@ -147,8 +147,8 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="initialPaymentAmount" class="form-label">Initial Payment (₹)</label>
-                                <input type="number" class="form-control" id="initialPaymentAmount" name="paidAmount"
+                                <label for="initialAmount" class="form-label">Initial Payment (₹)</label>
+                                <input type="number" class="form-control" id="initialAmount" name="paidAmount"
                                        step="0.01" min="0" value="0" oninput="updateAmounts()">
                                 <small class="text-muted">Cash paid at transaction time (lands in Cash in Hand).</small>
                             </div>
@@ -343,7 +343,7 @@ function loadProductStock() {
             function updateAmounts() {
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
                 const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const initial = parseFloat(document.getElementById('initialPaymentAmount').value) || 0;
+                const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
                 const useAdvance = document.getElementById('useAdvanceCheck').checked;
                 const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
 
@@ -412,7 +412,7 @@ function loadProductStock() {
                 const type = document.getElementById('type').value;
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
                 const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const initial = parseFloat(document.getElementById('initialPaymentAmount').value) || 0;
+                const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
                 // Unpaid balance BEFORE applying the typed advance — so the server's
                 // maxAdvance reflects the real ceiling, not a moving target that goes
                 // negative when the user overshoots.
@@ -446,39 +446,6 @@ function loadProductStock() {
                     });
             }
 
-            // Form validation before submit
-            function validateForm() {
-                const party = document.getElementById('party').value;
-                const type = document.getElementById('type').value;
-                const product = document.getElementById('product').value;
-                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
-                const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const useAdvance = document.getElementById('useAdvanceCheck').checked;
-                const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
-
-                // Validate required fields
-                if (!party || !type || !product || quantity <= 0 || rate <= 0) {
-                    alert('Please fill in all required fields with valid values');
-                    return false;
-                }
-
-                // Stock validation for SALE
-                if (type === 'SALE' && quantity > currentStock) {
-                    alert(`Insufficient stock! Available: ${currentStock} ${stockUnit}`);
-                    return false;
-                }
-
-                // Advance validation
-                if (useAdvance && advance > 0) {
-                    const maxAdvance = parseFloat(document.getElementById('advanceAmount').max) || 0;
-                    if (advance > maxAdvance) {
-                        alert(`Advance amount cannot exceed available advance: ${formatCurrency(maxAdvance)}`);
-                        return false;
-                    }
-                }
-
-                return true;
-            }
 
             // Attach event listeners on page load
             document.addEventListener('DOMContentLoaded', function() {
@@ -528,7 +495,7 @@ function validateTransactionForm(formId) {
     const type = document.getElementById('type')?.value;
     const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
     const rate = parseFloat(document.getElementById('rate')?.value) || 0;
-    const initialAmount = parseFloat(document.getElementById('initialPaymentAmount')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
     const useAdvance = document.getElementById('useAdvanceCheck')?.checked;
     const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmount')?.value) || 0) : 0;
     
@@ -632,7 +599,7 @@ function validateTransactionEditForm(formId) {
     const type = document.getElementById('type')?.value;
     const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
     const rate = parseFloat(document.getElementById('rate')?.value) || 0;
-    const initialAmount = parseFloat(document.getElementById('initialPaymentAmount')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
     const useAdvance = document.getElementById('useAdvanceEdit')?.checked;
     const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmountEdit')?.value) || 0) : 0;
 

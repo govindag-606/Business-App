@@ -25,7 +25,8 @@
                         <div class="mb-3">
                             <label for="expenseDate" class="form-label">Date *</label>
                             <input type="date" class="form-control" id="expenseDate" name="expenseDate"
-                                   th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}" required>
+                                   th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}"
+                                   th:attr="max=${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}" required>
                         </div>
                     </div>
                     <div class="col-md-4">
