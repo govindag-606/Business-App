@@ -304,9 +304,22 @@ class WebController {
             inputValidator.validateAmount(transaction.paidAmount, true)
             transaction.calculateAmount()
 
+            // CRITICAL: Validate total paid amount doesn't exceed transaction amount
+            BigDecimal totalPaid = (transaction.paidAmount ?: 0.0)
             BigDecimal advance = 0.0
+
             if (useAdvance && advanceAmount && advanceAmount > 0) {
                 inputValidator.validateAmount(advanceAmount)
+                totalPaid = (transaction.paidAmount ?: 0.0) + advanceAmount
+
+                // Prevent overpayment
+                if (totalPaid > transaction.amount) {
+                    throw new RuntimeException(
+                        "❌ OVERPAYMENT ERROR: Total paid (₹${totalPaid}) cannot exceed transaction amount (₹${transaction.amount}). " +
+                        "You would overpay by ₹${(totalPaid - transaction.amount)}. Reduce initial payment or advance amount."
+                    )
+                }
+
                 BigDecimal usable = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type)
                 BigDecimal remaining = transaction.amount - (transaction.paidAmount ?: 0.0)
                 if (advanceAmount > usable) {
@@ -322,6 +335,14 @@ class WebController {
                     )
                 }
                 advance = advanceAmount
+            } else {
+                // Even without advance, check if initial payment alone exceeds amount
+                if (totalPaid > transaction.amount) {
+                    throw new RuntimeException(
+                        "❌ OVERPAYMENT ERROR: Initial payment (₹${totalPaid}) cannot exceed transaction amount (₹${transaction.amount}). " +
+                        "You would overpay by ₹${(totalPaid - transaction.amount)}. Reduce initial payment."
+                    )
+                }
             }
             Long initialAccountId = (transaction.paidAmount > 0) ? accountService.getDefaultCashAccount().id : null
             transactionService.createTransaction(transaction, advance, initialAccountId)

@@ -147,8 +147,8 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="paidAmount" class="form-label">Initial Payment (₹)</label>
-                                <input type="number" class="form-control" id="paidAmount" name="paidAmount"
+                                <label for="initialPaymentAmount" class="form-label">Initial Payment (₹)</label>
+                                <input type="number" class="form-control" id="initialPaymentAmount" name="paidAmount"
                                        step="0.01" min="0" value="0" oninput="updateAmounts()">
                                 <small class="text-muted">Cash paid at transaction time (lands in Cash in Hand).</small>
                             </div>
@@ -343,7 +343,7 @@ function loadProductStock() {
             function updateAmounts() {
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
                 const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const initial = parseFloat(document.getElementById('paidAmount').value) || 0;
+                const initial = parseFloat(document.getElementById('initialPaymentAmount').value) || 0;
                 const useAdvance = document.getElementById('useAdvanceCheck').checked;
                 const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
 
@@ -354,6 +354,16 @@ function loadProductStock() {
                 document.getElementById('totalAmount').textContent = formatCurrency(total);
                 document.getElementById('paidAmount').textContent = formatCurrency(paid);
                 document.getElementById('dueAmount').textContent = formatCurrency(due);
+
+                // VALIDATION: Show warning if overpaid
+                const paidAmountDisplay = document.getElementById('paidAmount');
+                if (paid > total) {
+                    paidAmountDisplay.classList.add('text-danger');
+                    paidAmountDisplay.classList.remove('text-success');
+                } else {
+                    paidAmountDisplay.classList.remove('text-danger');
+                    paidAmountDisplay.classList.add('text-success');
+                }
 
                 // Update hidden fields for submission
                 document.getElementById('useAdvanceField').value = useAdvance ? 'true' : 'false';
@@ -402,7 +412,7 @@ function loadProductStock() {
                 const type = document.getElementById('type').value;
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
                 const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const initial = parseFloat(document.getElementById('paidAmount').value) || 0;
+                const initial = parseFloat(document.getElementById('initialPaymentAmount').value) || 0;
                 // Unpaid balance BEFORE applying the typed advance — so the server's
                 // maxAdvance reflects the real ceiling, not a moving target that goes
                 // negative when the user overshoots.
@@ -518,7 +528,7 @@ function validateTransactionForm(formId) {
     const type = document.getElementById('type')?.value;
     const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
     const rate = parseFloat(document.getElementById('rate')?.value) || 0;
-    const initialAmount = parseFloat(document.getElementById('paidAmount')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('initialPaymentAmount')?.value) || 0;
     const useAdvance = document.getElementById('useAdvanceCheck')?.checked;
     const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmount')?.value) || 0) : 0;
     
@@ -548,6 +558,12 @@ function validateTransactionForm(formId) {
     const amount = quantity * rate;
     if (amount <= 0) {
         errors.push("Amount must be greater than zero");
+    }
+
+    // CRITICAL VALIDATION: Paid amount cannot exceed transaction amount
+    const totalPaid = initialAmount + advanceAmount;
+    if (totalPaid > amount) {
+        errors.push(`❌ OVERPAYMENT ERROR: Total paid (₹${totalPaid.toFixed(2)}) exceeds transaction amount (₹${amount.toFixed(2)}) by ₹${(totalPaid - amount).toFixed(2)}`);
     }
 
     // Advance validation
@@ -616,7 +632,7 @@ function validateTransactionEditForm(formId) {
     const type = document.getElementById('type')?.value;
     const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
     const rate = parseFloat(document.getElementById('rate')?.value) || 0;
-    const initialAmount = parseFloat(document.getElementById('paidAmount')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('initialPaymentAmount')?.value) || 0;
     const useAdvance = document.getElementById('useAdvanceEdit')?.checked;
     const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmountEdit')?.value) || 0) : 0;
 
