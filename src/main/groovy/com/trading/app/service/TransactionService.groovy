@@ -16,6 +16,7 @@ class TransactionService {
     @Autowired TransactionRepository    transactionRepository
     @Autowired PartyRepository          partyRepository
     @Autowired PaymentHistoryRepository paymentHistoryRepository
+    @Autowired ProductService           productService
     @Autowired InventoryService         inventoryService
     @Autowired AccountService           accountService
     @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
