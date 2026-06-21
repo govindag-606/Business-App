@@ -28,21 +28,44 @@ class TransactionService {
      * Create a new transaction with optional initial payment and advance.
      * Multi-step operation: validate, create, update inventory, recalculate balances.
      * All steps are atomic — rolls back together on any failure.
+     * Reads party and product fresh within transaction boundary to avoid optimistic locking issues.
      */
     @Transactional
-    Transaction createTransaction(Transaction transaction,
+    Transaction createTransaction(Long partyId, Long productId,
+                                  BigDecimal quantity, BigDecimal rate,
+                                  String type, BigDecimal paidAmount = 0.0,
                                   BigDecimal advanceAmount = 0.0,
-                                  Long initialPaymentAccountId = null) {
-        // Skip product/inventory validations for CASH_ONLY transactions
-        if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
-            inputValidator.validateQuantity(transaction.quantity)
-            inputValidator.validateRate(transaction.rate)
-            validateStock(transaction, null)
+                                  String invoiceNumber = null, String vehicleNumber = null,
+                                  String remarks = null, Long initialPaymentAccountId = null) {
+        // Read fresh from DB within transaction boundary
+        def party = partyRepository.findById(partyId)
+            .orElseThrow { new RuntimeException("Party not found") }
+        def product = productService.getById(productId)
+
+        // Validate/default transaction type
+        String transactionType = type ?: (party.type == "SUPPLIER" ? "PURCHASE" : "SALE")
+        if (!['PURCHASE', 'SALE'].contains(transactionType)) {
+            throw new RuntimeException("Transaction type must be PURCHASE or SALE")
         }
 
-        validatePartyType(transaction.party, transaction.type)
+        def transaction = new Transaction(
+            party           : party,
+            product         : product,
+            quantity        : quantity,
+            rate            : rate,
+            transactionDate : LocalDate.now(),
+            paidAmount      : paidAmount ?: 0.0,
+            type            : transactionType,
+            invoiceNumber   : invoiceNumber,
+            vehicleNumber   : vehicleNumber,
+            remarks         : remarks
+        )
 
+        inputValidator.validateTransaction(transaction)
+        inputValidator.validateAmount(paidAmount ?: 0.0, true)
         transaction.calculateAmount()
+
+        validatePartyType(transaction.party, transaction.type)
 
         // Validate credit limit for SALE transactions
         if (transaction.type == "SALE") {
@@ -54,8 +77,6 @@ class TransactionService {
                 )
             }
         }
-
-        inputValidator.validateAmount(transaction.paidAmount ?: 0.0, true)
 
         if ((transaction.paidAmount ?: 0.0) > 0) {
             if (initialPaymentAccountId == null)

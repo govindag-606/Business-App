@@ -282,68 +282,35 @@ class WebController {
                 throw new RuntimeException("Invalid product ID")
             }
 
-            def party   = partyService.getById(partyId)
             def product = productService.getById(productId)
 
-            // Validate/default transaction type BEFORE creating entity
-            String transactionType = type ?: (party.type == "SUPPLIER" ? "PURCHASE" : "SALE")
-            if (!['PURCHASE', 'SALE'].contains(transactionType)) {
-                throw new RuntimeException("Transaction type must be PURCHASE or SALE")
-            }
-
-            def transaction = new Transaction(
-                party           : party,
-                product         : product,
-                quantity        : quantity,
-                rate            : rate,
-                transactionDate : LocalDate.now(),
-                paidAmount      : paidAmount ?: 0.0,
-                type            : transactionType,
-                invoiceNumber   : invoiceNumber,
-                vehicleNumber   : vehicleNumber,
-                remarks         : remarks
-            )
-
-            inputValidator.validateTransaction(transaction)
-            inputValidator.validateAmount(transaction.paidAmount, true)
-            transaction.calculateAmount()
+            // Validate amount
+            inputValidator.validateAmount(paidAmount ?: 0.0, true)
+            inputValidator.validateAmount(advanceAmount ?: 0.0, true)
 
             // CRITICAL: Validate total paid amount doesn't exceed transaction amount
-            BigDecimal totalPaid = (transaction.paidAmount ?: 0.0)
+            BigDecimal calcAmount = quantity * rate
+            BigDecimal totalPaid = (paidAmount ?: 0.0)
             BigDecimal advance = 0.0
 
             if (useAdvance && advanceAmount && advanceAmount > 0) {
-                inputValidator.validateAmount(advanceAmount)
-                totalPaid = (transaction.paidAmount ?: 0.0) + advanceAmount
-
+                totalPaid = (paidAmount ?: 0.0) + advanceAmount
                 // Prevent overpayment
-                if (totalPaid > transaction.amount) {
+                if (totalPaid > calcAmount) {
                     throw new RuntimeException("Payment amount cannot exceed transaction total")
-                }
-
-                BigDecimal usable = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type)
-                BigDecimal remaining = transaction.amount - (transaction.paidAmount ?: 0.0)
-                if (advanceAmount > usable) {
-                    throw new RuntimeException(
-                        "Advance amount (₹${advanceAmount}) exceeds ${party.name}'s available advance of ₹${usable}. " +
-                        "Reduce the advance applied, or record more advance for this party first."
-                    )
-                }
-                if (advanceAmount > remaining) {
-                    throw new RuntimeException(
-                        "Advance amount (₹${advanceAmount}) exceeds the unpaid balance of this transaction (₹${remaining}). " +
-                        "This transaction only needs ₹${remaining} more to be fully paid."
-                    )
                 }
                 advance = advanceAmount
             } else {
-                // Even without advance, check if initial payment alone exceeds amount
-                if (totalPaid > transaction.amount) {
+                if (totalPaid > calcAmount) {
                     throw new RuntimeException("Payment amount cannot exceed transaction total")
                 }
             }
-            Long initialAccountId = (transaction.paidAmount > 0) ? accountService.getDefaultCashAccount().id : null
-            transactionService.createTransaction(transaction, advance, initialAccountId)
+
+            Long initialAccountId = (paidAmount > 0) ? accountService.getDefaultCashAccount().id : null
+            transactionService.createTransaction(
+                partyId, productId, quantity, rate, type, paidAmount, advance,
+                invoiceNumber, vehicleNumber, remarks, initialAccountId
+            )
             redirectAttributes.addFlashAttribute("success", "Transaction created successfully.")
         } catch (RuntimeException e) {
             log.error("Error creating transaction: {}", e.message)
