@@ -103,9 +103,10 @@
                         </div>
                         <div class="col-md-4">
                             <div class="mb-3">
-                                <label for="paymentMode" class="form-label">Payment Mode</label>
-                                <select class="form-control" id="paymentMode" name="paymentMode">
-                                    <option value="CASH">Cash</option>
+                                <label for="paymentMode" class="form-label">Payment Mode *</label>
+                                <select class="form-control" id="paymentMode" name="paymentMode" required>
+                                    <option value="">-- Select Payment Mode --</option>
+                                    <option value="CASH" selected>Cash</option>
                                     <option value="CHEQUE">Cheque</option>
                                     <option value="ONLINE">Online</option>
                                     <option value="BANK_TRANSFER">Bank Transfer</option>
