@@ -36,13 +36,13 @@ interface QuoteRepository extends JpaRepository<Quote, Long> {
     /**
      * Find all quotes that have expired.
      */
-    @Query("SELECT q FROM Quote q WHERE q.validUntil < CURRENT_DATE AND q.status != 'CONVERTED'")
+    @Query("SELECT q FROM Quote q WHERE q.validUntil < CURRENT_DATE AND q.status != com.trading.app.entity.QuoteStatus.CONVERTED")
     List<Quote> findExpiredQuotes()
 
     /**
      * Find all valid quotes for a party (not expired, active status).
      */
-    @Query("SELECT q FROM Quote q WHERE q.party.id = :partyId AND q.validUntil >= CURRENT_DATE AND q.status = 'ACTIVE' ORDER BY q.quoteDate DESC")
+    @Query("SELECT q FROM Quote q WHERE q.party.id = :partyId AND q.validUntil >= CURRENT_DATE AND q.status = com.trading.app.entity.QuoteStatus.ACTIVE ORDER BY q.quoteDate DESC")
     List<Quote> findValidQuotesByPartyId(@Param("partyId") Long partyId)
 
     /**

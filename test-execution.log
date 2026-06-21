@@ -1,0 +1,172 @@
+18:59:53.769 [main] DEBUG org.springframework.test.context.BootstrapUtils - Instantiating CacheAwareContextLoaderDelegate from class [org.springframework.test.context.cache.DefaultCacheAwareContextLoaderDelegate]
+18:59:53.785 [main] DEBUG org.springframework.test.context.BootstrapUtils - Instantiating BootstrapContext using constructor [public org.springframework.test.context.support.DefaultBootstrapContext(java.lang.Class,org.springframework.test.context.CacheAwareContextLoaderDelegate)]
+18:59:53.851 [main] DEBUG org.springframework.test.context.BootstrapUtils - Instantiating TestContextBootstrapper for test class [com.trading.app.ComprehensiveIntegrationTest] from class [org.springframework.boot.test.context.SpringBootTestContextBootstrapper]
+18:59:53.869 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper - Neither @ContextConfiguration nor @ContextHierarchy found for test class [com.trading.app.ComprehensiveIntegrationTest], using SpringBootContextLoader
+18:59:53.875 [main] DEBUG org.springframework.test.context.support.AbstractContextLoader - Did not detect default resource location for test class [com.trading.app.ComprehensiveIntegrationTest]: class path resource [com/trading/app/ComprehensiveIntegrationTest-context.xml] does not exist
+18:59:53.875 [main] DEBUG org.springframework.test.context.support.AbstractContextLoader - Did not detect default resource location for test class [com.trading.app.ComprehensiveIntegrationTest]: class path resource [com/trading/app/ComprehensiveIntegrationTestContext.groovy] does not exist
+18:59:53.875 [main] INFO org.springframework.test.context.support.AbstractContextLoader - Could not detect default resource locations for test class [com.trading.app.ComprehensiveIntegrationTest]: no resource found for suffixes {-context.xml, Context.groovy}.
+18:59:53.876 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.trading.app.ComprehensiveIntegrationTest]: ComprehensiveIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+18:59:53.951 [main] DEBUG org.springframework.test.context.support.ActiveProfilesUtils - Could not find an 'annotation declaring class' for annotation type [org.springframework.test.context.ActiveProfiles] and class [com.trading.app.ComprehensiveIntegrationTest]
+18:59:54.066 [main] DEBUG org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider - Identified candidate component class: file [/home/rxadmin/Downloads/Downloads2/Trading App/target/classes/com/trading/app/TradingApplication.class]
+18:59:54.067 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.trading.app.TradingApplication for test class com.trading.app.ComprehensiveIntegrationTest
+18:59:54.248 [main] DEBUG org.springframework.boot.test.context.SpringBootTestContextBootstrapper - @TestExecutionListeners is not present for class [com.trading.app.ComprehensiveIntegrationTest]: using defaults.
+18:59:54.249 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper - Loaded default TestExecutionListener class names from location [META-INF/spring.factories]: [org.springframework.boot.test.mock.mockito.MockitoTestExecutionListener, org.springframework.boot.test.mock.mockito.ResetMocksTestExecutionListener, org.springframework.boot.test.autoconfigure.restdocs.RestDocsTestExecutionListener, org.springframework.boot.test.autoconfigure.web.client.MockRestServiceServerResetTestExecutionListener, org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrintOnlyOnFailureTestExecutionListener, org.springframework.boot.test.autoconfigure.web.servlet.WebDriverTestExecutionListener, org.springframework.boot.test.autoconfigure.webservices.client.MockWebServiceServerTestExecutionListener, org.springframework.test.context.web.ServletTestExecutionListener, org.springframework.test.context.support.DirtiesContextBeforeModesTestExecutionListener, org.springframework.test.context.event.ApplicationEventsTestExecutionListener, org.springframework.test.context.support.DependencyInjectionTestExecutionListener, org.springframework.test.context.support.DirtiesContextTestExecutionListener, org.springframework.test.context.transaction.TransactionalTestExecutionListener, org.springframework.test.context.jdbc.SqlScriptsTestExecutionListener, org.springframework.test.context.event.EventPublishingTestExecutionListener]
+18:59:54.273 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper - Using TestExecutionListeners: [org.springframework.test.context.web.ServletTestExecutionListener@31ea9581, org.springframework.test.context.support.DirtiesContextBeforeModesTestExecutionListener@231f98ef, org.springframework.test.context.event.ApplicationEventsTestExecutionListener@7c137fd5, org.springframework.boot.test.mock.mockito.MockitoTestExecutionListener@183ec003, org.springframework.boot.test.autoconfigure.SpringBootDependencyInjectionTestExecutionListener@7d9d0818, org.springframework.test.context.support.DirtiesContextTestExecutionListener@221a3fa4, org.springframework.test.context.transaction.TransactionalTestExecutionListener@451001e5, org.springframework.test.context.jdbc.SqlScriptsTestExecutionListener@2b40ff9c, org.springframework.test.context.event.EventPublishingTestExecutionListener@3e08ff24, org.springframework.boot.test.mock.mockito.ResetMocksTestExecutionListener@4d1c005e, org.springframework.boot.test.autoconfigure.restdocs.RestDocsTestExecutionListener@8462f31, org.springframework.boot.test.autoconfigure.web.client.MockRestServiceServerResetTestExecutionListener@24569dba, org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrintOnlyOnFailureTestExecutionListener@5ddeb7cb, org.springframework.boot.test.autoconfigure.web.servlet.WebDriverTestExecutionListener@70ed52de, org.springframework.boot.test.autoconfigure.webservices.client.MockWebServiceServerTestExecutionListener@496bc455]
+18:59:54.278 [main] DEBUG org.springframework.test.context.support.AbstractDirtiesContextTestExecutionListener - Before test class: context [DefaultTestContext@19932c16 testClass = ComprehensiveIntegrationTest, testInstance = [null], testMethod = [null], testException = [null], mergedContextConfiguration = [WebMergedContextConfiguration@73eb439a testClass = ComprehensiveIntegrationTest, locations = '{}', classes = '{class com.trading.app.TradingApplication}', contextInitializerClasses = '[]', activeProfiles = '{}', propertySourceLocations = '{}', propertySourceProperties = '{org.springframework.boot.test.context.SpringBootTestContextBootstrapper=true}', contextCustomizers = set[org.springframework.boot.test.context.filter.ExcludeFilterContextCustomizer@4567f35d, org.springframework.boot.test.json.DuplicateJsonObjectContextCustomizerFactory$DuplicateJsonObjectContextCustomizer@1fa268de, org.springframework.boot.test.mock.mockito.MockitoContextCustomizer@0, org.springframework.boot.test.web.client.TestRestTemplateContextCustomizer@6ae5aa72, org.springframework.boot.test.autoconfigure.actuate.metrics.MetricsExportContextCustomizerFactory$DisableMetricExportContextCustomizer@2d7275fc, org.springframework.boot.test.autoconfigure.properties.PropertyMappingContextCustomizer@0, org.springframework.boot.test.autoconfigure.web.servlet.WebDriverContextCustomizerFactory$Customizer@6adbc9d, org.springframework.boot.test.context.SpringBootTestArgs@1, org.springframework.boot.test.context.SpringBootTestWebEnvironment@50c87b21], resourceBasePath = 'src/main/webapp', contextLoader = 'org.springframework.boot.test.context.SpringBootContextLoader', parent = [null]], attributes = map['org.springframework.test.context.web.ServletTestExecutionListener.activateListener' -> true]], class annotated with @DirtiesContext [false] with mode [null].
+18:59:54.552 [main] INFO org.springframework.boot.devtools.restart.RestartApplicationListener - Restart disabled due to context in which it is running
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::               (v2.7.18)
+
+[[1;31mERROR[m] [1;31mTests [0;1mrun: [0;1m19[m, Failures: 0, [1;31mErrors: [0;1;31m19[m, Skipped: 0, Time elapsed: 10.986 s[1;31m <<< FAILURE![m - in com.trading.app.[1mComprehensiveIntegrationTest[m
+[[1;31mERROR[m] Fix #7: Opening Balance Immutability  Time elapsed: 0.26 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #3: PaymentHistory Has Audit Trail  Time elapsed: 0.035 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #10: Services Return DTOs Not Entities  Time elapsed: 0.042 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #10b: DTO Contains Required Fields  Time elapsed: 0.043 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] All Services Autowired Successfully  Time elapsed: 0.036 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #33: Auto-Reverse+Reapply Advance on Type Change  Time elapsed: 0.036 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #6: Pessimistic Locking Prevents Race Conditions  Time elapsed: 0.034 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #31: Payment Allocation Tracks Invoice Settlement  Time elapsed: 0.034 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Database Connection and Basic CRUD Works  Time elapsed: 0.034 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] All Entity Enum Types Compile  Time elapsed: 0.032 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #1: FirmSettings Singleton Constraint  Time elapsed: 0.031 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #48: Settlement Reconciliation Report  Time elapsed: 0.029 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #32: Advance Refund Workflow  Time elapsed: 0.028 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #30: Soft-Delete Transactions via Status  Time elapsed: 0.024 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #49: Multi-Party Offset Calculation  Time elapsed: 0.028 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #4: Enums Enforce Type Safety  Time elapsed: 0.035 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #34-37: Semantic Constraints Enforced  Time elapsed: 0.027 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #50: Quote to Transaction Conversion  Time elapsed: 0.026 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] Fix #2: Opening Balance Included in currentBalance  Time elapsed: 0.022 s  <<< ERROR!
+groovy.lang.MissingMethodException: 
+No signature of method: com.trading.app.entity.PartyType.trim() is applicable for argument types: () values: []
+Possible solutions: wait(), grep(), stream(), wait(long), is(java.lang.Object), tap(groovy.lang.Closure)
+	at com.trading.app.ComprehensiveIntegrationTest.setup(ComprehensiveIntegrationTest.groovy:77)
+
+[[1;31mERROR[m] [1;31mErrors: [m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31m  ComprehensiveIntegrationTest.setup:77 » MissingMethod No signature of method: ...[m
+[[1;31mERROR[m] [1;31mTests run: 19, Failures: 0, Errors: 19, Skipped: 0[m
+[[1;31mERROR[m] Failed to execute goal [32morg.apache.maven.plugins:maven-surefire-plugin:2.22.2:test[m [1m(default-test)[m on project [36mtrading-app[m: [1;31mThere are test failures.[m
+[[1;31mERROR[m] [1;31m[m
+[[1;31mERROR[m] [1;31mPlease refer to /home/rxadmin/Downloads/Downloads2/Trading App/target/surefire-reports for the individual test results.[m
+[[1;31mERROR[m] [1;31mPlease refer to dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.[m
+[[1;31mERROR[m] -> [1m[Help 1][m
+[[1;31mERROR[m] 
+[[1;31mERROR[m] To see the full stack trace of the errors, re-run Maven with the [1m-e[m switch.
+[[1;31mERROR[m] Re-run Maven using the [1m-X[m switch to enable full debug logging.
+[[1;31mERROR[m] 
+[[1;31mERROR[m] For more information about the errors and possible solutions, please read the following articles:
+[[1;31mERROR[m] [1m[Help 1][m http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException

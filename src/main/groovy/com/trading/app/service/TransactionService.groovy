@@ -140,8 +140,8 @@ class TransactionService {
 
             // Purchase-reduction guard: total stock must stay >= total sales
             if (transaction.type == "PURCHASE" && details.quantity < transaction.quantity) {
-                def allSales   = transactionRepository.findByProductIdAndType(oldProduct.id, "SALE")
-                def allPurchases = transactionRepository.findByProductIdAndType(oldProduct.id, "PURCHASE")
+                def allSales   = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.SALE)
+                def allPurchases = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.PURCHASE)
                 BigDecimal openingQty     = oldProduct.openingStock ?: 0.0
                 BigDecimal otherPurchases = allPurchases.findAll { it.id != transactionId }.sum { it.quantity } ?: 0.0
                 BigDecimal newTotal       = openingQty + otherPurchases + details.quantity

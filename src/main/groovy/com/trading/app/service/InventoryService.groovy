@@ -2,6 +2,7 @@ package com.trading.app.service
 
 import com.trading.app.entity.Inventory
 import com.trading.app.entity.Product
+import com.trading.app.entity.TransactionType
 import com.trading.app.repository.InventoryRepository
 import com.trading.app.repository.TransactionRepository
 import org.springframework.beans.factory.annotation.Autowired
@@ -24,8 +25,8 @@ class InventoryService {
     void recalculate(Product product) {
         if (product == null) return
 
-        def purchases = transactionRepository.findByProductIdAndType(product.id, "PURCHASE")
-        def sales     = transactionRepository.findByProductIdAndType(product.id, "SALE")
+        def purchases = transactionRepository.findByProductIdAndType(product.id, TransactionType.PURCHASE)
+        def sales     = transactionRepository.findByProductIdAndType(product.id, TransactionType.SALE)
 
         BigDecimal openingQty   = product.openingStock     ?: 0.0
         BigDecimal openingValue = openingQty * (product.openingStockRate ?: 0.0)
@@ -76,8 +77,8 @@ class InventoryService {
     // Max quantity available when editing an existing sale (excluding the transaction being edited).
     BigDecimal availableForEditSale(Product product, Long excludeTransactionId) {
         if (product == null) return 0.0
-        def purchases  = transactionRepository.findByProductIdAndType(product.id, "PURCHASE")
-        def allSales   = transactionRepository.findByProductIdAndType(product.id, "SALE")
+        def purchases  = transactionRepository.findByProductIdAndType(product.id, TransactionType.PURCHASE)
+        def allSales   = transactionRepository.findByProductIdAndType(product.id, TransactionType.SALE)
 
         BigDecimal openingQty      = product.openingStock ?: 0.0
         BigDecimal totalPurchases  = purchases.sum { it.quantity } ?: 0.0

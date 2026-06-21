@@ -138,7 +138,7 @@ class SettlementService {
             .orElseThrow { new RuntimeException("Party not found: $partyId") }
 
         def transactions = transactionRepository.findByPartyId(partyId)
-        def cashPayments = cashPaymentRepository.findByPartyIdOrderByPaymentDateDesc(partyId)
+        def cashPayments = cashPaymentRepository.findByPartyIdWithAccounts(partyId)
 
         // Calculate running balance
         BigDecimal runningBalance = 0.0

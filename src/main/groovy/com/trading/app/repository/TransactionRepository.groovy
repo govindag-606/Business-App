@@ -1,6 +1,7 @@
 package com.trading.app.repository
 
 import com.trading.app.entity.Transaction
+import com.trading.app.entity.TransactionType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
@@ -13,15 +14,15 @@ import javax.persistence.LockModeType
 interface TransactionRepository extends JpaRepository<Transaction, Long> {
     List<Transaction> findByTransactionDateBetween(LocalDate startDate, LocalDate endDate)
     List<Transaction> findByPartyIdAndTransactionDateBetween(Long partyId, LocalDate startDate, LocalDate endDate)
-    List<Transaction> findByTypeAndTransactionDateBetween(String type, LocalDate startDate, LocalDate endDate)
+    List<Transaction> findByTypeAndTransactionDateBetween(TransactionType type, LocalDate startDate, LocalDate endDate)
     List<Transaction> findByPartyId(Long partyId)
 
     // Make sure this method exists
     List<Transaction> findAllByOrderByTransactionDateDesc()
-    List<Transaction> findByProductIdAndType(Long productId, String type)
+    List<Transaction> findByProductIdAndType(Long productId, TransactionType type)
     List<Transaction> findByProductIdAndTransactionDateBetween(Long productId, LocalDate startDate, LocalDate endDate)
 
-    List<Transaction> findByPartyIdAndType(Long partyId, String type)
+    List<Transaction> findByPartyIdAndType(Long partyId, TransactionType type)
     List<Transaction> findByProductId(Long productId)
 
     @Query("SELECT DISTINCT t FROM Transaction t LEFT JOIN FETCH t.paymentHistory WHERE t.id = :id")

@@ -76,13 +76,9 @@ class InputValidator {
             throw new RuntimeException("Party name cannot exceed 255 characters")
         }
 
-        if (!party.type || party.type.trim().isEmpty()) {
+        // Party.type is now an enum (PartyType), not a string
+        if (!party.type) {
             throw new RuntimeException("Party type must be specified")
-        }
-
-        String type = party.type.trim().toUpperCase()
-        if (!(type in ['SUPPLIER', 'BUYER', 'BOTH'])) {
-            throw new RuntimeException("Invalid party type. Must be SUPPLIER, BUYER, or BOTH")
         }
     }
 
@@ -104,13 +100,9 @@ class InputValidator {
             throw new RuntimeException("Product must be selected")
         }
 
-        if (!transaction.type || transaction.type.trim().isEmpty()) {
+        // Transaction.type is now an enum (TransactionType), not a string
+        if (!transaction.type) {
             throw new RuntimeException("Transaction type must be specified")
-        }
-
-        String type = transaction.type.trim().toUpperCase()
-        if (!(type in ['PURCHASE', 'SALE'])) {
-            throw new RuntimeException("Invalid transaction type. Must be PURCHASE or SALE")
         }
 
         if (!transaction.quantity || transaction.quantity <= 0) {

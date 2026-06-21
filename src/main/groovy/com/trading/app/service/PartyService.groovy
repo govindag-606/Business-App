@@ -3,6 +3,8 @@ package com.trading.app.service
 import com.trading.app.entity.CashPayment
 import com.trading.app.entity.Party
 import com.trading.app.entity.PaymentType
+import com.trading.app.entity.PaymentMode
+import com.trading.app.entity.TransactionType
 import com.trading.app.dto.PartyDTO
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
@@ -208,10 +210,10 @@ class PartyService {
             ]
         }
 
-        BigDecimal totalSales     = transactions.findAll { it.type == "SALE"     }.sum { it.amount }     ?: 0.0
-        BigDecimal totalPurchases = transactions.findAll { it.type == "PURCHASE" }.sum { it.amount }     ?: 0.0
-        BigDecimal salesPaid      = transactions.findAll { it.type == "SALE"     }.sum { it.paidAmount } ?: 0.0
-        BigDecimal purchasePaid   = transactions.findAll { it.type == "PURCHASE" }.sum { it.paidAmount } ?: 0.0
+        BigDecimal totalSales     = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.amount }     ?: 0.0
+        BigDecimal totalPurchases = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.amount }     ?: 0.0
+        BigDecimal salesPaid      = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.paidAmount } ?: 0.0
+        BigDecimal purchasePaid   = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.paidAmount } ?: 0.0
 
         BigDecimal salesDue       = totalSales - salesPaid
         BigDecimal purchaseDue    = totalPurchases - purchasePaid
@@ -267,8 +269,8 @@ class PartyService {
             entries << [
                 date       : txn.transactionDate,
                 description: "${txn.type} – ${txn.product.name}",
-                debit      : txn.type == "SALE"     ? txn.amount : 0.0,
-                credit     : txn.type == "PURCHASE" ? txn.amount : 0.0,
+                debit      : txn.type == TransactionType.SALE     ? txn.amount : 0.0,
+                credit     : txn.type == TransactionType.PURCHASE ? txn.amount : 0.0,
                 isOpening  : false
             ]
 
@@ -320,7 +322,7 @@ class PartyService {
     // − means we paid them advance. Reads the first OPENING CashPayment for the party.
     private BigDecimal readOpeningCashPaymentAmount(Long partyId) {
         def payment = cashPaymentRepository.findByPartyId(partyId)
-            .find { it.paymentMode == "OPENING" }
+            .find { it.paymentMode == PaymentMode.OPENING }
         if (!payment) return 0.0
         return payment.type == PaymentType.RECEIVED ? payment.amount : -payment.amount
     }
