@@ -207,8 +207,16 @@
                         <textarea class="form-control" id="remarks" name="remarks" rows="3"></textarea>
                     </div>
 
+                    <!-- Overpayment Error Alert (Hidden by default) -->
+                    <div id="overpaymentAlert" class="alert alert-danger alert-dismissible fade show" style="display: none;" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <strong>Overpayment Error:</strong>
+                        <span id="overpaymentMessage"></span>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Create Transaction</button>
+                        <button type="submit" class="btn btn-primary" id="submitBtn"><i class="bi bi-check-circle"></i> Create Transaction</button>
                         <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
                     </div>
                 </form>
@@ -357,12 +365,29 @@ function loadProductStock() {
 
                 // VALIDATION: Show warning if overpaid
                 const paidAmountDisplay = document.getElementById('paidAmount');
+                const overpaymentAlert = document.getElementById('overpaymentAlert');
+                const submitBtn = document.getElementById('submitBtn');
+
                 if (paid > total) {
                     paidAmountDisplay.classList.add('text-danger');
                     paidAmountDisplay.classList.remove('text-success');
+
+                    // Show overpayment error message
+                    const overpaymentAmount = paid - total;
+                    document.getElementById('overpaymentMessage').textContent =
+                        `You are trying to pay ${formatCurrency(paid)} but the transaction total is only ${formatCurrency(total)}. ` +
+                        `This would result in an overpayment of ${formatCurrency(overpaymentAmount)}. Please reduce the paid amount.`;
+                    overpaymentAlert.style.display = 'block';
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('disabled');
                 } else {
                     paidAmountDisplay.classList.remove('text-danger');
                     paidAmountDisplay.classList.add('text-success');
+
+                    // Hide overpayment error message
+                    overpaymentAlert.style.display = 'none';
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('disabled');
                 }
 
                 // Update hidden fields for submission
