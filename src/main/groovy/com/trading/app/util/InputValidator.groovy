@@ -182,4 +182,26 @@ class InputValidator {
             throw new RuntimeException("${fieldName} must be between ${min} and ${max}")
         }
     }
+
+    /**
+     * Validate quantity for a transaction.
+     * @param quantity Quantity to validate
+     * @throws RuntimeException if quantity is invalid
+     */
+    void validateQuantity(BigDecimal quantity) {
+        if (quantity == null || quantity <= 0) {
+            throw new RuntimeException("Quantity must be greater than zero")
+        }
+    }
+
+    /**
+     * Validate rate for a transaction.
+     * @param rate Rate to validate
+     * @throws RuntimeException if rate is invalid
+     */
+    void validateRate(BigDecimal rate) {
+        if (rate == null || rate <= 0) {
+            throw new RuntimeException("Rate must be greater than zero")
+        }
+    }
 }
