@@ -7,6 +7,7 @@ import javax.validation.constraints.*
 
 @Entity
 @ToString(includeNames = true)
+@Table(name = "expense")
 class Expense {
 
     @Id
@@ -21,10 +22,9 @@ class Expense {
     @DecimalMin(value = "0.01", message = "Expense amount must be greater than zero")
     BigDecimal amount = 0.0
 
-    @NotBlank(message = "Expense category must be specified")
-    @Pattern(regexp = '^(OWNER_DRAWING|TRANSPORT|RENT|SALARY|MISC)$',
-             message = 'Category must be OWNER_DRAWING, TRANSPORT, RENT, SALARY, or MISC')
-    String category     // OWNER_DRAWING, TRANSPORT, RENT, SALARY, MISC
+    @NotNull(message = "Expense category must be specified")
+    @Enumerated(EnumType.STRING)
+    ExpenseCategory category
 
     @NotBlank(message = "Expense description cannot be blank")
     @Size(min = 3, max = 500, message = "Description must be between 3 and 500 characters")
@@ -40,4 +40,20 @@ class Expense {
     Account account
 
     Date dateCreated = new Date()
+    Date lastUpdated = new Date()
+
+    @Version
+    Long version = 0L
+
+    @PrePersist
+    void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.lastUpdated = new Date()
+    }
 }
+

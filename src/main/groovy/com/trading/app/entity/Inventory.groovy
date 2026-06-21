@@ -7,10 +7,14 @@ import java.time.LocalDate
 
 @Entity
 @ToString(includeNames = true)
+@Table(name = "inventory")
 class Inventory {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id
+
+    @Version
+    Long version = 0L
 
     @ManyToOne(fetch = FetchType.EAGER)  // Changed to EAGER for easier loading
     @JoinColumn(name = "product_id")
@@ -18,5 +22,18 @@ class Inventory {
 
     BigDecimal quantity = 0.0
     BigDecimal averagePrice = 0.0
-    LocalDate lastUpdated = LocalDate.now()
+
+    Date dateCreated = new Date()
+    Date lastUpdated = new Date()
+
+    @PrePersist
+    void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.lastUpdated = new Date()
+    }
 }
