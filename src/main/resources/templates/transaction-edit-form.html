@@ -138,7 +138,7 @@
                         </div>
                         <div class="card-body">
                             <div class="table-responsive">
-                                <table class="table table-sm">
+                                <table class="table table-sm payment-history-table">
                                     <thead>
                                         <tr>
                                             <th>Date</th>
@@ -150,7 +150,8 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr th:each="payment : ${transaction.paymentHistory}">
+                                        <tr th:each="payment : ${transaction.paymentHistory}"
+                                            th:attr="data-payment-amount=${payment.amount},data-payment-mode=${payment.paymentMode}">
                                             <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
                                             <td th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></td>
                                             <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
@@ -374,33 +375,17 @@ function hideStockInfo() {
     const useAdvance = document.getElementById('useAdvanceEdit').checked;
     const advanceInput = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
 
-    // Calculate ALL payments from history table
-    let paymentsTotal = 0;
-    document.querySelectorAll('table tbody tr').forEach(row => {
-        const amountText = row.cells[1]?.textContent.replace('₹','').replace(/,/g,'') || "0";
-        paymentsTotal += parseFloat(amountText) || 0;
-    });
+    // Calculate payments from history using data attributes (not HTML parsing)
+    let otherPaymentsTotal = 0;
+    document.querySelectorAll('.payment-history-table tbody tr').forEach(row => {
+        const amount = parseFloat(row.getAttribute('data-payment-amount')) || 0;
+        const mode = row.getAttribute('data-payment-mode') || '';
 
-    // MAX INITIAL = totalAmount - (payments already in history) - (advance being added now)
-    // But we need to subtract the current initial amount if it's already in history
-    let currentInitialInHistory = 0;
-    let currentAdvanceInHistory = 0;
-
-    document.querySelectorAll('table tbody tr').forEach(row => {
-        const remarks = row.cells[4]?.textContent || "";
-        const amountText = row.cells[1]?.textContent.replace('₹','').replace(/,/g,'') || "0";
-        const amount = parseFloat(amountText) || 0;
-
-        if (remarks.includes("Initial payment")) {
-            currentInitialInHistory = amount;
-        }
-        if (remarks.includes("ADVANCE") || remarks.includes("advance balance")) {
-            currentAdvanceInHistory = amount;
+        // Skip initial and advance payments (they are handled separately)
+        if (mode !== 'INITIAL' && mode !== 'ADVANCE') {
+            otherPaymentsTotal += amount;
         }
     });
-
-    // Payments excluding current initial and advance (to avoid double counting)
-    let otherPaymentsTotal = paymentsTotal - currentInitialInHistory - currentAdvanceInHistory;
 
     // MAX INITIAL = totalAmount - other payments - advance being used
     let maxInitial = totalAmount - otherPaymentsTotal - (useAdvance ? advanceInput : 0);
@@ -423,7 +408,6 @@ function hideStockInfo() {
     let newInitial = initialInput;
     let newAdvance = useAdvance ? advanceInput : 0;
 
-    // If initial input matches what's in history, don't double count
     let totalPaid = otherPaymentsTotal;
     if (newInitial > 0) totalPaid += newInitial;
     if (newAdvance > 0) totalPaid += newAdvance;
