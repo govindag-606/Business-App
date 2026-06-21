@@ -141,58 +141,56 @@ class GlobalExceptionHandler {
      * Helps classify what type of business rule was violated.
      */
     private String categorizeBusinessError(String message) {
-        if (!message) return "Business Logic Error"
+        if (!message) return 'Business Logic Error'
 
-        return switch (message) {
-            case { it.contains("stock") || it.contains("inventory") } ->
-                "Stock Validation Error"
-            case { it.contains("credit limit") || it.contains("Credit limit") } ->
-                "Credit Limit Exceeded"
-            case { it.contains("advance") || it.contains("Advance") } ->
-                "Advance Balance Error"
-            case { it.contains("not found") || it.contains("Not found") } ->
-                "Resource Not Found"
-            case { it.contains("Party") || it.contains("party") } ->
-                "Party Validation Error"
-            case { it.contains("Transaction") || it.contains("transaction") } ->
-                "Transaction Validation Error"
-            case { it.contains("Payment") || it.contains("payment") } ->
-                "Payment Validation Error"
-            case { it.contains("limit") || it.contains("Limit") } ->
-                "Limit Exceeded"
-            default -> "Business Logic Error"
-        }
+        if (message.contains('stock') || message.contains('inventory'))
+            return 'Stock Validation Error'
+        if (message.contains('credit limit') || message.contains('Credit limit'))
+            return 'Credit Limit Exceeded'
+        if (message.contains('advance') || message.contains('Advance'))
+            return 'Advance Balance Error'
+        if (message.contains('not found') || message.contains('Not found'))
+            return 'Resource Not Found'
+        if (message.contains('Party') || message.contains('party'))
+            return 'Party Validation Error'
+        if (message.contains('Transaction') || message.contains('transaction'))
+            return 'Transaction Validation Error'
+        if (message.contains('Payment') || message.contains('payment'))
+            return 'Payment Validation Error'
+        if (message.contains('limit') || message.contains('Limit'))
+            return 'Limit Exceeded'
+
+        return 'Business Logic Error'
     }
 
     /**
      * Categorize database constraint errors.
      */
     private String categorizeConstraintError(String message) {
-        if (!message) return "Constraint Violation"
+        if (!message) return 'Constraint Violation'
 
-        return switch (message) {
-            case { it.contains("UNIQUE") } ->
-                "Unique Constraint Violation"
-            case { it.contains("FOREIGN KEY") || it.contains("FK") } ->
-                "Foreign Key Constraint Violation"
-            case { it.contains("NOT NULL") } ->
-                "Not Null Constraint Violation"
-            case { it.contains("CHECK") } ->
-                "Check Constraint Violation"
-            default -> "Constraint Violation"
-        }
+        if (message.contains('UNIQUE'))
+            return 'Unique Constraint Violation'
+        if (message.contains('FOREIGN KEY') || message.contains('FK'))
+            return 'Foreign Key Constraint Violation'
+        if (message.contains('NOT NULL'))
+            return 'Not Null Constraint Violation'
+        if (message.contains('CHECK'))
+            return 'Check Constraint Violation'
+
+        return 'Constraint Violation'
     }
 
     /**
      * Map business error types to HTTP status codes.
      */
     private HttpStatus getHttpStatusForBusinessError(String errorType) {
-        return switch (errorType) {
-            case "Resource Not Found" ->
-                HttpStatus.NOT_FOUND
-            case { it.contains("Validation") || it.contains("Exceeded") || it.contains("Error") } ->
-                HttpStatus.BAD_REQUEST
-            default -> HttpStatus.BAD_REQUEST
-        }
+        if (errorType == 'Resource Not Found')
+            return HttpStatus.NOT_FOUND
+
+        if (errorType.contains('Validation') || errorType.contains('Exceeded') || errorType.contains('Error'))
+            return HttpStatus.BAD_REQUEST
+
+        return HttpStatus.BAD_REQUEST
     }
 }

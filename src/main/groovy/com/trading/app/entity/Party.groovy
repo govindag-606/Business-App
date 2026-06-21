@@ -20,14 +20,14 @@ class Party {
     String contactPerson
 
     @Size(max = 20, message = "Phone number cannot exceed 20 characters")
-    @Pattern(regexp = "^[0-9\\-\\+\\(\\)\\s]*$", message = "Phone number contains invalid characters")
+    @Pattern(regexp = '^[0-9\\-\\+\\(\\)\\s]*$', message = 'Phone number contains invalid characters')
     String phone
 
     @Size(max = 500, message = "Address cannot exceed 500 characters")
     String address
 
     @NotBlank(message = "Party type must be specified")
-    @Pattern(regexp = "^(SUPPLIER|BUYER|BOTH)$", message = "Party type must be SUPPLIER, BUYER, or BOTH")
+    @Pattern(regexp = '^(SUPPLIER|BUYER|BOTH)$', message = 'Party type must be SUPPLIER, BUYER, or BOTH')
     String type // "SUPPLIER", "BUYER", "BOTH"
 
     // REMOVED: creditLimit

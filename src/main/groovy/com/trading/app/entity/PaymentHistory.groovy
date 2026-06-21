@@ -25,8 +25,8 @@ class PaymentHistory {
     LocalDate paymentDate
 
     @NotBlank(message = "Payment mode must be specified")
-    @Pattern(regexp = "^(CASH|CHEQUE|ONLINE|BANK_TRANSFER|ADVANCE)$",
-             message = "Payment mode must be CASH, CHEQUE, ONLINE, BANK_TRANSFER, or ADVANCE")
+    @Pattern(regexp = '^(CASH|CHEQUE|ONLINE|BANK_TRANSFER|ADVANCE)$',
+             message = 'Payment mode must be CASH, CHEQUE, ONLINE, BANK_TRANSFER, or ADVANCE')
     String paymentMode
 
     @Size(max = 100, message = "Reference number cannot exceed 100 characters")

@@ -17,8 +17,8 @@ class Account {
     @Size(min = 2, max = 255, message = "Account name must be between 2 and 255 characters")
     String name                  // e.g. "Cash in Hand", "SBI Current Account"
 
-    @NotBlank(message = "Account type must be specified")
-    @Pattern(regexp = "^(CASH|BANK)$", message = "Account type must be CASH or BANK")
+    @NotBlank(message = 'Account type must be specified')
+    @Pattern(regexp = '^(CASH|BANK)$', message = 'Account type must be CASH or BANK')
     String type                  // CASH, BANK
 
     @Size(max = 100, message = "Bank name cannot exceed 100 characters")
@@ -27,8 +27,8 @@ class Account {
     @Size(max = 50, message = "Account number cannot exceed 50 characters")
     String accountNumber         // for BANK type only
 
-    @Size(max = 20, message = "IFSC code cannot exceed 20 characters")
-    @Pattern(regexp = "^[A-Z0-9]*$", message = "IFSC code must contain only uppercase letters and digits")
+    @Size(max = 20, message = 'IFSC code cannot exceed 20 characters')
+    @Pattern(regexp = '^[A-Z0-9]*$', message = 'IFSC code must contain only uppercase letters and digits')
     String ifscCode              // for BANK type only
 
     @DecimalMin(value = "0", message = "Opening balance cannot be negative")

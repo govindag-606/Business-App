@@ -37,7 +37,7 @@ class Transaction {
     BigDecimal amount = 0.0
 
     @NotBlank(message = "Transaction type must be specified")
-    @Pattern(regexp = "^(PURCHASE|SALE)$", message = "Transaction type must be PURCHASE or SALE")
+    @Pattern(regexp = '^(PURCHASE|SALE)$', message = 'Transaction type must be PURCHASE or SALE')
     String type // "PURCHASE", "SALE"
 
     @NotNull(message = "Transaction category must be specified")

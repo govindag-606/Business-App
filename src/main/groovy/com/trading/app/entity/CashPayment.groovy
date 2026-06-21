@@ -30,7 +30,7 @@ class CashPayment {
     String description
 
     @NotBlank(message = "Payment mode must be specified")
-    @Pattern(regexp = "^(CASH|CHEQUE|ONLINE)$", message = "Payment mode must be CASH, CHEQUE, or ONLINE")
+    @Pattern(regexp = '^(CASH|CHEQUE|ONLINE)$', message = 'Payment mode must be CASH, CHEQUE, or ONLINE')
     String paymentMode = "CASH" // CASH, CHEQUE, ONLINE
 
     @NotNull(message = "Payment type must be specified")

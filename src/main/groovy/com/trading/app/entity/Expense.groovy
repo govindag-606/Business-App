@@ -22,8 +22,8 @@ class Expense {
     BigDecimal amount = 0.0
 
     @NotBlank(message = "Expense category must be specified")
-    @Pattern(regexp = "^(OWNER_DRAWING|TRANSPORT|RENT|SALARY|MISC)$",
-             message = "Category must be OWNER_DRAWING, TRANSPORT, RENT, SALARY, or MISC")
+    @Pattern(regexp = '^(OWNER_DRAWING|TRANSPORT|RENT|SALARY|MISC)$',
+             message = 'Category must be OWNER_DRAWING, TRANSPORT, RENT, SALARY, or MISC')
     String category     // OWNER_DRAWING, TRANSPORT, RENT, SALARY, MISC
 
     @NotBlank(message = "Expense description cannot be blank")
