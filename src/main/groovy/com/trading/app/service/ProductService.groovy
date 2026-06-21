@@ -8,13 +8,17 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
-@Transactional
 class ProductService {
 
     @Autowired ProductRepository     productRepository
     @Autowired InventoryService      inventoryService
     @Autowired TransactionRepository transactionRepository
 
+    /**
+     * Create a new product with optional opening stock.
+     * Atomically creates the product and initializes inventory if opening stock is provided.
+     */
+    @Transactional
     Product createProduct(Product product) {
         def saved = productRepository.save(product)
         inventoryService.initialize(saved)
@@ -25,10 +29,18 @@ class ProductService {
         productRepository.findById(id).orElseThrow { new RuntimeException("Product not found: $id") }
     }
 
+    /**
+     * Get all products ordered by name.
+     */
     List<Product> getAllProducts() {
-        productRepository.findAll()
+        productRepository.findAllOrderByName()
     }
 
+    /**
+     * Update product details including opening stock.
+     * Atomically updates product and recalculates inventory.
+     */
+    @Transactional
     Product updateProduct(Long id, Product details) {
         def product = getById(id)
         product.name             = details.name
@@ -41,10 +53,26 @@ class ProductService {
         return saved
     }
 
+    /**
+     * Delete a product only if no transactions reference it.
+     * Prevents orphaned transaction records.
+     * @param id Product ID to delete
+     * @throws RuntimeException if transactions exist for this product
+     */
+    @Transactional
     void deleteProduct(Long id) {
-        def existing = transactionRepository.findByProductId(id)
-        if (!existing.empty)
-            throw new RuntimeException("Cannot delete product: ${existing.size()} transaction(s) exist. Delete or reassign those first.")
+        def product = getById(id)  // Verify product exists first
+
+        // Check for any transactions using this product
+        def existingTransactions = transactionRepository.findByProductId(id)
+        if (!existingTransactions.empty) {
+            throw new RuntimeException(
+                "Cannot delete product '${product.name}': ${existingTransactions.size()} transaction(s) reference it. " +
+                "Delete or reassign those transactions first."
+            )
+        }
+
+        // Safe to delete
         productRepository.deleteById(id)
     }
 

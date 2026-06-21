@@ -2,21 +2,36 @@ package com.trading.app.service
 
 import com.trading.app.entity.Account
 import com.trading.app.repository.AccountRepository
+import com.trading.app.repository.CashPaymentRepository
+import com.trading.app.repository.PaymentHistoryRepository
+import com.trading.app.repository.ExpenseRepository
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
-@Transactional
 class AccountService {
 
     @Autowired AccountRepository accountRepository
+    @Autowired CashPaymentRepository cashPaymentRepository
+    @Autowired PaymentHistoryRepository paymentHistoryRepository
+    @Autowired ExpenseRepository expenseRepository
 
+    /**
+     * Create a new account (CASH or BANK).
+     * Atomically creates and assigns a derived name based on account type.
+     */
+    @Transactional
     Account createAccount(Account account) {
         account.name = deriveName(account)
         accountRepository.save(account)
     }
 
+    /**
+     * Update account details (type, bank details, opening balance, active status).
+     * Updates derived name based on account type.
+     */
+    @Transactional
     Account updateAccount(Long id, Account details) {
         def account = getById(id)
         account.type          = details.type
@@ -84,6 +99,50 @@ class AccountService {
                 balance: computeBalance(account)
             ]
         }
+    }
+
+    /**
+     * Deactivate (soft-delete) an account by marking it inactive.
+     * Prevents deletion but removes from active account lists.
+     * Only succeeds if no live transactions reference this account.
+     *
+     * @param id Account ID to deactivate
+     * @throws RuntimeException if transactions/payments/expenses reference this account
+     */
+    @Transactional
+    void deactivateAccount(Long id) {
+        def account = getById(id)
+
+        // Check for cash payments using this account
+        def cashPayments = cashPaymentRepository.findByAccountId(id)
+        if (!cashPayments.empty) {
+            throw new RuntimeException(
+                "Cannot deactivate account '${account.name}': ${cashPayments.size()} cash payment(s) reference it. " +
+                "Delete or reassign those payments first."
+            )
+        }
+
+        // Check for transaction payment history using this account
+        def paymentHistories = paymentHistoryRepository.findByAccountId(id)
+        if (!paymentHistories.empty) {
+            throw new RuntimeException(
+                "Cannot deactivate account '${account.name}': ${paymentHistories.size()} transaction payment(s) reference it. " +
+                "Delete or reassign those payments first."
+            )
+        }
+
+        // Check for expenses using this account
+        def expenses = expenseRepository.findByAccountId(id)
+        if (!expenses.empty) {
+            throw new RuntimeException(
+                "Cannot deactivate account '${account.name}': ${expenses.size()} expense(s) reference it. " +
+                "Delete or reassign those expenses first."
+            )
+        }
+
+        // Safe to deactivate
+        account.active = false
+        accountRepository.save(account)
     }
 
     // Totals by account type (for dashboard + accounts page).

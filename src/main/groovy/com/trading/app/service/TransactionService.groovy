@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 
 @Service
-@Transactional
 class TransactionService {
 
     @Autowired TransactionRepository    transactionRepository
@@ -25,6 +24,12 @@ class TransactionService {
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
 
+    /**
+     * Create a new transaction with optional initial payment and advance.
+     * Multi-step operation: validate, create, update inventory, recalculate balances.
+     * All steps are atomic — rolls back together on any failure.
+     */
+    @Transactional
     Transaction createTransaction(Transaction transaction,
                                   BigDecimal advanceAmount = 0.0,
                                   Long initialPaymentAccountId = null) {
@@ -79,6 +84,12 @@ class TransactionService {
 
     // ─── UPDATE ──────────────────────────────────────────────────────────────
 
+    /**
+     * Update an existing transaction with new amounts, party, product, and payments.
+     * Complex multi-party, multi-inventory operation that must be fully atomic.
+     * Updates both old and new party balances, recalculates inventory for both products.
+     */
+    @Transactional
     Transaction updateTransaction(Long transactionId,
                                   Transaction details,
                                   Long partyId,
@@ -212,6 +223,12 @@ class TransactionService {
 
     private static final Set<String> VALID_PAYMENT_MODES = ["CASH", "CHEQUE", "ONLINE", "BANK_TRANSFER", "ADVANCE"] as Set
 
+    /**
+     * Add a payment to an existing transaction.
+     * For ADVANCE mode, adjusts party's advance balance. For other modes, links account.
+     * All operations (payment creation, advance adjustment, balance recalculation) are atomic.
+     */
+    @Transactional
     Transaction addPaymentToTransaction(Long transactionId,
                                         BigDecimal amount,
                                         String mode = "CASH",
@@ -223,12 +240,28 @@ class TransactionService {
 
         if (!amount || amount <= 0)
             throw new RuntimeException("Payment amount must be greater than 0")
-        if (amount > transaction.dueAmount)
-            throw new RuntimeException("Payment amount (${amount}) exceeds due amount (${transaction.dueAmount})")
         if (!VALID_PAYMENT_MODES.contains(mode))
             throw new RuntimeException("Invalid payment mode: ${mode}. Must be one of ${VALID_PAYMENT_MODES}")
+        if (amount > transaction.dueAmount) {
+            if (mode == "ADVANCE") {
+                throw new RuntimeException(
+                    "Advance amount (₹${amount}) exceeds the unpaid balance of this transaction (₹${transaction.dueAmount}). " +
+                    "This transaction only needs ₹${transaction.dueAmount} more to be fully paid."
+                )
+            }
+            throw new RuntimeException("Payment amount (₹${amount}) exceeds due amount (₹${transaction.dueAmount})")
+        }
         if (mode == "ADVANCE" && transaction.paymentHistory?.any { it.paymentMode == "ADVANCE" })
             throw new RuntimeException("This transaction already has an advance payment")
+        if (mode == "ADVANCE") {
+            BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(transaction.party, transaction.type)
+            if (amount > usableAdvance) {
+                throw new RuntimeException(
+                    "Advance amount (₹${amount}) exceeds ${transaction.party.name}'s available advance of ₹${usableAdvance}. " +
+                    "Reduce the advance applied, or record more advance for this party first."
+                )
+            }
+        }
         if (mode != "ADVANCE" && accountId == null)
             throw new RuntimeException("Cash/cheque/online payments require an account selection.")
 
@@ -256,6 +289,12 @@ class TransactionService {
         return transactionRepository.save(transaction)
     }
 
+    /**
+     * Delete a single payment from a transaction.
+     * For ADVANCE payments, reverses the advance balance adjustment.
+     * All operations are atomic: payment deletion, advance reversal, balance recalculation.
+     */
+    @Transactional
     void deletePayment(Long transactionId, Long paymentId) {
         // Load all three entities explicitly — avoids lazy-collection and proxy issues
         def transaction = transactionRepository.findById(transactionId)
@@ -283,6 +322,12 @@ class TransactionService {
         partyRepository.save(party)
     }
 
+    /**
+     * Clear all payments from a transaction.
+     * Reverses any advance payments, removes all payment records, recalculates balances.
+     * All operations are atomic.
+     */
+    @Transactional
     Transaction clearAllPayments(Long transactionId) {
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new RuntimeException("Transaction not found") }
@@ -377,15 +422,21 @@ class TransactionService {
     private void applyAdvanceToTransaction(Transaction transaction, BigDecimal advanceAmount) {
         def party = transaction.party
 
-        // Calculate usable advance
         BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type)
         BigDecimal alreadyPaid = (transaction.paymentHistory?.findAll { it.paymentMode != "ADVANCE" }.sum { it.amount } ?: 0.0) as BigDecimal
         BigDecimal remaining = transaction.amount - alreadyPaid
-        BigDecimal maxAdvance = [usableAdvance, remaining].min()
 
-        // Validate
-        if (advanceAmount > maxAdvance) {
-            throw new RuntimeException("Advance amount cannot exceed available advance or remaining due. Maximum: ₹${maxAdvance}")
+        if (advanceAmount > usableAdvance) {
+            throw new RuntimeException(
+                "Advance amount (₹${advanceAmount}) exceeds ${party.name}'s available advance of ₹${usableAdvance}. " +
+                "Reduce the advance applied, or record more advance for this party first."
+            )
+        }
+        if (advanceAmount > remaining) {
+            throw new RuntimeException(
+                "Advance amount (₹${advanceAmount}) exceeds the unpaid balance of this transaction (₹${remaining}). " +
+                "This transaction only needs ₹${remaining} more to be fully paid."
+            )
         }
 
         // Apply advance

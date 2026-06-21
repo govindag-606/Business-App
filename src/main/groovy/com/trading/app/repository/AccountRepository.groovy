@@ -9,20 +9,28 @@ import org.springframework.stereotype.Repository
 @Repository
 interface AccountRepository extends JpaRepository<Account, Long> {
 
-    // Sum of all CashPayments RECEIVED into a specific account
+    /**
+     * Sum of all CashPayments RECEIVED into a specific account
+     */
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM CashPayment p WHERE p.account.id = :accountId AND p.type = com.trading.app.entity.PaymentType.RECEIVED")
     BigDecimal sumCashReceivedByAccountId(@Param("accountId") Long accountId)
 
-    // Sum of all CashPayments PAID from a specific account
+    /**
+     * Sum of all CashPayments PAID from a specific account
+     */
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM CashPayment p WHERE p.account.id = :accountId AND p.type = com.trading.app.entity.PaymentType.PAID")
     BigDecimal sumCashPaidByAccountId(@Param("accountId") Long accountId)
 
-    // Sum of all Expenses debited from a specific account
+    /**
+     * Sum of all Expenses debited from a specific account
+     */
     @Query("SELECT COALESCE(SUM(e.amount), 0) FROM Expense e WHERE e.account.id = :accountId")
     BigDecimal sumExpensesByAccountId(@Param("accountId") Long accountId)
 
-    // Sum of transaction PaymentHistory rows received INTO this account (sale collections).
-    // Excludes ADVANCE-mode rows (those are advance-reuse, not fresh cash).
+    /**
+     * Sum of transaction PaymentHistory rows received INTO this account (sale collections).
+     * Excludes ADVANCE-mode rows (those are advance-reuse, not fresh cash).
+     */
     @Query("""SELECT COALESCE(SUM(p.amount), 0)
               FROM PaymentHistory p
               WHERE p.account.id = :accountId
@@ -30,7 +38,9 @@ interface AccountRepository extends JpaRepository<Account, Long> {
                 AND p.transaction.type = 'SALE'""")
     BigDecimal sumPaymentHistoryReceivedByAccountId(@Param("accountId") Long accountId)
 
-    // Sum of transaction PaymentHistory rows paid FROM this account (purchase settlements).
+    /**
+     * Sum of transaction PaymentHistory rows paid FROM this account (purchase settlements).
+     */
     @Query("""SELECT COALESCE(SUM(p.amount), 0)
               FROM PaymentHistory p
               WHERE p.account.id = :accountId

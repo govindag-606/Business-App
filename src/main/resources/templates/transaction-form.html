@@ -147,8 +147,8 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="initialAmount" class="form-label">Initial Payment (₹)</label>
-                                <input type="number" class="form-control" id="initialAmount" name="paidAmount"
+                                <label for="paidAmount" class="form-label">Initial Payment (₹)</label>
+                                <input type="number" class="form-control" id="paidAmount" name="paidAmount"
                                        step="0.01" min="0" value="0" oninput="updateAmounts()">
                                 <small class="text-muted">Cash paid at transaction time (lands in Cash in Hand).</small>
                             </div>
@@ -176,7 +176,7 @@
                                 <div class="mb-3" id="advanceAmountSection" style="display: none;">
                                     <label for="advanceAmount" class="form-label fw-bold">Advance Amount (₹)</label>
                                     <input type="number" class="form-control" id="advanceAmount"
-                                           step="0.01" min="0" value="0">
+                                           step="0.01" min="0" value="0" oninput="updateAmounts()">
                                     <small class="text-danger" id="advanceError" style="display: none;"></small>
                                     <small class="text-muted">
                                         Maximum: <span id="maxAdvanceAmount" class="fw-bold">₹0.00</span>
@@ -343,7 +343,7 @@ function loadProductStock() {
             function updateAmounts() {
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
                 const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
+                const initial = parseFloat(document.getElementById('paidAmount').value) || 0;
                 const useAdvance = document.getElementById('useAdvanceCheck').checked;
                 const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
 
@@ -400,27 +400,33 @@ function loadProductStock() {
             function loadAdvanceBalance() {
                 const partyId = document.getElementById('party').value;
                 const type = document.getElementById('type').value;
-                const due = parseFloat(document.getElementById('dueAmount').textContent.replace('₹', '').replace(/,/g, '')) || 0;
+                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
+                const rate = parseFloat(document.getElementById('rate').value) || 0;
+                const initial = parseFloat(document.getElementById('paidAmount').value) || 0;
+                // Unpaid balance BEFORE applying the typed advance — so the server's
+                // maxAdvance reflects the real ceiling, not a moving target that goes
+                // negative when the user overshoots.
+                const dueBeforeAdvance = Math.max(0, (quantity * rate) - initial);
 
                 if (!partyId || !type) {
                     return;
                 }
 
-                fetch(`/api/parties/${partyId}/available-advance?dueAmount=${due}&transactionType=${type}`)
+                fetch(`/api/parties/${partyId}/available-advance?dueAmount=${dueBeforeAdvance}&transactionType=${type}`)
                     .then(response => response.json())
                     .then(data => {
                         const available = data.availableAdvance || 0;
-                        const maxAdvance = data.maxAdvance || 0;
+                        const maxAdvance = Math.max(0, data.maxAdvance || 0);
 
                         document.getElementById('availableAdvance').textContent = formatCurrency(available);
                         document.getElementById('maxAdvanceAmount').textContent = formatCurrency(maxAdvance);
-
-
-                        // If current advance exceeds max, adjust
-                        const currentAdvance = parseFloat(document.getElementById('advanceAmount').value) || 0;
-                        if (currentAdvance > maxAdvance) {
-                            document.getElementById('advanceAmount').value = maxAdvance;
-                            updateAmounts();
+                        // Only set max when it's positive; clearing the attribute
+                        // avoids the browser's native "min > max" error when no
+                        // advance is allowed.
+                        if (maxAdvance > 0) {
+                            document.getElementById('advanceAmount').max = maxAdvance;
+                        } else {
+                            document.getElementById('advanceAmount').removeAttribute('max');
                         }
 
                         partyAdvanceTotal = available;
@@ -512,7 +518,7 @@ function validateTransactionForm(formId) {
     const type = document.getElementById('type')?.value;
     const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
     const rate = parseFloat(document.getElementById('rate')?.value) || 0;
-    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('paidAmount')?.value) || 0;
     const useAdvance = document.getElementById('useAdvanceCheck')?.checked;
     const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmount')?.value) || 0) : 0;
     
@@ -610,7 +616,7 @@ function validateTransactionEditForm(formId) {
     const type = document.getElementById('type')?.value;
     const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
     const rate = parseFloat(document.getElementById('rate')?.value) || 0;
-    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('paidAmount')?.value) || 0;
     const useAdvance = document.getElementById('useAdvanceEdit')?.checked;
     const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmountEdit')?.value) || 0) : 0;
 

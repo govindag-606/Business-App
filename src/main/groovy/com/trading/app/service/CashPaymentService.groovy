@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
-@Transactional
 class CashPaymentService {
 
     @Autowired CashPaymentRepository    cashPaymentRepository
@@ -22,6 +21,12 @@ class CashPaymentService {
     @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
     @Autowired InputValidator           inputValidator
 
+    /**
+     * Record a cash payment or opening balance entry.
+     * Updates party's advance balance atomically with payment creation.
+     * Opening balance entries do not affect accounts (account field remains null).
+     */
+    @Transactional
     CashPayment createCashPayment(CashPayment payment) {
         def party = partyRepository.findById(payment.party.id)
             .orElseThrow { new RuntimeException("Party not found") }

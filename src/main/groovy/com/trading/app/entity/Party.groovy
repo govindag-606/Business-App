@@ -3,6 +3,7 @@ package com.trading.app.entity
 import groovy.transform.ToString
 import javax.persistence.*
 import javax.persistence.Version
+import javax.validation.constraints.*
 
 @Entity
 @ToString(includeNames = true)
@@ -11,20 +12,38 @@ class Party {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id
 
+    @NotBlank(message = "Party name cannot be blank")
+    @Size(min = 2, max = 255, message = "Party name must be between 2 and 255 characters")
     String name
+
+    @Size(max = 100, message = "Contact person name cannot exceed 100 characters")
     String contactPerson
+
+    @Size(max = 20, message = "Phone number cannot exceed 20 characters")
+    @Pattern(regexp = "^[0-9\\-\\+\\(\\)\\s]*$", message = "Phone number contains invalid characters")
     String phone
+
+    @Size(max = 500, message = "Address cannot exceed 500 characters")
     String address
 
+    @NotBlank(message = "Party type must be specified")
+    @Pattern(regexp = "^(SUPPLIER|BUYER|BOTH)$", message = "Party type must be SUPPLIER, BUYER, or BOTH")
     String type // "SUPPLIER", "BUYER", "BOTH"
 
     // REMOVED: creditLimit
+    @DecimalMin(value = "0", message = "Opening balance cannot be negative")
     BigDecimal openingBalance = 0.0  // Positive = they owe us, Negative = we owe them (from before app usage)
+
+    @DecimalMin(value = "0", message = "Current balance cannot be negative")
     BigDecimal currentBalance = 0.0
 
+    @DecimalMin(value = "0", message = "Advance balance cannot be negative")
     BigDecimal advanceBalance = 0.0  // Positive = they paid us advance, Negative = we paid them advance
 
+    @DecimalMin(value = "0", message = "Advance limit must be non-negative")
     BigDecimal advanceLimit = 0.0         // Max advance we'll accept from this party (0 = unlimited)
+
+    @DecimalMin(value = "0", message = "Credit limit must be non-negative")
     BigDecimal creditLimit = 0.0           // Max we'll allow them to owe us (0 = unlimited)
 
     @Version Long version = 0L

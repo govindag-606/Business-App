@@ -10,15 +10,17 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 
 @Service
-@Transactional
 class InventoryService {
 
     @Autowired InventoryRepository inventoryRepository
     @Autowired TransactionRepository transactionRepository
 
-    // Full recalculation from all transactions + opening stock.
-    // Always consistent — call this after any transaction create/update.
-    // Safe to call with product=null for CASH_ONLY transactions.
+    /**
+     * Recalculate inventory quantity and average price from all transactions and opening stock.
+     * Reads all relevant transactions and atomically updates inventory record.
+     * Safe to call with product=null for CASH_ONLY transactions.
+     */
+    @Transactional
     void recalculate(Product product) {
         if (product == null) return
 
@@ -42,7 +44,10 @@ class InventoryService {
         inventoryRepository.save(inventory)
     }
 
-    // Initialise inventory when a product is created with opening stock.
+    /**
+     * Initialize inventory when a product is created with opening stock.
+     */
+    @Transactional
     void initialize(Product product) {
         if (product == null) return
         if ((product.openingStock ?: 0.0) <= 0) return

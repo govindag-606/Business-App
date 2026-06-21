@@ -2,10 +2,12 @@ package com.trading.app.repository
 
 import com.trading.app.entity.Transaction
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
+import javax.persistence.LockModeType
 
 @Repository
 interface TransactionRepository extends JpaRepository<Transaction, Long> {
@@ -33,4 +35,12 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
 
     @Query("SELECT DISTINCT t FROM Transaction t LEFT JOIN FETCH t.paymentHistory WHERE t.party.id = :partyId AND t.transactionDate BETWEEN :from AND :to ORDER BY t.transactionDate DESC")
     List<Transaction> findByPartyIdAndTransactionDateBetweenWithPayments(Long partyId, java.time.LocalDate from, java.time.LocalDate to)
+
+    /**
+     * Find transaction by ID with pessimistic WRITE lock and eager-loaded payments.
+     * Prevents concurrent payment modifications and ensures consistent payment state.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT DISTINCT t FROM Transaction t LEFT JOIN FETCH t.paymentHistory WHERE t.id = :id")
+    Optional<Transaction> findByIdWithPaymentsForUpdate(@Param("id") Long id)
 }

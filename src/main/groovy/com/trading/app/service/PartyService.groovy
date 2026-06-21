@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 
 @Service
-@Transactional
 class PartyService {
 
     @Autowired PartyRepository       partyRepository
@@ -29,7 +28,14 @@ class PartyService {
 
     // ─── CRUD ────────────────────────────────────────────────────────────────
 
+    /**
+     * Create a new party with optional opening balance.
+     * Atomically creates the party, opening advance payment, and recalculates balance.
+     * All operations roll back together on any failure.
+     */
+    @Transactional
     Party createParty(Party party) {
+        inputValidator.validateParty(party)
         BigDecimal openingBal = party.openingBalance ?: 0.0
         party.openingBalance = 0.0     // never persist on Party — lives as a CashPayment
         def saved = partyRepository.save(party)
@@ -49,6 +55,11 @@ class PartyService {
         partyRepository.findAll()
     }
 
+    /**
+     * Update party details. Does not allow opening balance modification.
+     * All updates are atomic within a single transaction.
+     */
+    @Transactional
     Party updateParty(Long id, Party details) {
         def party = getById(id)
 
@@ -65,14 +76,49 @@ class PartyService {
         return getById(id)
     }
 
+    /**
+     * Delete a party only if no transactions and no cash payments reference it.
+     * Prevents orphaned transaction records and ensures clean data integrity.
+     * @param id Party ID to delete
+     * @throws RuntimeException if transactions or payments exist for this party
+     */
+    @Transactional
+    void deleteParty(Long id) {
+        def party = getById(id)  // Verify party exists first
+
+        // Check for any transactions using this party
+        def existingTransactions = transactionRepository.findByPartyId(id)
+        if (!existingTransactions.empty) {
+            throw new RuntimeException(
+                "Cannot delete party '${party.name}': ${existingTransactions.size()} transaction(s) reference it. " +
+                "Delete or reassign those transactions first."
+            )
+        }
+
+        // Check for any cash payments using this party
+        def existingPayments = cashPaymentRepository.findByPartyId(id)
+        if (!existingPayments.empty) {
+            throw new RuntimeException(
+                "Cannot delete party '${party.name}': ${existingPayments.size()} cash payment(s) reference it. " +
+                "Delete or reassign those payments first."
+            )
+        }
+
+        // Safe to delete
+        partyRepository.deleteById(id)
+    }
+
     // ─── BALANCE ─────────────────────────────────────────────────────────────
 
     BigDecimal getAdvanceBalance(Long partyId) {
         partyRepository.findById(partyId).map { it.advanceBalance ?: 0.0 }.orElse(0.0)
     }
 
-    // currentBalance is purely transaction-driven now. Opening lives in advanceBalance.
-    // Universal sign: positive = they owe us, negative = we owe them.
+    /**
+     * Recalculate party balance from all transactions and payments.
+     * Reads all transaction history and atomically updates balance in one transaction.
+     */
+    @Transactional
     void recalculatePartyBalance(Long partyId) {
         def party = getById(partyId)
         def transactions = transactionRepository.findByPartyIdWithPayments(partyId)

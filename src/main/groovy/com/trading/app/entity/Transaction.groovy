@@ -5,6 +5,7 @@ import javax.persistence.*
 import javax.persistence.Version
 import java.time.LocalDate
 import com.trading.app.entity.TransactionCategory
+import javax.validation.constraints.*
 
 @Entity
 class Transaction {
@@ -13,6 +14,7 @@ class Transaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id
 
+    @NotNull(message = "Party must be selected")
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "party_id")
     Party party
@@ -21,21 +23,42 @@ class Transaction {
     @JoinColumn(name = "product_id")
     Product product
 
+    @NotNull(message = "Transaction date cannot be null")
+    @PastOrPresent(message = "Transaction date cannot be in the future")
     LocalDate transactionDate = LocalDate.now()
+
+    @DecimalMin(value = "0.01", message = "Quantity must be greater than zero")
     BigDecimal quantity = 0.0
+
+    @DecimalMin(value = "0.01", message = "Rate must be greater than zero")
     BigDecimal rate = 0.0
+
+    @DecimalMin(value = "0", message = "Amount cannot be negative")
     BigDecimal amount = 0.0
+
+    @NotBlank(message = "Transaction type must be specified")
+    @Pattern(regexp = "^(PURCHASE|SALE)$", message = "Transaction type must be PURCHASE or SALE")
     String type // "PURCHASE", "SALE"
 
+    @NotNull(message = "Transaction category must be specified")
     @Enumerated(EnumType.STRING)
     TransactionCategory transactionCategory = TransactionCategory.STOCK
 
+    @DecimalMin(value = "0", message = "Paid amount cannot be negative")
     BigDecimal paidAmount = 0.0
+
+    @DecimalMin(value = "0", message = "Due amount cannot be negative")
     BigDecimal dueAmount = 0.0
+
     Boolean fullyPaid = false
 
+    @Size(max = 50, message = "Invoice number cannot exceed 50 characters")
     String invoiceNumber
+
+    @Size(max = 50, message = "Vehicle number cannot exceed 50 characters")
     String vehicleNumber
+
+    @Size(max = 500, message = "Remarks cannot exceed 500 characters")
     String remarks
     @Version Long version = 0L
     Date dateCreated = new Date()

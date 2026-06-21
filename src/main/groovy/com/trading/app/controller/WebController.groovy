@@ -31,6 +31,7 @@ class WebController {
     @Autowired ExpenseService      expenseService
     @Autowired FirmSettingsService firmSettingsService
     @Autowired InputValidator      inputValidator
+    @Autowired com.trading.app.util.AdvanceBalanceCalculator advanceBalanceCalculator
 
     // ─── DASHBOARD ───────────────────────────────────────────────────────────
 
@@ -261,13 +262,15 @@ class WebController {
     }
 
     @PostMapping("/transactions")
-    String createTransaction(@ModelAttribute Transaction transaction,
-                             @RequestParam Long partyId,
+    String createTransaction(@RequestParam Long partyId,
                              @RequestParam Long productId,
                              @RequestParam(required = false) String type,
                              @RequestParam(required = false, defaultValue = "0") BigDecimal paidAmount,
                              @RequestParam(required = false, defaultValue = "false") Boolean useAdvance,
                              @RequestParam(required = false, defaultValue = "0") BigDecimal advanceAmount,
+                             @RequestParam(required = false) String invoiceNumber,
+                             @RequestParam(required = false) String vehicleNumber,
+                             @RequestParam(required = false) String remarks,
                              RedirectAttributes redirectAttributes) {
         try {
             if (!partyId || partyId <= 0) {
@@ -280,19 +283,40 @@ class WebController {
             def party   = partyService.getById(partyId)
             def product = productService.getById(productId)
 
-            transaction.party           = party
-            transaction.product         = product
-            transaction.transactionDate = LocalDate.now()
-            transaction.paidAmount      = paidAmount ?: 0.0
-            transaction.type = type ?: (party.type == "SUPPLIER" ? "PURCHASE" : "SALE")
+            def transaction = new Transaction(
+                party           : party,
+                product         : product,
+                transactionDate : LocalDate.now(),
+                paidAmount      : paidAmount ?: 0.0,
+                type            : type ?: (party.type == "SUPPLIER" ? "PURCHASE" : "SALE"),
+                invoiceNumber   : invoiceNumber,
+                vehicleNumber   : vehicleNumber,
+                remarks         : remarks
+            )
 
             inputValidator.validateTransaction(transaction)
             inputValidator.validateAmount(transaction.paidAmount, true)
-            if (useAdvance && advanceAmount) {
-                inputValidator.validateAmount(advanceAmount)
-            }
+            transaction.calculateAmount()
 
-            BigDecimal advance = (useAdvance && advanceAmount > 0) ? advanceAmount : 0.0
+            BigDecimal advance = 0.0
+            if (useAdvance && advanceAmount && advanceAmount > 0) {
+                inputValidator.validateAmount(advanceAmount)
+                BigDecimal usable = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type)
+                BigDecimal remaining = transaction.amount - (transaction.paidAmount ?: 0.0)
+                if (advanceAmount > usable) {
+                    throw new RuntimeException(
+                        "Advance amount (₹${advanceAmount}) exceeds ${party.name}'s available advance of ₹${usable}. " +
+                        "Reduce the advance applied, or record more advance for this party first."
+                    )
+                }
+                if (advanceAmount > remaining) {
+                    throw new RuntimeException(
+                        "Advance amount (₹${advanceAmount}) exceeds the unpaid balance of this transaction (₹${remaining}). " +
+                        "This transaction only needs ₹${remaining} more to be fully paid."
+                    )
+                }
+                advance = advanceAmount
+            }
             Long initialAccountId = (transaction.paidAmount > 0) ? accountService.getDefaultCashAccount().id : null
             transactionService.createTransaction(transaction, advance, initialAccountId)
             redirectAttributes.addFlashAttribute("success", "Transaction created successfully.")
@@ -334,6 +358,9 @@ class WebController {
                              @RequestParam(required = false) BigDecimal initialAmount,
                              @RequestParam(required = false) Boolean useAdvanceEdit,
                              @RequestParam(required = false) BigDecimal advanceAmountEdit,
+                             @RequestParam(required = false) String invoiceNumber,
+                             @RequestParam(required = false) String vehicleNumber,
+                             @RequestParam(required = false) String remarks,
                              RedirectAttributes redirectAttributes) {
         try {
             if (!id || id <= 0) {
@@ -347,6 +374,9 @@ class WebController {
             }
 
             transactionDetails.product = productService.getById(productId)
+            transactionDetails.invoiceNumber = invoiceNumber
+            transactionDetails.vehicleNumber = vehicleNumber
+            transactionDetails.remarks = remarks
             inputValidator.validateTransaction(transactionDetails)
             if (initialAmount != null) {
                 inputValidator.validateAmount(initialAmount, true)
@@ -755,7 +785,7 @@ class WebController {
             if (account.name.length() > 255) {
                 throw new RuntimeException("Account name cannot exceed 255 characters")
             }
-            if (!account.accountType || account.accountType.trim().isEmpty()) {
+            if (!account.type || account.type.trim().isEmpty()) {
                 throw new RuntimeException("Account type must be specified")
             }
             accountService.createAccount(account)
@@ -790,7 +820,7 @@ class WebController {
             if (details.name.length() > 255) {
                 throw new RuntimeException("Account name cannot exceed 255 characters")
             }
-            if (!details.accountType || details.accountType.trim().isEmpty()) {
+            if (!details.type || details.type.trim().isEmpty()) {
                 throw new RuntimeException("Account type must be specified")
             }
             accountService.updateAccount(id, details)

@@ -3,12 +3,26 @@ package com.trading.app.repository
 import com.trading.app.entity.Inventory
 import com.trading.app.entity.Product
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import javax.persistence.LockModeType
 
 @Repository
 interface InventoryRepository extends JpaRepository<Inventory, Long> {
     Inventory findByProduct(Product product)
 
-// ADD THIS METHOD - Get all inventory items
+    /**
+     * Get all inventory items
+     */
     List<Inventory> findAll()
+
+    /**
+     * Find inventory by product with pessimistic WRITE lock.
+     * Prevents concurrent quantity updates across sales/purchases.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Inventory i WHERE i.product = :product")
+    Optional<Inventory> findByProductForUpdate(@Param("product") Product product)
 }

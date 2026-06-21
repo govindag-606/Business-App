@@ -4,6 +4,7 @@ import groovy.transform.ToString
 import javax.persistence.*
 import javax.persistence.Version
 import java.time.LocalDate
+import javax.validation.constraints.*
 
 @Entity
 @ToString(includeNames = true)
@@ -12,19 +13,34 @@ class CashPayment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id
 
+    @NotNull(message = "Party must be associated with cash payment")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "party_id")
     Party party
 
+    @NotNull(message = "Payment date cannot be null")
+    @PastOrPresent(message = "Payment date cannot be in the future")
     LocalDate paymentDate = LocalDate.now()
+
+    @NotNull(message = "Payment amount cannot be null")
+    @DecimalMin(value = "0.01", message = "Payment amount must be greater than zero")
     BigDecimal amount = 0.0
+
+    @Size(max = 500, message = "Description cannot exceed 500 characters")
     String description
+
+    @NotBlank(message = "Payment mode must be specified")
+    @Pattern(regexp = "^(CASH|CHEQUE|ONLINE)$", message = "Payment mode must be CASH, CHEQUE, or ONLINE")
     String paymentMode = "CASH" // CASH, CHEQUE, ONLINE
 
+    @NotNull(message = "Payment type must be specified")
     @Enumerated(EnumType.STRING)
     PaymentType type // RECEIVED, PAID
 
+    @Size(max = 100, message = "Reference number cannot exceed 100 characters")
     String referenceNumber
+
+    @Size(max = 500, message = "Remarks cannot exceed 500 characters")
     String remarks
 
     // Which cash/bank account this payment went into or came from.

@@ -117,8 +117,8 @@ class InputValidator {
             throw new RuntimeException("Quantity must be greater than zero")
         }
 
-        if (!transaction.amount || transaction.amount <= 0) {
-            throw new RuntimeException("Amount must be greater than zero")
+        if (!transaction.rate || transaction.rate <= 0) {
+            throw new RuntimeException("Rate must be greater than zero")
         }
 
         if (!transaction.transactionDate) {

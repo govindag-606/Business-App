@@ -12,6 +12,14 @@ interface PaymentHistoryRepository extends JpaRepository<PaymentHistory, Long> {
     List<PaymentHistory> findByTransactionIdOrderByPaymentDateDesc(Long transactionId)
     List<PaymentHistory> findByTransactionIdOrderByPaymentDateAsc(Long transactionId)
 
+    /**
+     * Find all payment history for a transaction with eager-loaded accounts.
+     */
     @Query("SELECT p FROM PaymentHistory p LEFT JOIN FETCH p.account WHERE p.transaction.id = :transactionId ORDER BY p.paymentDate DESC")
     List<PaymentHistory> findByTransactionIdWithAccounts(@Param("transactionId") Long transactionId)
+
+    /**
+     * Find all payments using a specific account (for delete validations).
+     */
+    List<PaymentHistory> findByAccountId(Long accountId)
 }
