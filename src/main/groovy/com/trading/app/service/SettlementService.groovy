@@ -1,0 +1,337 @@
+package com.trading.app.service
+
+import com.trading.app.entity.*
+import com.trading.app.repository.*
+import com.trading.app.util.BalanceCalculator
+import com.trading.app.util.InputValidator
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
+
+/**
+ * SettlementService — handles party settlement and reconciliation.
+ * Provides tools for:
+ * • Party settlement (clearing all open dues via a single payment)
+ * • Reconciliation (verifying balances against external statements)
+ * • Settlement history tracking
+ * • Multi-party offset calculations
+ */
+@Service
+class SettlementService {
+
+    @Autowired PartyRepository              partyRepository
+    @Autowired TransactionRepository        transactionRepository
+    @Autowired PaymentHistoryRepository     paymentHistoryRepository
+    @Autowired CashPaymentRepository        cashPaymentRepository
+    @Autowired AccountRepository            accountRepository
+    @Autowired BalanceCalculator            balanceCalculator
+    @Autowired InputValidator               inputValidator
+    @Autowired CashPaymentService           cashPaymentService
+    @Autowired TransactionService           transactionService
+
+    // ─── SETTLEMENT ──────────────────────────────────────────────────────────
+
+    /**
+     * Settle a party — mark all their open transactions as fully paid with a single settlement payment.
+     * Used when receiving a lump-sum payment that covers all outstanding dues.
+     * Atomically creates settlement record, updates all transactions, and recalculates party balance.
+     *
+     * @param partyId Party ID to settle
+     * @param settlementDate Date of settlement
+     * @param accountId Cash/bank account to record the payment in
+     * @param remarks Optional remarks for the settlement
+     * @return Settlement details with transaction count and amount settled
+     */
+    @Transactional
+    Map settleParty(Long partyId, LocalDate settlementDate, Long accountId, String remarks = null) {
+        def party = partyRepository.findByIdForUpdate(partyId)
+            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+
+        def account = accountRepository.findById(accountId)
+            .orElseThrow { new RuntimeException("Account not found: $accountId") }
+
+        // Get all unsettled transactions
+        def transactions = transactionRepository.findByPartyId(partyId)
+        def unsettledTransactions = transactions.findAll { it.dueAmount > 0 }
+
+        if (unsettledTransactions.empty) {
+            return [
+                success: false,
+                message: "No unsettled transactions found for party '${party.name}'",
+                transactionsSettled: 0,
+                amountSettled: 0.0
+            ]
+        }
+
+        // Calculate total due amount
+        BigDecimal totalDue = unsettledTransactions.sum { it.dueAmount } ?: 0.0
+
+        if (totalDue <= 0) {
+            return [
+                success: false,
+                message: "Total due amount is not positive",
+                transactionsSettled: 0,
+                amountSettled: 0.0
+            ]
+        }
+
+        inputValidator.validateAmount(totalDue)
+
+        // Create settlement payment record
+        def settlement = new CashPayment(
+            party: party,
+            type: PaymentType.RECEIVED,  // Money coming in for settlement
+            amount: totalDue,
+            paymentMode: PaymentMode.CASH,
+            description: "Settlement of all open dues",
+            paymentDate: settlementDate ?: LocalDate.now(),
+            account: account,
+            remarks: remarks ?: "Settlement payment for all open transactions"
+        )
+
+        cashPaymentService.createCashPayment(settlement)
+
+        // Apply settlement payment to each unsettled transaction
+        unsettledTransactions.each { txn ->
+            transactionService.addPaymentRecord(
+                txn,
+                txn.dueAmount,
+                settlementDate ?: LocalDate.now(),
+                "CASH",
+                null,
+                "Settlement payment",
+                account
+            )
+            txn.updatePaymentState()
+            transactionRepository.save(txn)
+        }
+
+        // Recalculate party balance
+        balanceCalculator.recalculatePartyBalance(party, transactions)
+        partyRepository.save(party)
+
+        return [
+            success: true,
+            message: "Party '${party.name}' settled successfully",
+            transactionsSettled: unsettledTransactions.size(),
+            amountSettled: totalDue,
+            settlementDate: settlementDate ?: LocalDate.now(),
+            partyCurrentBalance: party.currentBalance
+        ]
+    }
+
+    // ─── RECONCILIATION ──────────────────────────────────────────────────────
+
+    /**
+     * Get comprehensive reconciliation report for a party.
+     * Compares our calculated balance against what the party/system claims.
+     * Useful for month-end reconciliation and identifying discrepancies.
+     *
+     * @param partyId Party ID
+     * @param claimedBalance Party's claimed balance (from external statement)
+     * @return Reconciliation details and variance analysis
+     */
+    @Transactional(readOnly = true)
+    Map getReconciliationReport(Long partyId, BigDecimal claimedBalance = null) {
+        def party = partyRepository.findById(partyId)
+            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+
+        def transactions = transactionRepository.findByPartyId(partyId)
+        def cashPayments = cashPaymentRepository.findByPartyIdOrderByPaymentDateDesc(partyId)
+
+        // Calculate running balance
+        BigDecimal runningBalance = 0.0
+        def balanceHistory = []
+
+        transactions.sort { it.transactionDate }.each { txn ->
+            def movement = txn.type == TransactionType.SALE ? txn.amount : -txn.amount
+            runningBalance += movement
+
+            balanceHistory << [
+                date: txn.transactionDate,
+                type: "TRANSACTION",
+                transactionType: txn.type,
+                reference: "Txn #$txn.id",
+                amount: txn.amount,
+                paid: txn.paidAmount,
+                due: txn.dueAmount,
+                movement: movement,
+                balance: runningBalance
+            ]
+        }
+
+        // Add cash payments
+        cashPayments.each { p ->
+            def movement = p.type == PaymentType.RECEIVED ? -p.amount : p.amount
+            runningBalance += movement
+
+            balanceHistory << [
+                date: p.paymentDate,
+                type: "PAYMENT",
+                paymentType: p.type,
+                reference: p.referenceNumber ?: "Payment #$p.id",
+                amount: p.amount,
+                movement: movement,
+                balance: runningBalance
+            ]
+        }
+
+        // Sort chronologically
+        balanceHistory = balanceHistory.sort { it.date }
+
+        // Calculate variance
+        BigDecimal variance = claimedBalance != null ? (claimedBalance - party.currentBalance) : null
+
+        return [
+            party: party,
+            ourCalculatedBalance: party.currentBalance,
+            claimedBalance: claimedBalance,
+            variance: variance,
+            variancePercent: variance && party.currentBalance != 0 ?
+                ((variance / party.currentBalance) * 100).setScale(2, BigDecimal.ROUND_HALF_UP) : null,
+            reconciled: variance == null || variance == 0,
+            transactionCount: transactions.size(),
+            paymentCount: cashPayments.size(),
+            totalSales: transactions.findAll { it.type == TransactionType.SALE }.sum { it.amount } ?: 0.0,
+            totalPurchases: transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.amount } ?: 0.0,
+            totalPaid: transactions.sum { it.paidAmount } ?: 0.0,
+            totalDue: transactions.sum { it.dueAmount } ?: 0.0,
+            balanceHistory: balanceHistory
+        ]
+    }
+
+    /**
+     * Reconcile a party's balance by adjusting for identified discrepancies.
+     * Creates an adjustment entry to account for reconciliation variance.
+     *
+     * @param partyId Party ID
+     * @param variance Amount to adjust (positive = party owes us more, negative = we owe them more)
+     * @param reason Reason for adjustment
+     * @param accountId Account to record adjustment in
+     * @return Adjustment record details
+     */
+    @Transactional
+    Map adjustForReconciliation(Long partyId, BigDecimal variance, String reason, Long accountId) {
+        def party = partyRepository.findByIdForUpdate(partyId)
+            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+
+        def account = accountRepository.findById(accountId)
+            .orElseThrow { new RuntimeException("Account not found: $accountId") }
+
+        if (variance == null || variance == 0) {
+            throw new RuntimeException("Variance amount must be non-zero")
+        }
+
+        inputValidator.validateAmount(variance.abs())
+
+        // Create adjustment payment record
+        def adjustment = new CashPayment(
+            party: party,
+            type: variance > 0 ? PaymentType.RECEIVED : PaymentType.PAID,
+            amount: variance.abs(),
+            paymentMode: PaymentMode.CASH,
+            description: "Reconciliation adjustment",
+            paymentDate: LocalDate.now(),
+            account: account,
+            remarks: "Reconciliation variance: $reason"
+        )
+
+        cashPaymentService.createCashPayment(adjustment)
+
+        // Recalculate party balance
+        def transactions = transactionRepository.findByPartyId(partyId)
+        balanceCalculator.recalculatePartyBalance(party, transactions)
+        partyRepository.save(party)
+
+        return [
+            success: true,
+            adjustmentType: variance > 0 ? "Credit" : "Debit",
+            adjustmentAmount: variance.abs(),
+            reason: reason,
+            partyNewBalance: party.currentBalance
+        ]
+    }
+
+    // ─── SETTLEMENT HISTORY ──────────────────────────────────────────────────
+
+    /**
+     * Get settlement history for a party.
+     * Tracks all past settlements and their status.
+     */
+    @Transactional(readOnly = true)
+    List<Map> getSettlementHistory(Long partyId) {
+        def party = partyRepository.findById(partyId)
+            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+
+        def transactions = transactionRepository.findByPartyId(partyId)
+
+        // Group transactions by their settlement status
+        def settled = transactions.findAll { it.fullyPaid }
+        def unsettled = transactions.findAll { !it.fullyPaid }
+
+        return [
+            party: party,
+            totalTransactions: transactions.size(),
+            settledCount: settled.size(),
+            settledAmount: settled.sum { it.amount } ?: 0.0,
+            unsettledCount: unsettled.size(),
+            unsettledAmount: unsettled.sum { it.dueAmount } ?: 0.0,
+            settlements: settled.collect { txn ->
+                [
+                    transactionId: txn.id,
+                    transactionDate: txn.transactionDate,
+                    amount: txn.amount,
+                    paidAmount: txn.paidAmount,
+                    paymentCount: txn.paymentHistory?.size() ?: 0,
+                    lastPaymentDate: txn.paymentHistory?.sort { it.paymentDate }?.last()?.paymentDate
+                ]
+            }
+        ]
+    }
+
+    /**
+     * Get detailed settlement analysis.
+     * Shows which transactions are pending payment and their age.
+     */
+    @Transactional(readOnly = true)
+    Map getSettlementAnalysis(Long partyId) {
+        def party = partyRepository.findById(partyId)
+            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+
+        def transactions = transactionRepository.findByPartyId(partyId)
+        def unsettled = transactions.findAll { it.dueAmount > 0 }
+
+        LocalDate today = LocalDate.now()
+
+        // Bucket unsettled transactions by age
+        def current = unsettled.findAll { it.transactionDate.isAfter(today.minusDays(30)) }
+        def thirtyPlus = unsettled.findAll { it.transactionDate.isAfter(today.minusDays(60)) && !current.contains(it) }
+        def sixtyPlus = unsettled.findAll { it.transactionDate.isAfter(today.minusDays(90)) && !current.contains(it) && !thirtyPlus.contains(it) }
+        def ninetyPlus = unsettled.findAll { it.transactionDate.isBefore(today.minusDays(90)) }
+
+        return [
+            party: party,
+            totalDue: unsettled.sum { it.dueAmount } ?: 0.0,
+            dueByAge: [
+                current: [
+                    count: current.size(),
+                    amount: current.sum { it.dueAmount } ?: 0.0
+                ],
+                thirtyPlus: [
+                    count: thirtyPlus.size(),
+                    amount: thirtyPlus.sum { it.dueAmount } ?: 0.0
+                ],
+                sixtyPlus: [
+                    count: sixtyPlus.size(),
+                    amount: sixtyPlus.sum { it.dueAmount } ?: 0.0
+                ],
+                ninetyPlus: [
+                    count: ninetyPlus.size(),
+                    amount: ninetyPlus.sum { it.dueAmount } ?: 0.0
+                ]
+            ],
+            oldestUnpaidTransaction: unsettled.sort { it.transactionDate }.first()?.transactionDate
+        ]
+    }
+}

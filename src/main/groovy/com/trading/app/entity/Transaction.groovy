@@ -3,6 +3,7 @@ package com.trading.app.entity
 
 import javax.persistence.*
 import javax.persistence.Version
+import org.hibernate.annotations.Formula
 import java.time.LocalDate
 import com.trading.app.entity.TransactionCategory
 import javax.validation.constraints.*
@@ -44,6 +45,10 @@ class Transaction {
     @NotNull(message = "Transaction category must be specified")
     @Enumerated(EnumType.STRING)
     TransactionCategory transactionCategory = TransactionCategory.STOCK
+
+    @NotNull(message = "Transaction status must be specified")
+    @Enumerated(EnumType.STRING)
+    TransactionStatus status = TransactionStatus.ACTIVE
 
     // Computed field: derives paidAmount from paymentHistory collection
     // Using @Formula to prevent stale-data bugs from cached values
@@ -99,6 +104,7 @@ class Transaction {
         this.lastUpdated = new Date()
         calculateAmount()
         updatePaymentState()
+        validateAllSemanticConstraints()
     }
 
     @PreUpdate
@@ -106,6 +112,7 @@ class Transaction {
         this.lastUpdated = new Date()
         calculateAmount()
         updatePaymentState()
+        validateAllSemanticConstraints()
     }
 
     // ===== CENTRALIZED PAYMENT CALCULATION =====
@@ -123,6 +130,82 @@ def calculatePaidAmount() {
         this.paidAmount = this.paymentHistory.sum { it.amount } ?: 0.0
     }
     return this.paidAmount
+}
+
+/**
+ * Fix #34: Validate semantic constraints for CASH_ONLY transactions.
+ * CASH_ONLY transactions must NOT have a product (no inventory movement).
+ * If product exists, transactionCategory must not be CASH_ONLY.
+ *
+ * @throws IllegalStateException if constraints are violated
+ */
+def validateCashOnlyConstraints() {
+    if (this.transactionCategory == TransactionCategory.CASH_ONLY) {
+        if (this.product != null) {
+            throw new IllegalStateException(
+                "CASH_ONLY transactions must not have a product. " +
+                "Transaction ${this.id} has product ${this.product.name} but category is CASH_ONLY."
+            )
+        }
+    } else {
+        // Non-CASH_ONLY transactions should not have null product
+        // (though some legacy data might have this)
+    }
+}
+
+/**
+ * Fix #35: Validate party type constraints.
+ * PURCHASE transactions require party.type to be SUPPLIER or BOTH.
+ * SALE transactions require party.type to be BUYER or BOTH.
+ *
+ * @throws IllegalStateException if party type is invalid for transaction type
+ */
+def validatePartyTypeConstraints() {
+    if (this.type == TransactionType.PURCHASE) {
+        if (this.party?.type == PartyType.BUYER) {
+            throw new IllegalStateException(
+                "PURCHASE transactions require party to be SUPPLIER or BOTH. " +
+                "Party '${this.party.name}' is BUYER."
+            )
+        }
+    } else if (this.type == TransactionType.SALE) {
+        if (this.party?.type == PartyType.SUPPLIER) {
+            throw new IllegalStateException(
+                "SALE transactions require party to be BUYER or BOTH. " +
+                "Party '${this.party.name}' is SUPPLIER."
+            )
+        }
+    }
+}
+
+/**
+ * Fix #36: Validate status constraints.
+ * Only ACTIVE status is valid for new transactions.
+ * REVERSED and CANCELLED are for soft-delete only (set via reverseTransaction/cancelTransaction).
+ *
+ * @throws IllegalStateException if status is invalid
+ */
+def validateStatusConstraints() {
+    if (this.status == null) {
+        throw new IllegalStateException("Transaction status cannot be null")
+    }
+    if (this.status != TransactionStatus.ACTIVE) {
+        throw new IllegalStateException(
+            "Invalid transaction status: $status. " +
+            "Only ACTIVE status is valid for regular operations. " +
+            "Use reverseTransaction() or cancelTransaction() for soft-deletes."
+        )
+    }
+}
+
+/**
+ * Fix #37: Validate all semantic constraints together.
+ * Called before save to ensure transaction integrity.
+ */
+def validateAllSemanticConstraints() {
+    validateCashOnlyConstraints()
+    validatePartyTypeConstraints()
+    validateStatusConstraints()
 }
 
 }

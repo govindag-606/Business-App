@@ -41,7 +41,16 @@ class PaymentHistory {
     @JoinColumn(name = "account_id")
     Account account
 
+    // Payment allocation tracking: links this payment to the specific transaction it settles
+    // Nullable: allows payment to specify which transaction it settles (for multi-invoice payments)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "target_transaction_id")
+    Transaction targetTransaction
+
     // Audit fields
+    @Version
+    Long version = 0L
+
     Date dateCreated = new Date()
     Date lastUpdated = new Date()
 
