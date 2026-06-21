@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.transaction.annotation.Transactional
 import static org.junit.jupiter.api.Assertions.*
 import java.time.LocalDate
 
@@ -77,6 +78,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 1: Complete Purchase Cycle with Partial Payments"() {
         def s = partyRepository.findById(partyService.getById(supplier.id).id).get()
 
@@ -132,6 +134,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 2: Multiple Sales with Settlement Reconciliation"() {
         def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
 
@@ -170,6 +173,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 3: Advance Balance with Multiple Deposits and Refunds"() {
         def s = partyRepository.findById(partyService.getById(supplier.id).id).get()
 
@@ -214,6 +218,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 4: Mixed Party Type Transactions"() {
         def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
         def s = partyRepository.findById(partyService.getById(supplier.id).id).get()
@@ -256,6 +261,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 5: Transaction Reversal Impact"() {
         def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
 
@@ -294,6 +300,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 6: Settlement with Large Value Transactions"() {
         def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
 
@@ -327,6 +334,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 7: Payment Allocation Tracking"() {
         def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
 
@@ -360,6 +368,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 8: Fractional Quantities Precision"() {
         def s = partyRepository.findById(partyService.getById(supplier.id).id).get()
 
@@ -393,6 +402,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 9: Opening Balance Preserved in Party"() {
         // Create party with opening balance
         def partyWithOpening = partyService.createParty(new Party(
@@ -415,6 +425,7 @@ class DeepBusinessLogicValidationTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
+    @Transactional
     void "Scenario 10: Transaction Status Transitions"() {
         def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
 

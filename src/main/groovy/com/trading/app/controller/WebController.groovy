@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.*
+import com.trading.app.repository.*
 import com.trading.app.service.*
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -22,6 +23,7 @@ class WebController {
     private static final Logger log = LoggerFactory.getLogger(WebController.class)
 
     @Autowired PartyService        partyService
+    @Autowired PartyRepository      partyRepository
     @Autowired ProductService      productService
     @Autowired TransactionService  transactionService
     @Autowired CashPaymentService  cashPaymentService
@@ -284,15 +286,16 @@ class WebController {
                 throw new RuntimeException("Invalid product ID")
             }
 
-            def party   = partyService.getById(partyId)
+            def partyEntity = partyRepository.findById(partyId)
+                .orElseThrow { new RuntimeException("Party not found: $partyId") }
             def product = productService.getById(productId)
 
             // Validate/default transaction type BEFORE creating entity
-            String transactionType = type ?: (party.type == "SUPPLIER" ? "PURCHASE" : "SALE")
+            String transactionType = type ?: (partyEntity.type == PartyType.SUPPLIER ? "PURCHASE" : "SALE")
             transactionValidator.validateTransactionType(transactionType)
 
             def transaction = new Transaction(
-                party           : party,
+                party           : partyEntity,
                 product         : product,
                 quantity        : quantity,
                 rate            : rate,
@@ -585,9 +588,10 @@ class WebController {
 
             log.debug("All validations passed for cash payment")
 
-            def party   = partyService.getById(partyId)
+            def partyEntity = partyRepository.findById(partyId)
+                .orElseThrow { new RuntimeException("Party not found: $partyId") }
             def payment = new CashPayment(
-                party          : party,
+                party          : partyEntity,
                 type           : PaymentType.valueOf(type),
                 amount         : amount,
                 paymentDate    : parsedDate,
