@@ -264,6 +264,8 @@ class WebController {
     @PostMapping("/transactions")
     String createTransaction(@RequestParam Long partyId,
                              @RequestParam Long productId,
+                             @RequestParam BigDecimal quantity,
+                             @RequestParam BigDecimal rate,
                              @RequestParam(required = false) String type,
                              @RequestParam(required = false, defaultValue = "0") BigDecimal paidAmount,
                              @RequestParam(required = false, defaultValue = "false") Boolean useAdvance,
@@ -292,6 +294,8 @@ class WebController {
             def transaction = new Transaction(
                 party           : party,
                 product         : product,
+                quantity        : quantity,
+                rate            : rate,
                 transactionDate : LocalDate.now(),
                 paidAmount      : paidAmount ?: 0.0,
                 type            : transactionType,
