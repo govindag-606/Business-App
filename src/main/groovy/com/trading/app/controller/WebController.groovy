@@ -348,7 +348,7 @@ class WebController {
         def initialPayment = transaction.paymentHistory?.find { it.remarks == "Initial payment" }
         def initialAmount     = initialPayment?.amount ?: 0.0
         def initialAccountId  = initialPayment?.account?.id
-        def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == "ADVANCE" }?.amount ?: 0.0
+        def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
 
         model.addAttribute("transaction",       transaction)
         model.addAttribute("parties",           partyService.getAllParties())

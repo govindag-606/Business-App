@@ -59,10 +59,10 @@ class PaymentAggregator {
         // Cash from transaction payments
         transactions.each { transaction ->
             transaction.paymentHistory?.each { payment ->
-                if (payment?.paymentMode == "CASH") {
-                    if (transaction.type == "SALE") {
+                if (payment?.paymentMode == PaymentMode.CASH) {
+                    if (transaction.type == TransactionType.SALE) {
                         cashFromSales += payment.amount ?: 0.0
-                    } else if (transaction.type == "PURCHASE") {
+                    } else if (transaction.type == TransactionType.PURCHASE) {
                         cashForPurchases += payment.amount ?: 0.0
                     }
                 }

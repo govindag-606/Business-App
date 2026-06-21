@@ -131,7 +131,7 @@ class TransactionService {
         // Fix #33: Auto-reverse+reapply advance on type change
         // When transaction type changes (PURCHASE → SALE or vice versa), advance must be recalculated
         // because advance usability depends on transaction type.
-        BigDecimal existingAdvance = transaction.paymentHistory?.find { it.paymentMode == "ADVANCE" }?.amount ?: 0.0
+        BigDecimal existingAdvance = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
         boolean needsAdvanceRecalc = typeChanged && existingAdvance > 0
 
         // Stock validation - skip for CASH_ONLY transactions
@@ -205,7 +205,7 @@ class TransactionService {
             // Reverse using the ORIGINAL type (because advance was applied to that type)
             advanceBalanceCalculator.adjustAdvanceBalance(oldParty, originalType, oldAdvance, true, true)
             partyRepository.save(oldParty)
-            transaction.paymentHistory.removeIf { it.paymentMode == "ADVANCE" }
+            transaction.paymentHistory.removeIf { it.paymentMode == PaymentMode.ADVANCE }
         }
 
         // Migrate party association BEFORE applying new advance, so applyAdvanceToTransaction
@@ -270,7 +270,7 @@ class TransactionService {
             }
             throw new RuntimeException("Payment amount (₹${amount}) exceeds due amount (₹${transaction.dueAmount})")
         }
-        if (mode == "ADVANCE" && transaction.paymentHistory?.any { it.paymentMode == "ADVANCE" })
+        if (mode == "ADVANCE" && transaction.paymentHistory?.any { it.paymentMode == PaymentMode.ADVANCE })
             throw new RuntimeException("This transaction already has an advance payment")
         if (mode == "ADVANCE") {
             BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(transaction.party, transaction.type)
@@ -330,7 +330,7 @@ class TransactionService {
         def party = partyRepository.findById(transaction.party.id)
             .orElseThrow { new RuntimeException("Party not found") }
 
-        if (payment.paymentMode == "ADVANCE") {
+        if (payment.paymentMode == PaymentMode.ADVANCE) {
             advanceBalanceCalculator.adjustAdvanceBalance(party, transaction.type, payment.amount, true, true)
             partyRepository.save(party)
         }
@@ -360,10 +360,10 @@ class TransactionService {
 
         // Force-load payment history, then reverse any advance payments
         def payments = paymentHistoryRepository.findByTransactionId(transactionId)
-        payments.findAll { it.paymentMode == "ADVANCE" }.each { p ->
+        payments.findAll { it.paymentMode == PaymentMode.ADVANCE }.each { p ->
             advanceBalanceCalculator.adjustAdvanceBalance(party, transaction.type, p.amount, true, true)
         }
-        if (payments.any { it.paymentMode == "ADVANCE" }) {
+        if (payments.any { it.paymentMode == PaymentMode.ADVANCE }) {
             partyRepository.save(party)
         }
 
@@ -408,7 +408,7 @@ class TransactionService {
             .orElseThrow { new RuntimeException("Party not found") }
 
         // Reverse all advance payments
-        transaction.paymentHistory?.findAll { it.paymentMode == "ADVANCE" }.each { p ->
+        transaction.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE }.each { p ->
             advanceBalanceCalculator.adjustAdvanceBalance(party, transaction.type, p.amount, true, true)
         }
 
@@ -503,7 +503,7 @@ class TransactionService {
             transaction    : transaction,
             amount         : amount,
             paymentDate    : date,
-            paymentMode    : mode,
+            paymentMode    : PaymentMode.valueOf(mode),
             referenceNumber: ref,
             remarks        : remarks,
             account        : account
@@ -514,7 +514,7 @@ class TransactionService {
         def party = transaction.party
 
         BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type)
-        BigDecimal alreadyPaid = (transaction.paymentHistory?.findAll { it.paymentMode != "ADVANCE" }.sum { it.amount } ?: 0.0) as BigDecimal
+        BigDecimal alreadyPaid = (transaction.paymentHistory?.findAll { it.paymentMode != PaymentMode.ADVANCE }.sum { it.amount } ?: 0.0) as BigDecimal
         BigDecimal remaining = transaction.amount - alreadyPaid
 
         if (advanceAmount > usableAdvance) {
