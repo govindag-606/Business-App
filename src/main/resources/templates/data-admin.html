@@ -25,19 +25,10 @@
             <div class="card">
                 <div class="card-body">
                     <h4 class="card-title"><i class="bi bi-download"></i> Universal Backup / Export</h4>
-                    <p class="text-muted small">
-                        <strong>CSV Bundle (.zip)</strong> is the ONLY truly portable backup. Contains one CSV per table
-                        + <code>schema.sql</code> (column definitions) + manifest. Works with any database forever:
-                        Postgres, MySQL, Oracle, SQLite, Excel, pandas, Python. Not locked to H2.
-                    </p>
+                    <p class="text-muted small">CSV Bundle (.zip) — portable across all databases.</p>
                     <a th:href="@{/admin/backup/csv}" class="btn btn-success btn-lg w-100">
                         <i class="bi bi-download"></i> Download Universal Backup (.zip)
                     </a>
-                    <p class="text-muted small mt-3 mb-0">
-                        <strong>Why CSV, not SQL?</strong> H2 SQL syntax ≠ Postgres ≠ MySQL ≠ Oracle. SQL dumps lock you to one DB.
-                        CSV is universal — any DB can import via <code>COPY FROM</code>, <code>LOAD DATA</code>, or pandas.
-                        <code>schema.sql</code> included so importer knows column types. Long-term safest format.
-                    </p>
                 </div>
             </div>
         </div>
@@ -46,10 +37,7 @@
             <div class="card border-warning">
                 <div class="card-body">
                     <h4 class="card-title text-warning"><i class="bi bi-upload"></i> Restore / Import</h4>
-                    <p class="text-muted small">
-                        Replaces <strong>ALL</strong> current data with the uploaded <code>.sql</code> backup. A safety
-                        snapshot is taken automatically — if the import fails, the previous data is restored.
-                    </p>
+                    <p class="text-muted small"><strong>⚠️ Replaces ALL data.</strong> Safety snapshot taken automatically.</p>
                     <form th:action="@{/admin/restore}" method="post" enctype="multipart/form-data" id="restoreForm"
                           onsubmit="return validateAndConfirmRestore(event);">
                         <div class="mb-3">
@@ -108,11 +96,7 @@
     <div class="card mt-4">
         <div class="card-body">
             <h4 class="card-title"><i class="bi bi-clock-history"></i> Scheduled Auto-Backups</h4>
-            <p class="text-muted small">
-                Runs in-process on the chosen cadence and writes <code>auto-backup-YYYYMMDD-HHmmss.sql</code> into the
-                target directory. Old files beyond the retention count are pruned automatically.
-                Last auto-backup: <strong th:text="${settings?.lastAutoBackupAt ?: 'never'}">never</strong>.
-            </p>
+            <p class="text-muted small">Last auto-backup: <strong th:text="${settings?.lastAutoBackupAt ?: 'never'}">never</strong>.</p>
             <form th:action="@{/admin/schedule}" method="post" class="row g-3">
                 <div class="col-md-3">
                     <label class="form-label">Frequency</label>
@@ -137,17 +121,12 @@
                     <button type="submit" class="btn btn-primary w-100">Save Schedule</button>
                 </div>
             </form>
-            <small class="text-muted d-block mt-2">
-                <i class="bi bi-info-circle"></i> The scheduler checks hourly and triggers when the interval has elapsed
-                since the last auto-backup. Set retention to <code>0</code> to keep every file.
-            </small>
 
             <hr>
             <form th:action="@{/admin/backup-now}" method="post" class="d-inline" id="backupNowForm" onsubmit="disableBackupButton(event);">
                 <button type="submit" class="btn btn-outline-success btn-sm" id="backupNowBtn">
-                    <i class="bi bi-play-circle"></i> Backup Now (manual)
+                    <i class="bi bi-play-circle"></i> Backup Now
                 </button>
-                <small class="text-muted ms-2">Forces an auto-backup right now — useful to test the schedule.</small>
             </form>
             <script>
                 function disableBackupButton(e) {
@@ -190,31 +169,14 @@
 
     <div class="card mt-4 border-warning">
         <div class="card-body">
-            <h5 class="card-title"><i class="bi bi-archive"></i> Monthly Archival Recommendation</h5>
-            <p class="text-muted small mb-3">
-                Local auto-backups protect against app crashes. For long-term durability (5+ years),
-                archive one backup monthly to external storage (USB drive, NAS, cloud) to protect against
-                hardware failure.
-            </p>
+            <h5 class="card-title"><i class="bi bi-archive"></i> Long-Term Archive</h5>
+            <p class="text-muted small mb-3">For long-term durability, download and save monthly to external storage.</p>
             <form th:action="@{/admin/backup/csv}" method="get" class="d-inline">
                 <button type="submit" class="btn btn-warning btn-sm">
-                    <i class="bi bi-download"></i> Download Latest Backup for Archival
+                    <i class="bi bi-download"></i> Download for Archival
                 </button>
-                <small class="text-muted ms-2">Save this file (with datestamp) to external storage monthly</small>
             </form>
-            <p class="text-muted small mt-2 mb-0">
-                <i class="bi bi-check-circle"></i> Each backup includes <code>manifest.json</code> with
-                SHA256 checksum (verify integrity before relying on archive) and schemaVersion (detects
-                compatibility issues if restoring to future app versions).
-            </p>
         </div>
-    </div>
-
-    <div class="alert alert-info mt-4">
-        <i class="bi bi-info-circle"></i>
-        <strong>Tip:</strong> For on-device durability, point the backup directory at a synced folder
-        (Dropbox / Google Drive / OneDrive) so daily auto-backups are continuously mirrored to the cloud.
-        For off-device archival, download monthly backups to external storage manually.
     </div>
 </div>
 </body>
