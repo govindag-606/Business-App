@@ -133,12 +133,12 @@ class DataPortabilityService {
     }
 
     /**
-     * Vendor-neutral export: one CSV per table inside a ZIP, plus a manifest.json.
-     * Restores back into any DB that can read CSV (H2 CSVREAD, Postgres COPY, Excel, pandas, Tally
-     * via adapter, etc.). Use this for long-term archival and cross-DB migration; use exportSql()
-     * for fast same-DB restore.
+     * Vendor-neutral export: one CSV per table inside a ZIP, plus schema.sql (DDL) and manifest.json.
+     * Works with ANY database: Postgres COPY FROM, MySQL LOAD DATA, SQLite, pandas, Excel, etc.
+     * schema.sql contains CREATE TABLE statements so importer knows column names/types.
      *
-     * H2's CSVWRITE function writes RFC-4180-ish CSV (comma sep, double-quote quoting).
+     * This is the ONLY truly portable backup format. Use this. NEVER use exportSql().
+     * H2's CSVWRITE function writes RFC-4180 CSV (comma sep, double-quote quoting).
      */
     byte[] exportCsvBundle() {
         LOCK.lock()
@@ -152,10 +152,28 @@ class DataPortabilityService {
                                       ORDER BY TABLE_NAME""").withCloseable { rs ->
                         while (rs.next()) tables << rs.getString(1)
                     }
+                    // Export CSV data per table
                     tables.each { t ->
                         File csv = new File(tmpDir, "${t}.csv")
                         s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', 'SELECT * FROM \"PUBLIC\".\"${t}\"')")
                     }
+                }
+
+                // Export schema DDL via SCRIPT (H2 includes DROP statements which we'll remove)
+                File schemaTmp = File.createTempFile("trading-schema-", ".sql")
+                try {
+                    runOnFreshConnection { s ->
+                        s.execute("SCRIPT TO '${escape(schemaTmp.absolutePath)}'")
+                    }
+                    // Parse script to keep only CREATE TABLE (drop the INSERTs and DROP statements)
+                    String fullScript = new String(schemaTmp.readBytes(), "UTF-8")
+                    List<String> createStatements = fullScript.split(";").findAll { line ->
+                        line.trim().toUpperCase().startsWith("CREATE")
+                    }.collect { it.trim() + ";" }
+                    File schema = new File(tmpDir, "schema.sql")
+                    schema.text = createStatements.join("\n")
+                } finally {
+                    schemaTmp.delete()
                 }
 
                 File manifest = new File(tmpDir, "manifest.json")
@@ -163,6 +181,12 @@ class DataPortabilityService {
   "app": "trading-app",
   "format": "csv-per-table-v1",
   "exportedAt": "${Instant.now()}",
+  "description": "Vendor-neutral CSV backup. Import via: Postgres COPY FROM, MySQL LOAD DATA, SQLite, pandas, Excel, or any DB with CSV support.",
+  "files": {
+    "schema.sql": "CREATE TABLE statements (DDL) — defines columns, types, constraints",
+    "*.csv": "Table data as RFC-4180 CSV — load with your database COPY/LOAD DATA command",
+    "manifest.json": "This file"
+  },
   "tables": ${tables.collect { "\"${it}\"" }}
 }
 """

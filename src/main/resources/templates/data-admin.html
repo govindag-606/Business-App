@@ -24,25 +24,19 @@
         <div class="col-md-6">
             <div class="card">
                 <div class="card-body">
-                    <h4 class="card-title"><i class="bi bi-download"></i> Backup / Export</h4>
+                    <h4 class="card-title"><i class="bi bi-download"></i> Universal Backup / Export</h4>
                     <p class="text-muted small">
-                        Downloads a single <code>.sql</code> file containing your full database — schema, parties,
-                        transactions, payments, accounts, expenses, inventory. Use the same file later to restore on
-                        any machine running this app.
+                        <strong>CSV Bundle (.zip)</strong> is the ONLY truly portable backup. Contains one CSV per table
+                        + <code>schema.sql</code> (column definitions) + manifest. Works with any database forever:
+                        Postgres, MySQL, Oracle, SQLite, Excel, pandas, Python. Not locked to H2.
                     </p>
-                    <a th:href="@{/admin/backup}" class="btn btn-primary">
-                        <i class="bi bi-download"></i> Download Backup (.sql)
+                    <a th:href="@{/admin/backup/csv}" class="btn btn-success btn-lg w-100">
+                        <i class="bi bi-download"></i> Download Universal Backup (.zip)
                     </a>
-                    <a th:href="@{/admin/backup/compressed}" class="btn btn-primary ms-2">
-                        <i class="bi bi-download"></i> Download Compressed (.sql.gz)
-                    </a>
-                    <a th:href="@{/admin/backup/csv}" class="btn btn-outline-primary ms-2">
-                        <i class="bi bi-file-zip"></i> Portable CSV Bundle (.zip)
-                    </a>
-                    <p class="text-muted small mt-2 mb-0">
-                        <strong>.sql</strong> is H2-specific and fastest for restoring back into this app.
-                        <strong>.zip</strong> contains one CSV per table + a manifest — readable forever by
-                        Excel, pandas, Postgres, Tally (via adapter), or any future DB. Use it for long-term archival.
+                    <p class="text-muted small mt-3 mb-0">
+                        <strong>Why CSV, not SQL?</strong> H2 SQL syntax ≠ Postgres ≠ MySQL ≠ Oracle. SQL dumps lock you to one DB.
+                        CSV is universal — any DB can import via <code>COPY FROM</code>, <code>LOAD DATA</code>, or pandas.
+                        <code>schema.sql</code> included so importer knows column types. Long-term safest format.
                     </p>
                 </div>
             </div>

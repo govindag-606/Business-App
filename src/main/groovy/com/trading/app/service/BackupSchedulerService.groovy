@@ -23,6 +23,7 @@ class BackupSchedulerService {
 
     private static final Logger log = LoggerFactory.getLogger(BackupSchedulerService.class)
     private static final String AUTO_BACKUP_PREFIX = "auto-backup-"
+    private static final String AUTO_BACKUP_SUFFIX = ".zip"  // CSV bundles are universal, not H2-specific SQL
     private static volatile List<Map> cachedBackupList = null
     private static volatile long lastCacheTime = 0
     private static final long CACHE_TTL_MS = 10000  // 10 second cache
@@ -82,12 +83,13 @@ class BackupSchedulerService {
         File dir = new File(settings.backupDirectory ?: "./backups")
         if (!dir.exists()) dir.mkdirs()
         String ts = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
-        File out = new File(dir, "${AUTO_BACKUP_PREFIX}${ts}.sql")
-        out.bytes = dataPortabilityService.exportSql()
+        File out = new File(dir, "${AUTO_BACKUP_PREFIX}${ts}${AUTO_BACKUP_SUFFIX}")
+        // Use CSV bundles (universal, portable) not H2-specific SQL dumps
+        out.bytes = dataPortabilityService.exportCsvBundle()
 
         settings.lastAutoBackupAt = new Date()
         firmSettingsRepository.save(settings)
-        log.info("Auto-backup written: {}", out.absolutePath)
+        log.info("Auto-backup written (CSV bundle): {}", out.absolutePath)
 
         pruneOld(dir, settings.backupRetentionCount ?: 0)
         return out
@@ -102,7 +104,7 @@ class BackupSchedulerService {
         File dir = autoBackupDir()
         List<Map> result = []
         if (dir.exists()) {
-            File[] files = dir.listFiles({ f -> f.name.startsWith(AUTO_BACKUP_PREFIX) && f.name.endsWith(".sql") } as FileFilter)
+            File[] files = dir.listFiles({ f -> f.name.startsWith(AUTO_BACKUP_PREFIX) && f.name.endsWith(AUTO_BACKUP_SUFFIX) } as FileFilter)
             if (files) {
                 result = (files as List).sort(false) { a, b -> b.name <=> a.name }
                                         .collect { f -> [name: f.name, sizeBytes: f.length(), modified: new Date(f.lastModified())] }
@@ -122,7 +124,7 @@ class BackupSchedulerService {
      *  Returns null if the name doesn't match the auto-backup naming convention. */
     File resolveAutoBackup(String filename) {
         if (!filename) return null
-        if (!filename.startsWith(AUTO_BACKUP_PREFIX) || !filename.endsWith(".sql")) return null
+        if (!filename.startsWith(AUTO_BACKUP_PREFIX) || !filename.endsWith(AUTO_BACKUP_SUFFIX)) return null
         if (filename.contains("/") || filename.contains("\\") || filename.contains("..")) return null
         File dir = autoBackupDir()
         File f = new File(dir, filename)
@@ -138,7 +140,7 @@ class BackupSchedulerService {
 
     private void pruneOld(File dir, int keep) {
         if (keep <= 0) return
-        File[] files = dir.listFiles({ f -> f.name.startsWith(AUTO_BACKUP_PREFIX) && f.name.endsWith(".sql") } as FileFilter)
+        File[] files = dir.listFiles({ f -> f.name.startsWith(AUTO_BACKUP_PREFIX) && f.name.endsWith(AUTO_BACKUP_SUFFIX) } as FileFilter)
         if (files == null || files.length <= keep) return
         // Sort by filename desc — names embed yyyyMMdd-HHmmss so lex-desc = newest first.
         // ponytail: filesystem lastModified can round/lose precision; filename ordering is deterministic.
