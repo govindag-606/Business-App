@@ -150,10 +150,15 @@ class AdminController {
     }
 
     @PostMapping("/restore/validate")
+    @ResponseBody
     String validateRestoreFile(@RequestParam("file") MultipartFile file) {
         try {
             if (file == null || file.empty) return "error: No file selected."
-            dataPortabilityService.validateSqlScript(file.bytes)
+            if (file.originalFilename?.endsWith(".zip")) {
+                dataPortabilityService.validateCsvBundle(file.bytes)
+            } else {
+                dataPortabilityService.validateSqlScript(file.bytes)
+            }
             return "ok: ${file.originalFilename} appears valid."
         } catch (RuntimeException e) {
             return "error: ${e.message}"

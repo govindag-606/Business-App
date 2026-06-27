@@ -90,6 +90,27 @@ class DataPortabilityService {
         }
     }
 
+    /** Validate CSV bundle (.zip) before import. Checks for required files. */
+    void validateCsvBundle(byte[] zipData) {
+        if (!zipData || zipData.length == 0) throw new RuntimeException("Empty file — nothing to import.")
+
+        List<String> files = []
+        try {
+            new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipData)).withCloseable { zip ->
+                java.util.zip.ZipEntry entry
+                while ((entry = zip.nextEntry) != null) {
+                    files << entry.name
+                }
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Invalid ZIP file: ${e.message}")
+        }
+
+        if (!files.contains("schema.sql")) throw new RuntimeException("Missing schema.sql in bundle")
+        if (files.findAll { it.endsWith(".csv") }.size() == 0) throw new RuntimeException("No CSV files found in bundle")
+        if (!files.contains("manifest.json")) throw new RuntimeException("Missing manifest.json in bundle")
+    }
+
     /** Replace the entire DB with the contents of the uploaded SQL script.
      *  On failure, the previous state is restored from an auto-snapshot. */
     void importSql(byte[] sql) {
@@ -251,23 +272,35 @@ class DataPortabilityService {
                     if (!schemaFile.exists()) throw new RuntimeException("Missing schema.sql in ZIP")
 
                     runOnFreshConnection { s ->
+                        // Drop existing tables before recreating schema
+                        s.executeQuery("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_TYPE = 'BASE TABLE'").withCloseable { rs ->
+                            List<String> tables = []
+                            while (rs.next()) tables << rs.getString(1)
+                            tables.each { t -> s.execute("DROP TABLE IF EXISTS \"PUBLIC\".\"${t}\"") }
+                        }
+
+                        // Execute schema DDL
                         String schema = schemaFile.text
                         schema.split(";").each { stmt ->
                             if (stmt.trim()) s.execute(stmt.trim())
                         }
 
-                        // Load each CSV file
+                        // Load CSV data into tables using H2's CSVREAD
                         tmpDir.listFiles()?.each { f ->
                             if (f.name.endsWith(".csv")) {
                                 String table = f.name.replaceFirst(/\.csv$/, "")
-                                s.execute("CALL CSVREAD('${escape(f.absolutePath)}', null, 'charset=UTF-8 fieldDelimiter=,') AS t(${readCsvHeaders(f)}) INTO \"PUBLIC\".\"${table}\"")
+                                s.execute("INSERT INTO \"PUBLIC\".\"${table}\" SELECT * FROM CSVREAD('${escape(f.absolutePath)}')")
                             }
                         }
                     }
                 } catch (Exception e) {
                     // Restore on failure
                     log.warn("CSV import failed, restoring snapshot: {}", e.message)
-                    runOnFreshConnection { s -> s.execute("RUNSCRIPT FROM '${escape(restore.absolutePath)}'") }
+                    try {
+                        runOnFreshConnection { s -> s.execute("RUNSCRIPT FROM '${escape(restore.absolutePath)}'") }
+                    } catch (Exception e2) {
+                        log.error("Failed to restore from snapshot: {}", e2.message)
+                    }
                     throw new RuntimeException("Import failed and rolled back: ${e.message}")
                 } finally {
                     tmpDir.listFiles()?.each { it.delete() }
@@ -279,13 +312,6 @@ class DataPortabilityService {
         } finally {
             LOCK.unlock()
             evictPooledConnections()
-        }
-    }
-
-    private String readCsvHeaders(File csvFile) {
-        csvFile.withReader { r ->
-            String header = r.readLine()
-            header?.split(",")?.collect { "\"${it.trim().toUpperCase()}\" VARCHAR" }?.join(", ") ?: ""
         }
     }
 
