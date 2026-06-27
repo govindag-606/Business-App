@@ -394,13 +394,9 @@ function hideStockInfo() {
     document.getElementById('maxInitialAmountHelp').innerHTML =
     '<span class="text-muted">Maximum: ₹' + maxInitial.toLocaleString('en-IN',{minimumFractionDigits:2}) + '</span>';
 
-    // MAX ADVANCE — partyAdvanceTotal from /available-advance API already includes the
-    // existing advance on this txn (server adds existing back in). Don't double-count.
-    let maxAdvance = Math.min(
-        partyAdvanceTotal,
-        totalAmount - otherPaymentsTotal - initialInput
-    );
-    if (maxAdvance < 0) maxAdvance = 0;
+    // MAX ADVANCE — show remaining transaction amount that can be paid via advance
+    // Server validates on submit that total advance doesn't exceed party's balance
+    let maxAdvance = Math.max(0, totalAmount - otherPaymentsTotal - initialInput);
     document.getElementById('maxAdvanceAmountEdit').textContent =
         "₹" + maxAdvance.toLocaleString('en-IN',{minimumFractionDigits:2});
 
