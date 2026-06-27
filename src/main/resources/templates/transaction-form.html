@@ -150,7 +150,19 @@
                                 <label for="initialAmount" class="form-label">Initial Payment (₹)</label>
                                 <input type="number" class="form-control" id="initialAmount" name="paidAmount"
                                        step="0.01" min="0" value="0" oninput="updateAmounts()">
-                                <small class="text-muted">Cash paid at transaction time (lands in Cash in Hand).</small>
+                                <small class="text-muted">Cash paid at transaction time.</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="initialAccountId" class="form-label">Payment Account</label>
+                                <select class="form-control" id="initialAccountId" name="initialAccountId">
+                                    <option value="">— Default Cash in Hand —</option>
+                                    <option th:each="acct : ${accounts}"
+                                            th:value="${acct.id}"
+                                            th:text="${acct.name + ' (' + acct.type + ')'}"></option>
+                                </select>
+                                <small class="text-muted">Cash/Bank account where this payment lands.</small>
                             </div>
                         </div>
                     </div>

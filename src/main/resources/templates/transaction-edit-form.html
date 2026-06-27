@@ -33,7 +33,7 @@
                                     <option th:each="party : ${parties}"
                                             th:value="${party.id}"
                                             th:text="${party.name + ' (' + party.type + ')'}"
-                                            th:selected="${party.id == transaction.party?.id}">
+                                            th:selected="${party.id == transaction.partyId}">
                                     </option>
                                 </select>
                             </div>
@@ -46,7 +46,7 @@
                                     <option th:each="product : ${products}"
                                             th:value="${product.id}"
                                             th:text="${product.name}"
-                                            th:selected="${product.id == transaction.product?.id}">
+                                            th:selected="${product.id == transaction.productId}">
                                     </option>
                                 </select>
                             </div>
@@ -151,7 +151,7 @@
                                     </thead>
                                     <tbody>
                                         <tr th:each="payment : ${transaction.paymentHistory}"
-                                            th:attr="data-payment-amount=${payment.amount},data-payment-mode=${payment.paymentMode}">
+                                            th:attr="data-payment-amount=${payment.amount},data-payment-mode=${payment.paymentMode},data-payment-remarks=${payment.remarks}">
                                             <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
                                             <td th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></td>
                                             <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
@@ -257,7 +257,7 @@
             var transactionAmount = [[${transaction.amount}]];
             var transactionPaid = [[${transaction.paidAmount}]];
             var transactionDue = [[${transaction.dueAmount}]];
-            var existingAdvanceUsed = [[${#aggregates.sum(transaction.paymentHistory.?[paymentMode == 'ADVANCE'].![amount])}]] || 0;
+            var existingAdvanceUsed = [[${existingAdvanceUsed}]] || 0;
             var currentTransactionId = [[${transaction.id}]];  // SINGLE SOURCE OF TRUTH
         </script>
 
@@ -265,7 +265,7 @@
             // Stock validation variables
             let currentProductId = null;
             let availableForEdit = 0;
-            let partyAdvanceTotal = 0;
+            let partyAdvanceTotal = existingAdvanceUsed || 0;  // ponytail: seed with already-applied advance so initial max doesn't reject pre-filled value before /available-advance fetch returns
             let existingTransactionQty = 0;
             let currentStock = 0;
             let stockUnit = 'KG';
@@ -380,9 +380,10 @@ function hideStockInfo() {
     document.querySelectorAll('.payment-history-table tbody tr').forEach(row => {
         const amount = parseFloat(row.getAttribute('data-payment-amount')) || 0;
         const mode = row.getAttribute('data-payment-mode') || '';
+        const remarks = row.getAttribute('data-payment-remarks') || '';
 
-        // Skip initial and advance payments (they are handled separately)
-        if (mode !== 'INITIAL' && mode !== 'ADVANCE') {
+        // Skip initial (identified by remarks) and advance payments — handled separately via form fields
+        if (remarks !== 'Initial payment' && mode !== 'ADVANCE') {
             otherPaymentsTotal += amount;
         }
     });
@@ -390,17 +391,16 @@ function hideStockInfo() {
     // MAX INITIAL = totalAmount - other payments - advance being used
     let maxInitial = totalAmount - otherPaymentsTotal - (useAdvance ? advanceInput : 0);
     if (maxInitial < 0) maxInitial = 0;
-    document.getElementById('initialAmount').max = maxInitial.toFixed(2);
     document.getElementById('maxInitialAmountHelp').innerHTML =
     '<span class="text-muted">Maximum: ₹' + maxInitial.toLocaleString('en-IN',{minimumFractionDigits:2}) + '</span>';
 
-    // MAX ADVANCE
+    // MAX ADVANCE — partyAdvanceTotal from /available-advance API already includes the
+    // existing advance on this txn (server adds existing back in). Don't double-count.
     let maxAdvance = Math.min(
         partyAdvanceTotal,
         totalAmount - otherPaymentsTotal - initialInput
     );
     if (maxAdvance < 0) maxAdvance = 0;
-    document.getElementById('advanceAmountEdit').max = maxAdvance.toFixed(2);
     document.getElementById('maxAdvanceAmountEdit').textContent =
         "₹" + maxAdvance.toLocaleString('en-IN',{minimumFractionDigits:2});
 
@@ -420,6 +420,22 @@ function hideStockInfo() {
         "₹" + totalPaid.toLocaleString('en-IN',{minimumFractionDigits:2});
     document.getElementById('dueAmountDisplay').textContent =
         "₹" + dueAmount.toLocaleString('en-IN',{minimumFractionDigits:2});
+
+    // Red paidAmount when overpaid — matches new-transaction form's cue.
+    const paidEl = document.getElementById('paidAmountDisplay');
+    const overpaid = totalPaid > totalAmount;
+    paidEl.classList.toggle('text-danger', overpaid);
+    paidEl.classList.toggle('text-success', !overpaid);
+
+    // Inputs use HTML5 max attribute — browser shows native validation popup on submit.
+    // Mirror new-transaction form: clear max when 0 to avoid native "min > max" error.
+    const advanceInputEl = document.getElementById('advanceAmountEdit');
+    if (maxAdvance > 0) advanceInputEl.max = maxAdvance.toFixed(2);
+    else advanceInputEl.removeAttribute('max');
+
+    const initialInputEl = document.getElementById('initialAmount');
+    if (maxInitial > 0) initialInputEl.max = maxInitial.toFixed(2);
+    else initialInputEl.removeAttribute('max');
 }
 
             function deletePayment(paymentId) {
@@ -534,15 +550,8 @@ function hideStockInfo() {
                     return false;
                 }
 
-                // Advance validation
-                if (useAdvance && advanceAmount > 0) {
-                    const maxAdvance = parseFloat(document.getElementById('advanceAmountEdit').max) || 0;
-                    if (advanceAmount > maxAdvance) {
-                        alert('Advance amount cannot exceed available balance: ₹' + maxAdvance.toLocaleString('en-IN'));
-                        return false;
-                    }
-                }
-
+                // Advance / initial max enforced by HTML5 `max` attribute on the input —
+                // browser shows its native validation tooltip on submit.
                 return true;
             }
 

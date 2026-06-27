@@ -36,12 +36,12 @@ class InventoryService {
         BigDecimal netQty        = [openingQty + purchaseQty - soldQty, 0.0].max()
         BigDecimal purchaseValue = purchases.sum { it.quantity * it.rate } ?: 0.0
         BigDecimal totalForAvg   = openingQty + purchaseQty
-        BigDecimal avgPrice      = totalForAvg > 0 ? (openingValue + purchaseValue) / totalForAvg : 0.0
+        BigDecimal avgPrice      = totalForAvg > 0 ? (openingValue + purchaseValue).divide(totalForAvg, 4, BigDecimal.ROUND_HALF_UP) : 0.0
 
         def inventory = inventoryRepository.findByProduct(product) ?: new Inventory(product: product)
         inventory.quantity    = netQty
         inventory.averagePrice = avgPrice
-        inventory.lastUpdated = LocalDate.now()
+        inventory.lastUpdated = new Date()
         inventoryRepository.save(inventory)
     }
 
@@ -55,7 +55,7 @@ class InventoryService {
         def inventory = inventoryRepository.findByProduct(product) ?: new Inventory(product: product)
         inventory.quantity     = product.openingStock
         inventory.averagePrice = product.openingStockRate ?: 0.0
-        inventory.lastUpdated  = LocalDate.now()
+        inventory.lastUpdated  = new Date()
         inventoryRepository.save(inventory)
     }
 
@@ -89,17 +89,19 @@ class InventoryService {
 
     Map getProductWiseSummary() {
         def items = inventoryRepository.findAll()
-        def summary = items.collect { inv ->
-            [
-                productName : inv.product.name,
-                grade       : inv.product.grade,
-                unit        : inv.product.unit,
-                quantity    : inv.quantity,
-                averagePrice: inv.averagePrice,
-                stockValue  : inv.quantity * inv.averagePrice,
-                lastUpdated : inv.lastUpdated
-            ]
-        }
+        def summary = items
+            .findAll { it.quantity > 0 }
+            .collect { inv ->
+                [
+                    productName : inv.product.name,
+                    grade       : inv.product.grade,
+                    unit        : inv.product.unit,
+                    quantity    : inv.quantity,
+                    averagePrice: inv.averagePrice,
+                    stockValue  : inv.quantity * inv.averagePrice,
+                    lastUpdated : inv.lastUpdated
+                ]
+            }
         return [
             stockSummary : summary,
             totalValue   : summary.sum { it.stockValue }  ?: 0.0,

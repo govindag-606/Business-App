@@ -1,9 +1,10 @@
 package com.trading.app.entity
 
 import groovy.transform.ToString
-import javax.persistence.*
+import org.springframework.format.annotation.DateTimeFormat
+import jakarta.persistence.*
 import java.time.LocalDate
-import javax.validation.constraints.*
+import jakarta.validation.constraints.*
 
 @Entity
 @ToString(includeNames = true)
@@ -39,7 +40,11 @@ class Expense {
     @JoinColumn(name = "account_id")
     Account account
 
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
     @Version

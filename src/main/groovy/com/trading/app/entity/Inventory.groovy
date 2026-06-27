@@ -1,7 +1,8 @@
 package com.trading.app.entity
 
 import groovy.transform.ToString
-import javax.persistence.*
+import org.springframework.format.annotation.DateTimeFormat
+import jakarta.persistence.*
 import java.time.LocalDate
 
 
@@ -23,7 +24,11 @@ class Inventory {
     BigDecimal quantity = 0.0
     BigDecimal averagePrice = 0.0
 
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
     @PrePersist

@@ -1,6 +1,7 @@
 package com.trading.app.config
 
 import com.trading.app.entity.Account
+import com.trading.app.entity.AccountType
 import com.trading.app.service.AccountService
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.CommandLineRunner
@@ -16,10 +17,10 @@ class StartupSeed implements CommandLineRunner {
 
     @Override
     void run(String... args) {
-        boolean hasCash = accountService.getAllAccounts().any { it.type == "CASH" }
+        boolean hasCash = accountService.getAllAccounts().any { it.type == AccountType.CASH }
         if (!hasCash) {
             def cash = new Account(
-                type           : "CASH",
+                type           : AccountType.CASH,
                 openingBalance : 0.0,
                 active         : true
             )

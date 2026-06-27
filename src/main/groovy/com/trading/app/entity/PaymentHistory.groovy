@@ -1,8 +1,9 @@
 package com.trading.app.entity
 
-import javax.persistence.*
+import jakarta.persistence.*
+import org.springframework.format.annotation.DateTimeFormat
 import java.time.LocalDate
-import javax.validation.constraints.*
+import jakarta.validation.constraints.*
 
 @Entity
 @Table(name = "payment_history")
@@ -51,7 +52,11 @@ class PaymentHistory {
     @Version
     Long version = 0L
 
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
     @PrePersist

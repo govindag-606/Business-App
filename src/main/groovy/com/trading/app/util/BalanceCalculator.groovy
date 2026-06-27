@@ -74,7 +74,10 @@ class BalanceCalculator {
         BigDecimal advanceBalance = party.advanceBalance ?: 0.0
 
         BigDecimal settlementAmount = totalDue - advanceBalance
-        BigDecimal percentSettled = totalAmount > 0 ? ((totalPaid / totalAmount) * 100).setScale(2, BigDecimal.ROUND_HALF_UP) : 0.0
+        // Use .divide with explicit scale to avoid ArithmeticException on non-terminating decimals (e.g. 1/3).
+        BigDecimal percentSettled = totalAmount > 0
+            ? totalPaid.divide(totalAmount, 6, BigDecimal.ROUND_HALF_UP).multiply(100G).setScale(2, BigDecimal.ROUND_HALF_UP)
+            : 0.0
 
         return [
             party: party,
@@ -93,8 +96,8 @@ class BalanceCalculator {
      * Calculate balances grouped by transaction type.
      */
     Map calculateBalancesByType(Party party, List<Transaction> transactions) {
-        List<Transaction> purchases = transactions.findAll { it.type == "PURCHASE" }
-        List<Transaction> sales = transactions.findAll { it.type == "SALE" }
+        List<Transaction> purchases = transactions.findAll { it.type == TransactionType.PURCHASE }
+        List<Transaction> sales = transactions.findAll { it.type == TransactionType.SALE }
 
         BigDecimal purchaseDue = (purchases.sum { it.dueAmount } ?: 0.0) as BigDecimal
         BigDecimal saleDue = (sales.sum { it.dueAmount } ?: 0.0) as BigDecimal
@@ -111,7 +114,7 @@ class BalanceCalculator {
     /**
      * Sum transaction dues by type.
      */
-    BigDecimal sumTransactionsDue(List<Transaction> transactions, String type) {
+    BigDecimal sumTransactionsDue(List<Transaction> transactions, TransactionType type) {
         return (transactions.findAll { it.type == type }.sum { it.dueAmount } ?: 0.0) as BigDecimal
     }
 }

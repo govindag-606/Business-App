@@ -27,10 +27,7 @@ class ComprehensiveIntegrationTest {
     @Autowired AccountService accountService
     @Autowired ProductService productService
     @Autowired SettlementService settlementService
-    @Autowired OffsetService offsetService
-    @Autowired QuoteService quoteService
     @Autowired AdvanceRefundService advanceRefundService
-    @Autowired PaymentAllocationService paymentAllocationService
 
     @Autowired PartyRepository partyRepository
     @Autowired TransactionRepository transactionRepository
@@ -39,7 +36,6 @@ class ComprehensiveIntegrationTest {
     @Autowired AccountRepository accountRepository
     @Autowired ProductRepository productRepository
     @Autowired FirmSettingsRepository firmSettingsRepository
-    @Autowired QuoteRepository quoteRepository
     @Autowired AdvanceRefundRepository advanceRefundRepository
 
     def supplier, supplierDTO
@@ -51,7 +47,6 @@ class ComprehensiveIntegrationTest {
     void setup() {
         // Clean up in reverse order of dependencies to avoid FK constraint violations
         advanceRefundRepository.deleteAll()
-        quoteRepository.deleteAll()
         paymentHistoryRepository.deleteAll()
         transactionRepository.deleteAll()
         cashPaymentRepository.deleteAll()
@@ -255,35 +250,6 @@ class ComprehensiveIntegrationTest {
     }
 
     @Test
-    void "Fix #31: Payment Allocation Tracks Invoice Settlement"() {
-        // Create transaction
-        def txn = new Transaction(
-            party: buyer,
-            product: product,
-            type: TransactionType.SALE,
-            transactionCategory: TransactionCategory.STOCK,
-            quantity: 50.0,
-            rate: 100.0
-        )
-        def txnSaved = transactionRepository.save(txn)
-
-        // Create payment and allocate to transaction
-        def payment = new PaymentHistory(
-            transaction: txnSaved,
-            amount: 2500.0,
-            paymentDate: LocalDate.now(),
-            paymentMode: PaymentMode.CASH,
-            account: account,
-            targetTransaction: txnSaved
-        )
-        paymentHistoryRepository.save(payment)
-
-        // Verify allocation
-        def summary = paymentAllocationService.getTransactionAllocationSummary(txnSaved.id)
-        assertNotNull(summary)
-    }
-
-    @Test
     void "Fix #32: Advance Refund Workflow"() {
         // Record advance using service method that updates party balance
         def payment = new CashPayment(
@@ -302,8 +268,8 @@ class ComprehensiveIntegrationTest {
         def updated = partyRepository.findById(supplier.id).get()
         assertTrue(updated.advanceBalance > 0)
 
-        // Refund it
-        def refund = advanceRefundService.refundAdvance(supplier.id, 500.0, "Partial refund")
+        // Refund it — accountId is required so the cash outflow is recorded against the account.
+        def refund = advanceRefundService.refundAdvance(supplier.id, 500.0, "Partial refund", account.id)
         assertNotNull(refund.id)
     }
 
@@ -386,45 +352,6 @@ class ComprehensiveIntegrationTest {
         assertEquals(1, report.transactionCount, "Should have 1 transaction")
     }
 
-    @Test
-    void "Fix #49: Multi-Party Offset Calculation"() {
-        // Create mutual debts scenario
-        def txn1 = new Transaction(
-            party: supplier,
-            product: product,
-            type: TransactionType.PURCHASE,
-            transactionCategory: TransactionCategory.STOCK,
-            quantity: 100.0,
-            rate: 10.0
-        )
-        transactionRepository.save(txn1)
-
-        // Calculate offset potential
-        def offset = offsetService.calculatePairwiseOffset(supplier.id, buyer.id)
-        assertNotNull(offset)
-    }
-
-    @Test
-    void "Fix #50: Quote to Transaction Conversion"() {
-        // Create quote via repository directly (simpler approach)
-        def quote = new Quote(
-            party: buyer,
-            product: product,
-            quoteType: TransactionType.SALE,
-            quantity: 50.0,
-            rate: 100.0,
-            validUntil: LocalDate.now().plusDays(30),
-            status: QuoteStatus.DRAFT
-        )
-        def saved = quoteRepository.save(quote)
-        assertNotNull(saved.id)
-
-        // Verify quote was created and stored
-        def retrieved = quoteRepository.findById(saved.id).get()
-        assertEquals(QuoteStatus.DRAFT, retrieved.status)
-        assertEquals(TransactionType.SALE, retrieved.quoteType)
-    }
-
     // ─────────────────────────────────────────────────────────────────────────
     // SMOKE TESTS
     // ─────────────────────────────────────────────────────────────────────────
@@ -452,8 +379,6 @@ class ComprehensiveIntegrationTest {
         assertNotNull(accountService)
         assertNotNull(productService)
         assertNotNull(settlementService)
-        assertNotNull(offsetService)
-        assertNotNull(quoteService)
         assertNotNull(advanceRefundService)
     }
 

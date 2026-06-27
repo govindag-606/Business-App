@@ -1,6 +1,7 @@
 package com.trading.app.repository
 
 import com.trading.app.entity.Expense
+import com.trading.app.entity.ExpenseCategory
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -23,7 +24,7 @@ interface ExpenseRepository extends JpaRepository<Expense, Long> {
     /**
      * Get expenses by category.
      */
-    List<Expense> findByCategory(String category)
+    List<Expense> findByCategory(ExpenseCategory category)
 
     /**
      * Sum of all expenses within a date range.

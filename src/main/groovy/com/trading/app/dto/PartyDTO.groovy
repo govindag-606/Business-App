@@ -17,7 +17,8 @@ class PartyDTO implements Serializable {
     String address
     PartyType type
     BigDecimal currentBalance
-    BigDecimal advanceBalance
+    BigDecimal advanceReceived
+    BigDecimal advanceGiven
     BigDecimal advanceLimit
     BigDecimal creditLimit
     BigDecimal advanceHeadroom
@@ -25,7 +26,6 @@ class PartyDTO implements Serializable {
     Date dateCreated
     Date lastUpdated
 
-    // Constructor from entity
     PartyDTO(Party party) {
         this.id = party.id
         this.name = party.name
@@ -34,7 +34,8 @@ class PartyDTO implements Serializable {
         this.address = party.address
         this.type = party.type
         this.currentBalance = party.currentBalance
-        this.advanceBalance = party.advanceBalance
+        this.advanceReceived = party.advanceReceived
+        this.advanceGiven = party.advanceGiven
         this.advanceLimit = party.advanceLimit
         this.creditLimit = party.creditLimit
         this.advanceHeadroom = party.advanceHeadroom
@@ -43,7 +44,11 @@ class PartyDTO implements Serializable {
         this.lastUpdated = party.lastUpdated
     }
 
-    // Convert back to entity for persistence
+    /** Signed net balance for back-compat readers (templates). */
+    BigDecimal getAdvanceBalance() {
+        return (this.advanceReceived ?: 0.0G) - (this.advanceGiven ?: 0.0G)
+    }
+
     Party toEntity() {
         def entity = new Party()
         entity.id = this.id
@@ -53,7 +58,8 @@ class PartyDTO implements Serializable {
         entity.address = this.address
         entity.type = this.type
         entity.currentBalance = this.currentBalance
-        entity.advanceBalance = this.advanceBalance
+        entity.advanceReceived = this.advanceReceived ?: 0.0G
+        entity.advanceGiven = this.advanceGiven ?: 0.0G
         entity.advanceLimit = this.advanceLimit
         entity.creditLimit = this.creditLimit
         entity.dateCreated = this.dateCreated

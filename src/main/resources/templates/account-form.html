@@ -3,7 +3,17 @@
     title='Account',
     content=~{::.content}
 )">
-<head><title>Account</title></head>
+<head>
+    <title>Account</title>
+    <style>
+        #bankFields {
+            background-color: #f8f9fa;
+            border-radius: 0.5rem;
+            padding: 1.25rem 1.25rem 0.25rem;
+            border-left: 3px solid #0d6efd;
+        }
+    </style>
+</head>
 <body>
 <div class="content">
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -27,19 +37,26 @@
                 <div class="row">
                     <div class="col-md-6">
                         <div class="mb-3">
-                            <label for="name" class="form-label">Account Name *</label>
-                            <input type="text" class="form-control" id="name" name="name" required
-                                   th:value="${account.name}"
-                                   placeholder="e.g. PNB, SBI, HDFC Account">
+                            <label for="type" class="form-label">Account Type *</label>
+                            <select class="form-control" id="type" name="type" required onchange="toggleBankFields()">
+                                <option th:each="t : ${T(com.trading.app.entity.AccountType).values()}"
+                                        th:value="${t.name()}"
+                                        th:selected="${account.type != null and account.type.name() == t.name()}"
+                                        th:text="${#strings.capitalize(t.name().toLowerCase())}"
+                                        th:disabled="${t.name() == 'CASH' and hasCashAccount and !editingCashAccount}">
+                                </option>
+                            </select>
+                            <div th:if="${hasCashAccount and !editingCashAccount}" class="form-text text-muted">
+                                <i class="bi bi-info-circle"></i> Cash account already exists. You can only add Bank accounts.
+                            </div>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="mb-3">
-                            <label for="type" class="form-label">Account Type *</label>
-                            <select class="form-control" id="type" name="type" required onchange="toggleBankFields()">
-                                <option value="CASH" th:selected="${account.type == 'CASH'}">Cash</option>
-                                <option value="BANK" th:selected="${account.type == 'BANK'}">Bank</option>
-                            </select>
+                            <label for="name" class="form-label">Account Name *</label>
+                            <input type="text" class="form-control" id="name" name="name" required
+                                   th:value="${account.name}"
+                                   placeholder="e.g. Cash in Hand">
                         </div>
                     </div>
                 </div>
@@ -57,9 +74,8 @@
                 </div>
 
                 <!-- Bank-specific fields — shown/hidden by JS below -->
-                <div id="bankFields">
-                    <hr>
-                    <h6 class="text-muted mb-3">Bank Details</h6>
+                <div id="bankFields" class="mb-3">
+                    <h6 class="mb-3"><i class="bi bi-bank2"></i> Bank Details</h6>
                     <div class="row">
                         <div class="col-md-4">
                             <div class="mb-3">
@@ -71,16 +87,21 @@
                         </div>
                         <div class="col-md-4">
                             <div class="mb-3">
-                                <label for="accountNumber" class="form-label">Account Number</label>
+                                <label for="accountNumber" class="form-label">Account Number *</label>
                                 <input type="text" class="form-control" id="accountNumber" name="accountNumber"
                                        th:value="${account.accountNumber}">
+                                <div class="form-text">Required for Bank accounts — each bank account number must be unique.</div>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="ifscCode" class="form-label">IFSC Code</label>
                                 <input type="text" class="form-control" id="ifscCode" name="ifscCode"
-                                       th:value="${account.ifscCode}">
+                                       th:value="${account.ifscCode}"
+                                       pattern="[A-Z0-9]*"
+                                       title="IFSC code must contain only uppercase letters and digits"
+                                       oninput="this.value = this.value.toUpperCase()">
+                                <div class="form-text">Uppercase letters and digits only (e.g. HDFC0001234)</div>
                             </div>
                         </div>
                     </div>
@@ -100,13 +121,40 @@
 
     <!-- Script inside .content so Thymeleaf layout includes it -->
     <script th:inline="none">
+        const CASH_HINT = 'e.g. Cash in Hand';
+        const BANK_HINT = 'e.g. SBI Current A/c';
+
         function toggleBankFields() {
-            const type = document.getElementById('type').value;
-            document.getElementById('bankFields').style.display = (type === 'BANK') ? 'block' : 'none';
+            const typeEl = document.getElementById('type');
+            const nameEl = document.getElementById('name');
+            const bankEl = document.getElementById('bankFields');
+            const acctNumEl = document.getElementById('accountNumber');
+            const bankNameEl = document.getElementById('bankName');
+            if (!typeEl || !nameEl || !bankEl) return;
+            const isBank = (typeEl.value === 'BANK');
+            bankEl.style.display = isBank ? 'block' : 'none';
+
+            // If the name field still holds the default placeholder for the OLD type
+            // (e.g. "Cash in Hand" left over from a CASH account being switched to BANK),
+            // clear it so the new placeholder becomes visible and the user isn't
+            // misled into saving "Cash in Hand" as a Bank account name.
+            const currentName = (nameEl.value || '').trim();
+            if (isBank && currentName === 'Cash in Hand') {
+                nameEl.value = '';
+            } else if (!isBank && currentName === 'SBI Current A/c') {
+                nameEl.value = '';
+            }
+
+            nameEl.placeholder = isBank ? BANK_HINT : CASH_HINT;
+
+            // Bank Name and Account Number are mandatory only when Bank is selected.
+            // Toggle the required attribute so CASH submissions don't trip HTML5
+            // validation on these hidden fields.
+            if (acctNumEl) acctNumEl.required = isBank;
+            if (bankNameEl) bankNameEl.required = isBank;
         }
-        document.addEventListener('DOMContentLoaded', function() {
-            toggleBankFields();
-        });
+        // Run immediately — script sits below the form elements it targets.
+        toggleBankFields();
     </script>
 </div>
 </body>

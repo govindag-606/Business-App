@@ -1,8 +1,9 @@
 package com.trading.app.entity
 
-import javax.persistence.*
+import jakarta.persistence.*
+import org.springframework.format.annotation.DateTimeFormat
 import java.time.LocalDate
-import javax.validation.constraints.*
+import jakarta.validation.constraints.*
 
 /**
  * Explicit refund record for advance balance adjustments.
@@ -42,7 +43,11 @@ class AdvanceRefund {
     @Size(max = 500, message = "Remarks cannot exceed 500 characters")
     String remarks
 
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
     @Version

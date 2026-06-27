@@ -5,6 +5,7 @@ import com.trading.app.entity.TransactionType
 import com.trading.app.entity.TransactionCategory
 import java.io.Serializable
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * Data Transfer Object for Transaction.
@@ -16,7 +17,8 @@ class TransactionDTO implements Serializable {
     String partyName
     Long productId
     String productName
-    LocalDate transactionDate
+    String productUnit
+    LocalDateTime transactionDate
     BigDecimal quantity
     BigDecimal rate
     BigDecimal amount
@@ -24,13 +26,13 @@ class TransactionDTO implements Serializable {
     TransactionCategory transactionCategory
     BigDecimal paidAmount
     BigDecimal dueAmount
-    Boolean fullyPaid
     String invoiceNumber
     String vehicleNumber
     String remarks
     Date dateCreated
     Date lastUpdated
     Integer paymentCount
+    List<PaymentHistoryDTO> paymentHistory = []
 
     TransactionDTO(Transaction txn, Integer paymentCount = 0) {
         this.id = txn.id
@@ -38,6 +40,7 @@ class TransactionDTO implements Serializable {
         this.partyName = txn.party?.name
         this.productId = txn.product?.id
         this.productName = txn.product?.name
+        this.productUnit = txn.product?.unit
         this.transactionDate = txn.transactionDate
         this.quantity = txn.quantity
         this.rate = txn.rate
@@ -46,12 +49,12 @@ class TransactionDTO implements Serializable {
         this.transactionCategory = txn.transactionCategory
         this.paidAmount = txn.paidAmount
         this.dueAmount = txn.dueAmount
-        this.fullyPaid = txn.fullyPaid
         this.invoiceNumber = txn.invoiceNumber
         this.vehicleNumber = txn.vehicleNumber
         this.remarks = txn.remarks
         this.dateCreated = txn.dateCreated
         this.lastUpdated = txn.lastUpdated
         this.paymentCount = paymentCount
+        this.paymentHistory = (txn.paymentHistory ?: []).collect { new PaymentHistoryDTO(it) }
     }
 }

@@ -9,6 +9,7 @@ import com.trading.app.dto.PartyDTO
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
+import com.trading.app.util.AdvanceBalanceCalculator
 import com.trading.app.util.BalanceCalculator
 import com.trading.app.util.PaymentAggregator
 import com.trading.app.util.InputValidator
@@ -26,6 +27,7 @@ class PartyService {
     @Autowired CashPaymentService    cashPaymentService
     @Autowired FirmSettingsService   firmSettingsService
     @Autowired BalanceCalculator     balanceCalculator
+    @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
     @Autowired PaymentAggregator     paymentAggregator
     @Autowired InputValidator        inputValidator
 
@@ -40,11 +42,15 @@ class PartyService {
     PartyDTO createParty(Party party) {
         inputValidator.validateParty(party)
         BigDecimal openingBal = party.openingBalance ?: 0.0
+        LocalDate openingDate = party.openingBalanceDate
+        if (openingDate && openingDate.isAfter(LocalDate.now())) {
+            throw new RuntimeException("Opening balance date cannot be in the future")
+        }
         party.openingBalance = 0.0     // never persist on Party — lives as a CashPayment
         def saved = partyRepository.save(party)
 
         if (openingBal != 0.0)
-            createOpeningAdvance(saved, openingBal)
+            createOpeningAdvance(saved, openingBal, openingDate)
 
         recalculatePartyBalance(saved.id)
         return getById(saved.id)
@@ -54,6 +60,17 @@ class PartyService {
     PartyDTO getById(Long id) {
         def party = partyRepository.findById(id).orElseThrow { new RuntimeException("Party not found: $id") }
         return new PartyDTO(party)
+    }
+
+    /**
+     * Return the managed Party entity for use by controllers/services that need
+     * the entity (not the DTO) — e.g. constructing a Transaction. Caller is
+     * responsible for the surrounding transaction boundary.
+     */
+    @Transactional(readOnly = true)
+    Party getEntityById(Long id) {
+        return partyRepository.findById(id)
+            .orElseThrow { new RuntimeException("Party not found: $id") }
     }
 
     @Transactional(readOnly = true)
@@ -149,7 +166,8 @@ class PartyService {
     // ─── BALANCE ─────────────────────────────────────────────────────────────
 
     BigDecimal getAdvanceBalance(Long partyId) {
-        partyRepository.findById(partyId).map { it.advanceBalance ?: 0.0 }.orElse(0.0)
+        // Net signed balance via the back-compat getter (advanceReceived - advanceGiven).
+        partyRepository.findById(partyId).map { it.advanceBalance ?: 0.0G }.orElse(0.0G)
     }
 
     /**
@@ -182,7 +200,7 @@ class PartyService {
     Map calculateNetPosition(Long partyId) {
         def party = getById(partyId)
         def transactions = transactionRepository.findByPartyIdAndTransactionDateBetweenWithPayments(
-            partyId, LocalDate.now().minusDays(30), LocalDate.now()
+            partyId, LocalDate.now().minusDays(30).atStartOfDay(), LocalDate.now().atTime(23, 59, 59)
         )
         return balanceCalculator.calculateNetPosition(party, transactions)
     }
@@ -191,36 +209,37 @@ class PartyService {
         def party = getById(partyId)
         def transactions = transactionRepository.findByPartyId(party.id)
 
-        // Opening contribution is now bundled into advanceBalance via the opening CashPayment.
+        // Opening contribution is bundled into advanceReceived/advanceGiven via the opening CashPayment.
         // Surfaced separately for informational display only (does not feed into netPosition).
         BigDecimal openingForDisplay = readOpeningCashPaymentAmount(party.id)
 
+        BigDecimal advanceReceived = party.advanceReceived ?: 0.0G
+        BigDecimal advanceGiven    = party.advanceGiven    ?: 0.0G
+        BigDecimal netAdvance      = advanceReceived - advanceGiven
+
         if (transactions.empty) {
-            BigDecimal adv = party.advanceBalance ?: 0.0
-            BigDecimal netPos = -adv  // +adv = they paid us → we owe them goods
+            BigDecimal netPos = -netAdvance  // +adv = they paid us → we owe them goods
             return [
                 party: party, lastTransactionDate: null,
                 totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
-                advanceGiven  : adv < 0 ? adv.abs() : 0.0,
-                advanceReceived: adv > 0 ? adv : 0.0,
-                openingBalance: openingForDisplay,
-                finalPayable  : netPos < 0 ? netPos.abs() : 0.0,
-                finalReceivable: netPos > 0 ? netPos : 0.0,
-                isSettled     : adv == 0.0
+                advanceGiven   : advanceGiven,
+                advanceReceived: advanceReceived,
+                openingBalance : openingForDisplay,
+                finalPayable   : netPos < 0 ? netPos.abs() : 0.0G,
+                finalReceivable: netPos > 0 ? netPos : 0.0G,
+                isSettled      : netAdvance == 0.0G
             ]
         }
 
-        BigDecimal totalSales     = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.amount }     ?: 0.0
-        BigDecimal totalPurchases = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.amount }     ?: 0.0
-        BigDecimal salesPaid      = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.paidAmount } ?: 0.0
-        BigDecimal purchasePaid   = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.paidAmount } ?: 0.0
+        BigDecimal totalSales     = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.amount }     ?: 0.0G
+        BigDecimal totalPurchases = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.amount }     ?: 0.0G
+        BigDecimal salesPaid      = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.paidAmount } ?: 0.0G
+        BigDecimal purchasePaid   = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.paidAmount } ?: 0.0G
 
         BigDecimal salesDue       = totalSales - salesPaid
         BigDecimal purchaseDue    = totalPurchases - purchasePaid
-        BigDecimal advanceGiven   = party.advanceBalance < 0 ? party.advanceBalance.abs() : 0.0
-        BigDecimal advanceReceived = party.advanceBalance > 0 ? party.advanceBalance      : 0.0
 
-        BigDecimal netPosition = salesDue - purchaseDue - (party.advanceBalance ?: 0.0)
+        BigDecimal netPosition = salesDue - purchaseDue - netAdvance
 
         return [
             party              : party,
@@ -299,7 +318,7 @@ class PartyService {
             }
         }
 
-        entries = entries.sort { it.date }
+        entries = entries.sort { it.date instanceof java.time.LocalDateTime ? it.date.toLocalDate() : it.date }
 
         BigDecimal balance = 0.0
         entries.each { e ->
@@ -331,14 +350,16 @@ class PartyService {
     // tracks live cash on hand; an opening balance is a pre-app advance position, not a
     // current cash movement, so it must not bump any account balance.
     // IMPORTANT: PartyService owns the party mutation; CashPaymentService just creates the payment record.
-    private void createOpeningAdvance(Party party, BigDecimal openingBal) {
+    private void createOpeningAdvance(Party party, BigDecimal openingBal, LocalDate openingDate = null) {
+        LocalDate effectiveDate = openingDate ?:
+            (firmSettingsService.getSettings().financialYearStart ?: LocalDate.now())
         def payment = new CashPayment(
             party       : party,
             type        : openingBal > 0 ? PaymentType.RECEIVED : PaymentType.PAID,
             amount      : openingBal.abs(),
             paymentMode : PaymentMode.OPENING,                        // display tag only
             description : "Opening Balance",
-            paymentDate : firmSettingsService.getSettings().financialYearStart ?: LocalDate.now(),
+            paymentDate : effectiveDate,
             account     : null,                                       // intentionally not tied to a cash/bank account
             remarks     : "Pre-app opening balance"
         )
@@ -362,14 +383,14 @@ class PartyService {
         // Read opening balance from the OPENING CashPayment (signed value)
         BigDecimal openingBalance = readOpeningCashPaymentAmount(partyId)
 
-        // Calculate live advance: total minus opening
-        BigDecimal totalAdvancePosition = party.advanceBalance ?: 0.0
+        // Calculate live advance: total minus opening (net signed = received - given)
+        BigDecimal totalAdvancePosition = party.advanceBalance ?: 0.0G
         BigDecimal liveAdvance = totalAdvancePosition - openingBalance
 
         // Calculate usable advance for specific transaction type (if provided)
         BigDecimal usableAdvance = 0.0
         if (transactionType) {
-            usableAdvance = balanceCalculator.calculateUsableAdvance(party, transactionType)
+            usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(party, transactionType)
         }
 
         return [
@@ -399,18 +420,18 @@ class PartyService {
         return [
             party: party,
             advanceStatus: [
-                current: party.advanceBalance > 0 ? party.advanceBalance : 0,
+                current: party.advanceReceived ?: 0.0G,
                 limit: party.advanceLimit,
                 headroom: party.advanceHeadroom,
                 percentUsed: party.advanceLimit > 0 ?
-                    ((party.advanceBalance / party.advanceLimit) * 100).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
+                    (party.advanceReceived ?: 0.0G).divide(party.advanceLimit, 6, BigDecimal.ROUND_HALF_UP).multiply(100G).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
             ],
             creditStatus: [
                 current: party.currentBalance > 0 ? party.currentBalance : 0,
                 limit: party.creditLimit,
                 headroom: party.creditHeadroom,
                 percentUsed: party.creditLimit > 0 ?
-                    ((party.currentBalance / party.creditLimit) * 100).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
+                    party.currentBalance.divide(party.creditLimit, 6, BigDecimal.ROUND_HALF_UP).multiply(100G).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
             ]
         ]
     }

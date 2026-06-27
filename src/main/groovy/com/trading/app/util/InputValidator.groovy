@@ -4,6 +4,7 @@ import com.trading.app.entity.Party
 import com.trading.app.entity.Transaction
 import org.springframework.stereotype.Component
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
@@ -117,7 +118,7 @@ class InputValidator {
             throw new RuntimeException("Transaction date cannot be empty")
         }
 
-        if (transaction.transactionDate.isAfter(LocalDate.now())) {
+        if (transaction.transactionDate.isAfter(LocalDateTime.now())) {
             throw new RuntimeException("Transaction date cannot be in the future")
         }
     }
@@ -195,5 +196,63 @@ class InputValidator {
         if (rate == null || rate <= 0) {
             throw new RuntimeException("Rate must be greater than zero")
         }
+    }
+
+    /**
+     * Validate that an ID is non-null and positive.
+     * @param id ID to validate
+     * @param fieldName Human-readable field name for the error message (e.g. "party", "product")
+     * @throws RuntimeException if id is null or non-positive
+     */
+    void validateId(Long id, String fieldName) {
+        if (id == null || id <= 0) throw new RuntimeException("Invalid ${fieldName} ID")
+    }
+
+    /**
+     * Validate a Product entity.
+     * @param product Product to validate
+     * @throws RuntimeException if product data is invalid
+     */
+    void validateProduct(com.trading.app.entity.Product product) {
+        if (!product) throw new RuntimeException("Product object cannot be null")
+        validateRequired(product.name, "Product name")
+        validateStringLength(product.name, "Product name", 255)
+        validateRequired(product.unit, "Product unit")
+    }
+
+    /**
+     * Validate an Account entity.
+     * BANK accounts must have a non-blank accountNumber.
+     * @param account Account to validate
+     * @throws RuntimeException if account data is invalid
+     */
+    void validateAccount(com.trading.app.entity.Account account) {
+        if (!account) throw new RuntimeException("Account object cannot be null")
+        validateRequired(account.name, "Account name")
+        validateStringLength(account.name, "Account name", 255)
+        if (!account.type) throw new RuntimeException("Account type must be specified")
+        if (account.type == com.trading.app.entity.AccountType.BANK &&
+            (!account.accountNumber || account.accountNumber.trim().isEmpty())) {
+            throw new RuntimeException("Account Number is required for Bank accounts.")
+        }
+    }
+
+    /**
+     * Validate a payment mode string (presence only — domain values vary by caller).
+     * @param mode Payment mode string
+     * @throws RuntimeException if blank
+     */
+    void validatePaymentMode(String mode) {
+        if (!mode || mode.trim().isEmpty()) throw new RuntimeException("Payment mode cannot be empty")
+    }
+
+    /**
+     * Validate a payment type string. Must be one of RECEIVED, PAID.
+     * @param type Payment type string
+     * @throws RuntimeException if blank or not in {RECEIVED, PAID}
+     */
+    void validatePaymentType(String type) {
+        if (!type || type.trim().isEmpty()) throw new RuntimeException("Payment type cannot be empty")
+        if (!['RECEIVED', 'PAID'].contains(type)) throw new RuntimeException("Payment type must be RECEIVED or PAID")
     }
 }

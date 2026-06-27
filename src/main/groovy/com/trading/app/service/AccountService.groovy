@@ -1,6 +1,7 @@
 package com.trading.app.service
 
 import com.trading.app.entity.Account
+import com.trading.app.entity.AccountType
 import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PaymentHistoryRepository
@@ -20,33 +21,81 @@ class AccountService {
     /**
      * Create a new account (CASH or BANK).
      * Atomically creates and assigns a derived name based on account type.
+     * Prevents creation of multiple CASH accounts — only 1 cash account is allowed.
      */
     @Transactional
     Account createAccount(Account account) {
+        if (account.type == AccountType.CASH) {
+            def existingCash = accountRepository.findAll()
+                .findAll { it.active != false && it.type == AccountType.CASH }
+            if (!existingCash.isEmpty()) {
+                throw new RuntimeException(
+                    "A CASH account already exists. Only one cash account is allowed. " +
+                    "Please use the existing 'Cash in Hand' account or deactivate it first."
+                )
+            }
+        }
+        normalizeBankFields(account)
         account.name = deriveName(account)
         accountRepository.save(account)
     }
 
     /**
-     * Update account details (type, bank details, opening balance, active status).
+     * Update account details (type, bank details, opening balance).
      * Updates derived name based on account type.
+     * Prevents changing account type to CASH if another active CASH account already exists.
+     * NOTE: Use deactivateAccount() to deactivate accounts — active status is NOT modified here.
      */
     @Transactional
     Account updateAccount(Long id, Account details) {
         def account = getById(id)
+
+        // Check if trying to change to CASH type when a different CASH account exists
+        if (details.type == AccountType.CASH && account.type != AccountType.CASH) {
+            def existingCash = accountRepository.findAll()
+                .findAll { it.active != false && it.type == AccountType.CASH }
+            if (!existingCash.isEmpty()) {
+                throw new RuntimeException(
+                    "Cannot change account type to CASH. A CASH account already exists. " +
+                    "Only one cash account is allowed."
+                )
+            }
+        }
+
         account.type          = details.type
         account.bankName      = details.bankName
         account.accountNumber = details.accountNumber
         account.ifscCode      = details.ifscCode
         account.openingBalance = details.openingBalance ?: 0.0
-        account.active        = details.active != null ? details.active : true
+        // DO NOT modify account.active here — use deactivateAccount() method for explicit deactivation
+        normalizeBankFields(account)
         account.name          = deriveName(account)
         accountRepository.save(account)
     }
 
+    // CASH accounts must not hold bank-only fields. For BANK accounts, empty strings
+    // become NULL so the unique constraint on account_number doesn't trip when multiple
+    // banks are recorded without their account number (multiple NULLs are allowed; multiple
+    // ""s collide).
+    private void normalizeBankFields(Account account) {
+        if (account.type == AccountType.CASH) {
+            account.bankName      = null
+            account.accountNumber = null
+            account.ifscCode      = null
+            return
+        }
+        account.bankName      = blankToNull(account.bankName)
+        account.accountNumber = blankToNull(account.accountNumber)
+        account.ifscCode      = blankToNull(account.ifscCode)
+    }
+
+    private static String blankToNull(String s) {
+        return (s == null || s.trim().isEmpty()) ? null : s.trim()
+    }
+
     // CASH → "Cash in Hand"  |  BANK → bank name (e.g. "SBI")
     private String deriveName(Account account) {
-        if (account.type == 'BANK') {
+        if (account.type == AccountType.BANK) {
             return account.bankName?.trim() ?: 'Bank Account'
         }
         return 'Cash in Hand'
@@ -61,7 +110,7 @@ class AccountService {
     // for transaction initial payments. Seeded at app startup via StartupSeed.
     Account getDefaultCashAccount() {
         def cash = accountRepository.findAll()
-            .findAll { it.active != false && it.type == "CASH" }
+            .findAll { it.active != false && it.type == AccountType.CASH }
             .sort { it.id }
             .find { true }
         if (cash == null)
@@ -150,8 +199,8 @@ class AccountService {
     // Groovy closure syntax (which SpringEL doesn't support).
     Map getBalanceSummary() {
         def all          = getAllAccountsWithBalance()
-        def cashAccounts = all.findAll { it.account.type == 'CASH' }
-        def bankAccounts = all.findAll { it.account.type == 'BANK' }
+        def cashAccounts = all.findAll { it.account.type == AccountType.CASH }
+        def bankAccounts = all.findAll { it.account.type == AccountType.BANK }
         // Pre-compute the negative-balance subset for the warning banner —
         // Thymeleaf's SpEL .?[balance < 0] projection on a List<Map> returns null
         // (no MapAccessor inside the filter), so it must be done in Groovy.

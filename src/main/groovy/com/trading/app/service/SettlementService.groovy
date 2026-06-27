@@ -78,21 +78,9 @@ class SettlementService {
 
         inputValidator.validateAmount(totalDue)
 
-        // Create settlement payment record
-        def settlement = new CashPayment(
-            party: party,
-            type: PaymentType.RECEIVED,  // Money coming in for settlement
-            amount: totalDue,
-            paymentMode: PaymentMode.CASH,
-            description: "Settlement of all open dues",
-            paymentDate: settlementDate ?: LocalDate.now(),
-            account: account,
-            remarks: remarks ?: "Settlement payment for all open transactions"
-        )
-
-        cashPaymentService.createCashPayment(settlement)
-
-        // Apply settlement payment to each unsettled transaction
+        // Apply the settlement directly as a PaymentHistory entry on each unsettled transaction.
+        // We do NOT create an additional umbrella CashPayment row — that would double-count the
+        // cash inflow on the chosen account (the PaymentHistory entries already credit it).
         unsettledTransactions.each { txn ->
             transactionService.addPaymentRecord(
                 txn,
@@ -107,7 +95,7 @@ class SettlementService {
             transactionRepository.save(txn)
         }
 
-        // Recalculate party balance
+        // Recalculate party balance from the now-paid transactions
         balanceCalculator.recalculatePartyBalance(party, transactions)
         partyRepository.save(party)
 
@@ -189,7 +177,7 @@ class SettlementService {
             claimedBalance: claimedBalance,
             variance: variance,
             variancePercent: variance && party.currentBalance != 0 ?
-                ((variance / party.currentBalance) * 100).setScale(2, BigDecimal.ROUND_HALF_UP) : null,
+                variance.divide(party.currentBalance, 6, BigDecimal.ROUND_HALF_UP).multiply(100G).setScale(2, BigDecimal.ROUND_HALF_UP) : null,
             reconciled: variance == null || variance == 0,
             transactionCount: transactions.size(),
             paymentCount: cashPayments.size(),
@@ -237,9 +225,11 @@ class SettlementService {
             remarks: "Reconciliation variance: $reason"
         )
 
-        cashPaymentService.createCashPayment(adjustment)
+        // Use the variant that updates party.advanceBalance — without it the variance
+        // would never reach the party's balance and the reconciliation would be a no-op.
+        cashPaymentService.createCashPaymentWithAdvanceUpdate(adjustment, party)
 
-        // Recalculate party balance
+        // Recalculate currentBalance from transactions (independent of advanceBalance)
         def transactions = transactionRepository.findByPartyId(partyId)
         balanceCalculator.recalculatePartyBalance(party, transactions)
         partyRepository.save(party)
@@ -267,8 +257,8 @@ class SettlementService {
         def transactions = transactionRepository.findByPartyId(partyId)
 
         // Group transactions by their settlement status
-        def settled = transactions.findAll { it.fullyPaid }
-        def unsettled = transactions.findAll { !it.fullyPaid }
+        def settled = transactions.findAll { it.dueAmount <= 0 }
+        def unsettled = transactions.findAll { it.dueAmount > 0 }
 
         return [
             party: party,
@@ -303,12 +293,15 @@ class SettlementService {
         def unsettled = transactions.findAll { it.dueAmount > 0 }
 
         LocalDate today = LocalDate.now()
+        def thirtyDaysAgo = today.minusDays(30).atStartOfDay()
+        def sixtyDaysAgo  = today.minusDays(60).atStartOfDay()
+        def ninetyDaysAgo = today.minusDays(90).atStartOfDay()
 
         // Bucket unsettled transactions by age
-        def current = unsettled.findAll { it.transactionDate.isAfter(today.minusDays(30)) }
-        def thirtyPlus = unsettled.findAll { it.transactionDate.isAfter(today.minusDays(60)) && !current.contains(it) }
-        def sixtyPlus = unsettled.findAll { it.transactionDate.isAfter(today.minusDays(90)) && !current.contains(it) && !thirtyPlus.contains(it) }
-        def ninetyPlus = unsettled.findAll { it.transactionDate.isBefore(today.minusDays(90)) }
+        def current = unsettled.findAll { it.transactionDate.isAfter(thirtyDaysAgo) }
+        def thirtyPlus = unsettled.findAll { it.transactionDate.isAfter(sixtyDaysAgo) && !current.contains(it) }
+        def sixtyPlus = unsettled.findAll { it.transactionDate.isAfter(ninetyDaysAgo) && !current.contains(it) && !thirtyPlus.contains(it) }
+        def ninetyPlus = unsettled.findAll { it.transactionDate.isBefore(ninetyDaysAgo) }
 
         return [
             party: party,

@@ -1,6 +1,7 @@
 package com.trading.app.repository
 
 import com.trading.app.entity.CashPayment
+import com.trading.app.entity.PaymentType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -11,7 +12,7 @@ import java.time.LocalDate
 interface CashPaymentRepository extends JpaRepository<CashPayment, Long> {
     List<CashPayment> findByPartyId(Long partyId)
     List<CashPayment> findByPartyIdAndPaymentDateBetween(Long partyId, LocalDate startDate, LocalDate endDate)
-    List<CashPayment> findByType(String type)
+    List<CashPayment> findByType(PaymentType type)
     List<CashPayment> findByPaymentDateBetween(LocalDate startDate, LocalDate endDate)
 
     /**

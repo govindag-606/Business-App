@@ -9,8 +9,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.orm.ObjectOptimisticLockingFailureException
-import javax.persistence.RollbackException
-import javax.validation.ConstraintViolationException
+import jakarta.persistence.RollbackException
+import jakarta.validation.ConstraintViolationException
 import java.time.LocalDateTime
 
 /**

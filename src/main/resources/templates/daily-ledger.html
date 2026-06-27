@@ -128,7 +128,7 @@
                     <h5 class="text-danger">Purchases</h5>
                     <table class="table table-sm table-bordered">
                         <tr th:each="p : ${ledger.purchases}">
-                            <td th:text="${p.transactionDate}"></td>
+                            <td th:text="${#temporals.format(p.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
                             <td th:text="${p.party.name}"></td>
                             <td th:text="${p.quantity}"></td>
                             <td th:text="${p.amount}"></td>
@@ -138,7 +138,7 @@
                     <h5 class="text-success mt-4">Sales</h5>
                     <table class="table table-sm table-bordered">
                         <tr th:each="s : ${ledger.sales}">
-                            <td th:text="${s.transactionDate}"></td>
+                            <td th:text="${#temporals.format(s.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
                             <td th:text="${s.party.name}"></td>
                             <td th:text="${s.quantity}"></td>
                             <td th:text="${s.amount}"></td>

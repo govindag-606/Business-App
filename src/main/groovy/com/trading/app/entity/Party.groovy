@@ -1,9 +1,11 @@
 package com.trading.app.entity
 
 import groovy.transform.ToString
-import javax.persistence.*
-import javax.persistence.Version
-import javax.validation.constraints.*
+import jakarta.persistence.*
+import jakarta.persistence.Version
+import jakarta.validation.constraints.*
+import org.springframework.format.annotation.DateTimeFormat
+import java.time.LocalDate
 
 @Entity
 @ToString(includeNames = true)
@@ -36,39 +38,37 @@ class Party {
     BigDecimal openingBalance = 0.0  // IMMUTABLE after creation. Positive = they owe us, Negative = we owe them (from before app usage)
                                      // Stored as CashPayment(paymentMode=OPENING) for audit trail
 
+    @Transient
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    LocalDate openingBalanceDate
+
     // currentBalance is signed: positive = they owe us (BUYER sales due),
     // negative = we owe them (SUPPLIER purchase due). See BalanceCalculator.recalculatePartyBalance.
     BigDecimal currentBalance = 0.0
 
     /**
-     * Advance balance with SIGNED convention (inverted and counterintuitive).
+     * Advance balance split into two non-negative fields — eliminates the prior signed convention.
      *
-     * POSITIVE (+) = "We received advance credit"
-     *   - Supplier/buyer gave us advance money
-     *   - Opening balance where party owes us (from before app usage)
-     *   - For PURCHASE: we CANNOT use this (wrong direction)
-     *   - For SALE: we CAN use this (they can apply to settlement)
+     *   advanceReceived ≥ 0 — party paid us cash in advance; we owe them goods (or refund).
+     *                          Usable to settle SALE transactions.
      *
-     * NEGATIVE (-) = "We gave advance credit"
-     *   - We gave supplier/buyer advance money
-     *   - Opening balance where we owe them (from before app usage)
-     *   - For PURCHASE: we CAN use this (they can apply to settlement)
-     *   - For SALE: we CANNOT use this (wrong direction)
+     *   advanceGiven    ≥ 0 — we paid party cash in advance; they owe us goods (or delivery).
+     *                          Usable to settle PURCHASE transactions.
      *
-     * ZERO (0) = "No advance outstanding"
-     *   - No advance given or received
-     *   - All previous advances settled
-     *
-     * See ADVANCE_BALANCE_SEMANTICS.md for detailed explanation, examples,
-     * and debugging guide. This field is updated via:
-     *   - AdvanceBalanceCalculator.adjustAdvanceBalance()
-     *   - AdvanceRefundService.refundAdvance()
-     *   - PartyService.recalculatePartyBalance()
-     *
-     * CRITICAL: Do NOT modify this field directly. Always use the service methods above.
-     * Direct modification breaks audit trail and balance consistency.
+     * Net signed balance (= old advanceBalance) is exposed via the @Transient getAdvanceBalance()
+     * for back-compat with templates and reports. Internal services use the explicit fields.
      */
-    BigDecimal advanceBalance = 0.0
+    @DecimalMin(value = "0", message = "advanceReceived cannot be negative")
+    BigDecimal advanceReceived = 0.0
+
+    @DecimalMin(value = "0", message = "advanceGiven cannot be negative")
+    BigDecimal advanceGiven = 0.0
+
+    /** Signed net balance for back-compat readers. +ve = received > given. */
+    @Transient
+    BigDecimal getAdvanceBalance() {
+        return (this.advanceReceived ?: 0.0G) - (this.advanceGiven ?: 0.0G)
+    }
 
     @DecimalMin(value = "0", message = "Advance limit must be non-negative")
     BigDecimal advanceLimit = 0.0         // Max advance we'll accept from this party (0 = unlimited)
@@ -77,7 +77,11 @@ class Party {
     BigDecimal creditLimit = 0.0           // Max we'll allow them to owe us (0 = unlimited)
 
     @Version Long version = 0L
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
     @PrePersist
@@ -91,31 +95,23 @@ class Party {
         this.lastUpdated = new Date()
     }
 
-    /**
-     * Check if we can accept more advance from this party.
-     */
+    /** Can we accept more advance receipts from this party? Limit applies to advanceReceived only. */
     boolean canAcceptMoreAdvance(BigDecimal proposedAdvanceAmount) {
         if (advanceLimit == 0) return true  // 0 means unlimited
-        BigDecimal currentAdvance = (advanceBalance > 0) ? advanceBalance : 0.0
-        return (currentAdvance + proposedAdvanceAmount) <= advanceLimit
+        return ((advanceReceived ?: 0.0G) + proposedAdvanceAmount) <= advanceLimit
     }
 
-    /**
-     * Check if credit limit will be exceeded.
-     */
+    /** Check if credit limit will be exceeded. */
     boolean canExtendMoreCredit(BigDecimal proposedDueAmount) {
         if (creditLimit == 0) return true   // 0 means unlimited
-        BigDecimal currentDue = (currentBalance > 0) ? currentBalance : 0.0
+        BigDecimal currentDue = (currentBalance > 0) ? currentBalance : 0.0G
         return (currentDue + proposedDueAmount) <= creditLimit
     }
 
-    /**
-     * Get advance headroom (how much more can be advanced).
-     */
+    /** How much more advance can we accept? (Against advanceReceived, since the limit caps that side.) */
     BigDecimal getAdvanceHeadroom() {
         if (advanceLimit == 0) return BigDecimal.valueOf(Long.MAX_VALUE)
-        BigDecimal currentAdvance = (advanceBalance > 0) ? advanceBalance : 0.0
-        return advanceLimit - currentAdvance
+        return advanceLimit - (advanceReceived ?: 0.0G)
     }
 
     /**

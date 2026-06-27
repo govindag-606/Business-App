@@ -1,7 +1,6 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.*
-import com.trading.app.repository.*
 import com.trading.app.service.*
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -12,10 +11,13 @@ import org.springframework.ui.Model
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeParseException
+import org.springframework.web.bind.WebDataBinder
 
 @Controller
 class WebController {
@@ -23,7 +25,6 @@ class WebController {
     private static final Logger log = LoggerFactory.getLogger(WebController.class)
 
     @Autowired PartyService        partyService
-    @Autowired PartyRepository      partyRepository
     @Autowired ProductService      productService
     @Autowired TransactionService  transactionService
     @Autowired CashPaymentService  cashPaymentService
@@ -33,7 +34,15 @@ class WebController {
     @Autowired ExpenseService      expenseService
     @Autowired FirmSettingsService firmSettingsService
     @Autowired InputValidator      inputValidator
+    @Autowired DataPortabilityService dataPortabilityService
     @Autowired com.trading.app.util.AdvanceBalanceCalculator advanceBalanceCalculator
+    @Autowired com.trading.app.util.TransactionValidator transactionValidator
+
+    @InitBinder
+    void initBinder(WebDataBinder binder) {
+        // Exclude audit fields from form binding — these are managed by @PrePersist/@PreUpdate
+        binder.disallowedFields = ['dateCreated', 'lastUpdated'] as String[]
+    }
 
     // ─── DASHBOARD ───────────────────────────────────────────────────────────
 
@@ -70,15 +79,23 @@ class WebController {
 
     @GetMapping("/parties/new")
     String newPartyForm(Model model) {
-        model.addAttribute("party", new Party())
+        def party = new Party()
+        party.openingBalanceDate = LocalDate.now()
+        model.addAttribute("party", party)
         model.addAttribute("hasOpening", false)
         return "party-form"
     }
 
     @PostMapping("/parties")
     String createParty(@ModelAttribute Party party,
+                       @RequestParam(required = false) String openingType,
+                       @RequestParam(required = false) BigDecimal openingAmount,
                        RedirectAttributes redirectAttributes) {
         try {
+            // dropdown+positive amount → signed openingBalance (same convention as CashPayment)
+            if (openingType && openingAmount != null && openingAmount > 0) {
+                party.openingBalance = (openingType == "RECEIVED") ? openingAmount : openingAmount.negate()
+            }
             inputValidator.validateParty(party)
             partyService.createParty(party)
             redirectAttributes.addFlashAttribute("success", "Party created successfully.")
@@ -105,9 +122,7 @@ class WebController {
     String updateParty(@PathVariable Long id, @ModelAttribute Party partyDetails,
                        RedirectAttributes redirectAttributes) {
         try {
-            if (!id || id <= 0) {
-                throw new RuntimeException("Invalid party ID")
-            }
+            inputValidator.validateId(id, "party")
             inputValidator.validateParty(partyDetails)
             partyService.updateParty(id, partyDetails)
             redirectAttributes.addFlashAttribute("success", "Party updated successfully.")
@@ -153,15 +168,7 @@ class WebController {
     String createProduct(@ModelAttribute Product product,
                          RedirectAttributes redirectAttributes) {
         try {
-            if (!product || !product.name || product.name.trim().isEmpty()) {
-                throw new RuntimeException("Product name cannot be empty")
-            }
-            if (product.name.length() > 255) {
-                throw new RuntimeException("Product name cannot exceed 255 characters")
-            }
-            if (!product.unit || product.unit.trim().isEmpty()) {
-                throw new RuntimeException("Product unit cannot be empty")
-            }
+            inputValidator.validateProduct(product)
             productService.createProduct(product)
             redirectAttributes.addFlashAttribute("success", "Product created successfully.")
         } catch (RuntimeException e) {
@@ -186,18 +193,8 @@ class WebController {
     String updateProduct(@PathVariable Long id, @ModelAttribute Product details,
                          RedirectAttributes redirectAttributes) {
         try {
-            if (!id || id <= 0) {
-                throw new RuntimeException("Invalid product ID")
-            }
-            if (!details || !details.name || details.name.trim().isEmpty()) {
-                throw new RuntimeException("Product name cannot be empty")
-            }
-            if (details.name.length() > 255) {
-                throw new RuntimeException("Product name cannot exceed 255 characters")
-            }
-            if (!details.unit || details.unit.trim().isEmpty()) {
-                throw new RuntimeException("Product unit cannot be empty")
-            }
+            inputValidator.validateId(id, "product")
+            inputValidator.validateProduct(details)
             productService.updateProduct(id, details)
             redirectAttributes.addFlashAttribute("success", "Product updated successfully.")
         } catch (RuntimeException e) {
@@ -215,9 +212,7 @@ class WebController {
     @GetMapping("/products/{id}/delete")
     String deleteProduct(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
-            if (!id || id <= 0) {
-                throw new RuntimeException("Invalid product ID")
-            }
+            inputValidator.validateId(id, "product")
             productService.deleteProduct(id)
             redirectAttributes.addFlashAttribute("success", "Product deleted successfully.")
         } catch (RuntimeException e) {
@@ -237,8 +232,13 @@ class WebController {
                         @RequestParam(required = false) String type,
                         @RequestParam(required = false) Long partyId) {
         def all = transactionService.getAllTransactions()
-        if (type)    all = all.findAll { it.type == type }
-        if (partyId) all = all.findAll { it.party.id == partyId }
+        if (type) {
+            TransactionType filterType
+            try { filterType = TransactionType.valueOf(type) }
+            catch (IllegalArgumentException ignored) { filterType = null }
+            if (filterType) all = all.findAll { it.type == filterType }
+        }
+        if (partyId) all = all.findAll { it.partyId == partyId }
         model.addAttribute("transactions",   all)
         model.addAttribute("parties",        partyService.getAllParties())
         model.addAttribute("filterType",     type)
@@ -259,8 +259,8 @@ class WebController {
 
         if (partyId) {
             def party = partyService.getById(partyId)
-            if (party.type == "SUPPLIER") model.addAttribute("defaultType", "PURCHASE")
-            if (party.type == "BUYER")    model.addAttribute("defaultType", "SALE")
+            if (party.type == PartyType.SUPPLIER) model.addAttribute("defaultType", "PURCHASE")
+            if (party.type == PartyType.BUYER)    model.addAttribute("defaultType", "SALE")
         }
         return "transaction-form"
     }
@@ -272,6 +272,7 @@ class WebController {
                              @RequestParam BigDecimal rate,
                              @RequestParam(required = false) String type,
                              @RequestParam(required = false, defaultValue = "0") BigDecimal paidAmount,
+                             @RequestParam(required = false) Long initialAccountId,
                              @RequestParam(required = false, defaultValue = "false") Boolean useAdvance,
                              @RequestParam(required = false, defaultValue = "0") BigDecimal advanceAmount,
                              @RequestParam(required = false) String invoiceNumber,
@@ -279,15 +280,10 @@ class WebController {
                              @RequestParam(required = false) String remarks,
                              RedirectAttributes redirectAttributes) {
         try {
-            if (!partyId || partyId <= 0) {
-                throw new RuntimeException("Invalid party ID")
-            }
-            if (!productId || productId <= 0) {
-                throw new RuntimeException("Invalid product ID")
-            }
+            inputValidator.validateId(partyId, "party")
+            inputValidator.validateId(productId, "product")
 
-            def partyEntity = partyRepository.findById(partyId)
-                .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            def partyEntity = partyService.getEntityById(partyId)
             def product = productService.getById(productId)
 
             // Validate/default transaction type BEFORE creating entity
@@ -299,8 +295,8 @@ class WebController {
                 product         : product,
                 quantity        : quantity,
                 rate            : rate,
-                transactionDate : LocalDate.now(),
-                paidAmount      : paidAmount ?: 0.0,
+                transactionDate : LocalDateTime.now(),
+                initialPayment  : paidAmount ?: 0.0,
                 type            : transactionType,
                 invoiceNumber   : invoiceNumber,
                 vehicleNumber   : vehicleNumber,
@@ -314,15 +310,15 @@ class WebController {
             // Validate advance amount if provided
             BigDecimal advance = 0.0
             if (useAdvance && advanceAmount && advanceAmount > 0) {
-                transactionValidator.validateAdvanceAmount(party, transactionType, advanceAmount, transaction.amount, paidAmount)
+                transactionValidator.validateAdvanceAmount(partyEntity, transactionType, advanceAmount, transaction.amount, paidAmount)
                 advance = advanceAmount
             } else {
                 // Even without advance, check if initial payment alone exceeds amount
                 transactionValidator.validateInitialPayment(paidAmount, transaction.amount)
             }
 
-            Long initialAccountId = (transaction.paidAmount > 0) ? accountService.getDefaultCashAccount().id : null
-            transactionService.createTransaction(transaction, advance, initialAccountId)
+            Long acctId = (paidAmount ?: 0.0G) > 0 ? (initialAccountId ?: accountService.getDefaultCashAccount().id) : null
+            transactionService.createTransaction(transaction, advance, acctId)
             redirectAttributes.addFlashAttribute("success", "Transaction created successfully.")
         } catch (RuntimeException e) {
             log.error("Error creating transaction: {}", e.message)
@@ -347,7 +343,7 @@ class WebController {
         def transaction = transactionService.getById(id)
         def initialPayment = transaction.paymentHistory?.find { it.remarks == "Initial payment" }
         def initialAmount     = initialPayment?.amount ?: 0.0
-        def initialAccountId  = initialPayment?.account?.id
+        def initialAccountId  = initialPayment?.accountId
         def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
 
         model.addAttribute("transaction",       transaction)
@@ -373,16 +369,11 @@ class WebController {
                              @RequestParam(required = false) String remarks,
                              RedirectAttributes redirectAttributes) {
         try {
-            if (!id || id <= 0) {
-                throw new RuntimeException("Invalid transaction ID")
-            }
-            if (!partyId || partyId <= 0) {
-                throw new RuntimeException("Invalid party ID")
-            }
-            if (!productId || productId <= 0) {
-                throw new RuntimeException("Invalid product ID")
-            }
+            inputValidator.validateId(id, "transaction")
+            inputValidator.validateId(partyId, "party")
+            inputValidator.validateId(productId, "product")
 
+            transactionDetails.party = partyService.getEntityById(partyId)
             transactionDetails.product = productService.getById(productId)
             transactionDetails.invoiceNumber = invoiceNumber
             transactionDetails.vehicleNumber = vehicleNumber
@@ -417,7 +408,7 @@ class WebController {
     @GetMapping("/transactions/{id}/add-payment")
     String addPaymentForm(@PathVariable Long id, Model model) {
         def transaction = transactionService.getById(id)
-        if (!transaction.fullyPaid) {
+        if (transaction.dueAmount > 0) {
             model.addAttribute("transaction", transaction)
             model.addAttribute("accounts",    accountService.getAllAccounts())
             // Pre-select the default cash account so CASH payments work without manual picking.
@@ -434,7 +425,6 @@ class WebController {
     @PostMapping("/transactions/{id}/add-payment")
     String addPayment(@PathVariable Long id,
                       @RequestParam BigDecimal paymentAmount,
-                      @RequestParam String paymentMode,
                       @RequestParam(required = false) String referenceNumber,
                       @RequestParam(required = false) String remarks,
                       @RequestParam(required = false, defaultValue = "false") Boolean useAdvancePayment,
@@ -442,15 +432,18 @@ class WebController {
                       @RequestParam(required = false) Long accountId,
                       RedirectAttributes redirectAttributes) {
         try {
-            if (!id || id <= 0) {
-                throw new RuntimeException("Invalid transaction ID")
-            }
-            if (!paymentMode || paymentMode.trim().isEmpty()) {
-                throw new RuntimeException("Payment mode cannot be empty")
+            inputValidator.validateId(id, "transaction")
+
+            // ponytail: mode is derived from account type (same as cash-payment-form).
+            // CASH account → "CASH", BANK account → "BANK_TRANSFER". Reference Number carries cheque no / UTR.
+            String derivedMode = "CASH"
+            if (!useAdvancePayment && accountId != null) {
+                def acct = accountService.getById(accountId)
+                derivedMode = (acct.type == AccountType.CASH) ? "CASH" : "BANK_TRANSFER"
             }
 
             BigDecimal finalAmount = useAdvancePayment ? advanceAmountPayment : paymentAmount
-            String     finalMode   = useAdvancePayment ? "ADVANCE"            : paymentMode
+            String     finalMode   = useAdvancePayment ? "ADVANCE"            : derivedMode
             String     finalRemarks = useAdvancePayment ? "Paid from advance balance" : (remarks ?: "Additional payment")
             Long       finalAccountId = useAdvancePayment ? null : accountId
 
@@ -476,12 +469,8 @@ class WebController {
                          @PathVariable Long paymentId,
                          RedirectAttributes redirectAttributes) {
         try {
-            if (!transactionId || transactionId <= 0) {
-                throw new RuntimeException("Invalid transaction ID")
-            }
-            if (!paymentId || paymentId <= 0) {
-                throw new RuntimeException("Invalid payment ID")
-            }
+            inputValidator.validateId(transactionId, "transaction")
+            inputValidator.validateId(paymentId, "payment")
             transactionService.deletePayment(transactionId, paymentId)
             redirectAttributes.addFlashAttribute("success", "Payment deleted successfully.")
         } catch (RuntimeException e) {
@@ -497,9 +486,7 @@ class WebController {
     @PostMapping("/transactions/{id}/clear-payments")
     String clearAllPayments(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
-            if (!id || id <= 0) {
-                throw new RuntimeException("Invalid transaction ID")
-            }
+            inputValidator.validateId(id, "transaction")
             transactionService.clearAllPayments(id)
             redirectAttributes.addFlashAttribute("success", "All payments cleared successfully.")
         } catch (RuntimeException e) {
@@ -543,42 +530,22 @@ class WebController {
                              @RequestParam String type,
                              @RequestParam BigDecimal amount,
                              @RequestParam String paymentDate,
-                             @RequestParam String paymentMode,
                              @RequestParam String description,
                              @RequestParam(required = false) String referenceNumber,
                              @RequestParam(required = false) String remarks,
                              @RequestParam(required = false) Long accountId,
                              RedirectAttributes redirectAttributes) {
         try {
-            log.info("Creating cash payment - partyId: {}, type: {}, amount: {}, paymentDate: {}, paymentMode: {}, description: {}",
-                partyId, type, amount, paymentDate, paymentMode, description)
+            log.info("Creating cash payment - partyId: {}, type: {}, amount: {}, paymentDate: {}, accountId: {}, description: {}",
+                partyId, type, amount, paymentDate, accountId, description)
 
             // Validate required fields
-            if (!partyId || partyId <= 0) {
-                throw new RuntimeException("Invalid party ID")
-            }
-            if (!type || type.trim().isEmpty()) {
-                throw new RuntimeException("Payment type cannot be empty")
-            }
-            if (!paymentMode || paymentMode.trim().isEmpty()) {
-                throw new RuntimeException("Payment mode cannot be empty")
-            }
-            if (!description || description.trim().isEmpty()) {
-                throw new RuntimeException("Description cannot be empty")
-            }
-
-            // Validate enum values BEFORE trying to persist
-            if (!['RECEIVED', 'PAID'].contains(type)) {
-                throw new RuntimeException("Payment type must be RECEIVED or PAID")
-            }
-            if (!['CASH', 'CHEQUE', 'ONLINE', 'BANK_TRANSFER'].contains(paymentMode)) {
-                throw new RuntimeException("Payment mode must be CASH, CHEQUE, ONLINE, or BANK_TRANSFER")
-            }
-            // Account must be selected so the cash movement shows up on /accounts.
+            inputValidator.validateId(partyId, "party")
+            inputValidator.validatePaymentType(type)
+            inputValidator.validateRequired(description, "Description")
+            // Account must be selected — it also determines the payment mode (CASH vs BANK_TRANSFER).
             // (Internal opening-balance entries bypass this controller and set account=null deliberately.)
-            if (!accountId || accountId <= 0) {
-                throw new RuntimeException("Account is required so the cash movement is tracked on the Accounts page.")
-            }
+            inputValidator.validateId(accountId, "account")
 
             // Validate other fields
             inputValidator.validateAmount(amount)
@@ -588,22 +555,23 @@ class WebController {
 
             log.debug("All validations passed for cash payment")
 
-            def partyEntity = partyRepository.findById(partyId)
-                .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            def partyEntity = partyService.getEntityById(partyId)
+            def accountEntity = accountService.getById(accountId)
+            PaymentMode derivedMode = (accountEntity.type == AccountType.CASH)
+                ? PaymentMode.CASH
+                : PaymentMode.BANK_TRANSFER
             def payment = new CashPayment(
                 party          : partyEntity,
                 type           : PaymentType.valueOf(type),
                 amount         : amount,
                 paymentDate    : parsedDate,
-                paymentMode    : paymentMode,
+                paymentMode    : derivedMode,
                 description    : description,
                 referenceNumber: referenceNumber,
-                remarks        : remarks
+                remarks        : remarks,
+                account        : accountEntity
             )
-            if (accountId && accountId > 0) {
-                payment.account = accountService.getById(accountId)
-            }
-            cashPaymentService.createCashPayment(payment)
+            cashPaymentService.createCashPaymentWithAdvanceUpdate(payment, partyEntity)
             redirectAttributes.addFlashAttribute("success", "Cash payment created successfully.")
         } catch (RuntimeException e) {
             log.error("Error creating cash payment: {}", e.message)
@@ -719,11 +687,12 @@ class WebController {
 
             def sb = new StringBuilder()
             sb.append("Type,Date,Party,Product,Quantity,Amount\n")
+            // CASH_ONLY transactions have no product — emit empty cell.
             ledger.purchases?.each { p ->
-                sb.append("PURCHASE,${p.transactionDate},${p.party.name},${p.product.name},${p.quantity},${p.amount}\n")
+                sb.append("PURCHASE,${p.transactionDate},${p.party?.name ?: ''},${p.product?.name ?: ''},${p.quantity},${p.amount}\n")
             }
             ledger.sales?.each { s ->
-                sb.append("SALE,${s.transactionDate},${s.party.name},${s.product.name},${s.quantity},${s.amount}\n")
+                sb.append("SALE,${s.transactionDate},${s.party?.name ?: ''},${s.product?.name ?: ''},${s.quantity},${s.amount}\n")
             }
 
             def headers = new HttpHeaders()
@@ -826,7 +795,11 @@ class WebController {
 
     @GetMapping("/accounts/new")
     String newAccountForm(Model model) {
+        def hasCashAccount = accountService.getAllAccounts().any { it.type == AccountType.CASH }
         model.addAttribute("account", new Account())
+        model.addAttribute("hasCashAccount", hasCashAccount)
+        model.addAttribute("isEditing", false)
+        model.addAttribute("editingCashAccount", false)
         return "account-form"
     }
 
@@ -834,15 +807,7 @@ class WebController {
     String createAccount(@ModelAttribute Account account,
                          RedirectAttributes redirectAttributes) {
         try {
-            if (!account || !account.name || account.name.trim().isEmpty()) {
-                throw new RuntimeException("Account name cannot be empty")
-            }
-            if (account.name.length() > 255) {
-                throw new RuntimeException("Account name cannot exceed 255 characters")
-            }
-            if (!account.type || account.type.trim().isEmpty()) {
-                throw new RuntimeException("Account type must be specified")
-            }
+            inputValidator.validateAccount(account)
             accountService.createAccount(account)
             redirectAttributes.addFlashAttribute("success", "Account created successfully.")
         } catch (RuntimeException e) {
@@ -857,7 +822,12 @@ class WebController {
 
     @GetMapping("/accounts/{id}/edit")
     String editAccountForm(@PathVariable Long id, Model model) {
-        model.addAttribute("account", accountService.getById(id))
+        def account = accountService.getById(id)
+        def hasCashAccount = accountService.getAllAccounts().any { it.type == AccountType.CASH }
+        model.addAttribute("account", account)
+        model.addAttribute("hasCashAccount", hasCashAccount)
+        model.addAttribute("isEditing", true)
+        model.addAttribute("editingCashAccount", account.type == AccountType.CASH)
         return "account-form"
     }
 
@@ -866,18 +836,8 @@ class WebController {
                          @ModelAttribute Account details,
                          RedirectAttributes redirectAttributes) {
         try {
-            if (!id || id <= 0) {
-                throw new RuntimeException("Invalid account ID")
-            }
-            if (!details || !details.name || details.name.trim().isEmpty()) {
-                throw new RuntimeException("Account name cannot be empty")
-            }
-            if (details.name.length() > 255) {
-                throw new RuntimeException("Account name cannot exceed 255 characters")
-            }
-            if (!details.type || details.type.trim().isEmpty()) {
-                throw new RuntimeException("Account type must be specified")
-            }
+            inputValidator.validateId(id, "account")
+            inputValidator.validateAccount(details)
             accountService.updateAccount(id, details)
             redirectAttributes.addFlashAttribute("success", "Account updated successfully.")
         } catch (RuntimeException e) {
@@ -915,15 +875,9 @@ class WebController {
                          @RequestParam Long accountId,
                          RedirectAttributes redirectAttributes) {
         try {
-            if (!category || category.trim().isEmpty()) {
-                throw new RuntimeException("Expense category cannot be empty")
-            }
-            if (!description || description.trim().isEmpty()) {
-                throw new RuntimeException("Description cannot be empty")
-            }
-            if (!accountId || accountId <= 0) {
-                throw new RuntimeException("Invalid account ID")
-            }
+            inputValidator.validateRequired(category, "Expense category")
+            inputValidator.validateRequired(description, "Description")
+            inputValidator.validateId(accountId, "account")
 
             inputValidator.validateAmount(amount)
             LocalDate parsedDate = inputValidator.validateLocalDate(expenseDate)
@@ -931,10 +885,17 @@ class WebController {
             inputValidator.validateStringLength(description, "Description", 500)
             inputValidator.validateStringLength(paidTo, "Paid to", 255)
 
+            ExpenseCategory parsedCategory
+            try {
+                parsedCategory = ExpenseCategory.valueOf(category)
+            } catch (IllegalArgumentException ignored) {
+                throw new RuntimeException("Invalid expense category: ${category}")
+            }
+
             def expense = new Expense(
                 expenseDate : parsedDate,
                 amount      : amount,
-                category    : category,
+                category    : parsedCategory,
                 description : description,
                 paidTo      : paidTo,
                 account     : accountService.getById(accountId)
@@ -956,9 +917,7 @@ class WebController {
     @GetMapping("/expenses/{id}/delete")
     String deleteExpense(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
-            if (!id || id <= 0) {
-                throw new RuntimeException("Invalid expense ID")
-            }
+            inputValidator.validateId(id, "expense")
             expenseService.deleteExpense(id)
             redirectAttributes.addFlashAttribute("success", "Expense deleted successfully.")
         } catch (RuntimeException e) {
@@ -985,19 +944,17 @@ class WebController {
                             @RequestParam(required = false) String financialYearStart,
                             RedirectAttributes redirectAttributes) {
         try {
-            if (!firmName || firmName.trim().isEmpty()) {
-                throw new RuntimeException("Firm name cannot be empty")
-            }
+            inputValidator.validateRequired(firmName, "Firm name")
             inputValidator.validateStringLength(firmName, "Firm name", 255)
             inputValidator.validateStringLength(ownerName, "Owner name", 255)
 
             LocalDate financialYear = financialYearStart ? inputValidator.validateLocalDate(financialYearStart) : LocalDate.now().withMonth(4).withDayOfMonth(1)
 
-            def settings = new FirmSettings(
-                firmName           : firmName,
-                ownerName          : ownerName ?: "",
-                financialYearStart : financialYear
-            )
+            // Merge into existing settings so backup-schedule fields aren't clobbered
+            def settings = firmSettingsService.getSettings()
+            settings.firmName           = firmName
+            settings.ownerName          = ownerName ?: ""
+            settings.financialYearStart = financialYear
             firmSettingsService.saveSettings(settings)
             redirectAttributes.addFlashAttribute("success", "Settings saved successfully.")
         } catch (RuntimeException e) {
@@ -1008,5 +965,65 @@ class WebController {
             redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
         }
         return "redirect:/settings"
+    }
+
+    // ─── BACKUP / RESTORE ────────────────────────────────────────────────────
+
+    @GetMapping("/admin/data")
+    String dataAdmin(Model model) {
+        model.addAttribute("settings", firmSettingsService.getSettings())
+        return "data-admin"
+    }
+
+    @PostMapping("/admin/schedule")
+    String saveSchedule(@RequestParam String backupFrequency,
+                        @RequestParam(required = false, defaultValue = "7") Integer backupRetentionCount,
+                        @RequestParam(required = false, defaultValue = "./backups") String backupDirectory,
+                        RedirectAttributes ra) {
+        try {
+            def s = firmSettingsService.getSettings()
+            s.backupFrequency      = com.trading.app.entity.BackupFrequency.valueOf(backupFrequency)
+            s.backupRetentionCount = Math.max(0, backupRetentionCount ?: 0)
+            s.backupDirectory      = (backupDirectory?.trim()) ?: "./backups"
+            firmSettingsService.saveSettings(s)
+            ra.addFlashAttribute("success", "Backup schedule updated.")
+        } catch (Exception e) {
+            log.error("Failed to save backup schedule: {}", e.message)
+            ra.addFlashAttribute("error", "Could not save schedule: ${e.message}")
+        }
+        return "redirect:/admin/data"
+    }
+
+    @GetMapping("/admin/backup")
+    @ResponseBody
+    ResponseEntity<byte[]> downloadBackup() {
+        try {
+            byte[] sql = dataPortabilityService.exportSql()
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+            String filename = "trading-backup-${ts}.sql"
+            HttpHeaders headers = new HttpHeaders()
+            headers.set("Content-Disposition", "attachment; filename=\"${filename}\"")
+            headers.set("Content-Type", "application/sql")
+            return ResponseEntity.ok().headers(headers).body(sql)
+        } catch (Exception e) {
+            log.error("Backup export failed: ", e)
+            return ResponseEntity.internalServerError().body(("Backup failed: " + e.message).bytes)
+        }
+    }
+
+    @PostMapping("/admin/restore")
+    String restoreBackup(@RequestParam("file") MultipartFile file, RedirectAttributes ra) {
+        try {
+            if (file == null || file.empty) throw new RuntimeException("No file selected.")
+            dataPortabilityService.importSql(file.bytes)
+            ra.addFlashAttribute("success", "Database restored from ${file.originalFilename}.")
+        } catch (RuntimeException e) {
+            log.error("Restore failed: {}", e.message)
+            ra.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected restore error: ", e)
+            ra.addFlashAttribute("error", "Unexpected error during restore.")
+        }
+        return "redirect:/admin/data"
     }
 }

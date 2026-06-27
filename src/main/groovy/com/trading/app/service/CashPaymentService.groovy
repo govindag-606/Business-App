@@ -59,8 +59,11 @@ class CashPaymentService {
             )
         }
 
-        String txnType = (payment.type == PaymentType.RECEIVED) ? "PURCHASE" : "SALE"
-        advanceBalanceCalculator.adjustAdvanceBalance(party, txnType, payment.amount, false)
+        if (payment.type == PaymentType.RECEIVED) {
+            advanceBalanceCalculator.recordReceived(party, payment.amount)
+        } else {
+            advanceBalanceCalculator.recordGiven(party, payment.amount)
+        }
 
         // Persist the updated party balance
         partyRepository.save(party)

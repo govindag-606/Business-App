@@ -27,7 +27,6 @@ class IntensiveBusinessLogicTest {
     @Autowired PartyService partyService
     @Autowired TransactionService transactionService
     @Autowired SettlementService settlementService
-    @Autowired OffsetService offsetService
     @Autowired CashPaymentService cashPaymentService
     @Autowired AdvanceRefundService advanceRefundService
 
@@ -121,7 +120,7 @@ class IntensiveBusinessLogicTest {
         def after1 = transactionRepository.findById(saved.id).get()
         assertEquals(5000.0, after1.paidAmount, 0.01)
         assertEquals(5000.0, after1.dueAmount, 0.01)
-        assertFalse(after1.fullyPaid)
+        assertTrue(after1.dueAmount > 0)
 
         // Final 50% payment
         paymentHistoryRepository.save(new PaymentHistory(transaction: saved, amount: 5000.0,

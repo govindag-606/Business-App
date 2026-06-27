@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
+    title='Backup & Restore',
+    content=~{::.content}
+)}">
+<head><title>Backup &amp; Restore</title></head>
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-hdd"></i> Backup &amp; Restore</h2>
+        <a th:href="@{/}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Dashboard</a>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h4 class="card-title"><i class="bi bi-download"></i> Backup / Export</h4>
+                    <p class="text-muted small">
+                        Downloads a single <code>.sql</code> file containing your full database — schema, parties,
+                        transactions, payments, accounts, expenses, inventory. Use the same file later to restore on
+                        any machine running this app.
+                    </p>
+                    <a th:href="@{/admin/backup}" class="btn btn-primary">
+                        <i class="bi bi-download"></i> Download Backup
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card border-warning">
+                <div class="card-body">
+                    <h4 class="card-title text-warning"><i class="bi bi-upload"></i> Restore / Import</h4>
+                    <p class="text-muted small">
+                        Replaces <strong>ALL</strong> current data with the uploaded <code>.sql</code> backup. A safety
+                        snapshot is taken automatically — if the import fails, the previous data is restored.
+                    </p>
+                    <form th:action="@{/admin/restore}" method="post" enctype="multipart/form-data"
+                          onsubmit="return confirm('This will REPLACE all current data with the uploaded file. A safety snapshot will be taken first. Continue?');">
+                        <div class="mb-3">
+                            <input type="file" name="file" accept=".sql" class="form-control" required>
+                        </div>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="bi bi-upload"></i> Restore from Backup
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-body">
+            <h4 class="card-title"><i class="bi bi-clock-history"></i> Scheduled Auto-Backups</h4>
+            <p class="text-muted small">
+                Runs in-process on the chosen cadence and writes <code>auto-backup-YYYYMMDD-HHmmss.sql</code> into the
+                target directory. Old files beyond the retention count are pruned automatically.
+                Last auto-backup: <strong th:text="${settings?.lastAutoBackupAt ?: 'never'}">never</strong>.
+            </p>
+            <form th:action="@{/admin/schedule}" method="post" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Frequency</label>
+                    <select name="backupFrequency" class="form-select">
+                        <option value="NONE"    th:selected="${settings?.backupFrequency?.name() == 'NONE'}">Disabled</option>
+                        <option value="DAILY"   th:selected="${settings?.backupFrequency?.name() == 'DAILY'}">Daily</option>
+                        <option value="WEEKLY"  th:selected="${settings?.backupFrequency?.name() == 'WEEKLY'}">Weekly</option>
+                        <option value="MONTHLY" th:selected="${settings?.backupFrequency?.name() == 'MONTHLY'}">Monthly (≈30d)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Keep last N files</label>
+                    <input type="number" name="backupRetentionCount" min="0" max="365"
+                           th:value="${settings?.backupRetentionCount ?: 7}" class="form-control">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Backup directory</label>
+                    <input type="text" name="backupDirectory"
+                           th:value="${settings?.backupDirectory ?: './backups'}" class="form-control">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">Save Schedule</button>
+                </div>
+            </form>
+            <small class="text-muted d-block mt-2">
+                <i class="bi bi-info-circle"></i> The scheduler checks hourly and triggers when the interval has elapsed
+                since the last auto-backup. Set retention to <code>0</code> to keep every file.
+            </small>
+        </div>
+    </div>
+
+    <div class="alert alert-info mt-4">
+        <i class="bi bi-info-circle"></i>
+        <strong>Tip:</strong> For off-device durability, point the backup directory at a synced folder
+        (Dropbox / Google Drive / OneDrive). Each auto-backup file is a single self-contained <code>.sql</code>
+        you can also inspect before restoring.
+    </div>
+</div>
+</body>
+</html>

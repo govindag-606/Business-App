@@ -3,9 +3,9 @@ package com.trading.app.service
 import com.trading.app.entity.*
 import com.trading.app.dto.TransactionDTO
 import com.trading.app.repository.*
-import com.trading.app.util.AdvanceBalanceCalculator
 import com.trading.app.util.InputValidator
 import com.trading.app.util.BalanceCalculator
+import com.trading.app.util.TransactionValidator
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,13 +16,14 @@ class TransactionService {
 
     @Autowired TransactionRepository    transactionRepository
     @Autowired PartyRepository          partyRepository
-    @Autowired PaymentHistoryRepository paymentHistoryRepository
     @Autowired ProductService           productService
     @Autowired InventoryService         inventoryService
     @Autowired AccountService           accountService
-    @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
     @Autowired InputValidator           inputValidator
     @Autowired BalanceCalculator        balanceCalculator
+    @Autowired TransactionValidator     transactionValidator
+    @Autowired PaymentService           paymentService
+    @Autowired AdvanceService           advanceService
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
 
@@ -59,30 +60,29 @@ class TransactionService {
 
         transaction.calculateAmount()
 
+        BigDecimal initialPayment = transaction.initialPayment ?: 0.0G
+
         // Validate credit limit for SALE transactions — check NET exposure (what will
         // actually be owed), not the gross transaction amount. Initial payment and
         // advance applied at creation reduce the outstanding receivable.
         if (transaction.type == TransactionType.SALE) {
-            BigDecimal netExposure = transaction.amount -
-                (transaction.paidAmount ?: 0.0) -
-                (advanceAmount ?: 0.0)
-            if (netExposure < 0) netExposure = 0.0
+            BigDecimal netExposure = transaction.amount - initialPayment - (advanceAmount ?: 0.0G)
+            if (netExposure < 0) netExposure = 0.0G
             // Credit limit validation is done via transaction party's canExtendMoreCredit()
         }
 
-        inputValidator.validateAmount(transaction.paidAmount ?: 0.0, true)
+        inputValidator.validateAmount(initialPayment, true)
 
-        if ((transaction.paidAmount ?: 0.0) > 0) {
+        if (initialPayment > 0) {
             if (initialPaymentAccountId == null)
                 throw new RuntimeException("Initial payment requires an account selection.")
             def acct = accountService.getById(initialPaymentAccountId)
-            addPaymentRecord(transaction, transaction.paidAmount, LocalDate.now(), "CASH", null, "Initial payment", acct)
+            paymentService.addPaymentRecord(transaction, initialPayment, LocalDate.now(), "CASH", null, "Initial payment", acct)
+            transaction.initialPayment = 0.0G  // materialized into PaymentHistory; drop the carrier
         }
 
         if (advanceAmount > 0)
-            applyAdvanceToTransaction(transaction, advanceAmount)
-
-        transaction.updatePaymentState()
+            advanceService.applyAdvanceToTransaction(transaction, advanceAmount)
 
         def saved = transactionRepository.save(transaction)
 
@@ -123,7 +123,7 @@ class TransactionService {
         Product oldProduct  = transaction.product
         Party   oldParty    = transaction.party
         Long    oldPartyId  = oldParty.id
-        String  originalType = transaction.type  // capture before any field updates
+        TransactionType originalType = transaction.type  // capture before any field updates
         boolean productChanged = details.product && details.product.id != oldProduct.id
         boolean partyChanged   = (oldPartyId != partyId)
         boolean typeChanged    = (originalType != details.type)
@@ -139,7 +139,7 @@ class TransactionService {
             validateStock(details, transactionId)
 
             // Purchase-reduction guard: total stock must stay >= total sales
-            if (transaction.type == "PURCHASE" && details.quantity < transaction.quantity) {
+            if (transaction.type == TransactionType.PURCHASE && details.quantity < transaction.quantity) {
                 def allSales   = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.SALE)
                 def allPurchases = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.PURCHASE)
                 BigDecimal openingQty     = oldProduct.openingStock ?: 0.0
@@ -155,7 +155,8 @@ class TransactionService {
             }
         }
 
-        validatePartyType(newParty, details.type)
+        // Entity has the canonical check — details.party was set by the controller above
+        details.validatePartyTypeConstraints()
 
         // Update core fields
         transaction.quantity      = details.quantity
@@ -187,7 +188,7 @@ class TransactionService {
                     : existingInitialAccount
                 if (acct == null)
                     throw new RuntimeException("Initial payment requires an account selection.")
-                addPaymentRecord(transaction, finalInitial, LocalDate.now(), "CASH", null, "Initial payment", acct)
+                paymentService.addPaymentRecord(transaction, finalInitial, LocalDate.now(), "CASH", null, "Initial payment", acct)
             }
         }
 
@@ -203,8 +204,7 @@ class TransactionService {
 
         if (needsReverse) {
             // Reverse using the ORIGINAL type (because advance was applied to that type)
-            advanceBalanceCalculator.adjustAdvanceBalance(oldParty, originalType, oldAdvance, true, true)
-            partyRepository.save(oldParty)
+            advanceService.reverseAdvanceOnTransaction(oldParty, originalType, oldAdvance)
             transaction.paymentHistory.removeIf { it.paymentMode == PaymentMode.ADVANCE }
         }
 
@@ -214,7 +214,7 @@ class TransactionService {
 
         if (needsApply) {
             // Apply using the NEW type (because transaction type changed)
-            applyAdvanceToTransaction(transaction, finalAdvance)
+            advanceService.applyAdvanceToTransaction(transaction, finalAdvance)
         }
 
         transaction.updatePaymentState()
@@ -238,145 +238,36 @@ class TransactionService {
         return saved
     }
 
-    // ─── PAYMENTS ────────────────────────────────────────────────────────────
-
-    private static final Set<String> VALID_PAYMENT_MODES = ["CASH", "CHEQUE", "ONLINE", "BANK_TRANSFER", "ADVANCE"] as Set
+    // ─── PAYMENT FACADES (delegate to PaymentService) ────────────────────────
 
     /**
-     * Add a payment to an existing transaction.
-     * For ADVANCE mode, adjusts party's advance balance. For other modes, links account.
-     * All operations (payment creation, advance adjustment, balance recalculation) are atomic.
+     * Back-compat facade — external callers (WebController, SettlementService) still
+     * call addPaymentToTransaction / deletePayment / clearAllPayments / addPaymentRecord
+     * on TransactionService. The actual implementation lives in PaymentService.
+     *
+     * No @Transactional here — the delegated PaymentService method owns the boundary.
      */
-    @Transactional
     Transaction addPaymentToTransaction(Long transactionId,
                                         BigDecimal amount,
                                         String mode = "CASH",
                                         String referenceNumber = "",
                                         String remarks = "",
                                         Long accountId = null) {
-        def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new RuntimeException("Transaction not found") }
-
-        if (!amount || amount <= 0)
-            throw new RuntimeException("Payment amount must be greater than 0")
-        if (!VALID_PAYMENT_MODES.contains(mode))
-            throw new RuntimeException("Invalid payment mode: ${mode}. Must be one of ${VALID_PAYMENT_MODES}")
-        if (amount > transaction.dueAmount) {
-            if (mode == "ADVANCE") {
-                throw new RuntimeException(
-                    "Advance amount (₹${amount}) exceeds the unpaid balance of this transaction (₹${transaction.dueAmount}). " +
-                    "This transaction only needs ₹${transaction.dueAmount} more to be fully paid."
-                )
-            }
-            throw new RuntimeException("Payment amount (₹${amount}) exceeds due amount (₹${transaction.dueAmount})")
-        }
-        if (mode == "ADVANCE" && transaction.paymentHistory?.any { it.paymentMode == PaymentMode.ADVANCE })
-            throw new RuntimeException("This transaction already has an advance payment")
-        if (mode == "ADVANCE") {
-            BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(transaction.party, transaction.type)
-            if (amount > usableAdvance) {
-                throw new RuntimeException(
-                    "Advance amount (₹${amount}) exceeds ${transaction.party.name}'s available advance of ₹${usableAdvance}. " +
-                    "Reduce the advance applied, or record more advance for this party first."
-                )
-            }
-        }
-        if (mode != "ADVANCE" && accountId == null)
-            throw new RuntimeException("Cash/cheque/online payments require an account selection.")
-
-        def payment = new PaymentHistory(
-            transaction    : transaction,
-            amount         : amount,
-            paymentDate    : LocalDate.now(),
-            paymentMode    : mode,
-            referenceNumber: referenceNumber,
-            remarks        : remarks ?: "Additional payment",
-            account        : (mode != "ADVANCE" && accountId != null) ? accountService.getById(accountId) : null
-        )
-        // Do NOT call paymentHistoryRepository.save(payment) before adding to the bag.
-        // If we did, the .add() below would lazy-init the PersistentBag which triggers
-        // auto-flush + SELECT — the SELECT picks up the just-INSERTed row and the
-        // subsequent .add() appends the same payment a second time, producing a
-        // duplicate that summed in updatePaymentState pushes dueAmount negative.
-        // Cascade=ALL on the @OneToMany handles the INSERT at flush time.
-        transaction.paymentHistory.add(payment)
-
-        if (mode == "ADVANCE") {
-            advanceBalanceCalculator.adjustAdvanceBalance(transaction.party, transaction.type, amount, true)
-            partyRepository.save(transaction.party)
-        }
-
-        transaction.updatePaymentState()
-        def transactions = transactionRepository.findByPartyId(transaction.party.id)
-        balanceCalculator.recalculatePartyBalance(transaction.party, transactions)
-        partyRepository.save(transaction.party)
-        return transactionRepository.save(transaction)
+        return paymentService.addPaymentToTransaction(transactionId, amount, mode, referenceNumber, remarks, accountId)
     }
 
-    /**
-     * Delete a single payment from a transaction.
-     * For ADVANCE payments, reverses the advance balance adjustment.
-     * All operations are atomic: payment deletion, advance reversal, balance recalculation.
-     */
-    @Transactional
     void deletePayment(Long transactionId, Long paymentId) {
-        // Load all three entities explicitly — avoids lazy-collection and proxy issues
-        def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new RuntimeException("Transaction not found") }
-        def payment = paymentHistoryRepository.findById(paymentId)
-            .orElseThrow { new RuntimeException("Payment not found") }
-        if (payment.transaction?.id != transactionId)
-            throw new RuntimeException("Payment ${paymentId} does not belong to transaction ${transactionId}")
-        def party = partyRepository.findById(transaction.party.id)
-            .orElseThrow { new RuntimeException("Party not found") }
-
-        if (payment.paymentMode == PaymentMode.ADVANCE) {
-            advanceBalanceCalculator.adjustAdvanceBalance(party, transaction.type, payment.amount, true, true)
-            partyRepository.save(party)
-        }
-
-        // Explicit delete first, then remove from collection so orphanRemoval is consistent
-        paymentHistoryRepository.deleteById(paymentId)
-        paymentHistoryRepository.flush()
-        transaction.paymentHistory.removeIf { it.id == paymentId }
-        transaction.updatePaymentState()
-        transactionRepository.save(transaction)
-        def transactions = transactionRepository.findByPartyId(party.id)
-        balanceCalculator.recalculatePartyBalance(party, transactions)
-        partyRepository.save(party)
+        paymentService.deletePayment(transactionId, paymentId)
     }
 
-    /**
-     * Clear all payments from a transaction.
-     * Reverses any advance payments, removes all payment records, recalculates balances.
-     * All operations are atomic.
-     */
-    @Transactional
     Transaction clearAllPayments(Long transactionId) {
-        def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new RuntimeException("Transaction not found") }
-        def party = partyRepository.findById(transaction.party.id)
-            .orElseThrow { new RuntimeException("Party not found") }
+        return paymentService.clearAllPayments(transactionId)
+    }
 
-        // Force-load payment history, then reverse any advance payments
-        def payments = paymentHistoryRepository.findByTransactionId(transactionId)
-        payments.findAll { it.paymentMode == PaymentMode.ADVANCE }.each { p ->
-            advanceBalanceCalculator.adjustAdvanceBalance(party, transaction.type, p.amount, true, true)
-        }
-        if (payments.any { it.paymentMode == PaymentMode.ADVANCE }) {
-            partyRepository.save(party)
-        }
-
-        paymentHistoryRepository.deleteAll(payments)
-        paymentHistoryRepository.flush()
-        transaction.paymentHistory.clear()
-        transaction.updatePaymentState()  // recalculates paidAmount=0, dueAmount=amount from empty history
-
-        def saved = transactionRepository.save(transaction)
-        def transactions = transactionRepository.findByPartyId(party.id)
-        balanceCalculator.recalculatePartyBalance(party, transactions)
-        partyRepository.save(party)
-        return saved
+    void addPaymentRecord(Transaction transaction, BigDecimal amount,
+                          LocalDate date, String mode, String ref, String remarks,
+                          Account account = null) {
+        paymentService.addPaymentRecord(transaction, amount, date, mode, ref, remarks, account)
     }
 
     // ─── SOFT-DELETE (Fix #30) ───────────────────────────────────────────────
@@ -409,7 +300,7 @@ class TransactionService {
 
         // Reverse all advance payments
         transaction.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE }.each { p ->
-            advanceBalanceCalculator.adjustAdvanceBalance(party, transaction.type, p.amount, true, true)
+            advanceService.reverseAdvanceOnTransaction(party, transaction.type, p.amount)
         }
 
         // Mark as reversed
@@ -425,35 +316,6 @@ class TransactionService {
         balanceCalculator.recalculatePartyBalance(party, transactions)
         partyRepository.save(party)
 
-        return saved
-    }
-
-    /**
-     * Cancel a transaction (soft-delete).
-     * Sets status to CANCELLED.
-     * Does NOT reverse payments or advance balances (cancellation is just a logical delete).
-     * All operations are atomic.
-     *
-     * @param transactionId Transaction ID to cancel
-     * @param reason Reason for cancellation (optional)
-     * @return Updated Transaction with CANCELLED status
-     * @throws RuntimeException if transaction not found or already cancelled
-     */
-    @Transactional
-    Transaction cancelTransaction(Long transactionId, String reason = "Manual cancellation") {
-        def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new RuntimeException("Transaction not found") }
-
-        if (transaction.status == TransactionStatus.CANCELLED) {
-            throw new RuntimeException("Transaction ${transactionId} has already been cancelled")
-        }
-
-        // Mark as cancelled
-        transaction.status = TransactionStatus.CANCELLED
-        transaction.remarks = (transaction.remarks ?: "") + "\n[CANCELLED: $reason at ${new Date()}]"
-        transaction.updatePaymentState()
-
-        def saved = transactionRepository.save(transaction)
         return saved
     }
 
@@ -487,7 +349,7 @@ class TransactionService {
     // ─── PRIVATE HELPERS ─────────────────────────────────────────────────────
 
     private void validateStock(Transaction transaction, Long editingTransactionId) {
-        if (transaction.type != "SALE") return
+        if (transaction.type != TransactionType.SALE) return
 
         BigDecimal allowed = editingTransactionId == null
             ? inventoryService.availableForNewSale(transaction.product)
@@ -495,47 +357,4 @@ class TransactionService {
 
         transactionValidator.validateStock(transaction.product, allowed, transaction.quantity)
     }
-
-    private void addPaymentRecord(Transaction transaction, BigDecimal amount,
-                                   LocalDate date, String mode, String ref, String remarks,
-                                   Account account = null) {
-        transaction.paymentHistory.add(new PaymentHistory(
-            transaction    : transaction,
-            amount         : amount,
-            paymentDate    : date,
-            paymentMode    : PaymentMode.valueOf(mode),
-            referenceNumber: ref,
-            remarks        : remarks,
-            account        : account
-        ))
-    }
-
-    private void applyAdvanceToTransaction(Transaction transaction, BigDecimal advanceAmount) {
-        def party = transaction.party
-
-        BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type)
-        BigDecimal alreadyPaid = (transaction.paymentHistory?.findAll { it.paymentMode != PaymentMode.ADVANCE }.sum { it.amount } ?: 0.0) as BigDecimal
-        BigDecimal remaining = transaction.amount - alreadyPaid
-
-        if (advanceAmount > usableAdvance) {
-            throw new RuntimeException(
-                "Advance amount (₹${advanceAmount}) exceeds ${party.name}'s available advance of ₹${usableAdvance}. " +
-                "Reduce the advance applied, or record more advance for this party first."
-            )
-        }
-        if (advanceAmount > remaining) {
-            throw new RuntimeException(
-                "Advance amount (₹${advanceAmount}) exceeds the unpaid balance of this transaction (₹${remaining}). " +
-                "This transaction only needs ₹${remaining} more to be fully paid."
-            )
-        }
-
-        // Apply advance
-        advanceBalanceCalculator.adjustAdvanceBalance(party, transaction.type, advanceAmount, true)
-        partyRepository.save(party)
-
-        // Record as payment
-        addPaymentRecord(transaction, advanceAmount, transaction.transactionDate, "ADVANCE", null, "Paid from advance balance")
-    }
-
 }

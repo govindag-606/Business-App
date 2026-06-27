@@ -1,8 +1,9 @@
 package com.trading.app.entity
 
 import groovy.transform.ToString
-import javax.persistence.*
-import javax.validation.constraints.*
+import jakarta.persistence.*
+import jakarta.validation.constraints.*
+import org.springframework.format.annotation.DateTimeFormat
 
 @Entity
 @ToString(includeNames = true)
@@ -36,7 +37,11 @@ class Product {
     @DecimalMin(value = "0", message = "Opening stock rate cannot be negative")
     BigDecimal openingStockRate = 0.0   // Avg purchase price of that opening stock
 
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
     @PrePersist

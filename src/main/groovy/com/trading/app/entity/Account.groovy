@@ -1,9 +1,10 @@
 package com.trading.app.entity
 
 import groovy.transform.ToString
-import javax.persistence.*
-import javax.persistence.Version
-import javax.validation.constraints.*
+import jakarta.persistence.*
+import jakarta.persistence.Version
+import jakarta.validation.constraints.*
+import org.springframework.format.annotation.DateTimeFormat
 
 @Entity
 @ToString(includeNames = true)
@@ -38,7 +39,11 @@ class Account {
     Boolean active = true        // soft delete / deactivate
 
     @Version Long version = 0L
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
     @PrePersist

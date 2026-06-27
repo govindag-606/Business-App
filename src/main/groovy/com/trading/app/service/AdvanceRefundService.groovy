@@ -5,9 +5,11 @@ import com.trading.app.entity.CashPayment
 import com.trading.app.entity.Party
 import com.trading.app.entity.PaymentType
 import com.trading.app.entity.PaymentMode
+import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.AdvanceRefundRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.CashPaymentRepository
+import com.trading.app.util.AdvanceBalanceCalculator
 import com.trading.app.util.InputValidator
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
@@ -24,6 +26,8 @@ class AdvanceRefundService {
     @Autowired AdvanceRefundRepository  advanceRefundRepository
     @Autowired PartyRepository           partyRepository
     @Autowired CashPaymentRepository     cashPaymentRepository
+    @Autowired AccountRepository         accountRepository
+    @Autowired AdvanceBalanceCalculator  advanceBalanceCalculator
     @Autowired InputValidator            inputValidator
 
     /**
@@ -34,14 +38,16 @@ class AdvanceRefundService {
      * @param partyId Party ID to refund to
      * @param amount Refund amount (must be positive)
      * @param reason Reason for refund (required)
+     * @param accountId Cash/bank account from which the refund was paid out (REQUIRED).
+     *                  A refund is a real cash outflow; without an account it would not
+     *                  appear in /accounts totals and the cash balance would silently drift.
      * @param remarks Optional additional remarks
-     * @param accountId Optional account from which refund was issued (nullable)
      * @return Created AdvanceRefund record
      * @throws RuntimeException if validation fails or party not found
      */
     @Transactional
     AdvanceRefund refundAdvance(Long partyId, BigDecimal amount, String reason,
-                                String remarks = null, Long accountId = null) {
+                                Long accountId, String remarks = null) {
         // Validate inputs
         if (!partyId)
             throw new RuntimeException("Party ID must be specified for refund")
@@ -49,6 +55,11 @@ class AdvanceRefundService {
             throw new RuntimeException("Refund amount must be greater than zero")
         if (!reason || reason.trim().isEmpty())
             throw new RuntimeException("Refund reason cannot be empty")
+        if (!accountId || accountId <= 0)
+            throw new RuntimeException(
+                "Cash/Bank account is required for an advance refund — the refund moves real cash, " +
+                "so it must be recorded against the account it came out of."
+            )
 
         def party = partyRepository.findById(partyId)
             .orElseThrow { new RuntimeException("Party not found: $partyId") }
@@ -58,6 +69,8 @@ class AdvanceRefundService {
 
         // Create CashPayment record to track the refund
         // We issued refund (PAID) from our account
+        def account = accountRepository.findById(accountId)
+            .orElseThrow { new RuntimeException("Account not found: $accountId") }
         def cashPayment = new CashPayment(
             party       : party,
             type        : PaymentType.PAID,  // We paid out the refund
@@ -66,7 +79,7 @@ class AdvanceRefundService {
             description : "Advance Refund: $reason",
             paymentDate : LocalDate.now(),
             remarks     : remarks,
-            account     : null  // accountId can be loaded by caller if needed
+            account     : account
         )
         def savedPayment = cashPaymentRepository.save(cashPayment)
 
@@ -82,10 +95,8 @@ class AdvanceRefundService {
 
         def saved = advanceRefundRepository.save(refund)
 
-        // Update party's advance balance (refund reduces it)
-        // If advance is positive (we received advance), it decreases
-        // If advance is negative (we gave advance), it becomes less negative
-        party.advanceBalance = (party.advanceBalance ?: 0.0) - amount
+        // Refund reduces advanceReceived (validateRefund guaranteed advanceReceived ≥ amount).
+        advanceBalanceCalculator.refundReceived(party, amount)
         partyRepository.save(party)
 
         return saved
@@ -105,14 +116,14 @@ class AdvanceRefundService {
         if (!amount || amount <= 0)
             throw new RuntimeException("Refund amount must be greater than zero")
 
-        // Can only refund if there's a positive advance balance (we received advance)
-        // Negative advance (we gave advance) cannot be refunded by us
-        BigDecimal availableForRefund = (party.advanceBalance > 0) ? party.advanceBalance : 0.0
+        // Can only refund the portion the party paid us in advance (advanceReceived).
+        // advanceGiven (cash we paid them) is not ours to refund.
+        BigDecimal availableForRefund = party.advanceReceived ?: 0.0G
 
         if (amount > availableForRefund) {
             throw new RuntimeException(
-                "Cannot refund ₹${amount}: Party '${party.name}' has only ₹${availableForRefund} in available advance. " +
-                "Current advance balance: ₹${party.advanceBalance ?: 0.0}"
+                "Cannot refund ₹${amount}: Party '${party.name}' has only ₹${availableForRefund} in received-advance. " +
+                "advanceGiven (₹${party.advanceGiven ?: 0.0G}) is cash we paid the party — not refundable by us."
             )
         }
     }

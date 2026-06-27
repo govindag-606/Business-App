@@ -1,16 +1,17 @@
 package com.trading.app.repository
 
 import com.trading.app.entity.Party
+import com.trading.app.entity.PartyType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
-import javax.persistence.LockModeType
+import jakarta.persistence.LockModeType
 
 @Repository
 interface PartyRepository extends JpaRepository<Party, Long> {
-    List<Party> findByType(String type)
+    List<Party> findByType(PartyType type)
     List<Party> findByNameContainingIgnoreCase(String name)
 
     /**
@@ -27,7 +28,7 @@ interface PartyRepository extends JpaRepository<Party, Long> {
      * Returns all attributes without N+1 issues.
      */
     @Query("SELECT p FROM Party p WHERE p.type = :type ORDER BY p.name ASC")
-    List<Party> findByTypeWithDetails(@Param("type") String type)
+    List<Party> findByTypeWithDetails(@Param("type") PartyType type)
 
     /**
      * Find parties by name pattern (for search/autocomplete).

@@ -1,12 +1,14 @@
 package com.trading.app.entity
 
 
-import javax.persistence.*
-import javax.persistence.Version
+import jakarta.persistence.*
+import org.springframework.format.annotation.DateTimeFormat
+import jakarta.persistence.Version
 import org.hibernate.annotations.Formula
 import java.time.LocalDate
+import java.time.LocalDateTime
 import com.trading.app.entity.TransactionCategory
-import javax.validation.constraints.*
+import jakarta.validation.constraints.*
 
 @Entity
 @Table(name = "transaction")
@@ -27,7 +29,7 @@ class Transaction {
 
     @NotNull(message = "Transaction date cannot be null")
     @PastOrPresent(message = "Transaction date cannot be in the future")
-    LocalDate transactionDate = LocalDate.now()
+    LocalDateTime transactionDate = LocalDateTime.now()
 
     @DecimalMin(value = "0.01", message = "Quantity must be greater than zero")
     BigDecimal quantity = 0.0
@@ -50,17 +52,19 @@ class Transaction {
     @Enumerated(EnumType.STRING)
     TransactionStatus status = TransactionStatus.ACTIVE
 
-    // Computed field: derives paidAmount from paymentHistory collection
-    // Using @Formula to prevent stale-data bugs from cached values
+    // SQL-derived via @Formula — Hibernate computes once per load, eager-resolved as a scalar column
+    // (works with spring.jpa.open-in-view=false). In-memory mutations of paymentHistory need
+    // updatePaymentState() to refresh the cached values; loaded entities are always fresh.
     @Formula("(SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id)")
     BigDecimal paidAmount = 0.0
 
-    // Computed field: dueAmount = amount - paidAmount (amount - SUM of paymentHistory)
     @Formula("CASE WHEN amount - (SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id) < 0 THEN 0 ELSE amount - (SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id) END")
     BigDecimal dueAmount = 0.0
 
+    // initialPayment is a transient form-input carrier: controller sets it, TransactionService materializes it
+    // as a PaymentHistory row, then it stays 0. Not persisted; never reads back as state.
     @Transient
-    Boolean fullyPaid = false  // Computed property: true if dueAmount <= 0
+    BigDecimal initialPayment = 0.0
 
     @Size(max = 50, message = "Invoice number cannot exceed 50 characters")
     String invoiceNumber
@@ -71,31 +75,21 @@ class Transaction {
     @Size(max = 500, message = "Remarks cannot exceed 500 characters")
     String remarks
     @Version Long version = 0L
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
     @OneToMany(mappedBy = "transaction", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
     List<PaymentHistory> paymentHistory = []
 
-    // ===== SIMPLIFIED CALCULATION METHODS =====
+    // ===== AMOUNT + COMPUTED PAYMENT STATE =====
 
     def calculateAmount() {
         this.amount = this.quantity * this.rate
-        this.dueAmount = this.amount - (this.paidAmount ?: 0.0)
-        this.fullyPaid = this.dueAmount <= 0
         return this.amount
-    }
-
-
-    // ===== SIMPLE PAYMENT MANAGEMENT =====
-
-
-    def clearPaymentHistory() {
-        if (this.paymentHistory != null) {
-            this.paymentHistory.clear()
-        }
-        this.paidAmount = 0.0
-        updatePaymentState()
     }
 
     @PrePersist
@@ -115,21 +109,22 @@ class Transaction {
         validateAllSemanticConstraints()
     }
 
-    // ===== CENTRALIZED PAYMENT CALCULATION =====
-def updatePaymentState() {
-    this.calculatePaidAmount() // This should sum ALL payments (initial + advance)
-    this.dueAmount = this.amount - this.paidAmount
-    this.fullyPaid = this.dueAmount <= 0
-}
-
-def calculatePaidAmount() {
-    if (this.paymentHistory == null || this.paymentHistory.empty) {
-        this.paidAmount = 0.0
-    } else {
-        // Sum ALL payments regardless of type
-        this.paidAmount = this.paymentHistory.sum { it.amount } ?: 0.0
+    /** Refresh paidAmount/dueAmount from the in-memory paymentHistory collection. Required after
+     *  any mutation of paymentHistory within an open session; loaded entities are already fresh
+     *  via the @Formula columns. */
+    def updatePaymentState() {
+        this.paidAmount = this.paymentHistory?.sum { it.amount } ?: 0.0G
+        BigDecimal due = (this.amount ?: 0.0G) - this.paidAmount
+        this.dueAmount = due < 0 ? 0.0G : due
     }
-    return this.paidAmount
+
+/**
+ * Real cash paid against this transaction — excludes ADVANCE-mode entries
+ * (those reuse advance balance already counted as cash elsewhere).
+ * Use this for cash-flow reports; use paidAmount for "is this txn fully paid".
+ */
+BigDecimal realCashPaid() {
+    this.paymentHistory.findAll { it.paymentMode != PaymentMode.ADVANCE }.sum { it.amount } ?: 0.0
 }
 
 /**

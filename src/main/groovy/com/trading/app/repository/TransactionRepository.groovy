@@ -7,20 +7,20 @@ import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
-import java.time.LocalDate
-import javax.persistence.LockModeType
+import java.time.LocalDateTime
+import jakarta.persistence.LockModeType
 
 @Repository
 interface TransactionRepository extends JpaRepository<Transaction, Long> {
-    List<Transaction> findByTransactionDateBetween(LocalDate startDate, LocalDate endDate)
-    List<Transaction> findByPartyIdAndTransactionDateBetween(Long partyId, LocalDate startDate, LocalDate endDate)
-    List<Transaction> findByTypeAndTransactionDateBetween(TransactionType type, LocalDate startDate, LocalDate endDate)
+    List<Transaction> findByTransactionDateBetween(LocalDateTime startDate, LocalDateTime endDate)
+    List<Transaction> findByPartyIdAndTransactionDateBetween(Long partyId, LocalDateTime startDate, LocalDateTime endDate)
+    List<Transaction> findByTypeAndTransactionDateBetween(TransactionType type, LocalDateTime startDate, LocalDateTime endDate)
     List<Transaction> findByPartyId(Long partyId)
 
     // Make sure this method exists
     List<Transaction> findAllByOrderByTransactionDateDesc()
     List<Transaction> findByProductIdAndType(Long productId, TransactionType type)
-    List<Transaction> findByProductIdAndTransactionDateBetween(Long productId, LocalDate startDate, LocalDate endDate)
+    List<Transaction> findByProductIdAndTransactionDateBetween(Long productId, LocalDateTime startDate, LocalDateTime endDate)
 
     List<Transaction> findByPartyIdAndType(Long partyId, TransactionType type)
     List<Transaction> findByProductId(Long productId)
@@ -32,10 +32,10 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
     List<Transaction> findByPartyIdWithPayments(@Param("partyId") Long partyId)
 
     @Query("SELECT DISTINCT t FROM Transaction t LEFT JOIN FETCH t.paymentHistory WHERE t.transactionDate BETWEEN :from AND :to ORDER BY t.transactionDate DESC")
-    List<Transaction> findByTransactionDateBetweenWithPayments(java.time.LocalDate from, java.time.LocalDate to)
+    List<Transaction> findByTransactionDateBetweenWithPayments(LocalDateTime from, LocalDateTime to)
 
     @Query("SELECT DISTINCT t FROM Transaction t LEFT JOIN FETCH t.paymentHistory WHERE t.party.id = :partyId AND t.transactionDate BETWEEN :from AND :to ORDER BY t.transactionDate DESC")
-    List<Transaction> findByPartyIdAndTransactionDateBetweenWithPayments(Long partyId, java.time.LocalDate from, java.time.LocalDate to)
+    List<Transaction> findByPartyIdAndTransactionDateBetweenWithPayments(Long partyId, LocalDateTime from, LocalDateTime to)
 
     /**
      * Find transaction by ID with pessimistic WRITE lock and eager-loaded payments.

@@ -24,7 +24,6 @@ class DeepBusinessLogicValidationTest {
     @Autowired CashPaymentService cashPaymentService
     @Autowired SettlementService settlementService
     @Autowired AdvanceRefundService advanceRefundService
-    @Autowired PaymentAllocationService paymentAllocationService
 
     @Autowired PartyRepository partyRepository
     @Autowired TransactionRepository transactionRepository
@@ -33,8 +32,9 @@ class DeepBusinessLogicValidationTest {
     @Autowired AccountRepository accountRepository
     @Autowired ProductRepository productRepository
     @Autowired AdvanceRefundRepository advanceRefundRepository
-    @Autowired QuoteRepository quoteRepository
     @Autowired FirmSettingsRepository firmSettingsRepository
+
+    @Autowired jakarta.persistence.EntityManager em
 
     def supplier, buyer, account, product
     long ts
@@ -43,7 +43,6 @@ class DeepBusinessLogicValidationTest {
     void setup() {
         // Delete in FK dependency order to avoid constraint violations
         advanceRefundRepository.deleteAll()
-        quoteRepository.deleteAll()
         paymentHistoryRepository.deleteAll()
         transactionRepository.deleteAll()
         cashPaymentRepository.deleteAll()
@@ -100,6 +99,7 @@ class DeepBusinessLogicValidationTest {
 
         // Refresh transaction from DB to get calculated paidAmount
         transactionRepository.flush()
+        em.evict(txn) // ponytail: clear cache so @Formula re-evaluates
         var txn1 = transactionRepository.findById(txn.id).get()
         assertEquals(10000.0, txn1.paidAmount, 0.01, "After 1st payment: paidAmount=10000")
         assertEquals(40000.0, txn1.dueAmount, 0.01, "After 1st payment: due=50000-10000=40000")
@@ -110,6 +110,7 @@ class DeepBusinessLogicValidationTest {
             paymentDate: LocalDate.now(), paymentMode: PaymentMode.CHEQUE, account: account))
 
         transactionRepository.flush()
+        em.evict(txn1)
         var txn2 = transactionRepository.findById(txn.id).get()
         assertEquals(25000.0, txn2.paidAmount, 0.01, "After 2nd payment: paidAmount=10000+15000=25000")
         assertEquals(25000.0, txn2.dueAmount, 0.01, "After 2nd payment: due=50000-25000=25000")
@@ -120,6 +121,7 @@ class DeepBusinessLogicValidationTest {
             paymentDate: LocalDate.now(), paymentMode: PaymentMode.BANK_TRANSFER, account: account))
 
         transactionRepository.flush()
+        em.evict(txn2)
         var txnFinal = transactionRepository.findById(txn.id).get()
         assertEquals(50000.0, txnFinal.paidAmount, 0.01, "After 3rd payment: paidAmount=50000 (complete)")
         assertEquals(0.0, txnFinal.dueAmount, 0.01, "After full payment: due=0")
@@ -198,13 +200,13 @@ class DeepBusinessLogicValidationTest {
         def after2 = partyRepository.findById(s.id).get()
         assertEquals(80000.0, after2.advanceBalance, 0.01, "After 2nd advance: 50000+30000=80000")
 
-        // Refund 1: 20000
-        advanceRefundService.refundAdvance(s.id, 20000.0, "Partial refund 1")
+        // Refund 1: 20000 — accountId required (cash outflow must hit /accounts)
+        advanceRefundService.refundAdvance(s.id, 20000.0, "Partial refund 1", account.id)
         def after3 = partyRepository.findById(s.id).get()
         assertEquals(60000.0, after3.advanceBalance, 0.01, "After 1st refund: 80000-20000=60000")
 
         // Refund 2: 15000
-        advanceRefundService.refundAdvance(s.id, 15000.0, "Partial refund 2")
+        advanceRefundService.refundAdvance(s.id, 15000.0, "Partial refund 2", account.id)
         def after4 = partyRepository.findById(s.id).get()
         assertEquals(45000.0, after4.advanceBalance, 0.01, "After 2nd refund: 60000-15000=45000")
 
@@ -282,6 +284,7 @@ class DeepBusinessLogicValidationTest {
             paymentDate: LocalDate.now(), paymentMode: PaymentMode.CASH, account: account))
 
         transactionRepository.flush()
+        em.evict(txn)
         var txnPaid = transactionRepository.findById(txn.id).get()
         assertEquals(60000.0, txnPaid.paidAmount, 0.01, "Paidamount=60000")
         assertEquals(40000.0, txnPaid.dueAmount, 0.01, "Due=100000-60000=40000")
@@ -354,13 +357,10 @@ class DeepBusinessLogicValidationTest {
         paymentHistoryRepository.save(payment)
 
         paymentHistoryRepository.flush()
+        em.evict(txn)
         var txnAfterPayment = transactionRepository.findById(txn.id).get()
         assertEquals(10000.0, txnAfterPayment.paidAmount, 0.01, "Full payment allocated")
         assertEquals(0.0, txnAfterPayment.dueAmount, 0.01, "No due amount after full payment")
-
-        // Get allocation summary
-        def allocationSummary = paymentAllocationService.getTransactionAllocationSummary(txn.id)
-        assertNotNull(allocationSummary, "Allocation summary should exist")
     }
 
     // ═════════════════════════════════════════════════════════════════════════════
@@ -392,6 +392,7 @@ class DeepBusinessLogicValidationTest {
             paymentDate: LocalDate.now(), paymentMode: PaymentMode.CASH, account: account))
 
         paymentHistoryRepository.flush()
+        em.evict(txn2)
         var txn2Updated = transactionRepository.findById(txn2.id).get()
         assertEquals(0.01, txn2Updated.paidAmount, 0.00001, "Small payment recorded")
         assertTrue(txn2Updated.dueAmount > 97000.0, "Remaining due is nearly full amount")
@@ -443,6 +444,7 @@ class DeepBusinessLogicValidationTest {
             paymentDate: LocalDate.now(), paymentMode: PaymentMode.CASH, account: account))
 
         paymentHistoryRepository.flush()
+        em.evict(txn)
         var txnWithPayment = transactionRepository.findById(txn.id).get()
         assertEquals(5000.0, txnWithPayment.paidAmount, 0.01, "Payment recorded on ACTIVE txn")
         assertEquals(TransactionStatus.ACTIVE, txnWithPayment.status, "Still ACTIVE")
