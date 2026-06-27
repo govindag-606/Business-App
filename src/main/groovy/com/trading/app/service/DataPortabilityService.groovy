@@ -47,10 +47,22 @@ class DataPortabilityService {
         }
     }
 
+    /** Validate SQL script syntax before import. Checks for basic patterns. */
+    void validateSqlScript(byte[] sql) {
+        if (!sql || sql.length == 0) throw new RuntimeException("Empty file — nothing to import.")
+        String script = new String(sql, "UTF-8").toUpperCase()
+        if (!script.contains("CREATE") && !script.contains("INSERT") && !script.contains("DROP")) {
+            throw new RuntimeException("File does not appear to be a valid SQL dump (missing CREATE/INSERT/DROP).")
+        }
+        if (!script.contains("TABLE")) {
+            throw new RuntimeException("File does not appear to contain table definitions.")
+        }
+    }
+
     /** Replace the entire DB with the contents of the uploaded SQL script.
      *  On failure, the previous state is restored from an auto-snapshot. */
     void importSql(byte[] sql) {
-        if (!sql || sql.length == 0) throw new RuntimeException("Empty file — nothing to import.")
+        validateSqlScript(sql)
         LOCK.lock()
         try {
             File restore  = File.createTempFile("trading-restore-",  ".sql")

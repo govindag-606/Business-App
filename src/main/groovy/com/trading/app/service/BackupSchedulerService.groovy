@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
+import jakarta.annotation.PostConstruct
 import java.text.SimpleDateFormat
 
 /**
@@ -25,6 +26,29 @@ class BackupSchedulerService {
 
     @Autowired FirmSettingsRepository firmSettingsRepository
     @Autowired DataPortabilityService dataPortabilityService
+
+    @PostConstruct
+    void validateBackupDirectory() {
+        try {
+            def settings = firmSettingsRepository.findAll().find { true }
+            if (!settings) return
+            File dir = new File(settings.backupDirectory ?: "./backups")
+            if (!dir.exists()) {
+                if (!dir.mkdirs()) {
+                    log.warn("Failed to create backup directory: {}", dir.absolutePath)
+                    return
+                }
+                log.info("Created backup directory: {}", dir.absolutePath)
+            }
+            if (!dir.canWrite()) {
+                log.warn("Backup directory is not writable: {}", dir.absolutePath)
+            } else {
+                log.info("Backup directory validated: {}", dir.absolutePath)
+            }
+        } catch (Exception e) {
+            log.warn("Error validating backup directory: {}", e.message)
+        }
+    }
 
     @Scheduled(cron = "0 0 * * * *")   // top of every hour
     void runIfDue() {

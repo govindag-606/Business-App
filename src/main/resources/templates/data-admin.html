@@ -53,15 +53,45 @@
                         Replaces <strong>ALL</strong> current data with the uploaded <code>.sql</code> backup. A safety
                         snapshot is taken automatically — if the import fails, the previous data is restored.
                     </p>
-                    <form th:action="@{/admin/restore}" method="post" enctype="multipart/form-data"
-                          onsubmit="return confirm('This will REPLACE all current data with the uploaded file. A safety snapshot will be taken first. Continue?');">
+                    <form th:action="@{/admin/restore}" method="post" enctype="multipart/form-data" id="restoreForm"
+                          onsubmit="return validateAndConfirmRestore(event);">
                         <div class="mb-3">
-                            <input type="file" name="file" accept=".sql" class="form-control" required>
+                            <input type="file" name="file" accept=".sql" class="form-control" required id="restoreFile">
+                            <div id="validationStatus" class="small mt-2"></div>
                         </div>
-                        <button type="submit" class="btn btn-warning">
+                        <button type="submit" class="btn btn-warning" id="restoreBtn">
                             <i class="bi bi-upload"></i> Restore from Backup
                         </button>
                     </form>
+                    <script>
+                        async function validateAndConfirmRestore(e) {
+                            e.preventDefault();
+                            const file = document.getElementById('restoreFile').files[0];
+                            if (!file) {
+                                alert('No file selected.');
+                                return false;
+                            }
+                            const formData = new FormData();
+                            formData.append('file', file);
+                            const status = document.getElementById('validationStatus');
+                            status.innerHTML = '<span class="text-info"><i class="bi bi-hourglass-split"></i> Validating...</span>';
+                            try {
+                                const response = await fetch('/admin/restore/validate', {method: 'POST', body: formData});
+                                const result = await response.text();
+                                if (result.startsWith('ok:')) {
+                                    status.innerHTML = '<span class="text-success"><i class="bi bi-check-circle"></i> ' + result.substring(4) + '</span>';
+                                    if (confirm('This will REPLACE all current data with the uploaded file. A safety snapshot will be taken first. Continue?')) {
+                                        document.getElementById('restoreForm').submit();
+                                    }
+                                } else {
+                                    status.innerHTML = '<span class="text-danger"><i class="bi bi-exclamation-circle"></i> ' + result.substring(7) + '</span>';
+                                }
+                            } catch (err) {
+                                status.innerHTML = '<span class="text-danger"><i class="bi bi-exclamation-circle"></i> Validation failed: ' + err.message + '</span>';
+                            }
+                            return false;
+                        }
+                    </script>
                 </div>
             </div>
         </div>
