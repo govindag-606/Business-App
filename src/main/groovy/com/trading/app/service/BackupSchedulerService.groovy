@@ -38,20 +38,60 @@ class BackupSchedulerService {
         if ((System.currentTimeMillis() - lastMs) < intervalMs) return  // not due yet
 
         try {
-            File dir = new File(settings.backupDirectory ?: "./backups")
-            if (!dir.exists()) dir.mkdirs()
-            String ts = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
-            File out = new File(dir, "${AUTO_BACKUP_PREFIX}${ts}.sql")
-            out.bytes = dataPortabilityService.exportSql()
-
-            settings.lastAutoBackupAt = new Date()
-            firmSettingsRepository.save(settings)
-            log.info("Auto-backup written: {}", out.absolutePath)
-
-            pruneOld(dir, settings.backupRetentionCount ?: 0)
+            doBackup(settings)
         } catch (Exception e) {
-            log.error("Auto-backup failed: {}", e.message, e)
+            log.error("Scheduled auto-backup failed: {}", e.message, e)
         }
+    }
+
+    /** Force a backup right now regardless of schedule. Used by the "Backup Now" admin button. */
+    File runNow() {
+        def settings = firmSettingsRepository.findAll().find { true }
+        if (!settings) throw new RuntimeException("FirmSettings not initialized — visit /settings first.")
+        return doBackup(settings)
+    }
+
+    private File doBackup(def settings) {
+        File dir = new File(settings.backupDirectory ?: "./backups")
+        if (!dir.exists()) dir.mkdirs()
+        String ts = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+        File out = new File(dir, "${AUTO_BACKUP_PREFIX}${ts}.sql")
+        out.bytes = dataPortabilityService.exportSql()
+
+        settings.lastAutoBackupAt = new Date()
+        firmSettingsRepository.save(settings)
+        log.info("Auto-backup written: {}", out.absolutePath)
+
+        pruneOld(dir, settings.backupRetentionCount ?: 0)
+        return out
+    }
+
+    /** List existing auto-backup files in the configured directory, newest first. */
+    List<Map> listAutoBackups() {
+        File dir = autoBackupDir()
+        if (!dir.exists()) return []
+        File[] files = dir.listFiles({ f -> f.name.startsWith(AUTO_BACKUP_PREFIX) && f.name.endsWith(".sql") } as FileFilter)
+        if (!files) return []
+        return (files as List).sort(false) { a, b -> b.name <=> a.name }
+                              .collect { f -> [name: f.name, sizeBytes: f.length(), modified: new Date(f.lastModified())] }
+    }
+
+    /** Resolve a filename to a File inside the auto-backup dir, rejecting path traversal.
+     *  Returns null if the name doesn't match the auto-backup naming convention. */
+    File resolveAutoBackup(String filename) {
+        if (!filename) return null
+        if (!filename.startsWith(AUTO_BACKUP_PREFIX) || !filename.endsWith(".sql")) return null
+        if (filename.contains("/") || filename.contains("\\") || filename.contains("..")) return null
+        File dir = autoBackupDir()
+        File f = new File(dir, filename)
+        // canonical check: the resolved file must actually live inside dir
+        if (f.canonicalFile.parentFile != dir.canonicalFile) return null
+        return f.exists() ? f : null
+    }
+
+    private File autoBackupDir() {
+        def settings = firmSettingsRepository.findAll().find { true }
+        return new File(settings?.backupDirectory ?: "./backups")
     }
 
     private void pruneOld(File dir, int keep) {

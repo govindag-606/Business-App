@@ -35,6 +35,7 @@ class WebController {
     @Autowired FirmSettingsService firmSettingsService
     @Autowired InputValidator      inputValidator
     @Autowired DataPortabilityService dataPortabilityService
+    @Autowired BackupSchedulerService backupSchedulerService
     @Autowired com.trading.app.util.AdvanceBalanceCalculator advanceBalanceCalculator
     @Autowired com.trading.app.util.TransactionValidator transactionValidator
 
@@ -972,7 +973,54 @@ class WebController {
     @GetMapping("/admin/data")
     String dataAdmin(Model model) {
         model.addAttribute("settings", firmSettingsService.getSettings())
+        model.addAttribute("autoBackups", backupSchedulerService.listAutoBackups())
         return "data-admin"
+    }
+
+    @GetMapping("/admin/backup-file")
+    @ResponseBody
+    ResponseEntity<byte[]> downloadAutoBackup(@RequestParam("name") String name) {
+        try {
+            File f = backupSchedulerService.resolveAutoBackup(name)
+            if (f == null) return ResponseEntity.notFound().build()
+            HttpHeaders headers = new HttpHeaders()
+            headers.set("Content-Disposition", "attachment; filename=\"${f.name}\"")
+            headers.set("Content-Type", "application/sql")
+            return ResponseEntity.ok().headers(headers).body(f.bytes)
+        } catch (Exception e) {
+            log.error("Auto-backup download failed for {}: {}", name, e.message)
+            return ResponseEntity.internalServerError().body(("Download failed: " + e.message).bytes)
+        }
+    }
+
+    @PostMapping("/admin/backup-file/delete")
+    String deleteAutoBackup(@RequestParam("name") String name, RedirectAttributes ra) {
+        try {
+            File f = backupSchedulerService.resolveAutoBackup(name)
+            if (f == null) {
+                ra.addFlashAttribute("error", "Backup file not found or invalid name.")
+            } else if (f.delete()) {
+                ra.addFlashAttribute("success", "Deleted ${f.name}.")
+            } else {
+                ra.addFlashAttribute("error", "Could not delete ${f.name} (filesystem refused).")
+            }
+        } catch (Exception e) {
+            log.error("Auto-backup delete failed for {}: {}", name, e.message)
+            ra.addFlashAttribute("error", "Delete failed: ${e.message}")
+        }
+        return "redirect:/admin/data"
+    }
+
+    @PostMapping("/admin/backup-now")
+    String backupNow(RedirectAttributes ra) {
+        try {
+            File out = backupSchedulerService.runNow()
+            ra.addFlashAttribute("success", "Backup written: ${out.absolutePath} (${out.length()} bytes).")
+        } catch (Exception e) {
+            log.error("Manual backup failed: {}", e.message, e)
+            ra.addFlashAttribute("error", "Backup failed: ${e.message}")
+        }
+        return "redirect:/admin/data"
     }
 
     @PostMapping("/admin/schedule")
@@ -992,6 +1040,22 @@ class WebController {
             ra.addFlashAttribute("error", "Could not save schedule: ${e.message}")
         }
         return "redirect:/admin/data"
+    }
+
+    @GetMapping("/admin/backup/csv")
+    @ResponseBody
+    ResponseEntity<byte[]> downloadCsvBundle() {
+        try {
+            byte[] zip = dataPortabilityService.exportCsvBundle()
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+            HttpHeaders headers = new HttpHeaders()
+            headers.set("Content-Disposition", "attachment; filename=\"trading-portable-${ts}.zip\"")
+            headers.set("Content-Type", "application/zip")
+            return ResponseEntity.ok().headers(headers).body(zip)
+        } catch (Exception e) {
+            log.error("Portable CSV export failed: ", e)
+            return ResponseEntity.internalServerError().body(("Export failed: " + e.message).bytes)
+        }
     }
 
     @GetMapping("/admin/backup")

@@ -31,8 +31,16 @@
                         any machine running this app.
                     </p>
                     <a th:href="@{/admin/backup}" class="btn btn-primary">
-                        <i class="bi bi-download"></i> Download Backup
+                        <i class="bi bi-download"></i> Download Backup (.sql)
                     </a>
+                    <a th:href="@{/admin/backup/csv}" class="btn btn-outline-primary ms-2">
+                        <i class="bi bi-file-zip"></i> Portable CSV Bundle (.zip)
+                    </a>
+                    <p class="text-muted small mt-2 mb-0">
+                        <strong>.sql</strong> is H2-specific and fastest for restoring back into this app.
+                        <strong>.zip</strong> contains one CSV per table + a manifest — readable forever by
+                        Excel, pandas, Postgres, Tally (via adapter), or any future DB. Use it for long-term archival.
+                    </p>
                 </div>
             </div>
         </div>
@@ -95,6 +103,43 @@
                 <i class="bi bi-info-circle"></i> The scheduler checks hourly and triggers when the interval has elapsed
                 since the last auto-backup. Set retention to <code>0</code> to keep every file.
             </small>
+
+            <hr>
+            <form th:action="@{/admin/backup-now}" method="post" class="d-inline">
+                <button type="submit" class="btn btn-outline-success btn-sm">
+                    <i class="bi bi-play-circle"></i> Backup Now (manual)
+                </button>
+                <small class="text-muted ms-2">Forces an auto-backup right now — useful to test the schedule.</small>
+            </form>
+
+            <div class="mt-3" th:if="${autoBackups != null and !autoBackups.isEmpty()}">
+                <h6 class="text-muted">Existing auto-backups in <code th:text="${settings?.backupDirectory}">./backups</code></h6>
+                <table class="table table-sm align-middle">
+                    <thead><tr><th>File</th><th class="text-end">Size</th><th>Modified</th><th class="text-end">Actions</th></tr></thead>
+                    <tbody>
+                        <tr th:each="b : ${autoBackups}">
+                            <td><code th:text="${b.name}"></code></td>
+                            <td class="text-end" th:text="${#numbers.formatInteger(b.sizeBytes, 0, 'COMMA')} + ' B'"></td>
+                            <td th:text="${#dates.format(b.modified, 'dd MMM yyyy HH:mm:ss')}"></td>
+                            <td class="text-end">
+                                <a th:href="@{/admin/backup-file(name=${b.name})}" class="btn btn-sm btn-outline-primary" title="Download">
+                                    <i class="bi bi-download"></i>
+                                </a>
+                                <form th:action="@{/admin/backup-file/delete}" method="post" class="d-inline"
+                                      onsubmit="return confirm('Delete this backup file? This cannot be undone.');">
+                                    <input type="hidden" name="name" th:value="${b.name}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-3 text-muted small" th:if="${autoBackups == null or autoBackups.isEmpty()}">
+                No auto-backups yet. Click <strong>Backup Now</strong> above to create one immediately.
+            </div>
         </div>
     </div>
 

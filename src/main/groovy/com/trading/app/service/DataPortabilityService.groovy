@@ -4,7 +4,10 @@ import com.zaxxer.hikari.HikariDataSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import javax.sql.DataSource
+import java.time.Instant
 import java.util.concurrent.locks.ReentrantLock
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * Backup / restore for the H2 database using its built-in SCRIPT and RUNSCRIPT commands.
@@ -80,6 +83,59 @@ class DataPortabilityService {
             } finally {
                 restore.delete()
                 recovery.delete()
+            }
+        } finally {
+            LOCK.unlock()
+        }
+    }
+
+    /**
+     * Vendor-neutral export: one CSV per table inside a ZIP, plus a manifest.json.
+     * Restores back into any DB that can read CSV (H2 CSVREAD, Postgres COPY, Excel, pandas, Tally
+     * via adapter, etc.). Use this for long-term archival and cross-DB migration; use exportSql()
+     * for fast same-DB restore.
+     *
+     * H2's CSVWRITE function writes RFC-4180-ish CSV (comma sep, double-quote quoting).
+     */
+    byte[] exportCsvBundle() {
+        LOCK.lock()
+        try {
+            File tmpDir = File.createTempDir("trading-csv-")
+            try {
+                List<String> tables = []
+                runOnFreshConnection { s ->
+                    s.executeQuery("""SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+                                      WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_TYPE = 'BASE TABLE'
+                                      ORDER BY TABLE_NAME""").withCloseable { rs ->
+                        while (rs.next()) tables << rs.getString(1)
+                    }
+                    tables.each { t ->
+                        File csv = new File(tmpDir, "${t}.csv")
+                        s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', 'SELECT * FROM \"PUBLIC\".\"${t}\"')")
+                    }
+                }
+
+                File manifest = new File(tmpDir, "manifest.json")
+                manifest.text = """{
+  "app": "trading-app",
+  "format": "csv-per-table-v1",
+  "exportedAt": "${Instant.now()}",
+  "tables": ${tables.collect { "\"${it}\"" }}
+}
+"""
+
+                ByteArrayOutputStream baos = new ByteArrayOutputStream()
+                new ZipOutputStream(baos).withCloseable { zip ->
+                    (tables.collect { new File(tmpDir, "${it}.csv") } + manifest).each { f ->
+                        zip.putNextEntry(new ZipEntry(f.name))
+                        zip.write(f.bytes)
+                        zip.closeEntry()
+                    }
+                }
+                return baos.toByteArray()
+            } finally {
+                tmpDir.listFiles()?.each { it.delete() }
+                tmpDir.delete()
             }
         } finally {
             LOCK.unlock()
