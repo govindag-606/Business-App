@@ -6,6 +6,7 @@ import com.trading.app.util.InputValidator
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
@@ -31,8 +32,15 @@ class TransactionController {
     @GetMapping
     String transactions(Model model,
                         @RequestParam(required = false) String type,
-                        @RequestParam(required = false) Long partyId) {
-        def all = transactionService.getAllTransactions()
+                        @RequestParam(required = false) Long partyId,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+        def all
+        if (fromDate && toDate) {
+            all = transactionService.findByDateRange(fromDate, toDate)
+        } else {
+            all = transactionService.getAllTransactions()
+        }
         if (type) {
             TransactionType filterType
             try { filterType = TransactionType.valueOf(type) }
@@ -44,6 +52,8 @@ class TransactionController {
         model.addAttribute("parties",        partyService.getAllParties())
         model.addAttribute("filterType",     type)
         model.addAttribute("filterPartyId",  partyId)
+        model.addAttribute("filterFromDate", fromDate)
+        model.addAttribute("filterToDate",   toDate)
         return "transactions"
     }
 

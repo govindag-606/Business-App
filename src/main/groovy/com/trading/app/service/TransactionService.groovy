@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 @Service
 class TransactionService {
@@ -344,6 +345,18 @@ class TransactionService {
         t.paymentHistory?.each { p -> p.account?.name }
         t.updatePaymentState()
         return new TransactionDTO(t, t.paymentHistory?.size() ?: 0)
+    }
+
+    @Transactional(readOnly = true)
+    List<TransactionDTO> findByDateRange(LocalDate fromDate, LocalDate toDate) {
+        LocalDateTime startOfDay = fromDate.atStartOfDay()
+        LocalDateTime endOfDay = toDate.plusDays(1).atStartOfDay()
+
+        def transactions = transactionRepository.findByTransactionDateBetweenWithPayments(startOfDay, endOfDay)
+        transactions.each { t ->
+            t.updatePaymentState()
+        }
+        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
     }
 
     // ─── PRIVATE HELPERS ─────────────────────────────────────────────────────

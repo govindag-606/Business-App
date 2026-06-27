@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.zaxxer.hikari.HikariDataSource
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -271,6 +272,12 @@ class DataPortabilityService {
                         }
                     }
 
+                    // Validate checksum before importing
+                    File manifestFile = new File(tmpDir, "manifest.json")
+                    if (manifestFile.exists()) {
+                        validateCsvBundleChecksum(manifestFile, tmpDir.listFiles()?.findAll { it.name.endsWith(".csv") } ?: [])
+                    }
+
                     // Import: schema first, then CSV data
                     File schemaFile = new File(tmpDir, "schema.sql")
                     if (!schemaFile.exists()) throw new RuntimeException("Missing schema.sql in ZIP")
@@ -317,6 +324,30 @@ class DataPortabilityService {
             LOCK.unlock()
             evictPooledConnections()
         }
+    }
+
+    private void validateCsvBundleChecksum(File manifestFile, List<File> csvFiles) {
+        ObjectMapper mapper = new ObjectMapper()
+        Map manifest = mapper.readValue(manifestFile, Map.class)
+        String expectedChecksum = manifest.checksum?.replaceFirst("sha256:", "")
+
+        if (!expectedChecksum) {
+            log.warn("No checksum found in manifest, skipping validation")
+            return
+        }
+
+        MessageDigest md = MessageDigest.getInstance("SHA-256")
+        (csvFiles + manifestFile.parentFile.listFiles()?.findAll { it.name == "schema.sql" } ?: []).each { f ->
+            if (f?.exists()) md.update(f.readBytes())
+        }
+        String computedChecksum = md.digest().encodeHex().toString()
+
+        if (computedChecksum != expectedChecksum) {
+            throw new RuntimeException(
+                "Backup checksum mismatch: data may be corrupted. " +
+                "Expected: ${expectedChecksum}, got: ${computedChecksum}")
+        }
+        log.info("Backup checksum validated successfully")
     }
 
     private void runOnFreshConnection(Closure<?> body) {
