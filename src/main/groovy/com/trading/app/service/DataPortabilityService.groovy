@@ -276,11 +276,11 @@ class DataPortabilityService {
                     if (!schemaFile.exists()) throw new RuntimeException("Missing schema.sql in ZIP")
 
                     runOnFreshConnection { s ->
-                        // Drop existing tables before recreating schema
+                        // Drop existing tables before recreating schema (CASCADE to handle FK dependencies)
                         s.executeQuery("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_TYPE = 'BASE TABLE'").withCloseable { rs ->
                             List<String> tables = []
                             while (rs.next()) tables << rs.getString(1)
-                            tables.each { t -> s.execute("DROP TABLE IF EXISTS \"PUBLIC\".\"${t}\"") }
+                            tables.each { t -> s.execute("DROP TABLE IF EXISTS \"PUBLIC\".\"${t}\" CASCADE") }
                         }
 
                         // Execute schema DDL
