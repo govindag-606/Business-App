@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
     title='Expenses',
     content=~{::.content}
-)">
+)}">
 <head><title>Expenses</title></head>
 <body>
 <div class="content">
@@ -78,7 +78,7 @@
                             <td>
                                 <a th:href="@{/expenses/{id}/delete(id=${exp.id})}"
                                    class="btn btn-sm btn-outline-danger"
-                                   onclick="return confirm('Delete this expense?')">
+                                   onclick="return confirm('Delete this expense?')}">
                                     <i class="bi bi-trash"></i>
                                 </a>
                             </td>

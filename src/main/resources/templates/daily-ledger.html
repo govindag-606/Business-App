@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="layout :: html(
+      th:replace="~{layout :: html(
           title='Daily Ledger',
           content=~{::.content}
-)">
+)}">
 <head>
     <title>Daily Ledger - Trading App</title>
 </head>
@@ -32,7 +32,7 @@
             <small class="text-muted fs-6"
                    th:text="${ledger.fromDate} + ' to ' + ${ledger.toDate}"></small>
         </h2>
-        <button class="btn btn-outline-secondary no-print" onclick="window.print()">
+        <button class="btn btn-outline-secondary no-print" onclick="window.print()}">
             <i class="bi bi-printer"></i> Print / Save as PDF
         </button>
     </div>

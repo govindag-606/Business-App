@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
     title='Cash Payment',
     content=~{::.content}
-)">
+)}">
 <head>
     <title>Cash Payment - Trading App</title>
     <script>
@@ -64,7 +64,7 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="party" class="form-label">Party *</label>
-                                <select class="form-control" id="party" name="partyId" required onchange="updatePaymentType()">
+                                <select class="form-control" id="party" name="partyId" required onchange="updatePaymentType()}">
                                     <option value="">Select Party</option>
                                     <option th:each="party : ${parties}"
                                             th:value="${party.id}"

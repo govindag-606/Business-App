@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
     title='Account',
     content=~{::.content}
-)">
+)}">
 <head>
     <title>Account</title>
     <style>
@@ -38,7 +38,7 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label for="type" class="form-label">Account Type *</label>
-                            <select class="form-control" id="type" name="type" required onchange="toggleBankFields()">
+                            <select class="form-control" id="type" name="type" required onchange="toggleBankFields()}">
                                 <option th:each="t : ${T(com.trading.app.entity.AccountType).values()}"
                                         th:value="${t.name()}"
                                         th:selected="${account.type != null and account.type.name() == t.name()}"
@@ -100,7 +100,7 @@
                                        th:value="${account.ifscCode}"
                                        pattern="[A-Z0-9]*"
                                        title="IFSC code must contain only uppercase letters and digits"
-                                       oninput="this.value = this.value.toUpperCase()">
+                                       oninput="this.value = this.value.toUpperCase()}">
                                 <div class="form-text">Uppercase letters and digits only (e.g. HDFC0001234)</div>
                             </div>
                         </div>

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
     title='Add Payment',
     content=~{::.content}
-)">
+)}">
 <head>
     <title>Add Payment - Trading App</title>
 </head>
@@ -86,7 +86,7 @@
                                     <div class="col-md-6">
                                         <div class="form-check form-switch mb-3">
                                             <input class="form-check-input" type="checkbox" id="useAdvancePayment"
-                                                   name="useAdvancePayment" onchange="toggleAdvanceAmountPayment()">
+                                                   name="useAdvancePayment" onchange="toggleAdvanceAmountPayment()}">
                                             <label class="form-check-label fw-bold" for="useAdvancePayment">
                                                 Use Advance Payment
                                             </label>
@@ -102,7 +102,7 @@
                                             <label for="advanceAmountPayment" class="form-label fw-bold">Advance Amount (₹)</label>
                                             <input type="number" class="form-control" id="advanceAmountPayment"
                                                    name="advanceAmountPayment" step="0.01" min="0" value="0"
-                                                   oninput="updatePaymentAmountWithAdvance()">
+                                                   oninput="updatePaymentAmountWithAdvance()}">
                                             <small class="text-muted">
                                                 Maximum: <span id="maxAdvanceAmountPayment" class="fw-bold">₹0.00</span>
                                             </small>
@@ -114,7 +114,7 @@
                     </div>
                 </div>
 
-                <form th:action="@{'/transactions/' + ${transaction.id} + '/add-payment'}" method="post" onsubmit="return validatePaymentForm()">
+                <form th:action="@{'/transactions/' + ${transaction.id} + '/add-payment'}" method="post" onsubmit="return validatePaymentForm()}">
                     <input type="hidden" id="transactionPartyId" th:value="${transaction.partyId}">
                     <input type="hidden" id="transactionDueAmount" th:value="${transaction.dueAmount}">
                     <input type="hidden" id="transactionType" th:value="${transaction.type}">
