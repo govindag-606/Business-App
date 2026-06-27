@@ -188,11 +188,33 @@
         </div>
     </div>
 
+    <div class="card mt-4 border-warning">
+        <div class="card-body">
+            <h5 class="card-title"><i class="bi bi-archive"></i> Monthly Archival Recommendation</h5>
+            <p class="text-muted small mb-3">
+                Local auto-backups protect against app crashes. For long-term durability (5+ years),
+                archive one backup monthly to external storage (USB drive, NAS, cloud) to protect against
+                hardware failure.
+            </p>
+            <form th:action="@{/admin/backup/csv}" method="get" class="d-inline">
+                <button type="submit" class="btn btn-warning btn-sm">
+                    <i class="bi bi-download"></i> Download Latest Backup for Archival
+                </button>
+                <small class="text-muted ms-2">Save this file (with datestamp) to external storage monthly</small>
+            </form>
+            <p class="text-muted small mt-2 mb-0">
+                <i class="bi bi-check-circle"></i> Each backup includes <code>manifest.json</code> with
+                SHA256 checksum (verify integrity before relying on archive) and schemaVersion (detects
+                compatibility issues if restoring to future app versions).
+            </p>
+        </div>
+    </div>
+
     <div class="alert alert-info mt-4">
         <i class="bi bi-info-circle"></i>
-        <strong>Tip:</strong> For off-device durability, point the backup directory at a synced folder
-        (Dropbox / Google Drive / OneDrive). Each auto-backup file is a single self-contained <code>.sql</code>
-        you can also inspect before restoring.
+        <strong>Tip:</strong> For on-device durability, point the backup directory at a synced folder
+        (Dropbox / Google Drive / OneDrive) so daily auto-backups are continuously mirrored to the cloud.
+        For off-device archival, download monthly backups to external storage manually.
     </div>
 </div>
 </body>

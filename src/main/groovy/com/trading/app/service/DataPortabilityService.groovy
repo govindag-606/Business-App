@@ -10,6 +10,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import java.util.zip.GZIPOutputStream
 import java.util.zip.GZIPInputStream
+import java.security.MessageDigest
 
 /**
  * Backup / restore for the H2 database using its built-in SCRIPT and RUNSCRIPT commands.
@@ -176,16 +177,25 @@ class DataPortabilityService {
                     schemaTmp.delete()
                 }
 
+                // Calculate SHA256 checksum of all data files (for integrity verification)
+                MessageDigest md = MessageDigest.getInstance("SHA-256")
+                (tables.collect { new File(tmpDir, "${it}.csv") } + new File(tmpDir, "schema.sql")).each { f ->
+                    md.update(f.readBytes())
+                }
+                String checksum = md.digest().encodeHex().toString()
+
                 File manifest = new File(tmpDir, "manifest.json")
                 manifest.text = """{
   "app": "trading-app",
   "format": "csv-per-table-v1",
+  "schemaVersion": "1.0",
   "exportedAt": "${Instant.now()}",
+  "checksum": "sha256:${checksum}",
   "description": "Vendor-neutral CSV backup. Import via: Postgres COPY FROM, MySQL LOAD DATA, SQLite, pandas, Excel, or any DB with CSV support.",
   "files": {
     "schema.sql": "CREATE TABLE statements (DDL) — defines columns, types, constraints",
     "*.csv": "Table data as RFC-4180 CSV — load with your database COPY/LOAD DATA command",
-    "manifest.json": "This file"
+    "manifest.json": "This file with metadata and checksum"
   },
   "tables": ${tables.collect { "\"${it}\"" }}
 }
@@ -193,7 +203,7 @@ class DataPortabilityService {
 
                 ByteArrayOutputStream baos = new ByteArrayOutputStream()
                 new ZipOutputStream(baos).withCloseable { zip ->
-                    (tables.collect { new File(tmpDir, "${it}.csv") } + manifest).each { f ->
+                    (tables.collect { new File(tmpDir, "${it}.csv") } + new File(tmpDir, "schema.sql") + manifest).each { f ->
                         zip.putNextEntry(new ZipEntry(f.name))
                         zip.write(f.bytes)
                         zip.closeEntry()
