@@ -85,6 +85,7 @@ class AdvanceBalanceCalculator {
         BigDecimal usable = calculateUsableAdvance(party, transactionType)
         BigDecimal totalUsable = usable + (existingAdvance ?: 0.0G)
         BigDecimal maxAllowed = [totalUsable, dueAmount ?: 0.0G].min()
+        maxAllowed = Math.max(0.0G, maxAllowed)  // Guard against negative if due < 0 (shouldn't happen, but safe)
         return [availableAdvance: totalUsable, maxAdvance: maxAllowed]
     }
 

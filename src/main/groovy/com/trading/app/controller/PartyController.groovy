@@ -8,8 +8,10 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
+import org.springframework.validation.BindingResult
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
+import jakarta.validation.Valid
 
 import java.time.LocalDate
 
@@ -38,10 +40,14 @@ class PartyController {
     }
 
     @PostMapping
-    String createParty(@ModelAttribute Party party,
+    String createParty(@Valid @ModelAttribute Party party, BindingResult bindingResult,
                        @RequestParam(required = false) String openingType,
                        @RequestParam(required = false) BigDecimal openingAmount,
                        RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
+            return "redirect:/parties/new"
+        }
         try {
             if (openingType && openingAmount != null && openingAmount > 0) {
                 party.openingBalance = (openingType == "RECEIVED") ? openingAmount : openingAmount.negate()
@@ -69,8 +75,12 @@ class PartyController {
     }
 
     @PostMapping("/{id}")
-    String updateParty(@PathVariable Long id, @ModelAttribute Party partyDetails,
+    String updateParty(@PathVariable Long id, @Valid @ModelAttribute Party partyDetails, BindingResult bindingResult,
                        RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
+            return "redirect:/parties/${id}/edit"
+        }
         try {
             inputValidator.validateId(id, "party")
             inputValidator.validateParty(partyDetails)

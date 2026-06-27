@@ -8,8 +8,10 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
+import org.springframework.validation.BindingResult
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
+import jakarta.validation.Valid
 
 @Controller
 @RequestMapping("/products")
@@ -33,8 +35,12 @@ class ProductController {
     }
 
     @PostMapping
-    String createProduct(@ModelAttribute Product product,
+    String createProduct(@Valid @ModelAttribute Product product, BindingResult bindingResult,
                          RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
+            return "redirect:/products/new"
+        }
         try {
             inputValidator.validateProduct(product)
             productService.createProduct(product)
@@ -58,8 +64,12 @@ class ProductController {
     }
 
     @PostMapping("/{id}")
-    String updateProduct(@PathVariable Long id, @ModelAttribute Product details,
+    String updateProduct(@PathVariable Long id, @Valid @ModelAttribute Product details, BindingResult bindingResult,
                          RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
+            return "redirect:/products/${id}/edit"
+        }
         try {
             inputValidator.validateId(id, "product")
             inputValidator.validateProduct(details)
