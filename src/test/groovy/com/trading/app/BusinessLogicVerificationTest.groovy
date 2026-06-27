@@ -393,4 +393,39 @@ class BusinessLogicVerificationTest {
         assertEquals(0.0, final_txn.dueAmount, 0.01,
             "After 100% payment, due should be 0")
     }
+
+    @Test
+    void testAdvanceBalanceEdgeCase_NeverNegative() {
+        // Edge case: party receives advance, transaction pending
+        // Max advance calculation should never go negative
+        def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
+
+        // Party receives 50000 advance via proper service
+        def advance = new CashPayment(party: b, type: PaymentType.RECEIVED,
+            paymentMode: PaymentMode.CASH, amount: 50000.0,
+            paymentDate: LocalDate.now(), description: "Test advance")
+        cashPaymentService.createCashPaymentWithAdvanceUpdate(advance, b)
+
+        b = partyRepository.findById(b.id).get()
+        assertEquals(50000.0, (b.advanceReceived ?: 0.0) as Double, 0.01,
+            "Buyer should have 50000 advance received")
+
+        // Create transaction for 50000
+        def txn = new Transaction(party: b, product: product,
+            type: TransactionType.SALE, transactionCategory: TransactionCategory.STOCK,
+            quantity: 500.0, rate: 100.0)  // amount = 50000
+        def saved = transactionRepository.save(txn)
+        assertEquals(50000.0, saved.dueAmount, 0.01,
+            "Transaction due should be 50000")
+
+        // Calculate available advance for this transaction
+        def available = cashPaymentService.calculateAvailableAdvance(
+            b.id, 50000.0 as BigDecimal, "SALE", saved.id)
+
+        // Max advance should never be negative
+        assertTrue(available.maxAdvance >= 0.0,
+            "Max advance should never be negative, got: ${available.maxAdvance}")
+        assertEquals(50000.0, available.maxAdvance, 0.01,
+            "Max advance for 50000 transaction should be 50000")
+    }
 }
