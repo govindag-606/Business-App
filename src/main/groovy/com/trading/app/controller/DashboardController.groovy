@@ -1,0 +1,45 @@
+package com.trading.app.controller
+
+import com.trading.app.service.*
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.web.bind.annotation.GetMapping
+
+import java.time.LocalDate
+
+@Controller
+class DashboardController {
+
+    private static final Logger log = LoggerFactory.getLogger(DashboardController.class)
+
+    @Autowired PartyService        partyService
+    @Autowired ProductService      productService
+    @Autowired InventoryService    inventoryService
+    @Autowired ReportService       reportService
+    @Autowired AccountService      accountService
+    @Autowired FirmSettingsService firmSettingsService
+
+    @GetMapping("/")
+    String dashboard(Model model) {
+        def parties       = partyService.getAllPartiesWithRefreshedBalances()
+        def products      = productService.getAllProducts()
+        def stock         = inventoryService.getProductWiseSummary()
+        def today         = LocalDate.now()
+        def ledger        = reportService.getDailyLedger(today, today)
+        def accountSum    = accountService.getBalanceSummary()
+        def firmSettings  = firmSettingsService.getSettings()
+
+        model.addAttribute("totalParties",      parties.size())
+        model.addAttribute("totalProducts",     products.size())
+        model.addAttribute("totalStockValue",   stock.totalValue)
+        model.addAttribute("todayTransactions", (ledger.purchases?.size() ?: 0) + (ledger.sales?.size() ?: 0))
+        model.addAttribute("recentParties",     parties.take(5))
+        model.addAttribute("stockItems",        stock.stockSummary)
+        model.addAttribute("accountSummary",    accountSum)
+        model.addAttribute("firmSettings",      firmSettings)
+        return "dashboard"
+    }
+}

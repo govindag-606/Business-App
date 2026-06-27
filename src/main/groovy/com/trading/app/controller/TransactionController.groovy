@@ -1,0 +1,296 @@
+package com.trading.app.controller
+
+import com.trading.app.entity.*
+import com.trading.app.service.*
+import com.trading.app.util.InputValidator
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.web.bind.annotation.*
+import org.springframework.web.servlet.mvc.support.RedirectAttributes
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+@Controller
+@RequestMapping("/transactions")
+class TransactionController {
+
+    private static final Logger log = LoggerFactory.getLogger(TransactionController.class)
+
+    @Autowired PartyService                           partyService
+    @Autowired ProductService                         productService
+    @Autowired TransactionService                     transactionService
+    @Autowired CashPaymentService                     cashPaymentService
+    @Autowired AccountService                         accountService
+    @Autowired InputValidator                         inputValidator
+    @Autowired com.trading.app.util.TransactionValidator transactionValidator
+
+    @GetMapping
+    String transactions(Model model,
+                        @RequestParam(required = false) String type,
+                        @RequestParam(required = false) Long partyId) {
+        def all = transactionService.getAllTransactions()
+        if (type) {
+            TransactionType filterType
+            try { filterType = TransactionType.valueOf(type) }
+            catch (IllegalArgumentException ignored) { filterType = null }
+            if (filterType) all = all.findAll { it.type == filterType }
+        }
+        if (partyId) all = all.findAll { it.partyId == partyId }
+        model.addAttribute("transactions",   all)
+        model.addAttribute("parties",        partyService.getAllParties())
+        model.addAttribute("filterType",     type)
+        model.addAttribute("filterPartyId",  partyId)
+        return "transactions"
+    }
+
+    @GetMapping("/new")
+    String newTransactionForm(Model model,
+                              @RequestParam(required = false) Long partyId) {
+        def parties  = partyService.getAllParties()
+        def products = productService.getAllProducts()
+        model.addAttribute("transaction",    new Transaction())
+        model.addAttribute("parties",        parties)
+        model.addAttribute("products",       products)
+        model.addAttribute("accounts",       accountService.getAllAccounts())
+        model.addAttribute("selectedPartyId", partyId)
+
+        if (partyId) {
+            def party = partyService.getById(partyId)
+            if (party.type == PartyType.SUPPLIER) model.addAttribute("defaultType", "PURCHASE")
+            if (party.type == PartyType.BUYER)    model.addAttribute("defaultType", "SALE")
+        }
+        return "transaction-form"
+    }
+
+    @PostMapping
+    String createTransaction(@RequestParam Long partyId,
+                             @RequestParam Long productId,
+                             @RequestParam BigDecimal quantity,
+                             @RequestParam BigDecimal rate,
+                             @RequestParam(required = false) String type,
+                             @RequestParam(required = false, defaultValue = "0") BigDecimal paidAmount,
+                             @RequestParam(required = false) Long initialAccountId,
+                             @RequestParam(required = false, defaultValue = "false") Boolean useAdvance,
+                             @RequestParam(required = false, defaultValue = "0") BigDecimal advanceAmount,
+                             @RequestParam(required = false) String invoiceNumber,
+                             @RequestParam(required = false) String vehicleNumber,
+                             @RequestParam(required = false) String remarks,
+                             RedirectAttributes redirectAttributes) {
+        try {
+            inputValidator.validateId(partyId, "party")
+            inputValidator.validateId(productId, "product")
+
+            def partyEntity = partyService.getEntityById(partyId)
+            def product = productService.getById(productId)
+
+            String transactionType = type ?: (partyEntity.type == PartyType.SUPPLIER ? "PURCHASE" : "SALE")
+            transactionValidator.validateTransactionType(transactionType)
+
+            def transaction = new Transaction(
+                party           : partyEntity,
+                product         : product,
+                quantity        : quantity,
+                rate            : rate,
+                transactionDate : LocalDateTime.now(),
+                initialPayment  : paidAmount ?: 0.0,
+                type            : transactionType,
+                invoiceNumber   : invoiceNumber,
+                vehicleNumber   : vehicleNumber,
+                remarks         : remarks
+            )
+
+            inputValidator.validateTransaction(transaction)
+            transactionValidator.validateInitialPayment(paidAmount, 0.0)
+            transaction.calculateAmount()
+
+            BigDecimal advance = 0.0
+            if (useAdvance && advanceAmount && advanceAmount > 0) {
+                transactionValidator.validateAdvanceAmount(partyEntity, transactionType, advanceAmount, transaction.amount, paidAmount)
+                advance = advanceAmount
+            } else {
+                transactionValidator.validateInitialPayment(paidAmount, transaction.amount)
+            }
+
+            Long acctId = (paidAmount ?: 0.0G) > 0 ? (initialAccountId ?: accountService.getDefaultCashAccount().id) : null
+            transactionService.createTransaction(transaction, advance, acctId)
+            redirectAttributes.addFlashAttribute("success", "Transaction created successfully.")
+        } catch (RuntimeException e) {
+            log.error("Error creating transaction: {}", e.message)
+            redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/transactions/new"
+        } catch (Exception e) {
+            log.error("Unexpected error creating transaction: ", e)
+            Throwable cause = e.cause
+            while (cause != null) {
+                log.error("Caused by: {} - {}", cause.class.simpleName, cause.message)
+                cause = cause.cause
+            }
+            String errorMsg = e.cause?.message ?: e.message ?: "An unexpected error occurred"
+            redirectAttributes.addFlashAttribute("error", errorMsg)
+            return "redirect:/transactions/new"
+        }
+        return "redirect:/transactions"
+    }
+
+    @GetMapping("/{id}/edit")
+    String editTransactionForm(@PathVariable Long id, Model model) {
+        def transaction = transactionService.getById(id)
+        def initialPayment = transaction.paymentHistory?.find { it.remarks == "Initial payment" }
+        def initialAmount     = initialPayment?.amount ?: 0.0
+        def initialAccountId  = initialPayment?.accountId
+        def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
+
+        model.addAttribute("transaction",       transaction)
+        model.addAttribute("parties",           partyService.getAllParties())
+        model.addAttribute("products",          productService.getAllProducts())
+        model.addAttribute("accounts",          accountService.getAllAccounts())
+        model.addAttribute("initialAmount",     initialAmount)
+        model.addAttribute("initialAccountId",  initialAccountId)
+        model.addAttribute("existingAdvanceUsed", existingAdvance)
+        return "transaction-edit-form"
+    }
+
+    @PostMapping("/{id}/edit")
+    String updateTransaction(@PathVariable Long id,
+                             @ModelAttribute Transaction transactionDetails,
+                             @RequestParam Long partyId,
+                             @RequestParam Long productId,
+                             @RequestParam(required = false) BigDecimal initialAmount,
+                             @RequestParam(required = false) Boolean useAdvanceEdit,
+                             @RequestParam(required = false) BigDecimal advanceAmountEdit,
+                             @RequestParam(required = false) String invoiceNumber,
+                             @RequestParam(required = false) String vehicleNumber,
+                             @RequestParam(required = false) String remarks,
+                             RedirectAttributes redirectAttributes) {
+        try {
+            inputValidator.validateId(id, "transaction")
+            inputValidator.validateId(partyId, "party")
+            inputValidator.validateId(productId, "product")
+
+            transactionDetails.party = partyService.getEntityById(partyId)
+            transactionDetails.product = productService.getById(productId)
+            transactionDetails.invoiceNumber = invoiceNumber
+            transactionDetails.vehicleNumber = vehicleNumber
+            transactionDetails.remarks = remarks
+            inputValidator.validateTransaction(transactionDetails)
+            if (initialAmount != null) {
+                inputValidator.validateAmount(initialAmount, true)
+            }
+            if (useAdvanceEdit && advanceAmountEdit) {
+                inputValidator.validateAmount(advanceAmountEdit)
+            }
+
+            Long initialAccountId = (initialAmount != null && initialAmount > 0)
+                ? accountService.getDefaultCashAccount().id : null
+            transactionService.updateTransaction(
+                id, transactionDetails, partyId, productId,
+                initialAmount, useAdvanceEdit, advanceAmountEdit, initialAccountId
+            )
+            redirectAttributes.addFlashAttribute("success", "Transaction updated successfully!")
+        } catch (RuntimeException e) {
+            log.error("Error updating transaction {}: {}", id, e.message)
+            redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/transactions/${id}/edit"
+        } catch (Exception e) {
+            log.error("Unexpected error updating transaction {}: ", id, e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
+            return "redirect:/transactions/${id}/edit"
+        }
+        return "redirect:/transactions"
+    }
+
+    @GetMapping("/{id}/add-payment")
+    String addPaymentForm(@PathVariable Long id, Model model) {
+        def transaction = transactionService.getById(id)
+        if (transaction.dueAmount > 0) {
+            model.addAttribute("transaction", transaction)
+            model.addAttribute("accounts",    accountService.getAllAccounts())
+            try {
+                model.addAttribute("defaultAccountId", accountService.getDefaultCashAccount().id)
+            } catch (RuntimeException ignored) {
+            }
+            return "transaction-payment-form"
+        }
+        return "redirect:/transactions"
+    }
+
+    @PostMapping("/{id}/add-payment")
+    String addPayment(@PathVariable Long id,
+                      @RequestParam BigDecimal paymentAmount,
+                      @RequestParam(required = false) String referenceNumber,
+                      @RequestParam(required = false) String remarks,
+                      @RequestParam(required = false, defaultValue = "false") Boolean useAdvancePayment,
+                      @RequestParam(required = false, defaultValue = "0") BigDecimal advanceAmountPayment,
+                      @RequestParam(required = false) Long accountId,
+                      RedirectAttributes redirectAttributes) {
+        try {
+            inputValidator.validateId(id, "transaction")
+
+            String derivedMode = "CASH"
+            if (!useAdvancePayment && accountId != null) {
+                def acct = accountService.getById(accountId)
+                derivedMode = (acct.type == AccountType.CASH) ? "CASH" : "BANK_TRANSFER"
+            }
+
+            BigDecimal finalAmount = useAdvancePayment ? advanceAmountPayment : paymentAmount
+            String     finalMode   = useAdvancePayment ? "ADVANCE"            : derivedMode
+            String     finalRemarks = useAdvancePayment ? "Paid from advance balance" : (remarks ?: "Additional payment")
+            Long       finalAccountId = useAdvancePayment ? null : accountId
+
+            inputValidator.validateAmount(finalAmount)
+            inputValidator.validateStringLength(finalRemarks, "Remarks", 500)
+
+            transactionService.addPaymentToTransaction(id, finalAmount, finalMode, referenceNumber ?: "", finalRemarks, finalAccountId)
+            redirectAttributes.addFlashAttribute("success", "Payment added successfully.")
+        } catch (RuntimeException e) {
+            log.error("Error adding payment to transaction {}: {}", id, e.message)
+            redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/transactions/${id}/add-payment"
+        } catch (Exception e) {
+            log.error("Unexpected error adding payment to transaction {}: ", id, e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
+            return "redirect:/transactions/${id}/add-payment"
+        }
+        return "redirect:/transactions"
+    }
+
+    @GetMapping("/{transactionId}/delete-payment/{paymentId}")
+    String deletePayment(@PathVariable Long transactionId,
+                         @PathVariable Long paymentId,
+                         RedirectAttributes redirectAttributes) {
+        try {
+            inputValidator.validateId(transactionId, "transaction")
+            inputValidator.validateId(paymentId, "payment")
+            transactionService.deletePayment(transactionId, paymentId)
+            redirectAttributes.addFlashAttribute("success", "Payment deleted successfully.")
+        } catch (RuntimeException e) {
+            log.error("Error deleting payment {} from transaction {}: {}", paymentId, transactionId, e.message)
+            redirectAttributes.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected error deleting payment {} from transaction {}: ", paymentId, transactionId, e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
+        }
+        return "redirect:/transactions/${transactionId}/edit"
+    }
+
+    @PostMapping("/{id}/clear-payments")
+    String clearAllPayments(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            inputValidator.validateId(id, "transaction")
+            transactionService.clearAllPayments(id)
+            redirectAttributes.addFlashAttribute("success", "All payments cleared successfully.")
+        } catch (RuntimeException e) {
+            log.error("Error clearing payments for transaction {}: {}", id, e.message)
+            redirectAttributes.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected error clearing payments for transaction {}: ", id, e)
+            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
+        }
+        return "redirect:/transactions/${id}/edit"
+    }
+
+}

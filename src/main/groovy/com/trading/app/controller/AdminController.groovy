@@ -1,0 +1,178 @@
+package com.trading.app.controller
+
+import com.trading.app.entity.BackupFrequency
+import com.trading.app.service.BackupSchedulerService
+import com.trading.app.service.DataPortabilityService
+import com.trading.app.service.FirmSettingsService
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpHeaders
+import org.springframework.http.ResponseEntity
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.web.bind.annotation.*
+import org.springframework.web.multipart.MultipartFile
+import org.springframework.web.servlet.mvc.support.RedirectAttributes
+
+@Controller
+@RequestMapping("/admin")
+class AdminController {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminController.class)
+
+    @Autowired FirmSettingsService    firmSettingsService
+    @Autowired DataPortabilityService dataPortabilityService
+    @Autowired BackupSchedulerService backupSchedulerService
+
+    @GetMapping("/data")
+    String dataAdmin(Model model) {
+        model.addAttribute("settings", firmSettingsService.getSettings())
+        model.addAttribute("autoBackups", backupSchedulerService.listAutoBackups())
+        return "data-admin"
+    }
+
+    @GetMapping("/backup-file")
+    @ResponseBody
+    ResponseEntity<byte[]> downloadAutoBackup(@RequestParam("name") String name) {
+        try {
+            File f = backupSchedulerService.resolveAutoBackup(name)
+            if (f == null) return ResponseEntity.notFound().build()
+            HttpHeaders headers = new HttpHeaders()
+            headers.set("Content-Disposition", "attachment; filename=\"${f.name}\"")
+            headers.set("Content-Type", "application/zip")
+            return ResponseEntity.ok().headers(headers).body(f.bytes)
+        } catch (Exception e) {
+            log.error("Auto-backup download failed for {}: {}", name, e.message)
+            return ResponseEntity.internalServerError().body(("Download failed: " + e.message).bytes)
+        }
+    }
+
+    @PostMapping("/backup-file/delete")
+    String deleteAutoBackup(@RequestParam("name") String name, RedirectAttributes ra) {
+        try {
+            File f = backupSchedulerService.resolveAutoBackup(name)
+            if (f == null) {
+                ra.addFlashAttribute("error", "Backup file not found or invalid name.")
+            } else if (f.delete()) {
+                backupSchedulerService.invalidateBackupCache()
+                ra.addFlashAttribute("success", "Deleted ${f.name}.")
+            } else {
+                ra.addFlashAttribute("error", "Could not delete ${f.name} (filesystem refused).")
+            }
+        } catch (Exception e) {
+            log.error("Auto-backup delete failed for {}: {}", name, e.message)
+            ra.addFlashAttribute("error", "Delete failed: ${e.message}")
+        }
+        return "redirect:/admin/data"
+    }
+
+    @PostMapping("/backup-now")
+    String backupNow(RedirectAttributes ra) {
+        try {
+            File out = backupSchedulerService.runNow()
+            backupSchedulerService.invalidateBackupCache()
+            ra.addFlashAttribute("success", "Backup written: ${out.absolutePath} (${out.length()} bytes).")
+        } catch (Exception e) {
+            log.error("Manual backup failed: {}", e.message, e)
+            ra.addFlashAttribute("error", "Backup failed: ${e.message}")
+        }
+        return "redirect:/admin/data"
+    }
+
+    @PostMapping("/schedule")
+    String saveSchedule(@RequestParam String backupFrequency,
+                        @RequestParam(required = false, defaultValue = "7") Integer backupRetentionCount,
+                        @RequestParam(required = false, defaultValue = "./backups") String backupDirectory,
+                        RedirectAttributes ra) {
+        try {
+            def s = firmSettingsService.getSettings()
+            s.backupFrequency      = BackupFrequency.valueOf(backupFrequency)
+            s.backupRetentionCount = Math.max(0, backupRetentionCount ?: 0)
+            s.backupDirectory      = (backupDirectory?.trim()) ?: "./backups"
+            firmSettingsService.saveSettings(s)
+            ra.addFlashAttribute("success", "Backup schedule updated.")
+        } catch (Exception e) {
+            log.error("Failed to save backup schedule: {}", e.message)
+            ra.addFlashAttribute("error", "Could not save schedule: ${e.message}")
+        }
+        return "redirect:/admin/data"
+    }
+
+    @GetMapping("/backup/csv")
+    @ResponseBody
+    ResponseEntity<byte[]> downloadCsvBundle() {
+        try {
+            byte[] zip = dataPortabilityService.exportCsvBundle()
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+            HttpHeaders headers = new HttpHeaders()
+            headers.set("Content-Disposition", "attachment; filename=\"trading-portable-${ts}.zip\"")
+            headers.set("Content-Type", "application/zip")
+            return ResponseEntity.ok().headers(headers).body(zip)
+        } catch (Exception e) {
+            log.error("Portable CSV export failed: ", e)
+            return ResponseEntity.internalServerError().body(("Export failed: " + e.message).bytes)
+        }
+    }
+
+    @GetMapping("/backup")
+    @ResponseBody
+    ResponseEntity<byte[]> downloadBackup() {
+        try {
+            byte[] sql = dataPortabilityService.exportSql()
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+            String filename = "trading-backup-${ts}.sql"
+            HttpHeaders headers = new HttpHeaders()
+            headers.set("Content-Disposition", "attachment; filename=\"${filename}\"")
+            headers.set("Content-Type", "application/sql")
+            return ResponseEntity.ok().headers(headers).body(sql)
+        } catch (Exception e) {
+            log.error("Backup export failed: ", e)
+            return ResponseEntity.internalServerError().body(("Backup failed: " + e.message).bytes)
+        }
+    }
+
+    @GetMapping("/backup/compressed")
+    @ResponseBody
+    ResponseEntity<byte[]> downloadBackupCompressed() {
+        try {
+            byte[] compressed = dataPortabilityService.exportSqlCompressed()
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+            String filename = "trading-backup-${ts}.sql.gz"
+            HttpHeaders headers = new HttpHeaders()
+            headers.set("Content-Disposition", "attachment; filename=\"${filename}\"")
+            headers.set("Content-Type", "application/gzip")
+            return ResponseEntity.ok().headers(headers).body(compressed)
+        } catch (Exception e) {
+            log.error("Compressed backup export failed: ", e)
+            return ResponseEntity.internalServerError().body(("Backup failed: " + e.message).bytes)
+        }
+    }
+
+    @PostMapping("/restore/validate")
+    String validateRestoreFile(@RequestParam("file") MultipartFile file) {
+        try {
+            if (file == null || file.empty) return "error: No file selected."
+            dataPortabilityService.validateSqlScript(file.bytes)
+            return "ok: ${file.originalFilename} appears valid."
+        } catch (RuntimeException e) {
+            return "error: ${e.message}"
+        }
+    }
+
+    @PostMapping("/restore")
+    String restoreBackup(@RequestParam("file") MultipartFile file, RedirectAttributes ra) {
+        try {
+            if (file == null || file.empty) throw new RuntimeException("No file selected.")
+            dataPortabilityService.importSql(file.bytes)
+            ra.addFlashAttribute("success", "Database restored from ${file.originalFilename}.")
+        } catch (RuntimeException e) {
+            log.error("Restore failed: {}", e.message)
+            ra.addFlashAttribute("error", e.message)
+        } catch (Exception e) {
+            log.error("Unexpected restore error: ", e)
+            ra.addFlashAttribute("error", "Unexpected error during restore.")
+        }
+        return "redirect:/admin/data"
+    }
+}
