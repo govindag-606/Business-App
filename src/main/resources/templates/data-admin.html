@@ -38,10 +38,11 @@
                 <div class="card-body">
                     <h4 class="card-title text-warning"><i class="bi bi-upload"></i> Restore / Import</h4>
                     <p class="text-muted small"><strong>⚠️ Replaces ALL data.</strong> Safety snapshot taken automatically.</p>
-                    <form th:action="@{/admin/restore}" method="post" enctype="multipart/form-data" id="restoreForm"
+                    <form th:action="@{/admin/restore/csv}" method="post" enctype="multipart/form-data" id="restoreForm"
                           onsubmit="return validateAndConfirmRestore(event);">
                         <div class="mb-3">
-                            <input type="file" name="file" accept=".sql" class="form-control" required id="restoreFile">
+                            <label class="form-label">Select CSV backup (.zip)</label>
+                            <input type="file" name="file" accept=".zip" class="form-control" required id="restoreFile">
                             <div id="validationStatus" class="small mt-2"></div>
                         </div>
                         <button type="submit" class="btn btn-warning" id="restoreBtn">
@@ -93,91 +94,6 @@
         </div>
     </div>
 
-    <div class="card mt-4">
-        <div class="card-body">
-            <h4 class="card-title"><i class="bi bi-clock-history"></i> Scheduled Auto-Backups</h4>
-            <p class="text-muted small">Last auto-backup: <strong th:text="${settings?.lastAutoBackupAt ?: 'never'}">never</strong>.</p>
-            <form th:action="@{/admin/schedule}" method="post" class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label">Frequency</label>
-                    <select name="backupFrequency" class="form-select">
-                        <option value="NONE"    th:selected="${settings?.backupFrequency?.name() == 'NONE'}">Disabled</option>
-                        <option value="DAILY"   th:selected="${settings?.backupFrequency?.name() == 'DAILY'}">Daily</option>
-                        <option value="WEEKLY"  th:selected="${settings?.backupFrequency?.name() == 'WEEKLY'}">Weekly</option>
-                        <option value="MONTHLY" th:selected="${settings?.backupFrequency?.name() == 'MONTHLY'}">Monthly (≈30d)</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Keep last N files</label>
-                    <input type="number" name="backupRetentionCount" min="0" max="365"
-                           th:value="${settings?.backupRetentionCount ?: 7}" class="form-control">
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Backup directory</label>
-                    <input type="text" name="backupDirectory"
-                           th:value="${settings?.backupDirectory ?: './backups'}" class="form-control">
-                </div>
-                <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">Save Schedule</button>
-                </div>
-            </form>
-
-            <hr>
-            <form th:action="@{/admin/backup-now}" method="post" class="d-inline" id="backupNowForm" onsubmit="disableBackupButton(event);">
-                <button type="submit" class="btn btn-outline-success btn-sm" id="backupNowBtn">
-                    <i class="bi bi-play-circle"></i> Backup Now
-                </button>
-            </form>
-            <script>
-                function disableBackupButton(e) {
-                    const btn = document.getElementById('backupNowBtn');
-                    btn.disabled = true;
-                    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Backing up...';
-                }
-            </script>
-
-            <div class="mt-3" th:if="${autoBackups != null and !autoBackups.isEmpty()}">
-                <h6 class="text-muted">Existing auto-backups in <code th:text="${settings?.backupDirectory}">./backups</code></h6>
-                <table class="table table-sm align-middle">
-                    <thead><tr><th>File</th><th class="text-end">Size</th><th>Modified</th><th class="text-end">Actions</th></tr></thead>
-                    <tbody>
-                        <tr th:each="b : ${autoBackups}">
-                            <td><code th:text="${b.name}"></code></td>
-                            <td class="text-end" th:text="${#numbers.formatInteger(b.sizeBytes, 0, 'COMMA')} + ' B'"></td>
-                            <td th:text="${#dates.format(b.modified, 'dd MMM yyyy HH:mm:ss')}"></td>
-                            <td class="text-end">
-                                <a th:href="@{/admin/backup-file(name=${b.name})}" class="btn btn-sm btn-outline-primary" title="Download">
-                                    <i class="bi bi-download"></i>
-                                </a>
-                                <form th:action="@{/admin/backup-file/delete}" method="post" class="d-inline"
-                                      onsubmit="return confirm('Delete this backup file? This cannot be undone.');">
-                                    <input type="hidden" name="name" th:value="${b.name}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <div class="mt-3 text-muted small" th:if="${autoBackups == null or autoBackups.isEmpty()}">
-                No auto-backups yet. Click <strong>Backup Now</strong> above to create one immediately.
-            </div>
-        </div>
-    </div>
-
-    <div class="card mt-4 border-warning">
-        <div class="card-body">
-            <h5 class="card-title"><i class="bi bi-archive"></i> Long-Term Archive</h5>
-            <p class="text-muted small mb-3">For long-term durability, download and save monthly to external storage.</p>
-            <form th:action="@{/admin/backup/csv}" method="get" class="d-inline">
-                <button type="submit" class="btn btn-warning btn-sm">
-                    <i class="bi bi-download"></i> Download for Archival
-                </button>
-            </form>
-        </div>
-    </div>
 </div>
 </body>
 </html>

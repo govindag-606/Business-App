@@ -160,17 +160,18 @@ class AdminController {
         }
     }
 
-    @PostMapping("/restore")
-    String restoreBackup(@RequestParam("file") MultipartFile file, RedirectAttributes ra) {
+    @PostMapping("/restore/csv")
+    String restoreCsvBackup(@RequestParam("file") MultipartFile file, RedirectAttributes ra) {
         try {
             if (file == null || file.empty) throw new RuntimeException("No file selected.")
-            dataPortabilityService.importSql(file.bytes)
+            if (!file.originalFilename?.endsWith(".zip")) throw new RuntimeException("File must be a .zip bundle")
+            dataPortabilityService.importCsvBundle(file.bytes)
             ra.addFlashAttribute("success", "Database restored from ${file.originalFilename}.")
         } catch (RuntimeException e) {
-            log.error("Restore failed: {}", e.message)
+            log.error("CSV restore failed: {}", e.message)
             ra.addFlashAttribute("error", e.message)
         } catch (Exception e) {
-            log.error("Unexpected restore error: ", e)
+            log.error("Unexpected CSV restore error: ", e)
             ra.addFlashAttribute("error", "Unexpected error during restore.")
         }
         return "redirect:/admin/data"

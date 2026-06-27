@@ -219,6 +219,76 @@ class DataPortabilityService {
         }
     }
 
+    /** Import CSV bundle (.zip): extract, recreate schema, load data. On failure, restore from snapshot. */
+    void importCsvBundle(byte[] zipData) {
+        if (!zipData || zipData.length == 0) throw new RuntimeException("Empty file — nothing to import.")
+
+        LOCK.lock()
+        try {
+            File restore = File.createTempFile("trading-restore-", ".sql")
+            try {
+                // Snapshot current state before import
+                runOnFreshConnection { s -> s.execute("SCRIPT TO '${escape(restore.absolutePath)}'") }
+
+                // Extract and validate zip
+                File tmpDir = File.createTempDir("trading-csv-import-")
+                try {
+                    new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipData)).withCloseable { zip ->
+                        java.util.zip.ZipEntry entry
+                        while ((entry = zip.nextEntry) != null) {
+                            File f = new File(tmpDir, entry.name)
+                            f.parentFile?.mkdirs()
+                            if (!entry.isDirectory()) {
+                                f.outputStream.withCloseable { out ->
+                                    out.write(zip.readAllBytes())
+                                }
+                            }
+                        }
+                    }
+
+                    // Import: schema first, then CSV data
+                    File schemaFile = new File(tmpDir, "schema.sql")
+                    if (!schemaFile.exists()) throw new RuntimeException("Missing schema.sql in ZIP")
+
+                    runOnFreshConnection { s ->
+                        String schema = schemaFile.text
+                        schema.split(";").each { stmt ->
+                            if (stmt.trim()) s.execute(stmt.trim())
+                        }
+
+                        // Load each CSV file
+                        tmpDir.listFiles()?.each { f ->
+                            if (f.name.endsWith(".csv")) {
+                                String table = f.name.replaceFirst(/\.csv$/, "")
+                                s.execute("CALL CSVREAD('${escape(f.absolutePath)}', null, 'charset=UTF-8 fieldDelimiter=,') AS t(${readCsvHeaders(f)}) INTO \"PUBLIC\".\"${table}\"")
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    // Restore on failure
+                    log.warn("CSV import failed, restoring snapshot: {}", e.message)
+                    runOnFreshConnection { s -> s.execute("RUNSCRIPT FROM '${escape(restore.absolutePath)}'") }
+                    throw new RuntimeException("Import failed and rolled back: ${e.message}")
+                } finally {
+                    tmpDir.listFiles()?.each { it.delete() }
+                    tmpDir.delete()
+                }
+            } finally {
+                restore.delete()
+            }
+        } finally {
+            LOCK.unlock()
+            evictPooledConnections()
+        }
+    }
+
+    private String readCsvHeaders(File csvFile) {
+        csvFile.withReader { r ->
+            String header = r.readLine()
+            header?.split(",")?.collect { "\"${it.trim().toUpperCase()}\" VARCHAR" }?.join(", ") ?: ""
+        }
+    }
+
     private void runOnFreshConnection(Closure<?> body) {
         dataSource.connection.withCloseable { c ->
             c.createStatement().withCloseable { s ->
