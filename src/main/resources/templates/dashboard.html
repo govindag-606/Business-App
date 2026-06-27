@@ -61,21 +61,25 @@
         }
 
         .stat-card .card-body {
-            padding: 1.5rem;
+            padding: 2.5rem 2rem;
+            min-height: 160px;
+            display: flex;
+            align-items: center;
         }
 
         .stat-card h4 {
-            font-size: 2rem;
+            font-size: 2.8rem;
             font-weight: 700;
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.8rem;
             color: white;
         }
 
         .stat-card p {
-            font-size: 0.95rem;
+            font-size: 1.1rem;
             opacity: 0.95;
             color: rgba(255, 255, 255, 0.9);
             margin-bottom: 0;
+            font-weight: 500;
         }
 
         .stat-icon {
@@ -83,9 +87,22 @@
             opacity: 0.2;
         }
 
+        /* Card Body Padding */
+        .card .card-body {
+            padding: 2rem;
+        }
+
         /* Table Styling */
         .card .table {
             margin-bottom: 0;
+        }
+
+        .card .table-responsive {
+            padding: 0;
+        }
+
+        .card .table {
+            margin: 0;
         }
 
         .card .table thead th {
@@ -93,14 +110,15 @@
             font-weight: 600;
             color: #495057;
             border-color: #e9ecef;
-            padding: 1rem;
-            font-size: 0.9rem;
+            padding: 1.2rem 1rem;
+            font-size: 0.95rem;
         }
 
         .card .table tbody td {
-            padding: 1rem;
+            padding: 1.3rem 1rem;
             vertical-align: middle;
             border-color: #f0f0f0;
+            font-size: 1rem;
         }
 
         .card .table tbody tr {
@@ -117,10 +135,14 @@
 
         /* Firm Position Section */
         .firm-position-item {
-            padding: 1.25rem;
+            padding: 2rem;
             background-color: #f8f9fa;
             border-radius: 8px;
             transition: all 0.3s ease;
+            min-height: 240px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
 
         .firm-position-item:hover {
@@ -155,7 +177,7 @@
         </div>
 
         <!-- Stats Cards -->
-        <div class="row g-4 mb-5">
+        <div class="row g-5 mb-6" style="margin-bottom: 3rem;">
             <div class="col-lg-3 col-md-6">
                 <div class="card stat-card text-white bg-primary">
                     <div class="card-body">
@@ -222,13 +244,13 @@
         <div class="row mb-5">
             <div class="col-12">
                 <div class="card shadow-sm" style="border: none; border-radius: 12px;">
-                    <div class="card-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 12px 12px 0 0; padding: 1.5rem;">
+                    <div class="card-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 12px 12px 0 0; padding: 2rem;">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h5 class="mb-0" style="font-weight: 600; font-size: 1.1rem;">
+                            <h5 class="mb-0" style="font-weight: 600; font-size: 1.3rem;">
                                 <i class="bi bi-building me-2"></i>
                                 <span th:text="${firmSettings.firmName + ' — Firm Position'}">Firm Position</span>
                             </h5>
-                            <a th:href="@{/accounts}" class="btn btn-sm btn-light text-dark">
+                            <a th:href="@{/accounts}" class="btn btn-light text-dark" style="padding: 0.6rem 1.2rem; font-size: 0.95rem;">
                                 <i class="bi bi-gear me-1"></i> Manage Accounts
                             </a>
                         </div>
@@ -303,31 +325,31 @@
         <div class="row mb-5">
             <div class="col-12">
                 <div class="card shadow-sm" style="border: none; border-radius: 12px;">
-                    <div class="card-header" style="background-color: #f8f9fa; border: none; border-radius: 12px 12px 0 0; padding: 1.5rem;">
-                        <h5 class="card-title mb-0" style="font-weight: 600;">
+                    <div class="card-header" style="background-color: #f8f9fa; border: none; border-radius: 12px 12px 0 0; padding: 2rem;">
+                        <h5 class="card-title mb-0" style="font-weight: 600; font-size: 1.2rem;">
                             <i class="bi bi-lightning-charge me-2" style="color: #667eea;"></i> Quick Actions
                         </h5>
                     </div>
-                    <div class="card-body">
-                        <div class="row g-3">
+                    <div class="card-body" style="padding: 2rem;">
+                        <div class="row g-4">
                             <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/parties/new}" class="btn w-100" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 0.75rem; border-radius: 8px; font-weight: 500;">
-                                    <i class="bi bi-person-plus me-2"></i> Add Party
+                                <a th:href="@{/parties/new}" class="btn w-100" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
+                                    <i class="bi bi-person-plus me-2" style="font-size: 1.2rem;"></i> Add Party
                                 </a>
                             </div>
                             <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/products/new}" class="btn w-100" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border: none; padding: 0.75rem; border-radius: 8px; font-weight: 500;">
-                                    <i class="bi bi-plus-circle me-2"></i> Add Product
+                                <a th:href="@{/products/new}" class="btn w-100" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border: none; padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
+                                    <i class="bi bi-plus-circle me-2" style="font-size: 1.2rem;"></i> Add Product
                                 </a>
                             </div>
                             <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/transactions/new}" class="btn w-100" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; padding: 0.75rem; border-radius: 8px; font-weight: 500;">
-                                    <i class="bi bi-arrow-left-right me-2"></i> New Transaction
+                                <a th:href="@{/transactions/new}" class="btn w-100" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
+                                    <i class="bi bi-arrow-left-right me-2" style="font-size: 1.2rem;"></i> New Transaction
                                 </a>
                             </div>
                             <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/inventory}" class="btn w-100" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border: none; padding: 0.75rem; border-radius: 8px; font-weight: 500;">
-                                    <i class="bi bi-clipboard-data me-2"></i> Check Stock
+                                <a th:href="@{/inventory}" class="btn w-100" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border: none; padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
+                                    <i class="bi bi-clipboard-data me-2" style="font-size: 1.2rem;"></i> Check Stock
                                 </a>
                             </div>
                         </div>
@@ -341,11 +363,11 @@
         <div class="row g-4">
             <div class="col-lg-6">
                 <div class="card shadow-sm" style="border: none; border-radius: 12px;">
-                    <div class="card-header" style="background-color: #f8f9fa; border: none; border-radius: 12px 12px 0 0; padding: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-                        <h5 class="card-title mb-0" style="font-weight: 600;">
+                    <div class="card-header" style="background-color: #f8f9fa; border: none; border-radius: 12px 12px 0 0; padding: 1.8rem; display: flex; justify-content: space-between; align-items: center;">
+                        <h5 class="card-title mb-0" style="font-weight: 600; font-size: 1.15rem;">
                             <i class="bi bi-people me-2" style="color: #667eea;"></i> Recent Parties
                         </h5>
-                        <a th:href="@{/parties}" class="btn btn-sm" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 0.4rem 0.8rem; border-radius: 6px; font-size: 0.85rem;">View All</a>
+                        <a th:href="@{/parties}" class="btn btn-sm" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 0.6rem 1rem; border-radius: 6px; font-size: 0.9rem;">View All</a>
                     </div>
                     <div class="card-body">
                         <div class="table-responsive">
@@ -403,11 +425,11 @@
             <!-- Stock Overview -->
             <div class="col-lg-6">
                 <div class="card shadow-sm" style="border: none; border-radius: 12px;">
-                    <div class="card-header" style="background-color: #f8f9fa; border: none; border-radius: 12px 12px 0 0; padding: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-                        <h5 class="card-title mb-0" style="font-weight: 600;">
+                    <div class="card-header" style="background-color: #f8f9fa; border: none; border-radius: 12px 12px 0 0; padding: 1.8rem; display: flex; justify-content: space-between; align-items: center;">
+                        <h5 class="card-title mb-0" style="font-weight: 600; font-size: 1.15rem;">
                             <i class="bi bi-box-seam me-2" style="color: #11998e;"></i> Stock Overview
                         </h5>
-                        <a th:href="@{/inventory}" class="btn btn-sm" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border: none; padding: 0.4rem 0.8rem; border-radius: 6px; font-size: 0.85rem;">View Details</a>
+                        <a th:href="@{/inventory}" class="btn btn-sm" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border: none; padding: 0.6rem 1rem; border-radius: 6px; font-size: 0.9rem;">View Details</a>
                     </div>
                     <div class="card-body">
                         <div class="table-responsive">
