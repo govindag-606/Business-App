@@ -264,7 +264,7 @@ class DataPortabilityService {
                             File f = new File(tmpDir, entry.name)
                             f.parentFile?.mkdirs()
                             if (!entry.isDirectory()) {
-                                f.outputStream.withCloseable { out ->
+                                f.withOutputStream { out ->
                                     out.write(zip.readAllBytes())
                                 }
                             }
