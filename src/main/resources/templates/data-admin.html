@@ -33,6 +33,9 @@
                     <a th:href="@{/admin/backup}" class="btn btn-primary">
                         <i class="bi bi-download"></i> Download Backup (.sql)
                     </a>
+                    <a th:href="@{/admin/backup/compressed}" class="btn btn-primary ms-2">
+                        <i class="bi bi-download"></i> Download Compressed (.sql.gz)
+                    </a>
                     <a th:href="@{/admin/backup/csv}" class="btn btn-outline-primary ms-2">
                         <i class="bi bi-file-zip"></i> Portable CSV Bundle (.zip)
                     </a>
@@ -63,6 +66,12 @@
                             <i class="bi bi-upload"></i> Restore from Backup
                         </button>
                     </form>
+                    <div id="recoverySection" style="display:none;" class="alert alert-danger mt-3">
+                        <strong>Restore failed.</strong> A recovery file was saved automatically.
+                        <a th:href="@{/admin/backup-file(name=${recoveryFile})}" class="alert-link" id="recoveryLink">
+                            Download recovery file
+                        </a>
+                    </div>
                     <script>
                         async function validateAndConfirmRestore(e) {
                             e.preventDefault();
@@ -75,19 +84,24 @@
                             formData.append('file', file);
                             const status = document.getElementById('validationStatus');
                             status.innerHTML = '<span class="text-info"><i class="bi bi-hourglass-split"></i> Validating...</span>';
+                            document.getElementById('restoreBtn').disabled = true;
                             try {
                                 const response = await fetch('/admin/restore/validate', {method: 'POST', body: formData});
                                 const result = await response.text();
                                 if (result.startsWith('ok:')) {
                                     status.innerHTML = '<span class="text-success"><i class="bi bi-check-circle"></i> ' + result.substring(4) + '</span>';
                                     if (confirm('This will REPLACE all current data with the uploaded file. A safety snapshot will be taken first. Continue?')) {
+                                        document.getElementById('restoreBtn').disabled = true;
+                                        document.getElementById('restoreBtn').innerHTML = '<i class="bi bi-hourglass-split"></i> Restoring...';
                                         document.getElementById('restoreForm').submit();
                                     }
                                 } else {
                                     status.innerHTML = '<span class="text-danger"><i class="bi bi-exclamation-circle"></i> ' + result.substring(7) + '</span>';
+                                    document.getElementById('restoreBtn').disabled = false;
                                 }
                             } catch (err) {
                                 status.innerHTML = '<span class="text-danger"><i class="bi bi-exclamation-circle"></i> Validation failed: ' + err.message + '</span>';
+                                document.getElementById('restoreBtn').disabled = false;
                             }
                             return false;
                         }
@@ -135,12 +149,19 @@
             </small>
 
             <hr>
-            <form th:action="@{/admin/backup-now}" method="post" class="d-inline">
-                <button type="submit" class="btn btn-outline-success btn-sm">
+            <form th:action="@{/admin/backup-now}" method="post" class="d-inline" id="backupNowForm" onsubmit="disableBackupButton(event);">
+                <button type="submit" class="btn btn-outline-success btn-sm" id="backupNowBtn">
                     <i class="bi bi-play-circle"></i> Backup Now (manual)
                 </button>
                 <small class="text-muted ms-2">Forces an auto-backup right now — useful to test the schedule.</small>
             </form>
+            <script>
+                function disableBackupButton(e) {
+                    const btn = document.getElementById('backupNowBtn');
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Backing up...';
+                }
+            </script>
 
             <div class="mt-3" th:if="${autoBackups != null and !autoBackups.isEmpty()}">
                 <h6 class="text-muted">Existing auto-backups in <code th:text="${settings?.backupDirectory}">./backups</code></h6>

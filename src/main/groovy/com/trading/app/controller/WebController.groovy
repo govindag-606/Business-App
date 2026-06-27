@@ -1000,6 +1000,7 @@ class WebController {
             if (f == null) {
                 ra.addFlashAttribute("error", "Backup file not found or invalid name.")
             } else if (f.delete()) {
+                backupSchedulerService.invalidateBackupCache()
                 ra.addFlashAttribute("success", "Deleted ${f.name}.")
             } else {
                 ra.addFlashAttribute("error", "Could not delete ${f.name} (filesystem refused).")
@@ -1015,6 +1016,7 @@ class WebController {
     String backupNow(RedirectAttributes ra) {
         try {
             File out = backupSchedulerService.runNow()
+            backupSchedulerService.invalidateBackupCache()
             ra.addFlashAttribute("success", "Backup written: ${out.absolutePath} (${out.length()} bytes).")
         } catch (Exception e) {
             log.error("Manual backup failed: {}", e.message, e)
@@ -1071,6 +1073,23 @@ class WebController {
             return ResponseEntity.ok().headers(headers).body(sql)
         } catch (Exception e) {
             log.error("Backup export failed: ", e)
+            return ResponseEntity.internalServerError().body(("Backup failed: " + e.message).bytes)
+        }
+    }
+
+    @GetMapping("/admin/backup/compressed")
+    @ResponseBody
+    ResponseEntity<byte[]> downloadBackupCompressed() {
+        try {
+            byte[] compressed = dataPortabilityService.exportSqlCompressed()
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+            String filename = "trading-backup-${ts}.sql.gz"
+            HttpHeaders headers = new HttpHeaders()
+            headers.set("Content-Disposition", "attachment; filename=\"${filename}\"")
+            headers.set("Content-Type", "application/gzip")
+            return ResponseEntity.ok().headers(headers).body(compressed)
+        } catch (Exception e) {
+            log.error("Compressed backup export failed: ", e)
             return ResponseEntity.internalServerError().body(("Backup failed: " + e.message).bytes)
         }
     }

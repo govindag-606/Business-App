@@ -23,6 +23,9 @@ class BackupSchedulerService {
 
     private static final Logger log = LoggerFactory.getLogger(BackupSchedulerService.class)
     private static final String AUTO_BACKUP_PREFIX = "auto-backup-"
+    private static volatile List<Map> cachedBackupList = null
+    private static volatile long lastCacheTime = 0
+    private static final long CACHE_TTL_MS = 10000  // 10 second cache
 
     @Autowired FirmSettingsRepository firmSettingsRepository
     @Autowired DataPortabilityService dataPortabilityService
@@ -90,14 +93,29 @@ class BackupSchedulerService {
         return out
     }
 
-    /** List existing auto-backup files in the configured directory, newest first. */
+    /** List existing auto-backup files in the configured directory, newest first. (Cached for 10s) */
     List<Map> listAutoBackups() {
+        long now = System.currentTimeMillis()
+        if (cachedBackupList != null && (now - lastCacheTime) < CACHE_TTL_MS) {
+            return cachedBackupList
+        }
         File dir = autoBackupDir()
-        if (!dir.exists()) return []
-        File[] files = dir.listFiles({ f -> f.name.startsWith(AUTO_BACKUP_PREFIX) && f.name.endsWith(".sql") } as FileFilter)
-        if (!files) return []
-        return (files as List).sort(false) { a, b -> b.name <=> a.name }
-                              .collect { f -> [name: f.name, sizeBytes: f.length(), modified: new Date(f.lastModified())] }
+        List<Map> result = []
+        if (dir.exists()) {
+            File[] files = dir.listFiles({ f -> f.name.startsWith(AUTO_BACKUP_PREFIX) && f.name.endsWith(".sql") } as FileFilter)
+            if (files) {
+                result = (files as List).sort(false) { a, b -> b.name <=> a.name }
+                                        .collect { f -> [name: f.name, sizeBytes: f.length(), modified: new Date(f.lastModified())] }
+            }
+        }
+        cachedBackupList = result
+        lastCacheTime = now
+        return result
+    }
+
+    /** Invalidate the auto-backup list cache. Called when backups are created/deleted. */
+    void invalidateBackupCache() {
+        cachedBackupList = null
     }
 
     /** Resolve a filename to a File inside the auto-backup dir, rejecting path traversal.
@@ -126,5 +144,6 @@ class BackupSchedulerService {
         // ponytail: filesystem lastModified can round/lose precision; filename ordering is deterministic.
         List<File> sorted = (files as List).sort(false) { a, b -> b.name <=> a.name }
         sorted.drop(keep).each { f -> f.delete() }
+        cachedBackupList = null  // invalidate cache
     }
 }

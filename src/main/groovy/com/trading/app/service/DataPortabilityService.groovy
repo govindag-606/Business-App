@@ -8,6 +8,8 @@ import java.time.Instant
 import java.util.concurrent.locks.ReentrantLock
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.util.zip.GZIPOutputStream
+import java.util.zip.GZIPInputStream
 
 /**
  * Backup / restore for the H2 database using its built-in SCRIPT and RUNSCRIPT commands.
@@ -47,10 +49,38 @@ class DataPortabilityService {
         }
     }
 
+    /** Export SQL script compressed with gzip. Reduces backup file size ~5-10x for text-heavy dumps. */
+    byte[] exportSqlCompressed() {
+        byte[] sql = exportSql()
+        ByteArrayOutputStream baos = new ByteArrayOutputStream()
+        new GZIPOutputStream(baos).withCloseable { gz ->
+            gz.write(sql)
+        }
+        return baos.toByteArray()
+    }
+
+    /** Decompress gzip-compressed SQL if needed. Returns original bytes if not gzip. */
+    private byte[] decompressIfGzipped(byte[] data) {
+        if (data.length < 2) return data
+        if (data[0] != (byte)0x1f || data[1] != (byte)0x8b) return data
+        try {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream()
+            new GZIPInputStream(new ByteArrayInputStream(data)).withCloseable { gz ->
+                byte[] buf = new byte[8192]
+                int n
+                while ((n = gz.read(buf)) > 0) baos.write(buf, 0, n)
+            }
+            return baos.toByteArray()
+        } catch (Exception e) {
+            return data
+        }
+    }
+
     /** Validate SQL script syntax before import. Checks for basic patterns. */
     void validateSqlScript(byte[] sql) {
-        if (!sql || sql.length == 0) throw new RuntimeException("Empty file — nothing to import.")
-        String script = new String(sql, "UTF-8").toUpperCase()
+        byte[] uncompressed = decompressIfGzipped(sql)
+        if (!uncompressed || uncompressed.length == 0) throw new RuntimeException("Empty file — nothing to import.")
+        String script = new String(uncompressed, "UTF-8").toUpperCase()
         if (!script.contains("CREATE") && !script.contains("INSERT") && !script.contains("DROP")) {
             throw new RuntimeException("File does not appear to be a valid SQL dump (missing CREATE/INSERT/DROP).")
         }
@@ -62,13 +92,14 @@ class DataPortabilityService {
     /** Replace the entire DB with the contents of the uploaded SQL script.
      *  On failure, the previous state is restored from an auto-snapshot. */
     void importSql(byte[] sql) {
-        validateSqlScript(sql)
+        byte[] uncompressed = decompressIfGzipped(sql)
+        validateSqlScript(uncompressed)
         LOCK.lock()
         try {
             File restore  = File.createTempFile("trading-restore-",  ".sql")
             File recovery = File.createTempFile("trading-recovery-", ".sql")
             try {
-                restore.bytes = sql
+                restore.bytes = uncompressed
                 String restorePath  = escape(restore.absolutePath)
                 String recoveryPath = escape(recovery.absolutePath)
                 runOnFreshConnection { s ->
