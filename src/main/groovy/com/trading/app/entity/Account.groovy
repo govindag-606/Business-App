@@ -34,6 +34,7 @@ class Account {
     String ifscCode              // for BANK type only
 
     @DecimalMin(value = "0", message = "Opening balance cannot be negative")
+    @DecimalMax(value = "999999999999", message = "Opening balance cannot exceed 999,999,999,999")
     BigDecimal openingBalance = 0.0
 
     Boolean active = true        // soft delete / deactivate

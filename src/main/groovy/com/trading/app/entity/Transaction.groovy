@@ -32,12 +32,15 @@ class Transaction {
     LocalDateTime transactionDate = LocalDateTime.now()
 
     @DecimalMin(value = "0.01", message = "Quantity must be greater than zero")
+    @DecimalMax(value = "999999999", message = "Quantity cannot exceed 999,999,999")
     BigDecimal quantity = 0.0
 
     @DecimalMin(value = "0.01", message = "Rate must be greater than zero")
+    @DecimalMax(value = "999999999", message = "Rate cannot exceed 999,999,999")
     BigDecimal rate = 0.0
 
     @DecimalMin(value = "0", message = "Amount cannot be negative")
+    @DecimalMax(value = "999999999999", message = "Amount cannot exceed 999,999,999,999")
     BigDecimal amount = 0.0
 
     @NotNull(message = "Transaction type must be specified")
