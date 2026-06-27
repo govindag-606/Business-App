@@ -5,235 +5,71 @@
 )">
 <head>
     <title>Dashboard - Trading App</title>
-    <style>
-        .dashboard-header {
-            margin-bottom: 2rem;
-            padding-bottom: 1.5rem;
-            border-bottom: 2px solid #f0f0f0;
-        }
-
-        .dashboard-header h2 {
-            font-size: 2rem;
-            font-weight: 600;
-            color: #1a1a1a;
-            margin-bottom: 0.5rem;
-        }
-
-        .dashboard-header .date-badge {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 0.5rem 1rem;
-            border-radius: 20px;
-            font-size: 0.9rem;
-            font-weight: 500;
-        }
-
-        /* Modern Stat Cards */
-        .stat-card {
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
-            transition: all 0.3s ease;
-            overflow: hidden;
-            position: relative;
-            height: 100%;
-        }
-
-        .stat-card:hover {
-            transform: translateY(-8px);
-            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.15);
-        }
-
-        .stat-card.bg-primary {
-            background-color: #007bff;
-        }
-
-        .stat-card.bg-success {
-            background-color: #28a745;
-        }
-
-        .stat-card.bg-warning {
-            background-color: #ffc107;
-            color: #333 !important;
-        }
-
-        .stat-card.bg-info {
-            background-color: #17a2b8;
-        }
-
-        .stat-card .card-body {
-            padding: 2.5rem 2rem;
-            min-height: 160px;
-            display: flex;
-            align-items: center;
-        }
-
-        .stat-card h4 {
-            font-size: 2.8rem;
-            font-weight: 700;
-            margin-bottom: 0.8rem;
-            color: white;
-        }
-
-        .stat-card p {
-            font-size: 1.1rem;
-            opacity: 0.95;
-            color: rgba(255, 255, 255, 0.9);
-            margin-bottom: 0;
-            font-weight: 500;
-        }
-
-        .stat-icon {
-            font-size: 2.5rem;
-            opacity: 0.2;
-        }
-
-        /* Card Body Padding */
-        .card .card-body {
-            padding: 2rem;
-        }
-
-        /* Table Styling */
-        .card .table {
-            margin-bottom: 0;
-        }
-
-        .card .table-responsive {
-            padding: 0;
-        }
-
-        .card .table {
-            margin: 0;
-        }
-
-        .card .table thead th {
-            background-color: #f8f9fa;
-            font-weight: 600;
-            color: #495057;
-            border-color: #e9ecef;
-            padding: 1.2rem 1rem;
-            font-size: 0.95rem;
-        }
-
-        .card .table tbody td {
-            padding: 1.3rem 1rem;
-            vertical-align: middle;
-            border-color: #f0f0f0;
-            font-size: 1rem;
-        }
-
-        .card .table tbody tr {
-            transition: background-color 0.2s ease;
-        }
-
-        .card .table tbody tr:hover {
-            background-color: #f8f9fa;
-        }
-
-        .card .table tbody tr:last-child td {
-            border-bottom: 1px solid #e9ecef;
-        }
-
-        /* Firm Position Section */
-        .firm-position-item {
-            padding: 2rem;
-            background-color: #f8f9fa;
-            border-radius: 8px;
-            transition: all 0.3s ease;
-            min-height: 240px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-
-        .firm-position-item:hover {
-            background-color: #f0f0f0;
-            transform: translateX(4px);
-        }
-
-        .firm-position-item h6 {
-            font-weight: 600;
-            color: #667eea;
-            text-transform: uppercase;
-            font-size: 0.85rem;
-            letter-spacing: 0.5px;
-            margin-bottom: 1rem;
-        }
-
-        .firm-position-value {
-            font-size: 1.5rem;
-            font-weight: 700;
-            margin-bottom: 0;
-        }
-    </style>
 </head>
 <body>
     <div class="content">
-        <div class="dashboard-header d-flex justify-content-between align-items-center">
-            <div>
-                <h2><i class="bi bi-speedometer2"></i> Dashboard</h2>
-                <p class="text-muted mb-0">Welcome back! Here's your business snapshot.</p>
-            </div>
-            <span class="date-badge" th:text="${#dates.format(#dates.createNow(), 'EEEE, dd MMMM yyyy')}"></span>
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="bi bi-speedometer2"></i> Dashboard</h2>
+            <span class="text-muted" th:text="${'Today: ' + #dates.format(#dates.createNow(), 'dd MMM yyyy')}"></span>
         </div>
 
         <!-- Stats Cards -->
-        <div class="row g-5 mb-6" style="margin-bottom: 3rem;">
-            <div class="col-lg-3 col-md-6">
+        <div class="row mb-4">
+            <div class="col-md-3">
                 <div class="card stat-card text-white bg-primary">
                     <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start">
+                        <div class="d-flex justify-content-between">
                             <div>
-                                <p class="mb-2 opacity-75">Total Parties</p>
-                                <h4 class="mb-0" th:text="${totalParties}">0</h4>
+                                <h4 th:text="${totalParties}">0</h4>
+                                <p class="mb-0">Total Parties</p>
                             </div>
-                            <div class="stat-icon">
-                                <i class="bi bi-people"></i>
+                            <div class="align-self-center">
+                                <i class="bi bi-people fs-1"></i>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="col-lg-3 col-md-6">
+            <div class="col-md-3">
                 <div class="card stat-card text-white bg-success">
                     <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start">
+                        <div class="d-flex justify-content-between">
                             <div>
-                                <p class="mb-2 opacity-75">Stock Value</p>
-                                <h4 class="mb-0" th:text="${'₹' + #numbers.formatDecimal(totalStockValue, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <h4 th:text="${'₹' + #numbers.formatDecimal(totalStockValue, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <p class="mb-0">Stock Value</p>
                             </div>
-                            <div class="stat-icon">
-                                <i class="bi bi-box-seam"></i>
+                            <div class="align-self-center">
+                                <i class="bi bi-box fs-1"></i>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="col-lg-3 col-md-6">
+            <div class="col-md-3">
                 <div class="card stat-card text-white bg-warning">
                     <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start">
+                        <div class="d-flex justify-content-between">
                             <div>
-                                <p class="mb-2 opacity-75">Products</p>
-                                <h4 class="mb-0" th:text="${totalProducts}">0</h4>
+                                <h4 th:text="${totalProducts}">0</h4>
+                                <p class="mb-0">Products</p>
                             </div>
-                            <div class="stat-icon">
-                                <i class="bi bi-tags"></i>
+                            <div class="align-self-center">
+                                <i class="bi bi-tags fs-1"></i>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="col-lg-3 col-md-6">
+            <div class="col-md-3">
                 <div class="card stat-card text-white bg-info">
                     <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start">
+                        <div class="d-flex justify-content-between">
                             <div>
-                                <p class="mb-2 opacity-75">Today's Transactions</p>
-                                <h4 class="mb-0" th:text="${todayTransactions}">0</h4>
+                                <h4 th:text="${todayTransactions}">0</h4>
+                                <p class="mb-0">Today's Transactions</p>
                             </div>
-                            <div class="stat-icon">
-                                <i class="bi bi-arrow-left-right"></i>
+                            <div class="align-self-center">
+                                <i class="bi bi-arrow-left-right fs-1"></i>
                             </div>
                         </div>
                     </div>
@@ -242,78 +78,65 @@
         </div>
 
         <!-- Firm Position -->
-        <div class="row mb-5">
+        <div class="row mb-4">
             <div class="col-12">
-                <div class="card shadow-sm" style="border: none; border-radius: 12px;">
-                    <div class="card-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 12px 12px 0 0; padding: 2rem;">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <h5 class="mb-0" style="font-weight: 600; font-size: 1.3rem;">
-                                <i class="bi bi-building me-2"></i>
-                                <span th:text="${firmSettings.firmName + ' — Firm Position'}">Firm Position</span>
-                            </h5>
-                            <a th:href="@{/accounts}" class="btn btn-light text-dark" style="padding: 0.6rem 1.2rem; font-size: 0.95rem;">
-                                <i class="bi bi-gear me-1"></i> Manage Accounts
-                            </a>
-                        </div>
+                <div class="card border-dark">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-building"></i>
+                            <span th:text="${firmSettings.firmName + ' — Firm Position'}">Firm Position</span>
+                        </h5>
+                        <a th:href="@{/accounts}" class="btn btn-sm btn-outline-light">Manage Accounts</a>
                     </div>
                     <div class="card-body">
-                        <div th:if="${accountSummary.accounts.empty}" class="alert alert-info" style="border: none; border-radius: 8px;">
-                            <i class="bi bi-info-circle me-2"></i>
+                        <div th:if="${accountSummary.accounts.empty}" class="text-muted">
                             No accounts set up yet.
-                            <a th:href="@{/accounts/new}" class="alert-link">Add opening cash balance</a> to see firm position.
+                            <a th:href="@{/accounts/new}">Add opening cash balance</a> to see firm position.
                         </div>
-                        <div th:unless="${accountSummary.accounts.empty}" class="row g-3">
+                        <div th:unless="${accountSummary.accounts.empty}" class="row">
                             <!-- Cash & Bank Balances -->
-                            <div class="col-lg-4">
-                                <div class="firm-position-item">
-                                    <h6>💰 Cash &amp; Bank</h6>
-                                    <div th:each="item : ${accountSummary.accounts}" class="d-flex justify-content-between mb-2" style="font-size: 0.95rem;">
-                                        <span th:text="${item.account.name}" style="color: #666;"></span>
-                                        <span th:class="${item.balance >= 0} ? 'fw-bold' : 'fw-bold text-danger'"
-                                              th:style="${item.balance >= 0} ? 'color: #11998e;' : ''"
-                                              th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>
-                                    </div>
-                                    <hr class="my-2" style="border-color: #e9ecef;">
-                                    <div class="d-flex justify-content-between">
-                                        <strong style="color: #666;">Total Liquid</strong>
-                                        <strong th:class="${accountSummary.grandTotal >= 0} ? '' : 'text-danger'"
-                                                th:style="${accountSummary.grandTotal >= 0} ? 'color: #11998e;' : ''"
-                                                th:text="${'₹' + #numbers.formatDecimal(accountSummary.grandTotal, 0, 'COMMA', 2, 'POINT')}"></strong>
-                                    </div>
+                            <div class="col-md-4">
+                                <h6 class="text-muted mb-2">Cash &amp; Bank</h6>
+                                <div th:each="item : ${accountSummary.accounts}" class="d-flex justify-content-between mb-1">
+                                    <span th:text="${item.account.name}"></span>
+                                    <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
+                                          th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                </div>
+                                <hr class="my-1">
+                                <div class="d-flex justify-content-between">
+                                    <strong>Total Liquid</strong>
+                                    <strong th:class="${accountSummary.grandTotal >= 0} ? 'text-success' : 'text-danger'"
+                                            th:text="${'₹' + #numbers.formatDecimal(accountSummary.grandTotal, 0, 'COMMA', 2, 'POINT')}"></strong>
                                 </div>
                             </div>
                             <!-- Stock Value -->
-                            <div class="col-lg-4">
-                                <div class="firm-position-item">
-                                    <h6>📦 Stock Value</h6>
-                                    <div class="d-flex justify-content-between mb-2" style="font-size: 0.95rem;">
-                                        <span style="color: #666;">Current Stock</span>
-                                        <span class="fw-bold" style="color: #4facfe;"
-                                              th:text="${'₹' + #numbers.formatDecimal(totalStockValue, 0, 'COMMA', 2, 'POINT')}"></span>
-                                    </div>
-                                    <hr class="my-2" style="border-color: #e9ecef;">
-                                    <div class="d-flex justify-content-between">
-                                        <strong style="color: #666;">Total Assets</strong>
-                                        <strong style="color: #4facfe;"
-                                                th:text="${'₹' + #numbers.formatDecimal(accountSummary.grandTotal + totalStockValue, 0, 'COMMA', 2, 'POINT')}"></strong>
-                                    </div>
+                            <div class="col-md-4">
+                                <h6 class="text-muted mb-2">Stock Value</h6>
+                                <div class="d-flex justify-content-between">
+                                    <span>Current Stock</span>
+                                    <span class="fw-bold text-primary"
+                                          th:text="${'₹' + #numbers.formatDecimal(totalStockValue, 0, 'COMMA', 2, 'POINT')}"></span>
+                                </div>
+                                <hr class="my-1">
+                                <div class="d-flex justify-content-between">
+                                    <strong>Total Assets</strong>
+                                    <strong class="text-primary"
+                                            th:text="${'₹' + #numbers.formatDecimal(accountSummary.grandTotal + totalStockValue, 0, 'COMMA', 2, 'POINT')}"></strong>
                                 </div>
                             </div>
                             <!-- Quick Links -->
-                            <div class="col-lg-4">
-                                <div class="firm-position-item">
-                                    <h6>⚡ Quick Actions</h6>
-                                    <div class="d-grid gap-2">
-                                        <a th:href="@{/expenses/new}" class="btn btn-sm" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border: none; font-size: 0.85rem; padding: 0.5rem;">
-                                            <i class="bi bi-receipt me-1"></i> Record Expense
-                                        </a>
-                                        <a th:href="@{/expenses}" class="btn btn-sm btn-outline-secondary" style="font-size: 0.85rem; padding: 0.5rem;">
-                                            <i class="bi bi-list-ul me-1"></i> View Expenses
-                                        </a>
-                                        <a th:href="@{/accounts/new}" class="btn btn-sm" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; font-size: 0.85rem; padding: 0.5rem;">
-                                            <i class="bi bi-bank me-1"></i> Add Account
-                                        </a>
-                                    </div>
+                            <div class="col-md-4">
+                                <h6 class="text-muted mb-2">Quick Links</h6>
+                                <div class="d-grid gap-1">
+                                    <a th:href="@{/expenses/new}" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-receipt"></i> Record Expense / Drawing
+                                    </a>
+                                    <a th:href="@{/expenses}" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-list-ul"></i> View All Expenses
+                                    </a>
+                                    <a th:href="@{/accounts/new}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-bank"></i> Add Bank Account
+                                    </a>
                                 </div>
                             </div>
                         </div>
@@ -322,35 +145,33 @@
             </div>
         </div>
 
-        <!-- Quick Actions -->
-        <div class="row mb-5">
+       <!-- Quick Actions -->
+        <div class="row mb-4">
             <div class="col-12">
-                <div class="card shadow-sm" style="border: none; border-radius: 12px;">
-                    <div class="card-header" style="background-color: #f8f9fa; border: none; border-radius: 12px 12px 0 0; padding: 2rem;">
-                        <h5 class="card-title mb-0" style="font-weight: 600; font-size: 1.2rem;">
-                            <i class="bi bi-lightning-charge me-2" style="color: #667eea;"></i> Quick Actions
-                        </h5>
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Quick Actions</h5>
                     </div>
-                    <div class="card-body" style="padding: 2rem;">
-                        <div class="row g-4">
-                            <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/parties/new}" class="btn btn-primary w-100" style="padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
-                                    <i class="bi bi-person-plus me-2" style="font-size: 1.2rem;"></i> Add Party
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3 mb-2">
+                                <a th:href="@{/parties/new}" class="btn btn-outline-primary w-100">
+                                    <i class="bi bi-person-plus"></i> Add Party
                                 </a>
                             </div>
-                            <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/products/new}" class="btn btn-success w-100" style="padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
-                                    <i class="bi bi-plus-circle me-2" style="font-size: 1.2rem;"></i> Add Product
+                            <div class="col-md-3 mb-2">
+                                <a th:href="@{/products/new}" class="btn btn-outline-success w-100">
+                                    <i class="bi bi-plus-circle"></i> Add Product
                                 </a>
                             </div>
-                            <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/transactions/new}" class="btn btn-info w-100" style="padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
-                                    <i class="bi bi-arrow-left-right me-2" style="font-size: 1.2rem;"></i> New Transaction
+                            <div class="col-md-3 mb-2">
+                                <a th:href="@{/transactions/new}" class="btn btn-outline-info w-100">
+                                    <i class="bi bi-arrow-left-right"></i> New Transaction
                                 </a>
                             </div>
-                            <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/inventory}" class="btn btn-warning w-100" style="padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem; color: #333;">
-                                    <i class="bi bi-clipboard-data me-2" style="font-size: 1.2rem;"></i> Check Stock
+                            <div class="col-md-3 mb-2">
+                                <a th:href="@{/inventory}" class="btn btn-outline-warning w-100">
+                                    <i class="bi bi-clipboard-data"></i> Check Stock
                                 </a>
                             </div>
                         </div>
@@ -361,14 +182,12 @@
 
 
         <!-- Recent Parties -->
-        <div class="row g-4">
-            <div class="col-lg-6">
-                <div class="card shadow-sm" style="border: none; border-radius: 12px;">
-                    <div class="card-header" style="background-color: #f8f9fa; border: none; border-radius: 12px 12px 0 0; padding: 1.8rem; display: flex; justify-content: space-between; align-items: center;">
-                        <h5 class="card-title mb-0" style="font-weight: 600; font-size: 1.15rem;">
-                            <i class="bi bi-people me-2" style="color: #667eea;"></i> Recent Parties
-                        </h5>
-                        <a th:href="@{/parties}" class="btn btn-sm" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 0.6rem 1rem; border-radius: 6px; font-size: 0.9rem;">View All</a>
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">Recent Parties</h5>
+                        <a th:href="@{/parties}" class="btn btn-sm btn-outline-primary">View All</a>
                     </div>
                     <div class="card-body">
                         <div class="table-responsive">
@@ -424,13 +243,11 @@
             </div>
 
             <!-- Stock Overview -->
-            <div class="col-lg-6">
-                <div class="card shadow-sm" style="border: none; border-radius: 12px;">
-                    <div class="card-header" style="background-color: #f8f9fa; border: none; border-radius: 12px 12px 0 0; padding: 1.8rem; display: flex; justify-content: space-between; align-items: center;">
-                        <h5 class="card-title mb-0" style="font-weight: 600; font-size: 1.15rem;">
-                            <i class="bi bi-box-seam me-2" style="color: #11998e;"></i> Stock Overview
-                        </h5>
-                        <a th:href="@{/inventory}" class="btn btn-sm" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border: none; padding: 0.6rem 1rem; border-radius: 6px; font-size: 0.9rem;">View Details</a>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">Stock Overview</h5>
+                        <a th:href="@{/inventory}" class="btn btn-sm btn-outline-primary">View Details</a>
                     </div>
                     <div class="card-body">
                         <div class="table-responsive">
