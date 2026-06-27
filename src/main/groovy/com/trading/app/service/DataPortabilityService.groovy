@@ -1,6 +1,8 @@
 package com.trading.app.service
 
 import com.zaxxer.hikari.HikariDataSource
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import javax.sql.DataSource
@@ -26,6 +28,8 @@ import java.security.MessageDigest
  */
 @Service
 class DataPortabilityService {
+
+    private static final Logger log = LoggerFactory.getLogger(DataPortabilityService.class)
 
     @Autowired DataSource dataSource
 
