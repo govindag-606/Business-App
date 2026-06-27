@@ -45,19 +45,20 @@
         }
 
         .stat-card.bg-primary {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background-color: #007bff;
         }
 
         .stat-card.bg-success {
-            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            background-color: #28a745;
         }
 
         .stat-card.bg-warning {
-            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            background-color: #ffc107;
+            color: #333 !important;
         }
 
         .stat-card.bg-info {
-            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            background-color: #17a2b8;
         }
 
         .stat-card .card-body {
@@ -333,22 +334,22 @@
                     <div class="card-body" style="padding: 2rem;">
                         <div class="row g-4">
                             <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/parties/new}" class="btn w-100" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
+                                <a th:href="@{/parties/new}" class="btn btn-primary w-100" style="padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
                                     <i class="bi bi-person-plus me-2" style="font-size: 1.2rem;"></i> Add Party
                                 </a>
                             </div>
                             <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/products/new}" class="btn w-100" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border: none; padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
+                                <a th:href="@{/products/new}" class="btn btn-success w-100" style="padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
                                     <i class="bi bi-plus-circle me-2" style="font-size: 1.2rem;"></i> Add Product
                                 </a>
                             </div>
                             <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/transactions/new}" class="btn w-100" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
+                                <a th:href="@{/transactions/new}" class="btn btn-info w-100" style="padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
                                     <i class="bi bi-arrow-left-right me-2" style="font-size: 1.2rem;"></i> New Transaction
                                 </a>
                             </div>
                             <div class="col-lg-3 col-md-6">
-                                <a th:href="@{/inventory}" class="btn w-100" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border: none; padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;">
+                                <a th:href="@{/inventory}" class="btn btn-warning w-100" style="padding: 1.2rem; border-radius: 8px; font-weight: 600; font-size: 1rem; color: #333;">
                                     <i class="bi bi-clipboard-data me-2" style="font-size: 1.2rem;"></i> Check Stock
                                 </a>
                             </div>
