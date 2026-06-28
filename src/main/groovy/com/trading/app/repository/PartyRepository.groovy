@@ -36,4 +36,7 @@ interface PartyRepository extends JpaRepository<Party, Long> {
      */
     @Query("SELECT p FROM Party p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :namePattern, '%')) ORDER BY p.name ASC")
     List<Party> findByNamePatternWithDetails(@Param("namePattern") String namePattern)
+
+    @Query("SELECT p FROM Party p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :query, '%')) ORDER BY p.dateCreated DESC")
+    List<Party> searchByQuery(@Param("query") String query)
 }

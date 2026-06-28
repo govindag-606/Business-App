@@ -48,4 +48,7 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT DISTINCT t FROM Transaction t LEFT JOIN FETCH t.paymentHistory WHERE t.id = :id")
     Optional<Transaction> findByIdWithPaymentsForUpdate(@Param("id") Long id)
+
+    @Query("SELECT t FROM Transaction t JOIN FETCH t.party WHERE LOWER(t.party.name) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(t.invoiceNumber) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(t.remarks) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(t.notes) LIKE LOWER(CONCAT('%', :query, '%')) ORDER BY t.transactionDate DESC")
+    List<Transaction> searchByQuery(@Param("query") String query)
 }

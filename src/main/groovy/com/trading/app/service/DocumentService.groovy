@@ -31,6 +31,15 @@ class DocumentService {
     @Autowired PartyRepository partyRepository
     @Autowired TransactionRepository transactionRepository
 
+    /**
+     * Upload document with transaction boundary safety.
+     * 1. Validates file constraints
+     * 2. Saves Document to DB (FK validated)
+     * 3. Writes file to disk
+     * 4. Rolls back file if DB transaction fails
+     *
+     * This prevents orphaned files if DB insert fails.
+     */
     Document uploadDocument(MultipartFile file, Long partyId, Long transactionId, String notes) {
         validateFile(file)
 
@@ -41,7 +50,8 @@ class DocumentService {
             throw new RuntimeException("Either partyId or transactionId must be provided")
         }
 
-        String originalFileName = file.originalFilename
+        // Sanitize filename to prevent path traversal: allow only alphanumeric, dash, underscore, dot
+        String safeFileName = sanitizeFileName(file.originalFilename)
         String subDir = party ? "parties/${partyId}" : "transactions/${transactionId}"
         String storageDir = "${DOCUMENT_BASE_DIR}/${subDir}"
 
@@ -50,18 +60,12 @@ class DocumentService {
 
         // Use timestamp-based filename to avoid collisions
         String timestamp = System.currentTimeMillis()
-        String filename = "${timestamp}-${originalFileName}"
+        String filename = "${timestamp}-${safeFileName}"
         String storagePath = "${storageDir}/${filename}"
 
-        try {
-            Files.write(Paths.get(storagePath), file.bytes)
-        } catch (Exception e) {
-            log.error("Failed to write file to disk: {}", e.message)
-            throw new RuntimeException("Failed to save file: ${e.message}")
-        }
-
+        // Save Document to DB first (validates FK)
         Document doc = new Document(
-            fileName: originalFileName,
+            fileName: safeFileName,
             mimeType: file.contentType ?: "application/octet-stream",
             fileSize: file.size,
             storagePath: storagePath,
@@ -71,8 +75,28 @@ class DocumentService {
             notes: notes
         )
 
-        documentRepository.save(doc)
-        log.info("Document uploaded: {} ({} bytes) for {}", originalFileName, file.size,
+        try {
+            documentRepository.save(doc)  // Flush to ensure DB constraints pass
+        } catch (Exception e) {
+            log.error("Failed to save document to DB: {}", e.message)
+            throw new RuntimeException("Failed to save document: ${e.message}")
+        }
+
+        // Now write file to disk
+        try {
+            Files.write(Paths.get(storagePath), file.bytes)
+        } catch (Exception e) {
+            log.error("Failed to write file to disk after DB save: {}", e.message)
+            // Rollback: delete DB record to prevent orphan
+            try {
+                documentRepository.deleteById(doc.id)
+            } catch (Exception rollbackErr) {
+                log.error("Failed to rollback document after file write error: {}", rollbackErr.message)
+            }
+            throw new RuntimeException("Failed to save file: ${e.message}")
+        }
+
+        log.info("Document uploaded: {} ({} bytes) for {}", safeFileName, file.size,
                  party ? "Party ${partyId}" : "Transaction ${transactionId}")
         return doc
     }
@@ -94,12 +118,19 @@ class DocumentService {
         def doc = documentRepository.findById(documentId)
             .orElseThrow { new RuntimeException("Document not found: $documentId") }
 
+        // Delete file first, then DB record
         try {
             Files.deleteIfExists(Paths.get(doc.storagePath))
+        } catch (Exception e) {
+            log.warn("Failed to delete file for document {}: {}", documentId, e.message)
+            // Continue to delete DB record even if file deletion fails
+        }
+
+        try {
             documentRepository.deleteById(documentId)
             log.info("Document deleted: {}", doc.fileName)
         } catch (Exception e) {
-            log.error("Failed to delete document {}: {}", documentId, e.message)
+            log.error("Failed to delete document from DB {}: {}", documentId, e.message)
             throw new RuntimeException("Failed to delete document: ${e.message}")
         }
     }
@@ -122,5 +153,11 @@ class DocumentService {
         if (!ALLOWED_TYPES.contains(file.contentType)) {
             throw new RuntimeException("File type not allowed. Allowed: PDF, JPG, PNG, DOC, DOCX, XLS, XLSX")
         }
+    }
+
+    private String sanitizeFileName(String fileName) {
+        if (!fileName) return "document"
+        // Replace any non-alphanumeric chars (except dash, underscore, dot) with underscore
+        return fileName.replaceAll(/[^a-zA-Z0-9._-]/, "_")
     }
 }

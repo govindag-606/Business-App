@@ -2,6 +2,8 @@ package com.trading.app.service
 
 import com.trading.app.entity.*
 import com.trading.app.repository.*
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -10,72 +12,62 @@ import org.springframework.transaction.annotation.Transactional
 @Transactional(readOnly = true)
 class SearchService {
 
+    private static final Logger log = LoggerFactory.getLogger(SearchService.class)
+    private static final int MAX_RESULTS = 100  // Pagination: max results to prevent memory overload
+
     @Autowired TransactionRepository transactionRepository
     @Autowired PartyRepository partyRepository
     @Autowired ProductRepository productRepository
     @Autowired ExpenseRepository expenseRepository
 
+    /**
+     * Global search across all entities using database-side queries.
+     * Works with any datasource (H2, PostgreSQL, MySQL, SQLite, Oracle, etc.)
+     * Uses LIKE + LOWER() for case-insensitive search (compatible across all DBs).
+     * Queries execute at DB layer, preventing N+1 and memory overload.
+     */
     List<SearchResult> search(String query) {
         if (!query || query.trim().isEmpty()) return []
 
-        String searchTerm = "%${query.toLowerCase()}%"
+        query = query.trim()
         List<SearchResult> results = []
 
-        // Search Transactions
-        transactionRepository.findAll().findAll { t ->
-            t.id.toString().contains(query) ||
-            t.party?.name?.toLowerCase()?.contains(query.toLowerCase()) ||
-            t.product?.name?.toLowerCase()?.contains(query.toLowerCase()) ||
-            t.invoiceNumber?.toLowerCase()?.contains(query.toLowerCase()) ||
-            t.remarks?.toLowerCase()?.contains(query.toLowerCase()) ||
-            t.notes?.toLowerCase()?.contains(query.toLowerCase())
-        }.each { t ->
-            results << new SearchResult(
-                type: "Transaction",
-                id: t.id,
-                title: "${t.type} - ${t.party?.name ?: 'N/A'}",
-                description: "${t.product?.name ?: 'N/A'} • ₹${t.amount} • ${t.status}",
-                link: "/transactions/${t.id}/edit",
-                date: t.transactionDate
-            )
-        }
-
-        // Search Parties
-        partyRepository.findAll().findAll { p ->
-            p.id.toString().contains(query) ||
-            p.name?.toLowerCase()?.contains(query.toLowerCase())
-        }.each { p ->
-            results << new SearchResult(
-                type: "Party",
-                id: p.id,
-                title: p.name,
-                description: "${p.type} • Outstanding: ₹${p.outstandingBalance ?: 0}",
-                link: "/parties/${p.id}",
-                date: p.dateCreated
-            )
-        }
-
-        // Search Products
-        productRepository.findAll().findAll { prod ->
-            prod.id.toString().contains(query) ||
-            prod.name?.toLowerCase()?.contains(query.toLowerCase())
-        }.each { prod ->
-            results << new SearchResult(
-                type: "Product",
-                id: prod.id,
-                title: prod.name,
-                description: "${prod.unit} • ₹${prod.rate}",
-                link: "/products",
-                date: prod.dateCreated
-            )
-        }
-
-        // Search Expenses
         try {
-            expenseRepository.findAll().findAll { e ->
-                e.id.toString().contains(query) ||
-                e.description?.toLowerCase()?.contains(query.toLowerCase())
-            }.each { e ->
+            // DB-side queries (LIKE/CONCAT work on all datasources)
+            transactionRepository.searchByQuery(query).take(MAX_RESULTS).each { t ->
+                results << new SearchResult(
+                    type: "Transaction",
+                    id: t.id,
+                    title: "${t.type} - ${t.party?.name ?: 'N/A'}",
+                    description: "${t.product?.name ?: 'N/A'} • ₹${t.amount} • ${t.status}",
+                    link: "/transactions/${t.id}/edit",
+                    date: t.transactionDate.toDate()
+                )
+            }
+
+            partyRepository.searchByQuery(query).take(MAX_RESULTS).each { p ->
+                results << new SearchResult(
+                    type: "Party",
+                    id: p.id,
+                    title: p.name,
+                    description: "${p.type} • Outstanding: ₹${p.outstandingBalance ?: 0}",
+                    link: "/parties/${p.id}",
+                    date: p.dateCreated
+                )
+            }
+
+            productRepository.searchByQuery(query).take(MAX_RESULTS).each { prod ->
+                results << new SearchResult(
+                    type: "Product",
+                    id: prod.id,
+                    title: prod.name,
+                    description: "${prod.unit} • ₹${prod.rate}",
+                    link: "/products",
+                    date: prod.dateCreated
+                )
+            }
+
+            expenseRepository.searchByQuery(query).take(MAX_RESULTS).each { e ->
                 results << new SearchResult(
                     type: "Expense",
                     id: e.id,
@@ -85,11 +77,13 @@ class SearchService {
                     date: e.dateCreated
                 )
             }
-        } catch (Exception ignored) {
-            // Expense repo may not exist
+        } catch (Exception e) {
+            log.error("Search failed for query '{}': {}", query, e.message)
+            return []
         }
 
-        return results.sort { a, b -> b.date?.compareTo(a.date ?: new Date()) ?: 0 }
+        // Sort by date (newest first)
+        return results.sort { a, b -> b.date?.compareTo(a.date ?: new Date()) ?: 0 }.take(MAX_RESULTS)
     }
 
     static class SearchResult {

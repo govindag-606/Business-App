@@ -36,4 +36,7 @@ interface ExpenseRepository extends JpaRepository<Expense, Long> {
      * Find all expenses using a specific account (for delete validations).
      */
     List<Expense> findByAccountId(Long accountId)
+
+    @Query("SELECT e FROM Expense e WHERE LOWER(e.description) LIKE LOWER(CONCAT('%', :query, '%')) ORDER BY e.dateCreated DESC")
+    List<Expense> searchByQuery(@Param("query") String query)
 }
