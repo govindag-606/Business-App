@@ -25,16 +25,21 @@ class SearchService {
      * Works with any datasource (H2, PostgreSQL, MySQL, SQLite, Oracle, etc.)
      * Uses LIKE + LOWER() for case-insensitive search (compatible across all DBs).
      * Queries execute at DB layer, preventing N+1 and memory overload.
+     * Escapes LIKE special chars (% and _) to prevent wildcard injection.
      */
     List<SearchResult> search(String query) {
         if (!query || query.trim().isEmpty()) return []
 
         query = query.trim()
+        // Escape LIKE special chars: % and _ become literals, not wildcards
+        // Use backslash as escape character for SQL LIKE ESCAPE clause
+        String escapedQuery = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         List<SearchResult> results = []
 
         try {
             // DB-side queries (LIKE/CONCAT work on all datasources)
-            transactionRepository.searchByQuery(query).take(MAX_RESULTS).each { t ->
+            // Note: repositories receive escapedQuery with wildcard chars escaped
+            transactionRepository.searchByQuery(escapedQuery).take(MAX_RESULTS).each { t ->
                 results << new SearchResult(
                     type: "Transaction",
                     id: t.id,

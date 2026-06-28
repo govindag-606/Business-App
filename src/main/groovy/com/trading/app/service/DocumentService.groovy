@@ -13,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.util.UUID
 
 @Service
 @Transactional
@@ -59,9 +60,10 @@ class DocumentService {
         File dir = new File(storageDir)
         if (!dir.exists()) dir.mkdirs()
 
-        // Use timestamp-based filename to avoid collisions
+        // Use timestamp + UUID to avoid collisions (prevents overwrite on concurrent uploads)
         String timestamp = System.currentTimeMillis()
-        String filename = "${timestamp}-${safeFileName}"
+        String uuid = UUID.randomUUID().toString().substring(0, 8)  // 8-char unique ID
+        String filename = "${timestamp}-${uuid}-${safeFileName}"
         String storagePath = "${storageDir}/${filename}"
 
         // Validate path stays within DOCUMENT_BASE_DIR (prevent directory traversal)
@@ -96,6 +98,8 @@ class DocumentService {
                 documentRepository.deleteById(doc.id)
             } catch (Exception rollbackErr) {
                 log.error("Failed to rollback document after file write error: {}", rollbackErr.message)
+                // Re-throw rollback error so caller knows both file write AND rollback failed
+                throw new RuntimeException("File write failed AND rollback failed: ${rollbackErr.message}", rollbackErr)
             }
             throw new RuntimeException("Failed to save file: ${e.message}")
         }
