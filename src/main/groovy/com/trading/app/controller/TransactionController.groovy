@@ -31,6 +31,7 @@ class TransactionController {
     @Autowired com.trading.app.util.TransactionValidator transactionValidator
     @Autowired TransactionExportService               exportService
     @Autowired TransactionExportValidator             exportValidator
+    @Autowired DocumentService                        documentService
 
     @GetMapping
     String transactions(Model model,
@@ -194,6 +195,7 @@ class TransactionController {
         def initialAmount     = initialPayment?.amount ?: 0.0
         def initialAccountId  = initialPayment?.accountId
         def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
+        def documents = documentService.getDocumentsForTransaction(id)
 
         model.addAttribute("transaction",       transaction)
         model.addAttribute("parties",           partyService.getAllParties())
@@ -202,6 +204,7 @@ class TransactionController {
         model.addAttribute("initialAmount",     initialAmount)
         model.addAttribute("initialAccountId",  initialAccountId)
         model.addAttribute("existingAdvanceUsed", existingAdvance)
+        model.addAttribute("documents",         documents)
         return "transaction-edit-form"
     }
 
@@ -216,6 +219,7 @@ class TransactionController {
                              @RequestParam(required = false) String invoiceNumber,
                              @RequestParam(required = false) String vehicleNumber,
                              @RequestParam(required = false) String remarks,
+                             @RequestParam(required = false) String notes,
                              RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "transaction")
@@ -227,6 +231,10 @@ class TransactionController {
             transactionDetails.invoiceNumber = invoiceNumber
             transactionDetails.vehicleNumber = vehicleNumber
             transactionDetails.remarks = remarks
+            if (notes) {
+                transactionDetails.notes = notes
+                transactionDetails.notesUpdatedAt = new Date()
+            }
             inputValidator.validateTransaction(transactionDetails)
             if (initialAmount != null) {
                 inputValidator.validateAmount(initialAmount, true)

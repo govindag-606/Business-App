@@ -77,6 +77,13 @@ class Transaction {
 
     @Size(max = 500, message = "Remarks cannot exceed 500 characters")
     String remarks
+
+    @Size(max = 1000, message = "Notes cannot exceed 1000 characters")
+    String notes
+
+    @Temporal(TemporalType.TIMESTAMP)
+    Date notesUpdatedAt
+
     @Version Long version = 0L
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

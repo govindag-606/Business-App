@@ -245,6 +245,89 @@
                                   th:text="${transaction.remarks}"></textarea>
                     </div>
 
+                    <div class="mb-3">
+                        <label for="notes" class="form-label"><i class="bi bi-sticky"></i> Quick Notes / Memo</label>
+                        <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000"
+                                  placeholder="Add internal notes, follow-ups, or context..."
+                                  th:text="${transaction.notes}"></textarea>
+                        <small class="text-muted" th:if="${transaction.notesUpdatedAt}">
+                            Last updated: <span th:text="${#dates.format(transaction.notesUpdatedAt, 'dd MMM yyyy HH:mm')}"></span>
+                        </small>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+
+        <!-- Documents Section -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="bi bi-paperclip"></i> Attached Documents</h6>
+            </div>
+            <div class="card-body">
+                <div th:if="${transaction.id}" class="mb-3">
+                    <form method="post" action="/documents/upload" enctype="multipart/form-data" class="needs-validation">
+                        <div class="row">
+                            <div class="col-md-7">
+                                <input type="file" name="file" class="form-control" required
+                                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+                                <small class="text-muted">Max 5MB • PDF, JPG, PNG, DOC, DOCX, XLS, XLSX</small>
+                            </div>
+                            <div class="col-md-3">
+                                <input type="text" name="notes" class="form-control" placeholder="Notes (optional)" maxlength="500">
+                            </div>
+                            <div class="col-md-2">
+                                <input type="hidden" name="transactionId" th:value="${transaction.id}">
+                                <button type="submit" class="btn btn-sm btn-success w-100">
+                                    <i class="bi bi-upload"></i> Upload
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div th:if="${documents != null and not documents.empty}" class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>File Name</th>
+                                <th>Size</th>
+                                <th>Uploaded</th>
+                                <th>Notes</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="doc : ${documents}">
+                                <td><i class="bi bi-file"></i> <span th:text="${doc.fileName}"></span></td>
+                                <td><small th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(doc.fileSize / 1024), ',', '')} + ' KB'"></small></td>
+                                <td><small th:text="${#dates.format(doc.uploadedAt, 'dd MMM yyyy')}"></small></td>
+                                <td><small th:text="${doc.notes ?: '-'}" class="text-muted"></small></td>
+                                <td>
+                                    <a th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-download"></i>
+                                    </a>
+                                    <form method="post" th:action="@{/documents/{id}/delete(id=${doc.id})}" style="display: inline;">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this document?')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:if="${documents == null or documents.empty}" class="text-muted small">
+                    No documents attached yet.
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-body">
+                <form th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post">
+                    <input type="hidden" name="notes" th:value="${transaction.notes}">
+
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                         <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Update Transaction</button>
                         <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
