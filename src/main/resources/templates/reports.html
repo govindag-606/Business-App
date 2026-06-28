@@ -111,6 +111,7 @@
                 <strong>Profit Summary</strong>
             </div>
             <div class="card-body">
+                <div class="table-responsive">
                 <table class="table table-sm">
                     <tr>
                         <td>Total Sales</td>
@@ -133,6 +134,7 @@
                             th:text="|${#numbers.formatDecimal(reportData.profit.grossProfitMargin,0,'COMMA',2,'POINT')}%|"></td>
                     </tr>
                 </table>
+                </div>
             </div>
         </div>
 
@@ -145,6 +147,7 @@
                 <div class="row">
 
                     <div class="col-md-6">
+                        <div class="table-responsive">
                         <table class="table table-sm">
                             <tr>
                                 <td>Cash from Sales</td>
@@ -162,9 +165,11 @@
                                     th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.totalCashIn,0,'COMMA',2,'POINT')}|"></td>
                             </tr>
                         </table>
+                        </div>
                     </div>
 
                     <div class="col-md-6">
+                        <div class="table-responsive">
                         <table class="table table-sm">
                             <tr>
                                 <td>Cash for Purchases</td>
@@ -182,6 +187,7 @@
                                     th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.totalCashOut,0,'COMMA',2,'POINT')}|"></td>
                             </tr>
                         </table>
+                        </div>
                     </div>
 
                 </div>
@@ -198,6 +204,7 @@
 
                     <div class="col-md-6">
                         <h6>Receivables</h6>
+                        <div class="table-responsive">
                         <table class="table table-sm">
                             <tr th:each="d : ${reportData.outstanding.debtors}">
                                 <td th:text="${d.name}"></td>
@@ -205,12 +212,14 @@
                                     th:text="|₹${#numbers.formatDecimal(d.due,0,'COMMA',2,'POINT')}|"></td>
                             </tr>
                         </table>
+                        </div>
                         <strong>Total:</strong>
                         <span th:text="|₹${#numbers.formatDecimal(reportData.outstanding.totalDebtors,0,'COMMA',2,'POINT')}|"></span>
                     </div>
 
                     <div class="col-md-6">
                         <h6>Payables</h6>
+                        <div class="table-responsive">
                         <table class="table table-sm">
                             <tr th:each="c : ${reportData.outstanding.creditors}">
                                 <td th:text="${c.name}"></td>
@@ -218,6 +227,7 @@
                                     th:text="|₹${#numbers.formatDecimal(c.due,0,'COMMA',2,'POINT')}|"></td>
                             </tr>
                         </table>
+                        </div>
                         <strong>Total:</strong>
                         <span th:text="|₹${#numbers.formatDecimal(reportData.outstanding.totalCreditors,0,'COMMA',2,'POINT')}|"></span>
                     </div>
@@ -232,6 +242,7 @@
                 <strong>Inventory Position</strong>
             </div>
             <div class="card-body">
+                <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
                     <tr>
@@ -250,6 +261,7 @@
                     </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
 

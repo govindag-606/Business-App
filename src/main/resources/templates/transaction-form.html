@@ -106,14 +106,14 @@
                                 <div class="mb-3">
                                     <label for="quantity" class="form-label">Quantity *</label>
                                     <input type="number" class="form-control" id="quantity" name="quantity"
-                                           step="0.01" min="0.01" required oninput="updateAmounts()}">
+                                           step="0.01" min="0.01" required oninput="updateAmounts()">
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="rate" class="form-label">Rate (₹) *</label>
                                     <input type="number" class="form-control" id="rate" name="rate"
-                                           step="0.01" min="0.01" required oninput="updateAmounts()}">
+                                           step="0.01" min="0.01" required oninput="updateAmounts()">
                                 </div>
                             </div>
                         </div>
@@ -149,7 +149,7 @@
                             <div class="mb-3">
                                 <label for="initialAmount" class="form-label">Initial Payment (₹)</label>
                                 <input type="number" class="form-control" id="initialAmount" name="paidAmount"
-                                       step="0.01" min="0" value="0" oninput="updateAmounts()}">
+                                       step="0.01" min="0" value="0" oninput="updateAmounts()">
                                 <small class="text-muted">Cash paid at transaction time.</small>
                             </div>
                         </div>
@@ -188,7 +188,7 @@
                                 <div class="mb-3" id="advanceAmountSection" style="display: none;">
                                     <label for="advanceAmount" class="form-label fw-bold">Advance Amount (₹)</label>
                                     <input type="number" class="form-control" id="advanceAmount"
-                                           step="0.01" min="0" value="0" oninput="updateAmounts()}">
+                                           step="0.01" min="0" value="0" oninput="updateAmounts()">
                                     <small class="text-danger" id="advanceError" style="display: none;"></small>
                                     <small class="text-muted">
                                         Maximum: <span id="maxAdvanceAmount" class="fw-bold">₹0.00</span>
@@ -229,7 +229,7 @@
 
         <script>
             // State variables
-            let currentStock = 0;
+            window.currentStock = 0;
             let stockUnit = 'KG';
             let partyAdvanceTotal = 0;
             // Helper to format currency
@@ -288,12 +288,12 @@ function loadProductStock() {
     fetch(`/api/products/${productId}/stock`)
         .then(response => response.json())
         .then(data => {
-            currentStock = data.quantity || 0;
+            window.currentStock = data.quantity || 0;
             stockUnit = data.unit || 'KG';
 
             // Show stock info only for SALE type
             if (type === 'SALE') {
-                document.getElementById('availableStock').textContent = currentStock.toLocaleString('en-IN');
+                document.getElementById('availableStock').textContent = window.currentStock.toLocaleString('en-IN');
                 document.getElementById('stockUnit').textContent = stockUnit;
                 document.getElementById('stockInfo').style.display = 'block';
 
@@ -309,9 +309,9 @@ function loadProductStock() {
                 messageEl.id = 'quantityMessage';
                 messageEl.className = 'form-text text-success fw-bold';
 
-                if (currentStock > 0) {
-                    messageEl.innerHTML = `✓ You can sell up to <strong>${currentStock.toLocaleString('en-IN')} ${stockUnit}</strong> from current stock`;
-                    document.getElementById('quantity').max = currentStock;
+                if (window.currentStock > 0) {
+                    messageEl.innerHTML = `✓ You can sell up to <strong>${window.currentStock.toLocaleString('en-IN')} ${stockUnit}</strong> from current stock`;
+                    document.getElementById('quantity').max = window.currentStock;
                 } else {
                     messageEl.innerHTML = `⚠️ No stock available for sale!`;
                     document.getElementById('quantity').max = 0;
@@ -383,7 +383,7 @@ function loadProductStock() {
                 // Stock validation for SALE
                 const type = document.getElementById('type').value;
                 if (type === 'SALE') {
-                    const stockAvailable = currentStock;
+                    const stockAvailable = window.currentStock;
                     if (quantity > stockAvailable) {
                         document.getElementById('availableStock').classList.add('stock-error');
                         document.getElementById('availableStock').classList.remove('stock-available');
@@ -552,9 +552,9 @@ function validateTransactionForm(formId) {
 
     // Stock validation for SALE
     if (type === 'SALE') {
-        const currentStock = window.currentStock || 0;
-        if (quantity > currentStock) {
-            errors.push(`Insufficient stock! Available: ${currentStock}, Requested: ${quantity}`);
+        const stockAvailable = window.currentStock || 0;
+        if (quantity > stockAvailable) {
+            errors.push(`Insufficient stock! Available: ${stockAvailable}, Requested: ${quantity}`);
         }
     }
 

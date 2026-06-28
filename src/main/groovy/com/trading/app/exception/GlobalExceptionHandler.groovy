@@ -10,7 +10,11 @@ import org.springframework.web.context.request.WebRequest
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import jakarta.persistence.RollbackException
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import jakarta.validation.ConstraintViolationException
+import org.springframework.web.servlet.FlashMap
+import org.springframework.web.servlet.support.RequestContextUtils
 import java.time.LocalDateTime
 
 /**
@@ -155,18 +159,34 @@ class GlobalExceptionHandler {
      * Indicates that the data was modified by another transaction.
      */
     @ExceptionHandler(ObjectOptimisticLockingFailureException)
-    ResponseEntity<ErrorResponse> handleOptimisticLockingException(
+    Object handleOptimisticLockingException(
             ObjectOptimisticLockingFailureException ex,
+            HttpServletRequest req,
+            HttpServletResponse res,
             WebRequest request) {
 
+        String message = "The record was modified by another user. Please refresh and try again."
+
+        // HTML form POST → redirect back to referer with a flash message. Keeps the
+        // user inside the page they came from instead of dumping raw JSON in the browser.
+        String accept = req.getHeader("Accept") ?: ""
+        if (accept.contains("text/html")) {
+            String referer = req.getHeader("Referer") ?: "/"
+            FlashMap fm = new FlashMap()
+            fm.put("flashError", message)
+            RequestContextUtils.getFlashMapManager(req)?.saveOutputFlashMap(fm, req, res)
+            res.sendRedirect(referer)
+            return null
+        }
+
+        // AJAX / API → JSON 409 as before.
         ErrorResponse errorResponse = new ErrorResponse(
             timestamp: LocalDateTime.now(),
             status: HttpStatus.CONFLICT.value(),
             error: "Concurrent Modification",
-            message: "The record was modified by another user. Please refresh and try again.",
+            message: message,
             path: request.getDescription(false).replace("uri=", "")
         )
-
         return new ResponseEntity<>(errorResponse, HttpStatus.CONFLICT)
     }
 

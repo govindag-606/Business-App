@@ -32,7 +32,7 @@
             <small class="text-muted fs-6"
                    th:text="${ledger.fromDate} + ' to ' + ${ledger.toDate}"></small>
         </h2>
-        <button class="btn btn-outline-secondary no-print" onclick="window.print()}">
+        <button class="btn btn-outline-secondary no-print" onclick="window.print()">
             <i class="bi bi-printer"></i> Print / Save as PDF
         </button>
     </div>
@@ -126,24 +126,28 @@
                 <div class="card-body">
 
                     <h5 class="text-danger">Purchases</h5>
-                    <table class="table table-sm table-bordered">
-                        <tr th:each="p : ${ledger.purchases}">
-                            <td th:text="${#temporals.format(p.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
-                            <td th:text="${p.party.name}"></td>
-                            <td th:text="${p.quantity}"></td>
-                            <td th:text="${p.amount}"></td>
-                        </tr>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered">
+                            <tr th:each="p : ${ledger.purchases}">
+                                <td th:text="${#temporals.format(p.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                                <td th:text="${p.party.name}"></td>
+                                <td th:text="${p.quantity}"></td>
+                                <td th:text="${p.amount}"></td>
+                            </tr>
+                        </table>
+                    </div>
 
                     <h5 class="text-success mt-4">Sales</h5>
-                    <table class="table table-sm table-bordered">
-                        <tr th:each="s : ${ledger.sales}">
-                            <td th:text="${#temporals.format(s.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
-                            <td th:text="${s.party.name}"></td>
-                            <td th:text="${s.quantity}"></td>
-                            <td th:text="${s.amount}"></td>
-                        </tr>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered">
+                            <tr th:each="s : ${ledger.sales}">
+                                <td th:text="${#temporals.format(s.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                                <td th:text="${s.party.name}"></td>
+                                <td th:text="${s.quantity}"></td>
+                                <td th:text="${s.amount}"></td>
+                            </tr>
+                        </table>
+                    </div>
 
                 </div>
             </div>

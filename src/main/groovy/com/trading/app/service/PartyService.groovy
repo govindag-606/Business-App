@@ -11,7 +11,6 @@ import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
 import com.trading.app.util.AdvanceBalanceCalculator
 import com.trading.app.util.BalanceCalculator
-import com.trading.app.util.PaymentAggregator
 import com.trading.app.util.InputValidator
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
@@ -28,7 +27,6 @@ class PartyService {
     @Autowired FirmSettingsService   firmSettingsService
     @Autowired BalanceCalculator     balanceCalculator
     @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
-    @Autowired PaymentAggregator     paymentAggregator
     @Autowired InputValidator        inputValidator
 
     // ─── CRUD ────────────────────────────────────────────────────────────────
@@ -129,38 +127,6 @@ class PartyService {
         partyRepository.save(party)
         recalculatePartyBalance(id)
         return getById(id)
-    }
-
-    /**
-     * Delete a party only if no transactions and no cash payments reference it.
-     * Prevents orphaned transaction records and ensures clean data integrity.
-     * @param id Party ID to delete
-     * @throws RuntimeException if transactions or payments exist for this party
-     */
-    @Transactional
-    void deleteParty(Long id) {
-        def party = getById(id)  // Verify party exists first
-
-        // Check for any transactions using this party
-        def existingTransactions = transactionRepository.findByPartyId(id)
-        if (!existingTransactions.empty) {
-            throw new RuntimeException(
-                "Cannot delete party '${party.name}': ${existingTransactions.size()} transaction(s) reference it. " +
-                "Delete or reassign those transactions first."
-            )
-        }
-
-        // Check for any cash payments using this party
-        def existingPayments = cashPaymentRepository.findByPartyId(id)
-        if (!existingPayments.empty) {
-            throw new RuntimeException(
-                "Cannot delete party '${party.name}': ${existingPayments.size()} cash payment(s) reference it. " +
-                "Delete or reassign those payments first."
-            )
-        }
-
-        // Safe to delete
-        partyRepository.deleteById(id)
     }
 
     // ─── BALANCE ─────────────────────────────────────────────────────────────
