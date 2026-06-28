@@ -29,6 +29,8 @@ class TransactionDTO implements Serializable {
     String invoiceNumber
     String vehicleNumber
     String remarks
+    String notes
+    Date notesUpdatedAt
     Date dateCreated
     Date lastUpdated
     Integer paymentCount
@@ -52,6 +54,8 @@ class TransactionDTO implements Serializable {
         this.invoiceNumber = txn.invoiceNumber
         this.vehicleNumber = txn.vehicleNumber
         this.remarks = txn.remarks
+        this.notes = txn.notes
+        this.notesUpdatedAt = txn.notesUpdatedAt
         this.dateCreated = txn.dateCreated
         this.lastUpdated = txn.lastUpdated
         this.paymentCount = paymentCount
