@@ -28,6 +28,7 @@ class ReconciliationController {
     @Autowired TransactionService transactionService
     @Autowired InputValidator inputValidator
     @Autowired com.trading.app.repository.TransactionRepository transactionRepository
+    @Autowired com.trading.app.repository.TransactionReconciliationRepository reconciliationRepository
 
     @GetMapping
     String reconciliation(Model model, @RequestParam(required = false) String status) {
@@ -36,6 +37,8 @@ class ReconciliationController {
             recs = reconciliationService.getMatchedReconciliations()
         } else if ("unmatched".equals(status)) {
             recs = reconciliationService.getUnmatchedReconciliations()
+        } else if ("ambiguous".equals(status)) {
+            recs = reconciliationRepository.findByStatusOrderByCreatedAtDesc(ReconciliationStatus.AMBIGUOUS)
         } else {
             recs = reconciliationService.getPendingReconciliations()
         }

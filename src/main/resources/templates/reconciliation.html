@@ -67,6 +67,9 @@
             <a th:href="@{/reconciliation}" th:class="${filterStatus == null ? 'btn btn-primary' : 'btn btn-outline-primary'}">
                 All Pending
             </a>
+            <a th:href="@{/reconciliation(status=ambiguous)}" th:class="${filterStatus == 'ambiguous' ? 'btn btn-secondary' : 'btn btn-outline-secondary'}">
+                Ambiguous
+            </a>
             <a th:href="@{/reconciliation(status=matched)}" th:class="${filterStatus == 'matched' ? 'btn btn-success' : 'btn btn-outline-success'}">
                 Matched
             </a>
