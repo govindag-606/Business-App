@@ -11,6 +11,7 @@ import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
+import jakarta.servlet.http.HttpServletResponse
 
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -28,6 +29,7 @@ class TransactionController {
     @Autowired AccountService                         accountService
     @Autowired InputValidator                         inputValidator
     @Autowired com.trading.app.util.TransactionValidator transactionValidator
+    @Autowired TransactionExportService               exportService
 
     @GetMapping
     String transactions(Model model,
@@ -55,6 +57,41 @@ class TransactionController {
         model.addAttribute("filterFromDate", fromDate)
         model.addAttribute("filterToDate",   toDate)
         return "transactions"
+    }
+
+    @GetMapping("/export")
+    void exportTransactions(@RequestParam(required = false) String type,
+                           @RequestParam(required = false) Long partyId,
+                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+                           @RequestParam(required = false, defaultValue = "csv") String format,
+                           @RequestParam(required = false, defaultValue = "false") Boolean includePayments,
+                           HttpServletResponse response) {
+        try {
+            def all
+            if (fromDate && toDate) {
+                all = transactionService.findByDateRange(fromDate, toDate)
+            } else {
+                all = transactionService.getAllTransactions()
+            }
+            if (type) {
+                TransactionType filterType
+                try { filterType = TransactionType.valueOf(type) }
+                catch (IllegalArgumentException ignored) { filterType = null }
+                if (filterType) all = all.findAll { it.type == filterType }
+            }
+            if (partyId) all = all.findAll { it.partyId == partyId }
+
+            String csv = includePayments ? exportService.exportPaymentDetailsAsCsv(all) : exportService.exportTransactionsAsCsv(all)
+            String filename = "transactions-${LocalDate.now()}.csv"
+
+            response.setContentType("text/csv")
+            response.setHeader("Content-Disposition", "attachment; filename=\"${filename}\"")
+            response.getWriter().write(csv)
+        } catch (Exception e) {
+            log.error("Error exporting transactions: {}", e.message)
+            response.sendError(500, "Export failed: ${e.message}")
+        }
     }
 
     @GetMapping("/new")
