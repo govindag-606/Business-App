@@ -68,6 +68,8 @@ class TransactionController {
                            @RequestParam(required = false, defaultValue = "false") Boolean includePayments,
                            HttpServletResponse response) {
         try {
+            exportService.validateDateRange(fromDate, toDate)
+
             def all
             if (fromDate && toDate) {
                 all = transactionService.findByDateRange(fromDate, toDate)

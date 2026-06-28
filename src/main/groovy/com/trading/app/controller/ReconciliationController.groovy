@@ -4,6 +4,8 @@ import com.trading.app.entity.*
 import com.trading.app.service.ReconciliationService
 import com.trading.app.service.TransactionService
 import com.trading.app.util.InputValidator
+import org.apache.commons.csv.CSVFormat
+import org.apache.commons.csv.CSVParser
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -12,6 +14,7 @@ import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import org.springframework.web.multipart.MultipartFile
+import java.io.StringReader
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -24,6 +27,7 @@ class ReconciliationController {
     @Autowired ReconciliationService reconciliationService
     @Autowired TransactionService transactionService
     @Autowired InputValidator inputValidator
+    @Autowired com.trading.app.repository.TransactionRepository transactionRepository
 
     @GetMapping
     String reconciliation(Model model, @RequestParam(required = false) String status) {
@@ -60,9 +64,8 @@ class ReconciliationController {
                     BigDecimal amount = new BigDecimal(row.amount ?: "0")
                     LocalDate date = LocalDate.parse(row.date ?: LocalDate.now().toString(), DateTimeFormatter.ISO_DATE)
 
-                    // Find transactions matching amount + date (lazy heuristic)
-                    def txns = transactionService.getAllTransactions()
-                        .findAll { it.amount == amount && it.transactionDate.toLocalDate().isEqual(date) }
+                    // Query DB for matching transactions by amount + date (efficient)
+                    def txns = transactionRepository.findByAmountAndDate(amount, date)
 
                     txns.each { txn ->
                         reconciliationService.createPendingReconciliation(txn, amount, date)
@@ -122,16 +125,42 @@ class ReconciliationController {
         return "redirect:/reconciliation"
     }
 
+    @PostMapping("/{id}/ambiguous")
+    String markAmbiguous(@PathVariable Long id, @RequestParam String reason, RedirectAttributes redirectAttributes) {
+        try {
+            inputValidator.validateId(id, "reconciliation")
+            reconciliationService.markAmbiguous(id, reason)
+            redirectAttributes.addFlashAttribute("success", "Marked as ambiguous - requires manual selection")
+        } catch (Exception e) {
+            log.error("Error marking ambiguous: {}", e.message)
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/reconciliation"
+    }
+
     // ─── PRIVATE ─────────────────────────────────────────────────
 
     private List<Map<String, String>> parseCsv(String content) {
-        List<String> lines = content.split("\n")
-        if (lines.isEmpty()) return []
+        List<Map<String, String>> result = []
+        CSVFormat format = CSVFormat.DEFAULT.withFirstRecordAsHeader()
+        StringReader reader = new StringReader(content)
 
-        List<String> headers = lines[0].split(",").collect { it.trim().toLowerCase() }
-        return lines.drop(1).collect { line ->
-            List<String> values = line.split(",").collect { it.trim() }
-            headers.indexed().collectEntries { i, h -> [h, values[i] ?: ""] }
+        try {
+            CSVParser parser = format.parse(reader)
+            parser.each { record ->
+                Map<String, String> row = [:]
+                record.toMap().each { k, v ->
+                    row[k.toLowerCase()] = v ?: ""
+                }
+                result << row
+            }
+        } catch (IOException e) {
+            log.error("CSV parsing failed: {}", e.message)
+            throw new RuntimeException("Invalid CSV format: ${e.message}", e)
+        } finally {
+            reader.close()
         }
+
+        return result
     }
 }

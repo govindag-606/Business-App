@@ -38,8 +38,14 @@ class ReconciliationService {
     void autoMatchReconciliations() {
         def pending = reconciliationRepository.findByStatus(ReconciliationStatus.PENDING)
         pending.each { rec ->
-            if (tryAutoMatch(rec)) {
+            def result = tryAutoMatch(rec)
+            if (result.matched) {
                 rec.status = ReconciliationStatus.MATCHED
+                rec.reconciliationDate = LocalDateTime.now()
+                reconciliationRepository.save(rec)
+            } else if (result.ambiguous) {
+                rec.status = ReconciliationStatus.AMBIGUOUS
+                rec.notes = "Multiple payments found (${result.count} matches). Manual selection required."
                 rec.reconciliationDate = LocalDateTime.now()
                 reconciliationRepository.save(rec)
             }
@@ -106,9 +112,10 @@ class ReconciliationService {
 
     /**
      * ponytail: Lazy matching — exact amount + date within 3 days window.
+     * Returns [matched: boolean, ambiguous: boolean, count: int]
      * Upgrade to fuzzy matching (±rounding tolerance) if false negatives increase.
      */
-    private boolean tryAutoMatch(TransactionReconciliation rec) {
+    private Map<String, Object> tryAutoMatch(TransactionReconciliation rec) {
         def txn = rec.transaction
         def bankDate = rec.bankStatementDate
         def bankAmount = rec.bankStatementAmount
@@ -122,14 +129,30 @@ class ReconciliationService {
 
         if (payments?.size() == 1) {
             rec.matchedPaymentHistory = payments[0]
-            return true
+            return [matched: true, ambiguous: false, count: 0]
+        }
+
+        if (payments?.size() > 1) {
+            // Multiple matches — ambiguous, need manual selection
+            return [matched: false, ambiguous: true, count: payments.size()]
         }
 
         // If no payments, try transaction amount as whole (for unpaid transactions)
         if (!payments && txn.amount == bankAmount && txn.dueAmount > 0) {
-            return true  // Mark matched as whole transaction (no specific payment matched)
+            return [matched: true, ambiguous: false, count: 0]  // Mark matched as whole transaction
         }
 
-        return false
+        return [matched: false, ambiguous: false, count: 0]
+    }
+
+    @Transactional
+    void markAmbiguous(Long reconciliationId, String reason) {
+        def reconciliation = reconciliationRepository.findById(reconciliationId)
+            .orElseThrow { new RuntimeException("Reconciliation not found: $reconciliationId") }
+
+        reconciliation.status = ReconciliationStatus.AMBIGUOUS
+        reconciliation.notes = reason
+        reconciliation.reconciliationDate = LocalDateTime.now()
+        reconciliationRepository.save(reconciliation)
     }
 }

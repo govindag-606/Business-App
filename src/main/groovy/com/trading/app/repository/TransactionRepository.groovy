@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.LocalDate
 import java.time.LocalDateTime
 import jakarta.persistence.LockModeType
 
@@ -16,6 +17,9 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
     List<Transaction> findByPartyIdAndTransactionDateBetween(Long partyId, LocalDateTime startDate, LocalDateTime endDate)
     List<Transaction> findByTypeAndTransactionDateBetween(TransactionType type, LocalDateTime startDate, LocalDateTime endDate)
     List<Transaction> findByPartyId(Long partyId)
+
+    @Query("SELECT t FROM Transaction t WHERE t.amount = :amount AND CAST(t.transactionDate AS DATE) = :date")
+    List<Transaction> findByAmountAndDate(@Param("amount") BigDecimal amount, @Param("date") LocalDate date)
 
     // Make sure this method exists
     List<Transaction> findAllByOrderByTransactionDateDesc()

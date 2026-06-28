@@ -4,6 +4,7 @@ enum ReconciliationStatus {
     PENDING("Pending", "warning"),
     MATCHED("Matched", "success"),
     UNMATCHED("Unmatched", "danger"),
+    AMBIGUOUS("Ambiguous", "secondary"),
     MANUAL_OVERRIDE("Overridden", "info")
 
     String label

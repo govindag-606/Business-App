@@ -3,6 +3,7 @@ package com.trading.app.service
 import com.trading.app.dto.TransactionDTO
 import com.trading.app.entity.Transaction
 import org.springframework.stereotype.Service
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
@@ -14,6 +15,15 @@ class TransactionExportService {
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm:ss")
     private static final DateTimeFormatter DATE_ONLY = DateTimeFormatter.ofPattern("dd MMM yyyy")
+
+    void validateDateRange(LocalDate fromDate, LocalDate toDate) {
+        if (fromDate && toDate && fromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException("From date must be before or equal to to date")
+        }
+        if (toDate && toDate.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("To date cannot be in the future")
+        }
+    }
 
     /**
      * Export transactions as CSV string. Comma-separated, proper escaping for embedded commas/quotes.
