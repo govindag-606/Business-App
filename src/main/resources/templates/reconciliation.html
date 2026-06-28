@@ -151,8 +151,10 @@
                             <p><strong>Payments:</strong></p>
                             <div class="list-group">
                                 <th:block th:each="p : ${rec.transaction.paymentHistory}">
-                                    <button type="button" class="list-group-item list-group-item-action" data-bs-dismiss="modal"
-                                            th:onclick="'document.getElementById(\'matchForm_' + ${rec.id} + '\').action = \'/reconciliation/' + ${rec.id} + '/match?paymentId=' + ${p.id} + '\'; document.getElementById(\'matchForm_' + ${rec.id} + '\').submit();'">
+                                    <button type="button" class="list-group-item list-group-item-action"
+                                            data-match-payment="true"
+                                            th:attr="data-rec-id=${rec.id}, data-payment-id=${p.id}"
+                                            data-bs-dismiss="modal">
                                         <strong th:text="${#temporals.format(p.paymentDate, 'dd MMM yyyy')}"></strong>
                                         ₹<span th:text="${#numbers.formatDecimal(p.amount, 0, 'COMMA', 2, 'POINT')}"></span>
                                         (<span th:text="${p.paymentMode}"></span>)
@@ -175,7 +177,7 @@
                             <h5 class="modal-title">Mark as Unmatched</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
-                        <form th:action="@{/reconciliation/{id}/unmatched(id=${rec.id})}" method="post">
+                        <form th:action="@{/reconciliation/{id}/unmatched(id=${rec.id})}" method="post" data-modal-action="true">
                             <div class="modal-body">
                                 <div class="mb-3">
                                     <label class="form-label">Reason</label>
@@ -192,5 +194,7 @@
             </div>
         </th:block>
     </div>
+
+    <script src="/static/js/reconciliation.js"></script>
 </body>
 </html>

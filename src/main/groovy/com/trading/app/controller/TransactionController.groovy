@@ -30,6 +30,7 @@ class TransactionController {
     @Autowired InputValidator                         inputValidator
     @Autowired com.trading.app.util.TransactionValidator transactionValidator
     @Autowired TransactionExportService               exportService
+    @Autowired TransactionExportValidator             exportValidator
 
     @GetMapping
     String transactions(Model model,
@@ -68,7 +69,8 @@ class TransactionController {
                            @RequestParam(required = false, defaultValue = "false") Boolean includePayments,
                            HttpServletResponse response) {
         try {
-            exportService.validateDateRange(fromDate, toDate)
+            exportValidator.validateDateRange(fromDate, toDate)
+            exportValidator.validateFormat(format)
 
             def all
             if (fromDate && toDate) {

@@ -1,11 +1,12 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.*
+import com.trading.app.service.BankStatementParser
+import com.trading.app.service.BankStatementRecord
+import com.trading.app.service.InvalidBankStatementException
 import com.trading.app.service.ReconciliationService
 import com.trading.app.service.TransactionService
 import com.trading.app.util.InputValidator
-import org.apache.commons.csv.CSVFormat
-import org.apache.commons.csv.CSVParser
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -14,9 +15,7 @@ import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import org.springframework.web.multipart.MultipartFile
-import java.io.StringReader
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 @Controller
 @RequestMapping("/reconciliation")
@@ -29,6 +28,7 @@ class ReconciliationController {
     @Autowired InputValidator inputValidator
     @Autowired com.trading.app.repository.TransactionRepository transactionRepository
     @Autowired com.trading.app.repository.TransactionReconciliationRepository reconciliationRepository
+    @Autowired BankStatementParser bankStatementParser
 
     @GetMapping
     String reconciliation(Model model, @RequestParam(required = false) String status) {
@@ -59,28 +59,28 @@ class ReconciliationController {
         try {
             if (file.isEmpty()) throw new RuntimeException("File is empty")
 
-            List<Map<String, String>> rows = parseCsv(new String(file.bytes))
+            List<BankStatementRecord> records = bankStatementParser.parse(new String(file.bytes))
             int created = 0
 
-            rows.each { row ->
+            records.each { record ->
                 try {
-                    BigDecimal amount = new BigDecimal(row.amount ?: "0")
-                    LocalDate date = LocalDate.parse(row.date ?: LocalDate.now().toString(), DateTimeFormatter.ISO_DATE)
-
                     // Query DB for matching transactions by amount + date (efficient)
-                    def txns = transactionRepository.findByAmountAndDate(amount, date)
+                    def txns = transactionRepository.findByAmountAndDate(record.amount, record.date)
 
                     txns.each { txn ->
-                        reconciliationService.createPendingReconciliation(txn, amount, date)
+                        reconciliationService.createPendingReconciliation(txn, record.amount, record.date)
                         created++
                     }
                 } catch (Exception e) {
-                    log.warn("Skipping row due to parse error: {}", e.message)
+                    log.warn("Skipping record {} due to error: {}", record, e.message)
                 }
             }
 
             redirectAttributes.addFlashAttribute("success", "Imported $created transactions for reconciliation")
             reconciliationService.autoMatchReconciliations()
+        } catch (InvalidBankStatementException e) {
+            log.error("Invalid bank statement file: {}", e.message)
+            redirectAttributes.addFlashAttribute("error", "Invalid CSV format: ${e.message}")
         } catch (Exception e) {
             log.error("Error importing bank statement: {}", e.message)
             redirectAttributes.addFlashAttribute("error", "Import failed: ${e.message}")
@@ -141,29 +141,4 @@ class ReconciliationController {
         return "redirect:/reconciliation"
     }
 
-    // ─── PRIVATE ─────────────────────────────────────────────────
-
-    private List<Map<String, String>> parseCsv(String content) {
-        List<Map<String, String>> result = []
-        CSVFormat format = CSVFormat.DEFAULT.withFirstRecordAsHeader()
-        StringReader reader = new StringReader(content)
-
-        try {
-            CSVParser parser = format.parse(reader)
-            parser.each { record ->
-                Map<String, String> row = [:]
-                record.toMap().each { k, v ->
-                    row[k.toLowerCase()] = v ?: ""
-                }
-                result << row
-            }
-        } catch (IOException e) {
-            log.error("CSV parsing failed: {}", e.message)
-            throw new RuntimeException("Invalid CSV format: ${e.message}", e)
-        } finally {
-            reader.close()
-        }
-
-        return result
-    }
 }
