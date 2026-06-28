@@ -33,12 +33,13 @@ class DocumentService {
 
     /**
      * Upload document with transaction boundary safety.
-     * 1. Validates file constraints
-     * 2. Saves Document to DB (FK validated)
+     * 1. Validates file constraints and path traversal
+     * 2. Saves Document to DB with flush (forces immediate commit)
      * 3. Writes file to disk
-     * 4. Rolls back file if DB transaction fails
+     * 4. Rolls back DB if file write fails (prevents orphaned records)
      *
-     * This prevents orphaned files if DB insert fails.
+     * Uses saveAndFlush() to ensure DB record created before file write,
+     * so rollback on exception is guaranteed.
      */
     Document uploadDocument(MultipartFile file, Long partyId, Long transactionId, String notes) {
         validateFile(file)
@@ -63,7 +64,10 @@ class DocumentService {
         String filename = "${timestamp}-${safeFileName}"
         String storagePath = "${storageDir}/${filename}"
 
-        // Save Document to DB first (validates FK)
+        // Validate path stays within DOCUMENT_BASE_DIR (prevent directory traversal)
+        validateStoragePath(storagePath)
+
+        // Save Document to DB with flush (forces immediate DB commit)
         Document doc = new Document(
             fileName: safeFileName,
             mimeType: file.contentType ?: "application/octet-stream",
@@ -76,13 +80,13 @@ class DocumentService {
         )
 
         try {
-            documentRepository.save(doc)  // Flush to ensure DB constraints pass
+            documentRepository.saveAndFlush(doc)  // Force flush to DB immediately
         } catch (Exception e) {
             log.error("Failed to save document to DB: {}", e.message)
             throw new RuntimeException("Failed to save document: ${e.message}")
         }
 
-        // Now write file to disk
+        // Now write file to disk (DB record already committed)
         try {
             Files.write(Paths.get(storagePath), file.bytes)
         } catch (Exception e) {
@@ -159,5 +163,26 @@ class DocumentService {
         if (!fileName) return "document"
         // Replace any non-alphanumeric chars (except dash, underscore, dot) with underscore
         return fileName.replaceAll(/[^a-zA-Z0-9._-]/, "_")
+    }
+
+    /**
+     * Validate that the storage path is within DOCUMENT_BASE_DIR.
+     * Prevents directory traversal attacks (e.g., ../../etc/passwd).
+     * Uses canonical paths to resolve symlinks and relative paths.
+     */
+    private void validateStoragePath(String storagePath) {
+        try {
+            File baseFile = new File(DOCUMENT_BASE_DIR).canonicalFile
+            File requestedFile = new File(storagePath).canonicalFile
+            String basePath = baseFile.absolutePath
+            String requestedPath = requestedFile.absolutePath
+
+            // Ensure requested path is within or at base directory
+            if (!requestedPath.startsWith(basePath + File.separator) && !requestedPath.equals(basePath)) {
+                throw new RuntimeException("Path traversal detected: requested path is outside document directory")
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to validate path: ${e.message}")
+        }
     }
 }
