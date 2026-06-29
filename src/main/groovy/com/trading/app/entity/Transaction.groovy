@@ -216,4 +216,26 @@ def validateAllSemanticConstraints() {
     validateStatusConstraints()
 }
 
+// ===== PAYMENT HISTORY ENCAPSULATION (Hide Demeter chains) =====
+
+List<PaymentHistory> getAdvancePayments() {
+    this.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE } ?: []
+}
+
+void clearAdvancePayments() {
+    this.paymentHistory?.removeIf { it.paymentMode == PaymentMode.ADVANCE }
+}
+
+BigDecimal getInitialPaymentAmount() {
+    def initialPayments = this.paymentHistory?.findAll { it.paymentMode == PaymentMode.CASH &&
+                                                           it.remarks?.contains("Initial") } ?: []
+    initialPayments.sum { it.amount } ?: 0.0
+}
+
+Account getInitialPaymentAccount() {
+    def initialPayments = this.paymentHistory?.findAll { it.paymentMode == PaymentMode.CASH &&
+                                                           it.remarks?.contains("Initial") } ?: []
+    initialPayments.size() > 0 ? initialPayments[0].account : null
+}
+
 }

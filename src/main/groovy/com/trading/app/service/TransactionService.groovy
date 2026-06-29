@@ -115,8 +115,8 @@ class TransactionService {
 
     /**
      * Update an existing transaction with new amounts, party, product, and payments.
-     * Complex multi-party, multi-inventory operation that must be fully atomic.
-     * Updates both old and new party balances, recalculates inventory for both products.
+     * Complex multi-party, multi-inventory operation — delegates to specialized helpers.
+     * Fully atomic via @Transactional.
      */
     @Transactional
     Transaction updateTransaction(Long transactionId,
@@ -127,129 +127,128 @@ class TransactionService {
                                   Boolean useAdvance,
                                   BigDecimal newAdvanceAmount,
                                   Long initialPaymentAccountId = null) {
-
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new RuntimeException("Transaction not found") }
         def newParty = partyRepository.findById(partyId)
             .orElseThrow { new RuntimeException("Party not found") }
-        // product is resolved by the controller and stored on details before calling this method
 
-        Product oldProduct  = transaction.product
-        Party   oldParty    = transaction.party
-        Long    oldPartyId  = oldParty.id
-        TransactionType originalType = transaction.type  // capture before any field updates
-        boolean productChanged = details.product && details.product.id != oldProduct.id
-        boolean partyChanged   = (oldPartyId != partyId)
-        boolean typeChanged    = (originalType != details.type)
+        def context = detectChanges(transaction, details, partyId)
+        validateChanges(transaction, details, context)
+        updateCoreFields(transaction, details, context)
+        reconcileInitialPayment(transaction, newInitialAmount, initialPaymentAccountId)
+        reconcileAdvancePayment(transaction, context, newParty, useAdvance, newAdvanceAmount)
+        recalculateInventoriesAndBalances(transaction, newParty, context)
 
-        // Fix #33: Auto-reverse+reapply advance on type change
-        // When transaction type changes (PURCHASE → SALE or vice versa), advance must be recalculated
-        // because advance usability depends on transaction type.
-        BigDecimal existingAdvance = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
-        boolean needsAdvanceRecalc = typeChanged && existingAdvance > 0
+        return transactionRepository.save(transaction)
+    }
 
-        // Stock validation - skip for CASH_ONLY transactions
+    private Map detectChanges(Transaction transaction, Transaction details, Long newPartyId) {
+        def oldParty = transaction.party
+        def oldProduct = transaction.product
+        def oldType = transaction.type
+
+        return [
+            oldParty: oldParty,
+            oldPartyId: oldParty.id,
+            oldProduct: oldProduct,
+            originalType: oldType,
+            existingAdvance: transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0,
+            productChanged: details.product && details.product.id != oldProduct.id,
+            partyChanged: oldParty.id != newPartyId,
+            typeChanged: oldType != details.type,
+            needsAdvanceRecalc: oldType != details.type && (transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0) > 0
+        ]
+    }
+
+    private void validateChanges(Transaction transaction, Transaction details, Map context) {
         if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
-            validateStock(details, transactionId)
+            validateStock(details, transaction.id)
+            validatePurchaseReduction(transaction, details, context.oldProduct)
+        }
+        details.validatePartyTypeConstraints()
+    }
 
-            // Purchase-reduction guard: total stock must stay >= total sales
-            if (transaction.type == TransactionType.PURCHASE && details.quantity < transaction.quantity) {
-                def allSales   = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.SALE)
-                def allPurchases = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.PURCHASE)
-                BigDecimal openingQty     = oldProduct.openingStock ?: 0.0
-                BigDecimal otherPurchases = allPurchases.findAll { it.id != transactionId }.sum { it.quantity } ?: 0.0
-                BigDecimal newTotal       = openingQty + otherPurchases + details.quantity
-                BigDecimal totalSales     = allSales.sum { it.quantity } ?: 0.0
-                if (newTotal < totalSales) {
-                    BigDecimal min = [totalSales - openingQty - otherPurchases, 0.0].max()
-                    throw new RuntimeException(
-                        "Cannot reduce purchase quantity. Total stock (${newTotal}) would be below total sales (${totalSales}). Minimum required: ${min}"
-                    )
-                }
+    private void validatePurchaseReduction(Transaction transaction, Transaction details, Product oldProduct) {
+        if (transaction.type == TransactionType.PURCHASE && details.quantity < transaction.quantity) {
+            def allSales = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.SALE)
+            def allPurchases = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.PURCHASE)
+            BigDecimal openingQty = oldProduct.openingStock ?: 0.0
+            BigDecimal otherPurchases = allPurchases.findAll { it.id != transaction.id }.sum { it.quantity } ?: 0.0
+            BigDecimal newTotal = openingQty + otherPurchases + details.quantity
+            BigDecimal totalSales = allSales.sum { it.quantity } ?: 0.0
+            if (newTotal < totalSales) {
+                BigDecimal min = [totalSales - openingQty - otherPurchases, 0.0].max()
+                throw new RuntimeException("Cannot reduce purchase quantity. Total stock (${newTotal}) would be below total sales (${totalSales}). Minimum required: ${min}")
             }
         }
+    }
 
-        // Entity has the canonical check — details.party was set by the controller above
-        details.validatePartyTypeConstraints()
-
-        // Update core fields
-        transaction.quantity      = details.quantity
-        transaction.rate          = details.rate
-        transaction.type          = details.type
+    private void updateCoreFields(Transaction transaction, Transaction details, Map context) {
+        transaction.quantity = details.quantity
+        transaction.rate = details.rate
+        transaction.type = details.type
         transaction.invoiceNumber = details.invoiceNumber
         transaction.vehicleNumber = details.vehicleNumber
-        transaction.remarks       = details.remarks
-        if (productChanged) transaction.product = details.product
+        transaction.remarks = details.remarks
+        if (context.productChanged) transaction.product = details.product
         transaction.calculateAmount()
+    }
 
-        // Reconcile initial payment
-        BigDecimal oldInitial  = transaction.paymentHistory?.find { it.remarks == "Initial payment" }?.amount ?: 0.0
+    private void reconcileInitialPayment(Transaction transaction, BigDecimal newInitialAmount, Long initialPaymentAccountId) {
+        BigDecimal oldInitial = transaction.paymentHistory?.find { it.remarks == "Initial payment" }?.amount ?: 0.0
         BigDecimal finalInitial = newInitialAmount != null ? newInitialAmount : oldInitial
-        // M2: bound by other (non-initial) payments to prevent overpayment
-        BigDecimal otherPaymentsTotal = transaction.paymentHistory?.findAll {
-            it.remarks != "Initial payment"
-        }?.sum { it.amount } ?: 0.0
+        BigDecimal otherPaymentsTotal = transaction.paymentHistory?.findAll { it.remarks != "Initial payment" }?.sum { it.amount } ?: 0.0
         BigDecimal maxInitialAllowed = transaction.amount - otherPaymentsTotal
+
         if (finalInitial > maxInitialAllowed)
             throw new RuntimeException("Initial payment (₹${finalInitial}) exceeds remaining transaction amount (₹${maxInitialAllowed})")
+
         if (finalInitial != oldInitial) {
-            // preserve old account if user didn't pick one on edit
             def existingInitialAccount = transaction.paymentHistory?.find { it.remarks == "Initial payment" }?.account
             transaction.paymentHistory.removeIf { it.remarks == "Initial payment" }
             if (finalInitial > 0) {
-                def acct = initialPaymentAccountId
-                    ? accountService.getById(initialPaymentAccountId)
-                    : existingInitialAccount
-                if (acct == null)
-                    throw new RuntimeException("Initial payment requires an account selection.")
+                def acct = initialPaymentAccountId ? accountService.getById(initialPaymentAccountId) : existingInitialAccount
+                if (acct == null) throw new RuntimeException("Initial payment requires an account selection.")
                 paymentService.addPaymentRecord(transaction, finalInitial, LocalDate.now(), "CASH", null, "Initial payment", acct)
             }
         }
+    }
 
-        // Reconcile advance payment — reverse against OLD party (advance was consumed from oldParty)
-        BigDecimal oldAdvance  = existingAdvance
+    private void reconcileAdvancePayment(Transaction transaction, Map context, Party newParty, Boolean useAdvance, BigDecimal newAdvanceAmount) {
+        BigDecimal oldAdvance = context.existingAdvance
         BigDecimal finalAdvance = (useAdvance == true) ? (newAdvanceAmount ?: 0.0) : 0.0
-
-        // If the party changed, we must reverse+reapply even when amounts match — otherwise
-        // oldParty silently loses the advance and newParty is never debited.
-        // If the TYPE changed with an advance attached, also reverse+reapply with new type.
-        boolean needsReverse = (oldAdvance > 0) && (finalAdvance != oldAdvance || partyChanged || needsAdvanceRecalc)
-        boolean needsApply   = (finalAdvance > 0) && (finalAdvance != oldAdvance || partyChanged || needsAdvanceRecalc)
+        boolean needsReverse = (oldAdvance > 0) && (finalAdvance != oldAdvance || context.partyChanged || context.needsAdvanceRecalc)
+        boolean needsApply = (finalAdvance > 0) && (finalAdvance != oldAdvance || context.partyChanged || context.needsAdvanceRecalc)
 
         if (needsReverse) {
-            // Reverse using the ORIGINAL type (because advance was applied to that type)
-            advanceService.reverseAdvanceOnTransaction(oldParty, originalType, oldAdvance)
-            transaction.paymentHistory.removeIf { it.paymentMode == PaymentMode.ADVANCE }
+            advanceService.reverseAdvanceOnTransaction(context.oldParty, context.originalType, oldAdvance)
+            transaction.clearAdvancePayments()
         }
 
-        // Migrate party association BEFORE applying new advance, so applyAdvanceToTransaction
-        // consumes from the correct (new) party's advanceBalance.
-        if (partyChanged) transaction.party = newParty
+        if (context.partyChanged) transaction.party = newParty
 
         if (needsApply) {
-            // Apply using the NEW type (because transaction type changed)
             advanceService.applyAdvanceToTransaction(transaction, finalAdvance)
         }
 
         transaction.updatePaymentState()
-        def saved = transactionRepository.save(transaction)
+    }
 
-        // Only recalculate inventory for STOCK transactions
+    private void recalculateInventoriesAndBalances(Transaction transaction, Party newParty, Map context) {
         if (transaction.transactionCategory == TransactionCategory.STOCK) {
-            inventoryService.recalculate(saved.product)
-            if (productChanged) inventoryService.recalculate(oldProduct)
+            inventoryService.recalculate(transaction.product)
+            if (context.productChanged) inventoryService.recalculate(context.oldProduct)
         }
 
-        def transactionsNewParty = transactionRepository.findByPartyId(partyId)
+        def transactionsNewParty = transactionRepository.findByPartyId(newParty.id)
         balanceCalculator.recalculatePartyBalance(newParty, transactionsNewParty)
         partyRepository.save(newParty)
 
-        if (partyChanged) {
-            def transactionsOldParty = transactionRepository.findByPartyId(oldPartyId)
-            balanceCalculator.recalculatePartyBalance(oldParty, transactionsOldParty)
-            partyRepository.save(oldParty)
+        if (context.partyChanged) {
+            def transactionsOldParty = transactionRepository.findByPartyId(context.oldPartyId)
+            balanceCalculator.recalculatePartyBalance(context.oldParty, transactionsOldParty)
+            partyRepository.save(context.oldParty)
         }
-        return saved
     }
 
     // ─── PAYMENT FACADES (delegate to PaymentService) ────────────────────────
@@ -330,7 +329,7 @@ class TransactionService {
             .orElseThrow { new RuntimeException("Party not found") }
 
         // Reverse all advance payments
-        transaction.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE }.each { p ->
+        transaction.getAdvancePayments().each { p ->
             advanceService.reverseAdvanceOnTransaction(party, transaction.type, p.amount)
         }
 

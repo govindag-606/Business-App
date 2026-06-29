@@ -2,6 +2,7 @@ package com.trading.app.util
 
 import com.trading.app.entity.Party
 import com.trading.app.entity.Transaction
+import com.trading.app.exception.ValidationException
 import org.springframework.stereotype.Component
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -21,17 +22,17 @@ class InputValidator {
      */
     LocalDate validateLocalDate(String dateStr) {
         if (!dateStr || dateStr.trim().isEmpty()) {
-            throw new RuntimeException("Date cannot be empty")
+            throw new ValidationException("Date cannot be empty")
         }
 
         try {
             LocalDate date = LocalDate.parse(dateStr.trim(), DATE_FORMATTER)
             if (date.isAfter(LocalDate.now())) {
-                throw new RuntimeException("Date cannot be in the future")
+                throw new ValidationException("Date cannot be in the future")
             }
             return date
         } catch (DateTimeParseException e) {
-            throw new RuntimeException("Invalid date format. Use yyyy-MM-dd")
+            throw new ValidationException("Invalid date format. Use yyyy-MM-dd")
         }
     }
 
@@ -43,15 +44,15 @@ class InputValidator {
      */
     void validateAmount(BigDecimal amount, boolean allowZero = false) {
         if (amount == null) {
-            throw new RuntimeException("Amount cannot be empty")
+            throw new ValidationException("Amount cannot be empty")
         }
 
         if (amount < 0) {
-            throw new RuntimeException("Amount cannot be negative")
+            throw new ValidationException("Amount cannot be negative")
         }
 
         if (!allowZero && amount <= 0) {
-            throw new RuntimeException("Amount must be greater than zero")
+            throw new ValidationException("Amount must be greater than zero")
         }
     }
 
@@ -62,24 +63,24 @@ class InputValidator {
      */
     void validateParty(Party party) {
         if (!party) {
-            throw new RuntimeException("Party object cannot be null")
+            throw new ValidationException("Party object cannot be null")
         }
 
         if (!party.name || party.name.trim().isEmpty()) {
-            throw new RuntimeException("Party name cannot be empty")
+            throw new ValidationException("Party name cannot be empty")
         }
 
         if (party.name.trim().length() < 2) {
-            throw new RuntimeException("Party name must be at least 2 characters")
+            throw new ValidationException("Party name must be at least 2 characters")
         }
 
         if (party.name.trim().length() > 255) {
-            throw new RuntimeException("Party name cannot exceed 255 characters")
+            throw new ValidationException("Party name cannot exceed 255 characters")
         }
 
         // Party.type is now an enum (PartyType), not a string
         if (!party.type) {
-            throw new RuntimeException("Party type must be specified")
+            throw new ValidationException("Party type must be specified")
         }
     }
 
@@ -90,36 +91,36 @@ class InputValidator {
      */
     void validateTransaction(Transaction transaction) {
         if (!transaction) {
-            throw new RuntimeException("Transaction object cannot be null")
+            throw new ValidationException("Transaction object cannot be null")
         }
 
         if (!transaction.party) {
-            throw new RuntimeException("Party must be selected")
+            throw new ValidationException("Party must be selected")
         }
 
         if (!transaction.product) {
-            throw new RuntimeException("Product must be selected")
+            throw new ValidationException("Product must be selected")
         }
 
         // Transaction.type is now an enum (TransactionType), not a string
         if (!transaction.type) {
-            throw new RuntimeException("Transaction type must be specified")
+            throw new ValidationException("Transaction type must be specified")
         }
 
         if (!transaction.quantity || transaction.quantity <= 0) {
-            throw new RuntimeException("Quantity must be greater than zero")
+            throw new ValidationException("Quantity must be greater than zero")
         }
 
         if (!transaction.rate || transaction.rate <= 0) {
-            throw new RuntimeException("Rate must be greater than zero")
+            throw new ValidationException("Rate must be greater than zero")
         }
 
         if (!transaction.transactionDate) {
-            throw new RuntimeException("Transaction date cannot be empty")
+            throw new ValidationException("Transaction date cannot be empty")
         }
 
         if (transaction.transactionDate.isAfter(LocalDateTime.now())) {
-            throw new RuntimeException("Transaction date cannot be in the future")
+            throw new ValidationException("Transaction date cannot be in the future")
         }
     }
 
@@ -131,7 +132,7 @@ class InputValidator {
      */
     void validateRequired(String value, String fieldName) {
         if (!value || value.trim().isEmpty()) {
-            throw new RuntimeException("${fieldName} cannot be empty")
+            throw new ValidationException("${fieldName} cannot be empty")
         }
     }
 
@@ -144,7 +145,7 @@ class InputValidator {
      */
     void validateStringLength(String value, String fieldName, int maxLength) {
         if (value && value.length() > maxLength) {
-            throw new RuntimeException("${fieldName} cannot exceed ${maxLength} characters")
+            throw new ValidationException("${fieldName} cannot exceed ${maxLength} characters")
         }
     }
 
@@ -158,7 +159,7 @@ class InputValidator {
      */
     void validateIntRange(Integer value, String fieldName, int min, int max) {
         if (value == null || value < min || value > max) {
-            throw new RuntimeException("${fieldName} must be between ${min} and ${max}")
+            throw new ValidationException("${fieldName} must be between ${min} and ${max}")
         }
     }
 
@@ -172,7 +173,7 @@ class InputValidator {
      */
     void validateDecimalRange(BigDecimal value, String fieldName, BigDecimal min, BigDecimal max) {
         if (value == null || value < min || value > max) {
-            throw new RuntimeException("${fieldName} must be between ${min} and ${max}")
+            throw new ValidationException("${fieldName} must be between ${min} and ${max}")
         }
     }
 
@@ -183,7 +184,7 @@ class InputValidator {
      */
     void validateQuantity(BigDecimal quantity) {
         if (quantity == null || quantity <= 0) {
-            throw new RuntimeException("Quantity must be greater than zero")
+            throw new ValidationException("Quantity must be greater than zero")
         }
     }
 
@@ -194,7 +195,7 @@ class InputValidator {
      */
     void validateRate(BigDecimal rate) {
         if (rate == null || rate <= 0) {
-            throw new RuntimeException("Rate must be greater than zero")
+            throw new ValidationException("Rate must be greater than zero")
         }
     }
 
@@ -205,7 +206,7 @@ class InputValidator {
      * @throws RuntimeException if id is null or non-positive
      */
     void validateId(Long id, String fieldName) {
-        if (id == null || id <= 0) throw new RuntimeException("Invalid ${fieldName} ID")
+        if (id == null || id <= 0) throw new ValidationException("Invalid ${fieldName} ID")
     }
 
     /**
@@ -214,7 +215,7 @@ class InputValidator {
      * @throws RuntimeException if product data is invalid
      */
     void validateProduct(com.trading.app.entity.Product product) {
-        if (!product) throw new RuntimeException("Product object cannot be null")
+        if (!product) throw new ValidationException("Product object cannot be null")
         validateRequired(product.name, "Product name")
         validateStringLength(product.name, "Product name", 255)
         validateRequired(product.unit, "Product unit")
@@ -227,13 +228,13 @@ class InputValidator {
      * @throws RuntimeException if account data is invalid
      */
     void validateAccount(com.trading.app.entity.Account account) {
-        if (!account) throw new RuntimeException("Account object cannot be null")
+        if (!account) throw new ValidationException("Account object cannot be null")
         validateRequired(account.name, "Account name")
         validateStringLength(account.name, "Account name", 255)
-        if (!account.type) throw new RuntimeException("Account type must be specified")
+        if (!account.type) throw new ValidationException("Account type must be specified")
         if (account.type == com.trading.app.entity.AccountType.BANK &&
             (!account.accountNumber || account.accountNumber.trim().isEmpty())) {
-            throw new RuntimeException("Account Number is required for Bank accounts.")
+            throw new ValidationException("Account Number is required for Bank accounts.")
         }
     }
 
@@ -243,16 +244,17 @@ class InputValidator {
      * @throws RuntimeException if blank
      */
     void validatePaymentMode(String mode) {
-        if (!mode || mode.trim().isEmpty()) throw new RuntimeException("Payment mode cannot be empty")
+        if (!mode || mode.trim().isEmpty()) throw new ValidationException("Payment mode cannot be empty")
     }
 
     /**
-     * Validate a payment type string. Must be one of RECEIVED, PAID.
+     * Validate a payment type string. Must be one of the PaymentType enum values.
      * @param type Payment type string
-     * @throws RuntimeException if blank or not in {RECEIVED, PAID}
+     * @throws ValidationException if blank or not a valid PaymentType
      */
     void validatePaymentType(String type) {
-        if (!type || type.trim().isEmpty()) throw new RuntimeException("Payment type cannot be empty")
-        if (!['RECEIVED', 'PAID'].contains(type)) throw new RuntimeException("Payment type must be RECEIVED or PAID")
+        if (!type || type.trim().isEmpty()) throw new ValidationException("Payment type cannot be empty")
+        def validTypes = com.trading.app.entity.PaymentType.values().collect { it.toString() }
+        if (!validTypes.contains(type)) throw new ValidationException("Payment type must be one of: ${validTypes.join(', ')}")
     }
 }
