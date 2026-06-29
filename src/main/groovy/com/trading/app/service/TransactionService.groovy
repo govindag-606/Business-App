@@ -258,8 +258,6 @@ class TransactionService {
      * Back-compat facade — external callers (WebController, SettlementService) still
      * call addPaymentToTransaction / deletePayment / clearAllPayments / addPaymentRecord
      * on TransactionService. The actual implementation lives in PaymentService.
-     *
-     * No @Transactional here — the delegated PaymentService method owns the boundary.
      */
     Transaction addPaymentToTransaction(Long transactionId,
                                         BigDecimal amount,
@@ -270,6 +268,12 @@ class TransactionService {
         return paymentService.addPaymentToTransaction(transactionId, amount, mode, referenceNumber, remarks, accountId)
     }
 
+    /**
+     * Delete payment and reverse any advance. Must be atomic: if reversal fails,
+     * payment deletion rolls back. @Transactional ensures payment deletion and
+     * advance reversal run in the same transaction (both use propagation=REQUIRED).
+     */
+    @Transactional
     void deletePayment(Long transactionId, Long paymentId) {
         def reversalInfo = paymentService.deletePayment(transactionId, paymentId)
         if (reversalInfo?.needsReversal) {
@@ -277,6 +281,12 @@ class TransactionService {
         }
     }
 
+    /**
+     * Clear all payments and reverse any advances. Must be atomic: if any reversal
+     * fails, all payment deletions roll back. @Transactional ensures the entire
+     * operation (deletion + reversals) runs in one transaction.
+     */
+    @Transactional
     Transaction clearAllPayments(Long transactionId) {
         def result = paymentService.clearAllPayments(transactionId)
         result.reversals?.each { reversal ->
