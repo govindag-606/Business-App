@@ -1,6 +1,6 @@
 package com.trading.app.exception
 
-class ValidationException extends RuntimeException {
+class ValidationException extends DomainException {
     ValidationException(String message) {
         super(message)
     }

@@ -1,6 +1,6 @@
 package com.trading.app.exception
 
-class InvalidPartyException extends RuntimeException {
+class InvalidPartyException extends DomainException {
     InvalidPartyException(String message) {
         super(message)
     }

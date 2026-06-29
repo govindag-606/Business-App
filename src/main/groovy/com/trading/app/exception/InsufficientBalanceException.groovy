@@ -1,6 +1,6 @@
 package com.trading.app.exception
 
-class InsufficientBalanceException extends RuntimeException {
+class InsufficientBalanceException extends DomainException {
     InsufficientBalanceException(String message) {
         super(message)
     }

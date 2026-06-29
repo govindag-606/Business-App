@@ -1,6 +1,6 @@
 package com.trading.app.exception
 
-class ConfigurationException extends RuntimeException {
+class ConfigurationException extends DomainException {
     ConfigurationException(String message) {
         super(message)
     }

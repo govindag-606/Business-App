@@ -1,6 +1,6 @@
 package com.trading.app.exception
 
-class BusinessRuleViolationException extends RuntimeException {
+class BusinessRuleViolationException extends DomainException {
     BusinessRuleViolationException(String message) {
         super(message)
     }

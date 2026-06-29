@@ -1,6 +1,6 @@
 package com.trading.app.exception
 
-class InvalidProductException extends RuntimeException {
+class InvalidProductException extends DomainException {
     InvalidProductException(String message) {
         super(message)
     }

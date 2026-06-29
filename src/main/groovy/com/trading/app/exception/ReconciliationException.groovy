@@ -1,6 +1,6 @@
 package com.trading.app.exception
 
-class ReconciliationException extends RuntimeException {
+class ReconciliationException extends DomainException {
     ReconciliationException(String message) {
         super(message)
     }

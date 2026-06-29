@@ -1,6 +1,6 @@
 package com.trading.app.exception
 
-class AdvanceBalanceException extends RuntimeException {
+class AdvanceBalanceException extends DomainException {
     AdvanceBalanceException(String message) {
         super(message)
     }
