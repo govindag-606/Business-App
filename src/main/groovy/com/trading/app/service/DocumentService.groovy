@@ -28,9 +28,15 @@ class DocumentService {
     ] as Set
     private static final String DOCUMENT_BASE_DIR = "./documents"
 
-    @Autowired DocumentRepository documentRepository
-    @Autowired PartyRepository partyRepository
-    @Autowired TransactionRepository transactionRepository
+    private final DocumentRepository documentRepository
+    private final PartyRepository partyRepository
+    private final TransactionRepository transactionRepository
+
+    DocumentService(DocumentRepository documentRepository, PartyRepository partyRepository, TransactionRepository transactionRepository) {
+        this.documentRepository = documentRepository
+        this.partyRepository = partyRepository
+        this.transactionRepository = transactionRepository
+    }
 
     /**
      * Upload document with transaction boundary safety.

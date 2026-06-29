@@ -13,10 +13,17 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class AccountService {
 
-    @Autowired AccountRepository accountRepository
-    @Autowired CashPaymentRepository cashPaymentRepository
-    @Autowired PaymentHistoryRepository paymentHistoryRepository
-    @Autowired ExpenseRepository expenseRepository
+    private final AccountRepository accountRepository
+    private final CashPaymentRepository cashPaymentRepository
+    private final PaymentHistoryRepository paymentHistoryRepository
+    private final ExpenseRepository expenseRepository
+
+    AccountService(AccountRepository accountRepository, CashPaymentRepository cashPaymentRepository, PaymentHistoryRepository paymentHistoryRepository, ExpenseRepository expenseRepository) {
+        this.accountRepository = accountRepository
+        this.cashPaymentRepository = cashPaymentRepository
+        this.paymentHistoryRepository = paymentHistoryRepository
+        this.expenseRepository = expenseRepository
+    }
 
     /**
      * Create a new account (CASH or BANK).

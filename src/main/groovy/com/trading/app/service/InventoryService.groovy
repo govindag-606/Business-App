@@ -13,8 +13,13 @@ import java.time.LocalDate
 @Service
 class InventoryService {
 
-    @Autowired InventoryRepository inventoryRepository
-    @Autowired TransactionRepository transactionRepository
+    private final InventoryRepository inventoryRepository
+    private final TransactionRepository transactionRepository
+
+    InventoryService(InventoryRepository inventoryRepository, TransactionRepository transactionRepository) {
+        this.inventoryRepository = inventoryRepository
+        this.transactionRepository = transactionRepository
+    }
 
     /**
      * Recalculate inventory quantity and average price from all transactions and opening stock.

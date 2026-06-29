@@ -15,9 +15,15 @@ import java.time.LocalDateTime
 @Service
 class ReconciliationService {
 
-    @Autowired TransactionReconciliationRepository reconciliationRepository
-    @Autowired TransactionRepository transactionRepository
-    @Autowired PaymentHistoryRepository paymentHistoryRepository
+    private final TransactionReconciliationRepository reconciliationRepository
+    private final TransactionRepository transactionRepository
+    private final PaymentHistoryRepository paymentHistoryRepository
+
+    ReconciliationService(TransactionReconciliationRepository reconciliationRepository, TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository) {
+        this.reconciliationRepository = reconciliationRepository
+        this.transactionRepository = transactionRepository
+        this.paymentHistoryRepository = paymentHistoryRepository
+    }
 
     private static final int DATE_MATCH_WINDOW_DAYS = 3
 

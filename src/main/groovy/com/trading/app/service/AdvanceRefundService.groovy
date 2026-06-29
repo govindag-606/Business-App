@@ -23,12 +23,21 @@ import java.time.LocalDate
 @Service
 class AdvanceRefundService {
 
-    @Autowired AdvanceRefundRepository  advanceRefundRepository
-    @Autowired PartyRepository           partyRepository
-    @Autowired CashPaymentRepository     cashPaymentRepository
-    @Autowired AccountRepository         accountRepository
-    @Autowired AdvanceBalanceCalculator  advanceBalanceCalculator
-    @Autowired InputValidator            inputValidator
+    private final AdvanceRefundRepository advanceRefundRepository
+    private final PartyRepository partyRepository
+    private final CashPaymentRepository cashPaymentRepository
+    private final AccountRepository accountRepository
+    private final AdvanceBalanceCalculator advanceBalanceCalculator
+    private final InputValidator inputValidator
+
+    AdvanceRefundService(AdvanceRefundRepository advanceRefundRepository, PartyRepository partyRepository, CashPaymentRepository cashPaymentRepository, AccountRepository accountRepository, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator) {
+        this.advanceRefundRepository = advanceRefundRepository
+        this.partyRepository = partyRepository
+        this.cashPaymentRepository = cashPaymentRepository
+        this.accountRepository = accountRepository
+        this.advanceBalanceCalculator = advanceBalanceCalculator
+        this.inputValidator = inputValidator
+    }
 
     /**
      * Create a refund for advance balance.

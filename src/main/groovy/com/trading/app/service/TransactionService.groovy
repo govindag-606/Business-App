@@ -15,16 +15,29 @@ import java.time.LocalDateTime
 @Service
 class TransactionService {
 
-    @Autowired TransactionRepository    transactionRepository
-    @Autowired PartyRepository          partyRepository
-    @Autowired ProductService           productService
-    @Autowired InventoryService         inventoryService
-    @Autowired AccountService           accountService
-    @Autowired InputValidator           inputValidator
-    @Autowired BalanceCalculator        balanceCalculator
-    @Autowired TransactionValidator     transactionValidator
-    @Autowired PaymentService           paymentService
-    @Autowired AdvanceService           advanceService
+    private final TransactionRepository transactionRepository
+    private final PartyRepository partyRepository
+    private final ProductService productService
+    private final InventoryService inventoryService
+    private final AccountService accountService
+    private final InputValidator inputValidator
+    private final BalanceCalculator balanceCalculator
+    private final TransactionValidator transactionValidator
+    private final PaymentService paymentService
+    private final AdvanceService advanceService
+
+    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService) {
+        this.transactionRepository = transactionRepository
+        this.partyRepository = partyRepository
+        this.productService = productService
+        this.inventoryService = inventoryService
+        this.accountService = accountService
+        this.inputValidator = inputValidator
+        this.balanceCalculator = balanceCalculator
+        this.transactionValidator = transactionValidator
+        this.paymentService = paymentService
+        this.advanceService = advanceService
+    }
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
 

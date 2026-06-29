@@ -10,9 +10,15 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class ProductService {
 
-    @Autowired ProductRepository     productRepository
-    @Autowired InventoryService      inventoryService
-    @Autowired TransactionRepository transactionRepository
+    private final ProductRepository productRepository
+    private final InventoryService inventoryService
+    private final TransactionRepository transactionRepository
+
+    ProductService(ProductRepository productRepository, InventoryService inventoryService, TransactionRepository transactionRepository) {
+        this.productRepository = productRepository
+        this.inventoryService = inventoryService
+        this.transactionRepository = transactionRepository
+    }
 
     /**
      * Create a new product with optional opening stock.

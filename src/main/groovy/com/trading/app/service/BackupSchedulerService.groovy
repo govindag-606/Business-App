@@ -28,8 +28,13 @@ class BackupSchedulerService {
     private static volatile long lastCacheTime = 0
     private static final long CACHE_TTL_MS = 10000  // 10 second cache
 
-    @Autowired FirmSettingsRepository firmSettingsRepository
-    @Autowired DataPortabilityService dataPortabilityService
+    private final FirmSettingsRepository firmSettingsRepository
+    private final DataPortabilityService dataPortabilityService
+
+    BackupSchedulerService(FirmSettingsRepository firmSettingsRepository, DataPortabilityService dataPortabilityService) {
+        this.firmSettingsRepository = firmSettingsRepository
+        this.dataPortabilityService = dataPortabilityService
+    }
 
     @PostConstruct
     void validateBackupDirectory() {

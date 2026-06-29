@@ -20,14 +20,25 @@ import java.time.LocalDate
 @Service
 class PartyService {
 
-    @Autowired PartyRepository       partyRepository
-    @Autowired TransactionRepository transactionRepository
-    @Autowired CashPaymentRepository cashPaymentRepository
-    @Autowired CashPaymentService    cashPaymentService
-    @Autowired FirmSettingsService   firmSettingsService
-    @Autowired BalanceCalculator     balanceCalculator
-    @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
-    @Autowired InputValidator        inputValidator
+    private final PartyRepository partyRepository
+    private final TransactionRepository transactionRepository
+    private final CashPaymentRepository cashPaymentRepository
+    private final CashPaymentService cashPaymentService
+    private final FirmSettingsService firmSettingsService
+    private final BalanceCalculator balanceCalculator
+    private final AdvanceBalanceCalculator advanceBalanceCalculator
+    private final InputValidator inputValidator
+
+    PartyService(PartyRepository partyRepository, TransactionRepository transactionRepository, CashPaymentRepository cashPaymentRepository, CashPaymentService cashPaymentService, FirmSettingsService firmSettingsService, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator) {
+        this.partyRepository = partyRepository
+        this.transactionRepository = transactionRepository
+        this.cashPaymentRepository = cashPaymentRepository
+        this.cashPaymentService = cashPaymentService
+        this.firmSettingsService = firmSettingsService
+        this.balanceCalculator = balanceCalculator
+        this.advanceBalanceCalculator = advanceBalanceCalculator
+        this.inputValidator = inputValidator
+    }
 
     // ─── CRUD ────────────────────────────────────────────────────────────────
 

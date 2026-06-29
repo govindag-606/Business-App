@@ -11,7 +11,11 @@ import java.time.LocalDate
 @Transactional
 class ExpenseService {
 
-    @Autowired ExpenseRepository expenseRepository
+    private final ExpenseRepository expenseRepository
+
+    ExpenseService(ExpenseRepository expenseRepository) {
+        this.expenseRepository = expenseRepository
+    }
 
     Expense createExpense(Expense expense) {
         if (expense.account == null)

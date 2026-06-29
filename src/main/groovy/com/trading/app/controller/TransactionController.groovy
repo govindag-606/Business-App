@@ -3,6 +3,7 @@ package com.trading.app.controller
 import com.trading.app.entity.*
 import com.trading.app.service.*
 import com.trading.app.util.InputValidator
+import com.trading.app.dto.TransactionFilterCriteria
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -32,26 +33,17 @@ class TransactionController {
     @Autowired TransactionExportService               exportService
     @Autowired TransactionExportValidator             exportValidator
     @Autowired DocumentService                        documentService
+    @Autowired TransactionFilterService               filterService
 
     @GetMapping
     String transactions(Model model,
-                        @RequestParam(required = false) String type,
-                        @RequestParam(required = false) Long partyId,
-                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
-        def all
-        if (fromDate && toDate) {
-            all = transactionService.findByDateRange(fromDate, toDate)
-        } else {
-            all = transactionService.getAllTransactions()
-        }
-        if (type) {
-            TransactionType filterType
-            try { filterType = TransactionType.valueOf(type) }
-            catch (IllegalArgumentException ignored) { filterType = null }
-            if (filterType) all = all.findAll { it.type == filterType }
-        }
-        if (partyId) all = all.findAll { it.partyId == partyId }
+                        @RequestParam(name = "type", required = false) String type,
+                        @RequestParam(name = "partyId", required = false) Long partyId,
+                        @RequestParam(name = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                        @RequestParam(name = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+        def all = transactionService.getAllTransactions()
+        def criteria = new TransactionFilterCriteria(type: type, partyId: partyId, fromDate: fromDate, toDate: toDate)
+        all = filterService.filter(all, criteria)
         model.addAttribute("transactions",   all)
         model.addAttribute("parties",        partyService.getAllParties())
         model.addAttribute("filterType",     type)
@@ -62,30 +54,20 @@ class TransactionController {
     }
 
     @GetMapping("/export")
-    void exportTransactions(@RequestParam(required = false) String type,
-                           @RequestParam(required = false) Long partyId,
-                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
-                           @RequestParam(required = false, defaultValue = "csv") String format,
-                           @RequestParam(required = false, defaultValue = "false") Boolean includePayments,
+    void exportTransactions(@RequestParam(name = "type", required = false) String type,
+                           @RequestParam(name = "partyId", required = false) Long partyId,
+                           @RequestParam(name = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                           @RequestParam(name = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+                           @RequestParam(name = "format", required = false, defaultValue = "csv") String format,
+                           @RequestParam(name = "includePayments", required = false, defaultValue = "false") Boolean includePayments,
                            HttpServletResponse response) {
         try {
             exportValidator.validateDateRange(fromDate, toDate)
             exportValidator.validateFormat(format)
 
-            def all
-            if (fromDate && toDate) {
-                all = transactionService.findByDateRange(fromDate, toDate)
-            } else {
-                all = transactionService.getAllTransactions()
-            }
-            if (type) {
-                TransactionType filterType
-                try { filterType = TransactionType.valueOf(type) }
-                catch (IllegalArgumentException ignored) { filterType = null }
-                if (filterType) all = all.findAll { it.type == filterType }
-            }
-            if (partyId) all = all.findAll { it.partyId == partyId }
+            def all = transactionService.getAllTransactions()
+            def criteria = new TransactionFilterCriteria(type: type, partyId: partyId, fromDate: fromDate, toDate: toDate)
+            all = filterService.filter(all, criteria)
 
             String csv = includePayments ? exportService.exportPaymentDetailsAsCsv(all) : exportService.exportTransactionsAsCsv(all)
             String filename = "transactions-${LocalDate.now()}.csv"
@@ -101,7 +83,7 @@ class TransactionController {
 
     @GetMapping("/new")
     String newTransactionForm(Model model,
-                              @RequestParam(required = false) Long partyId) {
+                              @RequestParam(name = "partyId", required = false) Long partyId) {
         def parties  = partyService.getAllParties()
         def products = productService.getAllProducts()
         model.addAttribute("transaction",    new Transaction())
@@ -119,18 +101,18 @@ class TransactionController {
     }
 
     @PostMapping
-    String createTransaction(@RequestParam Long partyId,
-                             @RequestParam Long productId,
-                             @RequestParam BigDecimal quantity,
-                             @RequestParam BigDecimal rate,
-                             @RequestParam(required = false) String type,
-                             @RequestParam(required = false, defaultValue = "0") BigDecimal paidAmount,
-                             @RequestParam(required = false) Long initialAccountId,
-                             @RequestParam(required = false, defaultValue = "false") Boolean useAdvance,
-                             @RequestParam(required = false, defaultValue = "0") BigDecimal advanceAmount,
-                             @RequestParam(required = false) String invoiceNumber,
-                             @RequestParam(required = false) String vehicleNumber,
-                             @RequestParam(required = false) String remarks,
+    String createTransaction(@RequestParam("partyId") Long partyId,
+                             @RequestParam("productId") Long productId,
+                             @RequestParam("quantity") BigDecimal quantity,
+                             @RequestParam("rate") BigDecimal rate,
+                             @RequestParam(name = "type", required = false) String type,
+                             @RequestParam(name = "paidAmount", required = false, defaultValue = "0") BigDecimal paidAmount,
+                             @RequestParam(name = "initialAccountId", required = false) Long initialAccountId,
+                             @RequestParam(name = "useAdvance", required = false, defaultValue = "false") Boolean useAdvance,
+                             @RequestParam(name = "advanceAmount", required = false, defaultValue = "0") BigDecimal advanceAmount,
+                             @RequestParam(name = "invoiceNumber", required = false) String invoiceNumber,
+                             @RequestParam(name = "vehicleNumber", required = false) String vehicleNumber,
+                             @RequestParam(name = "remarks", required = false) String remarks,
                              RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(partyId, "party")
@@ -189,7 +171,7 @@ class TransactionController {
     }
 
     @GetMapping("/{id}/edit")
-    String editTransactionForm(@PathVariable Long id, Model model) {
+    String editTransactionForm(@PathVariable("id") Long id, Model model) {
         def transaction = transactionService.getById(id)
         def initialPayment = transaction.paymentHistory?.find { it.remarks == "Initial payment" }
         def initialAmount     = initialPayment?.amount ?: 0.0
@@ -209,17 +191,17 @@ class TransactionController {
     }
 
     @PostMapping("/{id}/edit")
-    String updateTransaction(@PathVariable Long id,
-                             @ModelAttribute Transaction transactionDetails,
-                             @RequestParam Long partyId,
-                             @RequestParam Long productId,
-                             @RequestParam(required = false) BigDecimal initialAmount,
-                             @RequestParam(required = false) Boolean useAdvanceEdit,
-                             @RequestParam(required = false) BigDecimal advanceAmountEdit,
-                             @RequestParam(required = false) String invoiceNumber,
-                             @RequestParam(required = false) String vehicleNumber,
-                             @RequestParam(required = false) String remarks,
-                             @RequestParam(required = false) String notes,
+    String updateTransaction(@PathVariable("id") Long id,
+                             @ModelAttribute("transactionDetails") Transaction transactionDetails,
+                             @RequestParam("partyId") Long partyId,
+                             @RequestParam("productId") Long productId,
+                             @RequestParam(name = "initialAmount", required = false) BigDecimal initialAmount,
+                             @RequestParam(name = "useAdvanceEdit", required = false) Boolean useAdvanceEdit,
+                             @RequestParam(name = "advanceAmountEdit", required = false) BigDecimal advanceAmountEdit,
+                             @RequestParam(name = "invoiceNumber", required = false) String invoiceNumber,
+                             @RequestParam(name = "vehicleNumber", required = false) String vehicleNumber,
+                             @RequestParam(name = "remarks", required = false) String remarks,
+                             @RequestParam(name = "notes", required = false) String notes,
                              RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "transaction")
@@ -263,7 +245,7 @@ class TransactionController {
     }
 
     @GetMapping("/{id}/add-payment")
-    String addPaymentForm(@PathVariable Long id, Model model) {
+    String addPaymentForm(@PathVariable("id") Long id, Model model) {
         def transaction = transactionService.getById(id)
         if (transaction.dueAmount > 0) {
             model.addAttribute("transaction", transaction)
@@ -278,13 +260,13 @@ class TransactionController {
     }
 
     @PostMapping("/{id}/add-payment")
-    String addPayment(@PathVariable Long id,
-                      @RequestParam BigDecimal paymentAmount,
-                      @RequestParam(required = false) String referenceNumber,
-                      @RequestParam(required = false) String remarks,
-                      @RequestParam(required = false, defaultValue = "false") Boolean useAdvancePayment,
-                      @RequestParam(required = false, defaultValue = "0") BigDecimal advanceAmountPayment,
-                      @RequestParam(required = false) Long accountId,
+    String addPayment(@PathVariable("id") Long id,
+                      @RequestParam("paymentAmount") BigDecimal paymentAmount,
+                      @RequestParam(name = "referenceNumber", required = false) String referenceNumber,
+                      @RequestParam(name = "remarks", required = false) String remarks,
+                      @RequestParam(name = "useAdvancePayment", required = false, defaultValue = "false") Boolean useAdvancePayment,
+                      @RequestParam(name = "advanceAmountPayment", required = false, defaultValue = "0") BigDecimal advanceAmountPayment,
+                      @RequestParam(name = "accountId", required = false) Long accountId,
                       RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "transaction")
@@ -318,8 +300,8 @@ class TransactionController {
     }
 
     @GetMapping("/{transactionId}/delete-payment/{paymentId}")
-    String deletePayment(@PathVariable Long transactionId,
-                         @PathVariable Long paymentId,
+    String deletePayment(@PathVariable("transactionId") Long transactionId,
+                         @PathVariable("paymentId") Long paymentId,
                          RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(transactionId, "transaction")
@@ -337,7 +319,7 @@ class TransactionController {
     }
 
     @PostMapping("/{id}/clear-payments")
-    String clearAllPayments(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+    String clearAllPayments(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "transaction")
             transactionService.clearAllPayments(id)

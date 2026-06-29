@@ -32,7 +32,11 @@ class DataPortabilityService {
 
     private static final Logger log = LoggerFactory.getLogger(DataPortabilityService.class)
 
-    @Autowired DataSource dataSource
+    private final DataSource dataSource
+
+    DataPortabilityService(DataSource dataSource) {
+        this.dataSource = dataSource
+    }
 
     // JVM-wide lock — ponytail: single-user desktop app, one process = one lock is enough.
     private static final ReentrantLock LOCK = new ReentrantLock()

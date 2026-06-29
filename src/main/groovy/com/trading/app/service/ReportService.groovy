@@ -15,12 +15,21 @@ import java.time.LocalDate
 @Transactional
 class ReportService {
 
-    @Autowired TransactionRepository transactionRepository
-    @Autowired PartyRepository partyRepository
-    @Autowired ProductRepository productRepository
-    @Autowired InventoryRepository inventoryRepository
-    @Autowired CashPaymentRepository cashPaymentRepository
-    @Autowired BalanceCalculator balanceCalculator
+    private final TransactionRepository transactionRepository
+    private final PartyRepository partyRepository
+    private final ProductRepository productRepository
+    private final InventoryRepository inventoryRepository
+    private final CashPaymentRepository cashPaymentRepository
+    private final BalanceCalculator balanceCalculator
+
+    ReportService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository, InventoryRepository inventoryRepository, CashPaymentRepository cashPaymentRepository, BalanceCalculator balanceCalculator) {
+        this.transactionRepository = transactionRepository
+        this.partyRepository = partyRepository
+        this.productRepository = productRepository
+        this.inventoryRepository = inventoryRepository
+        this.cashPaymentRepository = cashPaymentRepository
+        this.balanceCalculator = balanceCalculator
+    }
 
     // ponytail: inlined former util/PaymentAggregator (single-method @Component, 2 callers — both here)
     private Map getCashFlowForPeriod(List transactions, List cashPayments) {

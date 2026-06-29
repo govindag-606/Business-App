@@ -23,14 +23,25 @@ import java.time.LocalDate
 @Service
 class PaymentService {
 
-    @Autowired TransactionRepository    transactionRepository
-    @Autowired PaymentHistoryRepository paymentHistoryRepository
-    @Autowired PartyRepository          partyRepository
-    @Autowired AccountService           accountService
-    @Autowired BalanceCalculator        balanceCalculator
-    @Autowired AdvanceService           advanceService
-    @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
-    @Autowired InputValidator           inputValidator
+    private final TransactionRepository transactionRepository
+    private final PaymentHistoryRepository paymentHistoryRepository
+    private final PartyRepository partyRepository
+    private final AccountService accountService
+    private final BalanceCalculator balanceCalculator
+    private final AdvanceService advanceService
+    private final AdvanceBalanceCalculator advanceBalanceCalculator
+    private final InputValidator inputValidator
+
+    PaymentService(TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, PartyRepository partyRepository, AccountService accountService, BalanceCalculator balanceCalculator, AdvanceService advanceService, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator) {
+        this.transactionRepository = transactionRepository
+        this.paymentHistoryRepository = paymentHistoryRepository
+        this.partyRepository = partyRepository
+        this.accountService = accountService
+        this.balanceCalculator = balanceCalculator
+        this.advanceService = advanceService
+        this.advanceBalanceCalculator = advanceBalanceCalculator
+        this.inputValidator = inputValidator
+    }
 
     private static final Set<String> VALID_PAYMENT_MODES = ["CASH", "CHEQUE", "ONLINE", "BANK_TRANSFER", "ADVANCE"] as Set
 

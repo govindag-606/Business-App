@@ -11,7 +11,11 @@ import java.time.LocalDate
 @Transactional
 class FirmSettingsService {
 
-    @Autowired FirmSettingsRepository firmSettingsRepository
+    private final FirmSettingsRepository firmSettingsRepository
+
+    FirmSettingsService(FirmSettingsRepository firmSettingsRepository) {
+        this.firmSettingsRepository = firmSettingsRepository
+    }
 
     // Always returns something — if DB is empty (fresh start) returns an
     // in-memory default without persisting it.

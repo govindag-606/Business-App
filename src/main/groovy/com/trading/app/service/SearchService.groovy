@@ -15,9 +15,15 @@ class SearchService {
     private static final Logger log = LoggerFactory.getLogger(SearchService.class)
     private static final int MAX_RESULTS = 100  // Pagination: max results to prevent memory overload
 
-    @Autowired TransactionRepository transactionRepository
-    @Autowired PartyRepository partyRepository
-    @Autowired ProductRepository productRepository
+    private final TransactionRepository transactionRepository
+    private final PartyRepository partyRepository
+    private final ProductRepository productRepository
+
+    SearchService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository) {
+        this.transactionRepository = transactionRepository
+        this.partyRepository = partyRepository
+        this.productRepository = productRepository
+    }
     @Autowired ExpenseRepository expenseRepository
 
     /**

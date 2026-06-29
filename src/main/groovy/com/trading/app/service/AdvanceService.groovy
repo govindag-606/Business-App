@@ -20,9 +20,15 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class AdvanceService {
 
-    @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
-    @Autowired PartyRepository          partyRepository
-    @Autowired @Lazy PaymentService     paymentService
+    private final AdvanceBalanceCalculator advanceBalanceCalculator
+    private final PartyRepository partyRepository
+    private final PaymentService paymentService
+
+    AdvanceService(AdvanceBalanceCalculator advanceBalanceCalculator, PartyRepository partyRepository, @Lazy PaymentService paymentService) {
+        this.advanceBalanceCalculator = advanceBalanceCalculator
+        this.partyRepository = partyRepository
+        this.paymentService = paymentService
+    }
 
     /**
      * Apply an advance amount to a transaction. Validates against the party's usable

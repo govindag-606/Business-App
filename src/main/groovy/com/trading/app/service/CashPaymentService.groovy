@@ -17,11 +17,19 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class CashPaymentService {
 
-    @Autowired CashPaymentRepository    cashPaymentRepository
-    @Autowired PartyRepository          partyRepository
-    @Autowired TransactionRepository    transactionRepository
-    @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
-    @Autowired InputValidator           inputValidator
+    private final CashPaymentRepository cashPaymentRepository
+    private final PartyRepository partyRepository
+    private final TransactionRepository transactionRepository
+    private final AdvanceBalanceCalculator advanceBalanceCalculator
+    private final InputValidator inputValidator
+
+    CashPaymentService(CashPaymentRepository cashPaymentRepository, PartyRepository partyRepository, TransactionRepository transactionRepository, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator) {
+        this.cashPaymentRepository = cashPaymentRepository
+        this.partyRepository = partyRepository
+        this.transactionRepository = transactionRepository
+        this.advanceBalanceCalculator = advanceBalanceCalculator
+        this.inputValidator = inputValidator
+    }
 
     /**
      * Record a cash payment or opening balance entry.

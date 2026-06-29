@@ -20,14 +20,25 @@ import java.time.LocalDate
 @Service
 class SettlementService {
 
-    @Autowired PartyRepository              partyRepository
-    @Autowired TransactionRepository        transactionRepository
-    @Autowired PaymentHistoryRepository     paymentHistoryRepository
-    @Autowired CashPaymentRepository        cashPaymentRepository
-    @Autowired AccountRepository            accountRepository
-    @Autowired BalanceCalculator            balanceCalculator
-    @Autowired InputValidator               inputValidator
-    @Autowired CashPaymentService           cashPaymentService
+    private final PartyRepository partyRepository
+    private final TransactionRepository transactionRepository
+    private final PaymentHistoryRepository paymentHistoryRepository
+    private final CashPaymentRepository cashPaymentRepository
+    private final AccountRepository accountRepository
+    private final BalanceCalculator balanceCalculator
+    private final InputValidator inputValidator
+    private final CashPaymentService cashPaymentService
+
+    SettlementService(PartyRepository partyRepository, TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, CashPaymentRepository cashPaymentRepository, AccountRepository accountRepository, BalanceCalculator balanceCalculator, InputValidator inputValidator, CashPaymentService cashPaymentService) {
+        this.partyRepository = partyRepository
+        this.transactionRepository = transactionRepository
+        this.paymentHistoryRepository = paymentHistoryRepository
+        this.cashPaymentRepository = cashPaymentRepository
+        this.accountRepository = accountRepository
+        this.balanceCalculator = balanceCalculator
+        this.inputValidator = inputValidator
+        this.cashPaymentService = cashPaymentService
+    }
     @Autowired TransactionService           transactionService
 
     // ─── SETTLEMENT ──────────────────────────────────────────────────────────
