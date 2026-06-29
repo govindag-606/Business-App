@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
 
 import com.trading.app.dto.AdvanceReversal
@@ -58,7 +59,7 @@ class PaymentService {
                                         Long accountId = null) {
         // Pessimistic write lock — prevents lost updates from concurrent payment writes.
         def transaction = transactionRepository.findByIdWithPaymentsForUpdate(transactionId)
-            .orElseThrow { new RuntimeException("Transaction not found") }
+            .orElseThrow { new InvalidTransactionException("Transaction not found") }
 
         inputValidator.validateAmount(amount)
         if (!VALID_PAYMENT_MODES.contains(mode))
@@ -125,13 +126,13 @@ class PaymentService {
     Optional<AdvanceReversal> deletePayment(Long transactionId, Long paymentId) {
         // Load all three entities explicitly — avoids lazy-collection and proxy issues
         def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new RuntimeException("Transaction not found") }
+            .orElseThrow { new InvalidTransactionException("Transaction not found") }
         def payment = paymentHistoryRepository.findById(paymentId)
-            .orElseThrow { new RuntimeException("Payment not found") }
+            .orElseThrow { new InvalidTransactionException("Payment not found") }
         if (payment.transaction?.id != transactionId)
             throw new ValidationException("Payment ${paymentId} does not belong to transaction ${transactionId}")
         def party = partyRepository.findById(transaction.party.id)
-            .orElseThrow { new RuntimeException("Party not found") }
+            .orElseThrow { new InvalidTransactionException("Party not found") }
 
         def reversal = null
         if (payment.paymentMode == PaymentMode.ADVANCE) {
@@ -160,9 +161,9 @@ class PaymentService {
     @Transactional
     PaymentClearResult clearAllPayments(Long transactionId) {
         def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new RuntimeException("Transaction not found") }
+            .orElseThrow { new InvalidTransactionException("Transaction not found") }
         def party = partyRepository.findById(transaction.party.id)
-            .orElseThrow { new RuntimeException("Party not found") }
+            .orElseThrow { new InvalidTransactionException("Party not found") }
 
         // Force-load payment history, collect reversal info instead of calling advanceService
         def payments = paymentHistoryRepository.findByTransactionId(transactionId)

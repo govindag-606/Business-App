@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.AdvanceBalanceException
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.*

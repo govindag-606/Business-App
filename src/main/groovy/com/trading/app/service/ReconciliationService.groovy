@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.ReconciliationException
 
 import com.trading.app.entity.*
 import com.trading.app.repository.*
@@ -61,9 +62,9 @@ class ReconciliationService {
     @Transactional
     void manualMatch(Long reconciliationId, Long paymentHistoryId) {
         def reconciliation = reconciliationRepository.findById(reconciliationId)
-            .orElseThrow { new RuntimeException("Reconciliation not found: $reconciliationId") }
+            .orElseThrow { new ReconciliationException("Reconciliation not found: $reconciliationId") }
         def payment = paymentHistoryRepository.findById(paymentHistoryId)
-            .orElseThrow { new RuntimeException("Payment not found: $paymentHistoryId") }
+            .orElseThrow { new ReconciliationException("Payment not found: $paymentHistoryId") }
 
         reconciliation.matchedPaymentHistory = payment
         reconciliation.status = ReconciliationStatus.MATCHED
@@ -74,7 +75,7 @@ class ReconciliationService {
     @Transactional
     void markUnmatched(Long reconciliationId, String reason) {
         def reconciliation = reconciliationRepository.findById(reconciliationId)
-            .orElseThrow { new RuntimeException("Reconciliation not found: $reconciliationId") }
+            .orElseThrow { new ReconciliationException("Reconciliation not found: $reconciliationId") }
 
         reconciliation.status = ReconciliationStatus.UNMATCHED
         reconciliation.notes = reason
@@ -85,7 +86,7 @@ class ReconciliationService {
     @Transactional
     void manualOverride(Long reconciliationId, String reason) {
         def reconciliation = reconciliationRepository.findById(reconciliationId)
-            .orElseThrow { new RuntimeException("Reconciliation not found: $reconciliationId") }
+            .orElseThrow { new ReconciliationException("Reconciliation not found: $reconciliationId") }
 
         reconciliation.status = ReconciliationStatus.MANUAL_OVERRIDE
         reconciliation.notes = reason
@@ -154,7 +155,7 @@ class ReconciliationService {
     @Transactional
     void markAmbiguous(Long reconciliationId, String reason) {
         def reconciliation = reconciliationRepository.findById(reconciliationId)
-            .orElseThrow { new RuntimeException("Reconciliation not found: $reconciliationId") }
+            .orElseThrow { new ReconciliationException("Reconciliation not found: $reconciliationId") }
 
         reconciliation.status = ReconciliationStatus.AMBIGUOUS
         reconciliation.notes = reason

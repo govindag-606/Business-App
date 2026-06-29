@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidTransactionException
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.Expense
@@ -30,7 +31,7 @@ class ExpenseService {
 
     Expense getById(Long id) {
         expenseRepository.findById(id)
-            .orElseThrow { new RuntimeException("Expense not found: $id") }
+            .orElseThrow { new InvalidTransactionException("Expense not found: $id") }
     }
 
     List<Expense> getAllExpenses() {

@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidProductException
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.Product
@@ -33,7 +34,7 @@ class ProductService {
     }
 
     Product getById(Long id) {
-        productRepository.findById(id).orElseThrow { new RuntimeException("Product not found: $id") }
+        productRepository.findById(id).orElseThrow { new InvalidProductException("Product not found: $id") }
     }
 
     /**
@@ -64,7 +65,7 @@ class ProductService {
      * Delete a product only if no transactions reference it.
      * Prevents orphaned transaction records.
      * @param id Product ID to delete
-     * @throws RuntimeException if transactions exist for this product
+     * @throws BusinessRuleViolationException if transactions exist for this product
      */
     @Transactional
     void deleteProduct(Long id) {

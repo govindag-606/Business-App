@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidPartyException
 import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.Account
@@ -111,7 +112,7 @@ class AccountService {
 
     Account getById(Long id) {
         accountRepository.findById(id)
-            .orElseThrow { new RuntimeException("Account not found: $id") }
+            .orElseThrow { new InvalidPartyException("Account not found: $id") }
     }
 
     // Returns the default cash account ("Cash in Hand") used as the implicit destination

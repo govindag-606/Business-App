@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidTransactionException
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.CashPayment
@@ -136,7 +137,7 @@ class CashPaymentService {
     Map calculateAvailableAdvance(Long partyId, BigDecimal dueAmount,
                                   String transactionType, Long transactionId = null) {
         def party = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            .orElseThrow { new InvalidTransactionException("Party not found: $partyId") }
 
         BigDecimal existingAdvance = 0.0
         if (transactionId) {

@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.AdvanceBalanceException
 import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.AdvanceRefund
@@ -72,7 +73,7 @@ class AdvanceRefundService {
             )
 
         def party = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            .orElseThrow { new AdvanceBalanceException("Party not found: $partyId") }
 
         // Validate refund is possible
         validateRefund(party, amount)
@@ -80,7 +81,7 @@ class AdvanceRefundService {
         // Create CashPayment record to track the refund
         // We issued refund (PAID) from our account
         def account = accountRepository.findById(accountId)
-            .orElseThrow { new RuntimeException("Account not found: $accountId") }
+            .orElseThrow { new AdvanceBalanceException("Account not found: $accountId") }
         def cashPayment = new CashPayment(
             party       : party,
             type        : PaymentType.PAID,  // We paid out the refund
@@ -186,6 +187,6 @@ class AdvanceRefundService {
     @Transactional(readOnly = true)
     AdvanceRefund getById(Long refundId) {
         advanceRefundRepository.findById(refundId)
-            .orElseThrow { new RuntimeException("Refund not found: $refundId") }
+            .orElseThrow { new AdvanceBalanceException("Refund not found: $refundId") }
     }
 }

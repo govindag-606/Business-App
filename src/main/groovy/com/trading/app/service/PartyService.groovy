@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidPartyException
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.CashPayment
@@ -59,7 +60,7 @@ class PartyService {
 
     @Transactional(readOnly = true)
     PartyDTO getById(Long id) {
-        def party = partyRepository.findById(id).orElseThrow { new RuntimeException("Party not found: $id") }
+        def party = partyRepository.findById(id).orElseThrow { new InvalidPartyException("Party not found: $id") }
         return new PartyDTO(party)
     }
 
@@ -71,7 +72,7 @@ class PartyService {
     @Transactional(readOnly = true)
     Party getEntityById(Long id) {
         return partyRepository.findById(id)
-            .orElseThrow { new RuntimeException("Party not found: $id") }
+            .orElseThrow { new InvalidPartyException("Party not found: $id") }
     }
 
     @Transactional(readOnly = true)
@@ -105,7 +106,7 @@ class PartyService {
     PartyDTO updateParty(Long id, Party details) {
         // Pessimistic lock to prevent concurrent modifications
         def party = partyRepository.findByIdForUpdate(id)
-            .orElseThrow { new RuntimeException("Party not found: $id") }
+            .orElseThrow { new InvalidPartyException("Party not found: $id") }
 
         // CRITICAL: Opening balance is immutable after party creation
         // If form contains a different opening balance, reject the update

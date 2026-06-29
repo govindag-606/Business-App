@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidPartyException
 
 import com.trading.app.entity.CashPayment
 import com.trading.app.entity.PaymentMode
@@ -43,7 +44,7 @@ class PartyBalanceService {
     @Transactional
     void recalculatePartyBalance(Long partyId) {
         def party = partyRepository.findByIdForUpdate(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
         def transactions = transactionRepository.findByPartyId(partyId)
         balanceCalculator.recalculatePartyBalance(party, transactions)
         BigDecimal openingBal = readOpeningCashPaymentAmount(partyId)
@@ -206,7 +207,7 @@ class PartyBalanceService {
 
     Map getAdvanceSummary(Long partyId, String transactionType = null) {
         def party = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
         BigDecimal openingBalance = readOpeningCashPaymentAmount(partyId)
         BigDecimal totalAdvancePosition = party.advanceBalance ?: 0.0G
         BigDecimal liveAdvance = totalAdvancePosition - openingBalance

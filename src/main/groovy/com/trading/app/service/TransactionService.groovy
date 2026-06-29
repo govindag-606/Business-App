@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.*
@@ -58,7 +59,7 @@ class TransactionService {
         // CRITICAL: Use pessimistic write lock to prevent concurrent balance corruption
         if (transaction.party?.id) {
             transaction.party = partyRepository.findByIdForUpdate(transaction.party.id)
-                .orElseThrow { new RuntimeException("Party not found: ${transaction.party.id}") }
+                .orElseThrow { new InvalidTransactionException("Party not found: ${transaction.party.id}") }
         }
         if (transaction.product?.id) {
             transaction.product = productService.getById(transaction.product.id)
@@ -129,9 +130,9 @@ class TransactionService {
                                   BigDecimal newAdvanceAmount,
                                   Long initialPaymentAccountId = null) {
         def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new RuntimeException("Transaction not found") }
+            .orElseThrow { new InvalidTransactionException("Transaction not found") }
         def newParty = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found") }
+            .orElseThrow { new InvalidTransactionException("Party not found") }
 
         def context = detectChanges(transaction, details, partyId)
         validateChanges(transaction, details, context)
@@ -317,7 +318,7 @@ class TransactionService {
     @Transactional
     Transaction reverseTransaction(Long transactionId, String reason = "Manual reversal") {
         def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new RuntimeException("Transaction not found") }
+            .orElseThrow { new InvalidTransactionException("Transaction not found") }
 
         if (transaction.status == TransactionStatus.REVERSED) {
             throw new ValidationException("Transaction ${transactionId} has already been reversed")
@@ -327,7 +328,7 @@ class TransactionService {
         }
 
         def party = partyRepository.findById(transaction.party.id)
-            .orElseThrow { new RuntimeException("Party not found") }
+            .orElseThrow { new InvalidTransactionException("Party not found") }
 
         // Reverse all advance payments
         transaction.getAdvancePayments().each { p ->
@@ -368,7 +369,7 @@ class TransactionService {
     @Transactional(readOnly = true)
     TransactionDTO getById(Long id) {
         def t = transactionRepository.findById(id)
-            .orElseThrow { new RuntimeException("Transaction not found: $id") }
+            .orElseThrow { new InvalidTransactionException("Transaction not found: $id") }
         t.paymentHistory?.size()
         // Same lazy-account force-load as getAllTransactions — the edit controller
         // reads initialPayment.account.id outside the tx boundary.

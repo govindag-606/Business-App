@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.Document
@@ -118,7 +119,7 @@ class DocumentService {
 
     byte[] downloadDocument(Long documentId) {
         def doc = documentRepository.findById(documentId)
-            .orElseThrow { new RuntimeException("Document not found: $documentId") }
+            .orElseThrow { new InvalidTransactionException("Document not found: $documentId") }
 
         try {
             return Files.readAllBytes(Paths.get(doc.storagePath))
@@ -131,7 +132,7 @@ class DocumentService {
     @Transactional
     void deleteDocument(Long documentId) {
         def doc = documentRepository.findById(documentId)
-            .orElseThrow { new RuntimeException("Document not found: $documentId") }
+            .orElseThrow { new InvalidTransactionException("Document not found: $documentId") }
 
         // Delete file first, then DB record
         try {

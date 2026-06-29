@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.InvalidPartyException
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.*
@@ -58,10 +59,10 @@ class SettlementService {
     @Transactional
     Map settleParty(Long partyId, LocalDate settlementDate, Long accountId, String remarks = null) {
         def party = partyRepository.findByIdForUpdate(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
 
         def account = accountRepository.findById(accountId)
-            .orElseThrow { new RuntimeException("Account not found: $accountId") }
+            .orElseThrow { new InvalidPartyException("Account not found: $accountId") }
 
         // Get all unsettled transactions
         def transactions = transactionRepository.findByPartyId(partyId)
@@ -135,7 +136,7 @@ class SettlementService {
     @Transactional(readOnly = true)
     Map getReconciliationReport(Long partyId, BigDecimal claimedBalance = null) {
         def party = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
 
         def transactions = transactionRepository.findByPartyId(partyId)
         def cashPayments = cashPaymentRepository.findByPartyIdWithAccounts(partyId)
@@ -214,10 +215,10 @@ class SettlementService {
     @Transactional
     Map adjustForReconciliation(Long partyId, BigDecimal variance, String reason, Long accountId) {
         def party = partyRepository.findByIdForUpdate(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
 
         def account = accountRepository.findById(accountId)
-            .orElseThrow { new RuntimeException("Account not found: $accountId") }
+            .orElseThrow { new InvalidPartyException("Account not found: $accountId") }
 
         if (variance == null || variance == 0) {
             throw new ValidationException("Variance amount must be non-zero")
@@ -264,7 +265,7 @@ class SettlementService {
     @Transactional(readOnly = true)
     List<Map> getSettlementHistory(Long partyId) {
         def party = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
 
         def transactions = transactionRepository.findByPartyId(partyId)
 
@@ -299,7 +300,7 @@ class SettlementService {
     @Transactional(readOnly = true)
     Map getSettlementAnalysis(Long partyId) {
         def party = partyRepository.findById(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+            .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
 
         def transactions = transactionRepository.findByPartyId(partyId)
         def unsettled = transactions.findAll { it.dueAmount > 0 }
