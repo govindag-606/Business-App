@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.CashPayment
 import com.trading.app.entity.Party
 import com.trading.app.entity.PaymentType
@@ -60,7 +61,7 @@ class CashPaymentService {
         // Check advance limits before accepting advance payment (skip for opening balance)
         if (payment.type == PaymentType.RECEIVED && payment.paymentMode != PaymentMode.OPENING &&
             !party.canAcceptMoreAdvance(payment.amount)) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Cannot accept advance: Would exceed advance limit of ₹${party.advanceLimit}. " +
                 "Current advance: ₹${party.advanceBalance > 0 ? party.advanceBalance : 0}. " +
                 "Available headroom: ₹${party.advanceHeadroom}"

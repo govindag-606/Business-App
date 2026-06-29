@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.Expense
 import com.trading.app.repository.ExpenseRepository
 import org.springframework.beans.factory.annotation.Autowired
@@ -19,7 +20,7 @@ class ExpenseService {
 
     Expense createExpense(Expense expense) {
         if (expense.account == null)
-            throw new RuntimeException("Expense account is required — balances cannot reconcile without it.")
+            throw new ValidationException("Expense account is required — balances cannot reconcile without it.")
         expenseRepository.save(expense)
     }
 

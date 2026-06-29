@@ -1,5 +1,6 @@
 package com.trading.app.controller
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.*
 import com.trading.app.service.BankStatementParser
 import com.trading.app.service.BankStatementRecord
@@ -66,7 +67,7 @@ class ReconciliationController {
     @PostMapping("/import")
     String importBankStatement(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttributes) {
         try {
-            if (file.isEmpty()) throw new RuntimeException("File is empty")
+            if (file.isEmpty()) throw new ValidationException("File is empty")
 
             List<BankStatementRecord> records = bankStatementParser.parse(new String(file.bytes))
             int created = 0

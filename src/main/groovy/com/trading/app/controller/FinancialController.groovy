@@ -1,5 +1,6 @@
 package com.trading.app.controller
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.*
 import com.trading.app.service.*
 import com.trading.app.util.InputValidator
@@ -139,7 +140,7 @@ class FinancialController {
             try {
                 parsedCategory = ExpenseCategory.valueOf(category)
             } catch (IllegalArgumentException ignored) {
-                throw new RuntimeException("Invalid expense category: ${category}")
+                throw new ValidationException("Invalid expense category: ${category}")
             }
 
             def expense = new Expense(
@@ -277,7 +278,7 @@ class FinancialController {
             LocalDate from = fromDate ? inputValidator.validateLocalDate(fromDate) : LocalDate.now()
             LocalDate to   = toDate   ? inputValidator.validateLocalDate(toDate)   : LocalDate.now()
             if (from.isAfter(to)) {
-                throw new RuntimeException("From date cannot be after To date")
+                throw new ValidationException("From date cannot be after To date")
             }
             model.addAttribute("ledger", reportService.getDailyLedger(from, to))
         } catch (RuntimeException e) {
@@ -300,7 +301,7 @@ class FinancialController {
             LocalDate from = fromDate ? inputValidator.validateLocalDate(fromDate) : LocalDate.now()
             LocalDate to   = toDate   ? inputValidator.validateLocalDate(toDate)   : LocalDate.now()
             if (from.isAfter(to)) {
-                throw new RuntimeException("From date cannot be after To date")
+                throw new ValidationException("From date cannot be after To date")
             }
             def ledger = reportService.getDailyLedger(from, to)
 

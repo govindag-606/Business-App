@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.CashPayment
 import com.trading.app.entity.Party
 import com.trading.app.entity.PaymentType
@@ -44,7 +45,7 @@ class PartyService {
         BigDecimal openingBal = party.openingBalance ?: 0.0
         LocalDate openingDate = party.openingBalanceDate
         if (openingDate && openingDate.isAfter(LocalDate.now())) {
-            throw new RuntimeException("Opening balance date cannot be in the future")
+            throw new ValidationException("Opening balance date cannot be in the future")
         }
         party.openingBalance = 0.0     // never persist on Party — lives as a CashPayment
         def saved = partyRepository.save(party)
@@ -109,7 +110,7 @@ class PartyService {
         // CRITICAL: Opening balance is immutable after party creation
         // If form contains a different opening balance, reject the update
         if (details.openingBalance != null && details.openingBalance != 0.0) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Cannot modify opening balance for party '${party.name}'. " +
                 "Opening balance is immutable after party creation. " +
                 "To change historical balance, delete and recreate the party."

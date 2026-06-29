@@ -1,5 +1,6 @@
 package com.trading.app.util
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.Party
 import org.springframework.stereotype.Component
 
@@ -91,22 +92,22 @@ class AdvanceBalanceCalculator {
 
     void validateAdvanceAmount(BigDecimal amount, BigDecimal usable, BigDecimal remaining, Party party = null) {
         if (!amount || amount <= 0)
-            throw new RuntimeException("Advance amount must be greater than 0")
+            throw new ValidationException("Advance amount must be greater than 0")
         if (amount > usable) {
             String who = party ? "${party.name}'s" : "the"
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Advance amount (₹${amount}) exceeds ${who} available advance of ₹${usable}. " +
                 "Reduce the advance applied, or record more advance for this party first."
             )
         }
         if (amount > remaining)
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Advance amount (₹${amount}) exceeds the unpaid balance of this transaction (₹${remaining}). " +
                 "This transaction only needs ₹${remaining} more to be fully paid."
             )
         if (party && party.advanceLimit > 0) {
             if (((party.advanceReceived ?: 0.0G) + amount) > party.advanceLimit) {
-                throw new RuntimeException(
+                throw new ValidationException(
                     "Advance limit exceeded for ${party.name}: current advance ₹${party.advanceReceived ?: 0.0G} + requested ₹${amount} " +
                     "would exceed the limit of ₹${party.advanceLimit}."
                 )

@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.*
 import com.trading.app.repository.*
 import com.trading.app.util.BalanceCalculator
@@ -219,7 +220,7 @@ class SettlementService {
             .orElseThrow { new RuntimeException("Account not found: $accountId") }
 
         if (variance == null || variance == 0) {
-            throw new RuntimeException("Variance amount must be non-zero")
+            throw new ValidationException("Variance amount must be non-zero")
         }
 
         inputValidator.validateAmount(variance.abs())

@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.*
 import com.trading.app.repository.PartyRepository
 import com.trading.app.util.AdvanceBalanceCalculator
@@ -42,13 +43,13 @@ class AdvanceService {
         BigDecimal remaining = transaction.amount - alreadyPaid
 
         if (advanceAmount > usableAdvance) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Advance amount (₹${advanceAmount}) exceeds ${party.name}'s available advance of ₹${usableAdvance}. " +
                 "Reduce the advance applied, or record more advance for this party first."
             )
         }
         if (advanceAmount > remaining) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Advance amount (₹${advanceAmount}) exceeds the unpaid balance of this transaction (₹${remaining}). " +
                 "This transaction only needs ₹${remaining} more to be fully paid."
             )

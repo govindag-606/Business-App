@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.Product
 import com.trading.app.repository.ProductRepository
 import com.trading.app.repository.TransactionRepository
@@ -72,7 +73,7 @@ class ProductService {
         // Check for any transactions using this product
         def existingTransactions = transactionRepository.findByProductId(id)
         if (!existingTransactions.empty) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Cannot delete product '${product.name}': ${existingTransactions.size()} transaction(s) reference it. " +
                 "Delete or reassign those transactions first."
             )

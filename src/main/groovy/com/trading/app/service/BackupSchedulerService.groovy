@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.BackupFrequency
 import com.trading.app.repository.FirmSettingsRepository
 import org.slf4j.Logger
@@ -80,7 +81,7 @@ class BackupSchedulerService {
     /** Force a backup right now regardless of schedule. Used by the "Backup Now" admin button. */
     File runNow() {
         def settings = firmSettingsRepository.findAll().find { true }
-        if (!settings) throw new RuntimeException("FirmSettings not initialized — visit /settings first.")
+        if (!settings) throw new ValidationException("FirmSettings not initialized — visit /settings first.")
         return doBackup(settings)
     }
 

@@ -1,5 +1,6 @@
 package com.trading.app.controller
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.entity.BackupFrequency
 import com.trading.app.service.BackupSchedulerService
 import com.trading.app.service.DataPortabilityService
@@ -173,8 +174,8 @@ class AdminController {
     @PostMapping("/restore/csv")
     String restoreCsvBackup(@RequestParam("file") MultipartFile file, RedirectAttributes ra) {
         try {
-            if (file == null || file.empty) throw new RuntimeException("No file selected.")
-            if (!file.originalFilename?.endsWith(".zip")) throw new RuntimeException("File must be a .zip bundle")
+            if (file == null || file.empty) throw new ValidationException("No file selected.")
+            if (!file.originalFilename?.endsWith(".zip")) throw new ValidationException("File must be a .zip bundle")
             dataPortabilityService.importCsvBundle(file.bytes)
             ra.addFlashAttribute("success", "Database restored from ${file.originalFilename}.")
         } catch (RuntimeException e) {

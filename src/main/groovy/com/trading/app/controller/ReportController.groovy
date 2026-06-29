@@ -1,5 +1,6 @@
 package com.trading.app.controller
 
+import com.trading.app.exception.ValidationException
 import com.trading.app.service.ReportService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -42,7 +43,7 @@ class ReportController {
                     from = fromDate ? inputValidator.validateLocalDate(fromDate) : LocalDate.now().minusDays(30)
                     to   = toDate   ? inputValidator.validateLocalDate(toDate)   : LocalDate.now()
                     if (from.isAfter(to)) {
-                        throw new RuntimeException("From date cannot be after To date")
+                        throw new ValidationException("From date cannot be after To date")
                     }
                     break
                 default: // month
