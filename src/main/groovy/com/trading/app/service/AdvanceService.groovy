@@ -22,6 +22,7 @@ class AdvanceService {
 
     private final AdvanceBalanceCalculator advanceBalanceCalculator
     private final PartyRepository partyRepository
+    // TODO: Break AdvanceService ↔ PaymentService cycle by extracting shared concern to third service (e.g., AdvancePaymentService)
     private final PaymentService paymentService
 
     AdvanceService(AdvanceBalanceCalculator advanceBalanceCalculator, PartyRepository partyRepository, @Lazy PaymentService paymentService) {
