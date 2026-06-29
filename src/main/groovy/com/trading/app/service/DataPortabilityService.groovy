@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.ValidationException
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.zaxxer.hikari.HikariDataSource
@@ -89,19 +90,19 @@ class DataPortabilityService {
     /** Validate SQL script syntax before import. Checks for basic patterns. */
     void validateSqlScript(byte[] sql) {
         byte[] uncompressed = decompressIfGzipped(sql)
-        if (!uncompressed || uncompressed.length == 0) throw new RuntimeException("Empty file — nothing to import.")
+        if (!uncompressed || uncompressed.length == 0) throw new ValidationException("Empty file — nothing to import.")
         String script = new String(uncompressed, "UTF-8").toUpperCase()
         if (!script.contains("CREATE") && !script.contains("INSERT") && !script.contains("DROP")) {
-            throw new RuntimeException("File does not appear to be a valid SQL dump (missing CREATE/INSERT/DROP).")
+            throw new ValidationException("File does not appear to be a valid SQL dump (missing CREATE/INSERT/DROP).")
         }
         if (!script.contains("TABLE")) {
-            throw new RuntimeException("File does not appear to contain table definitions.")
+            throw new ValidationException("File does not appear to contain table definitions.")
         }
     }
 
     /** Validate CSV bundle (.zip) before import. Checks for required files. */
     void validateCsvBundle(byte[] zipData) {
-        if (!zipData || zipData.length == 0) throw new RuntimeException("Empty file — nothing to import.")
+        if (!zipData || zipData.length == 0) throw new ValidationException("Empty file — nothing to import.")
 
         List<String> files = []
         try {
@@ -112,12 +113,12 @@ class DataPortabilityService {
                 }
             }
         } catch (Exception e) {
-            throw new RuntimeException("Invalid ZIP file: ${e.message}")
+            throw new ValidationException("Invalid ZIP file: ${e.message}")
         }
 
-        if (!files.contains("schema.sql")) throw new RuntimeException("Missing schema.sql in bundle")
-        if (files.findAll { it.endsWith(".csv") }.size() == 0) throw new RuntimeException("No CSV files found in bundle")
-        if (!files.contains("manifest.json")) throw new RuntimeException("Missing manifest.json in bundle")
+        if (!files.contains("schema.sql")) throw new ValidationException("Missing schema.sql in bundle")
+        if (files.findAll { it.endsWith(".csv") }.size() == 0) throw new ValidationException("No CSV files found in bundle")
+        if (!files.contains("manifest.json")) throw new ValidationException("Missing manifest.json in bundle")
     }
 
     /** Replace the entire DB with the contents of the uploaded SQL script.
@@ -143,11 +144,11 @@ class DataPortabilityService {
                             s.execute("DROP ALL OBJECTS")
                             s.execute("RUNSCRIPT FROM '${recoveryPath}'")
                         } catch (Exception rollback) {
-                            throw new RuntimeException(
+                            throw new ValidationException(
                                 "Import failed AND rollback failed. DB may be in an inconsistent state. " +
                                 "Original error: ${e.message}. Rollback error: ${rollback.message}", e)
                         }
-                        throw new RuntimeException("Import failed; previous DB has been restored. Cause: ${e.message}", e)
+                        throw new ValidationException("Import failed; previous DB has been restored. Cause: ${e.message}", e)
                     }
                 }
                 // Recycle every other pooled connection so they re-handshake against the new schema.
@@ -251,7 +252,7 @@ class DataPortabilityService {
 
     /** Import CSV bundle (.zip): extract, recreate schema, load data. On failure, restore from snapshot. */
     void importCsvBundle(byte[] zipData) {
-        if (!zipData || zipData.length == 0) throw new RuntimeException("Empty file — nothing to import.")
+        if (!zipData || zipData.length == 0) throw new ValidationException("Empty file — nothing to import.")
 
         LOCK.lock()
         try {
@@ -284,7 +285,7 @@ class DataPortabilityService {
 
                     // Import: schema first, then CSV data
                     File schemaFile = new File(tmpDir, "schema.sql")
-                    if (!schemaFile.exists()) throw new RuntimeException("Missing schema.sql in ZIP")
+                    if (!schemaFile.exists()) throw new ValidationException("Missing schema.sql in ZIP")
 
                     runOnFreshConnection { s ->
                         // Drop existing tables before recreating schema (CASCADE to handle FK dependencies)
@@ -316,7 +317,7 @@ class DataPortabilityService {
                     } catch (Exception e2) {
                         log.error("Failed to restore from snapshot: {}", e2.message)
                     }
-                    throw new RuntimeException("Import failed and rolled back: ${e.message}")
+                    throw new ValidationException("Import failed and rolled back: ${e.message}")
                 } finally {
                     tmpDir.listFiles()?.each { it.delete() }
                     tmpDir.delete()
@@ -347,7 +348,7 @@ class DataPortabilityService {
         String computedChecksum = md.digest().encodeHex().toString()
 
         if (computedChecksum != expectedChecksum) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Backup checksum mismatch: data may be corrupted. " +
                 "Expected: ${expectedChecksum}, got: ${computedChecksum}")
         }

@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.Document
 import com.trading.app.repository.DocumentRepository
@@ -55,7 +56,7 @@ class DocumentService {
         def transaction = transactionId ? transactionRepository.findById(transactionId).orElse(null) : null
 
         if (!party && !transaction) {
-            throw new RuntimeException("Either partyId or transactionId must be provided")
+            throw new ValidationException("Either partyId or transactionId must be provided")
         }
 
         // Sanitize filename to prevent path traversal: allow only alphanumeric, dash, underscore, dot
@@ -91,7 +92,7 @@ class DocumentService {
             documentRepository.saveAndFlush(doc)  // Force flush to DB immediately
         } catch (Exception e) {
             log.error("Failed to save document to DB: {}", e.message)
-            throw new RuntimeException("Failed to save document: ${e.message}")
+            throw new ValidationException("Failed to save document: ${e.message}")
         }
 
         // Now write file to disk (DB record already committed)
@@ -105,9 +106,9 @@ class DocumentService {
             } catch (Exception rollbackErr) {
                 log.error("Failed to rollback document after file write error: {}", rollbackErr.message)
                 // Re-throw rollback error so caller knows both file write AND rollback failed
-                throw new RuntimeException("File write failed AND rollback failed: ${rollbackErr.message}", rollbackErr)
+                throw new ValidationException("File write failed AND rollback failed: ${rollbackErr.message}", rollbackErr)
             }
-            throw new RuntimeException("Failed to save file: ${e.message}")
+            throw new ValidationException("Failed to save file: ${e.message}")
         }
 
         log.info("Document uploaded: {} ({} bytes) for {}", safeFileName, file.size,
@@ -123,7 +124,7 @@ class DocumentService {
             return Files.readAllBytes(Paths.get(doc.storagePath))
         } catch (Exception e) {
             log.error("Failed to read document {}: {}", documentId, e.message)
-            throw new RuntimeException("Failed to download document: ${e.message}")
+            throw new ValidationException("Failed to download document: ${e.message}")
         }
     }
 
@@ -145,7 +146,7 @@ class DocumentService {
             log.info("Document deleted: {}", doc.fileName)
         } catch (Exception e) {
             log.error("Failed to delete document from DB {}: {}", documentId, e.message)
-            throw new RuntimeException("Failed to delete document: ${e.message}")
+            throw new ValidationException("Failed to delete document: ${e.message}")
         }
     }
 
@@ -159,13 +160,13 @@ class DocumentService {
 
     private void validateFile(MultipartFile file) {
         if (file.isEmpty()) {
-            throw new RuntimeException("File is empty")
+            throw new ValidationException("File is empty")
         }
         if (file.size > MAX_FILE_SIZE) {
-            throw new RuntimeException("File size exceeds 5MB limit")
+            throw new ValidationException("File size exceeds 5MB limit")
         }
         if (!ALLOWED_TYPES.contains(file.contentType)) {
-            throw new RuntimeException("File type not allowed. Allowed: PDF, JPG, PNG, DOC, DOCX, XLS, XLSX")
+            throw new ValidationException("File type not allowed. Allowed: PDF, JPG, PNG, DOC, DOCX, XLS, XLSX")
         }
     }
 
@@ -189,10 +190,10 @@ class DocumentService {
 
             // Ensure requested path is within or at base directory
             if (!requestedPath.startsWith(basePath + File.separator) && !requestedPath.equals(basePath)) {
-                throw new RuntimeException("Path traversal detected: requested path is outside document directory")
+                throw new ValidationException("Path traversal detected: requested path is outside document directory")
             }
         } catch (IOException e) {
-            throw new RuntimeException("Failed to validate path: ${e.message}")
+            throw new ValidationException("Failed to validate path: ${e.message}")
         }
     }
 }

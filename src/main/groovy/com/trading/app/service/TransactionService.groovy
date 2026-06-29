@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.*
 import com.trading.app.dto.TransactionDTO
@@ -89,7 +90,7 @@ class TransactionService {
 
         if (initialPayment > 0) {
             if (initialPaymentAccountId == null)
-                throw new RuntimeException("Initial payment requires an account selection.")
+                throw new ValidationException("Initial payment requires an account selection.")
             def acct = accountService.getById(initialPaymentAccountId)
             paymentService.addPaymentRecord(transaction, initialPayment, LocalDate.now(), "CASH", null, "Initial payment", acct)
             transaction.initialPayment = 0.0G  // materialized into PaymentHistory; drop the carrier
@@ -178,7 +179,7 @@ class TransactionService {
             BigDecimal totalSales = allSales.sum { it.quantity } ?: 0.0
             if (newTotal < totalSales) {
                 BigDecimal min = [totalSales - openingQty - otherPurchases, 0.0].max()
-                throw new RuntimeException("Cannot reduce purchase quantity. Total stock (${newTotal}) would be below total sales (${totalSales}). Minimum required: ${min}")
+                throw new ValidationException("Cannot reduce purchase quantity. Total stock (${newTotal}) would be below total sales (${totalSales}). Minimum required: ${min}")
             }
         }
     }
@@ -201,14 +202,14 @@ class TransactionService {
         BigDecimal maxInitialAllowed = transaction.amount - otherPaymentsTotal
 
         if (finalInitial > maxInitialAllowed)
-            throw new RuntimeException("Initial payment (₹${finalInitial}) exceeds remaining transaction amount (₹${maxInitialAllowed})")
+            throw new ValidationException("Initial payment (₹${finalInitial}) exceeds remaining transaction amount (₹${maxInitialAllowed})")
 
         if (finalInitial != oldInitial) {
             def existingInitialAccount = transaction.paymentHistory?.find { it.remarks == "Initial payment" }?.account
             transaction.paymentHistory.removeIf { it.remarks == "Initial payment" }
             if (finalInitial > 0) {
                 def acct = initialPaymentAccountId ? accountService.getById(initialPaymentAccountId) : existingInitialAccount
-                if (acct == null) throw new RuntimeException("Initial payment requires an account selection.")
+                if (acct == null) throw new ValidationException("Initial payment requires an account selection.")
                 paymentService.addPaymentRecord(transaction, finalInitial, LocalDate.now(), "CASH", null, "Initial payment", acct)
             }
         }
@@ -319,10 +320,10 @@ class TransactionService {
             .orElseThrow { new RuntimeException("Transaction not found") }
 
         if (transaction.status == TransactionStatus.REVERSED) {
-            throw new RuntimeException("Transaction ${transactionId} has already been reversed")
+            throw new ValidationException("Transaction ${transactionId} has already been reversed")
         }
         if (transaction.status == TransactionStatus.CANCELLED) {
-            throw new RuntimeException("Transaction ${transactionId} has been cancelled and cannot be reversed")
+            throw new ValidationException("Transaction ${transactionId} has been cancelled and cannot be reversed")
         }
 
         def party = partyRepository.findById(transaction.party.id)

@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.AdvanceRefund
 import com.trading.app.entity.CashPayment
@@ -59,13 +60,13 @@ class AdvanceRefundService {
                                 Long accountId, String remarks = null) {
         // Validate inputs
         if (!partyId)
-            throw new RuntimeException("Party ID must be specified for refund")
+            throw new ValidationException("Party ID must be specified for refund")
         if (!amount || amount <= 0)
-            throw new RuntimeException("Refund amount must be greater than zero")
+            throw new ValidationException("Refund amount must be greater than zero")
         if (!reason || reason.trim().isEmpty())
-            throw new RuntimeException("Refund reason cannot be empty")
+            throw new ValidationException("Refund reason cannot be empty")
         if (!accountId || accountId <= 0)
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Cash/Bank account is required for an advance refund — the refund moves real cash, " +
                 "so it must be recorded against the account it came out of."
             )
@@ -121,16 +122,16 @@ class AdvanceRefundService {
      */
     void validateRefund(Party party, BigDecimal amount) {
         if (!party)
-            throw new RuntimeException("Party cannot be null")
+            throw new ValidationException("Party cannot be null")
         if (!amount || amount <= 0)
-            throw new RuntimeException("Refund amount must be greater than zero")
+            throw new ValidationException("Refund amount must be greater than zero")
 
         // Can only refund the portion the party paid us in advance (advanceReceived).
         // advanceGiven (cash we paid them) is not ours to refund.
         BigDecimal availableForRefund = party.advanceReceived ?: 0.0G
 
         if (amount > availableForRefund) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Cannot refund ₹${amount}: Party '${party.name}' has only ₹${availableForRefund} in received-advance. " +
                 "advanceGiven (₹${party.advanceGiven ?: 0.0G}) is cash we paid the party — not refundable by us."
             )

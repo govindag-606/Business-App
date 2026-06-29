@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.Account
 import com.trading.app.entity.AccountType
@@ -36,7 +37,7 @@ class AccountService {
             def existingCash = accountRepository.findAll()
                 .findAll { it.active != false && it.type == AccountType.CASH }
             if (!existingCash.isEmpty()) {
-                throw new RuntimeException(
+                throw new ValidationException(
                     "A CASH account already exists. Only one cash account is allowed. " +
                     "Please use the existing 'Cash in Hand' account or deactivate it first."
                 )
@@ -62,7 +63,7 @@ class AccountService {
             def existingCash = accountRepository.findAll()
                 .findAll { it.active != false && it.type == AccountType.CASH }
             if (!existingCash.isEmpty()) {
-                throw new RuntimeException(
+                throw new ValidationException(
                     "Cannot change account type to CASH. A CASH account already exists. " +
                     "Only one cash account is allowed."
                 )
@@ -121,7 +122,7 @@ class AccountService {
             .sort { it.id }
             .find { true }
         if (cash == null)
-            throw new RuntimeException("No CASH account configured. Create one on the Accounts page.")
+            throw new ValidationException("No CASH account configured. Create one on the Accounts page.")
         return cash
     }
 
@@ -172,7 +173,7 @@ class AccountService {
         // Check for cash payments using this account
         def cashPayments = cashPaymentRepository.findByAccountId(id)
         if (!cashPayments.empty) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Cannot deactivate account '${account.name}': ${cashPayments.size()} cash payment(s) reference it. " +
                 "Delete or reassign those payments first."
             )
@@ -181,7 +182,7 @@ class AccountService {
         // Check for transaction payment history using this account
         def paymentHistories = paymentHistoryRepository.findByAccountId(id)
         if (!paymentHistories.empty) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Cannot deactivate account '${account.name}': ${paymentHistories.size()} transaction payment(s) reference it. " +
                 "Delete or reassign those payments first."
             )
@@ -190,7 +191,7 @@ class AccountService {
         // Check for expenses using this account
         def expenses = expenseRepository.findByAccountId(id)
         if (!expenses.empty) {
-            throw new RuntimeException(
+            throw new ValidationException(
                 "Cannot deactivate account '${account.name}': ${expenses.size()} expense(s) reference it. " +
                 "Delete or reassign those expenses first."
             )

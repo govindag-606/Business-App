@@ -1,4 +1,5 @@
 package com.trading.app.service
+import com.trading.app.exception.ValidationException
 
 import com.trading.app.dto.AdvanceReversal
 import com.trading.app.entity.*
@@ -61,29 +62,29 @@ class PaymentService {
 
         inputValidator.validateAmount(amount)
         if (!VALID_PAYMENT_MODES.contains(mode))
-            throw new RuntimeException("Invalid payment mode: ${mode}. Must be one of ${VALID_PAYMENT_MODES}")
+            throw new ValidationException("Invalid payment mode: ${mode}. Must be one of ${VALID_PAYMENT_MODES}")
         if (amount > transaction.dueAmount) {
             if (mode == "ADVANCE") {
-                throw new RuntimeException(
+                throw new ValidationException(
                     "Advance amount (₹${amount}) exceeds the unpaid balance of this transaction (₹${transaction.dueAmount}). " +
                     "This transaction only needs ₹${transaction.dueAmount} more to be fully paid."
                 )
             }
-            throw new RuntimeException("Payment amount (₹${amount}) exceeds due amount (₹${transaction.dueAmount})")
+            throw new ValidationException("Payment amount (₹${amount}) exceeds due amount (₹${transaction.dueAmount})")
         }
         if (mode == "ADVANCE" && transaction.paymentHistory?.any { it.paymentMode == PaymentMode.ADVANCE })
-            throw new RuntimeException("This transaction already has an advance payment")
+            throw new ValidationException("This transaction already has an advance payment")
         if (mode == "ADVANCE") {
             BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(transaction.party, transaction.type.toString())
             if (amount > usableAdvance) {
-                throw new RuntimeException(
+                throw new ValidationException(
                     "Advance amount (₹${amount}) exceeds ${transaction.party.name}'s available advance of ₹${usableAdvance}. " +
                     "Reduce the advance applied, or record more advance for this party first."
                 )
             }
         }
         if (mode != "ADVANCE" && accountId == null)
-            throw new RuntimeException("Cash/cheque/online payments require an account selection.")
+            throw new ValidationException("Cash/cheque/online payments require an account selection.")
 
         def payment = new PaymentHistory(
             transaction    : transaction,
@@ -128,7 +129,7 @@ class PaymentService {
         def payment = paymentHistoryRepository.findById(paymentId)
             .orElseThrow { new RuntimeException("Payment not found") }
         if (payment.transaction?.id != transactionId)
-            throw new RuntimeException("Payment ${paymentId} does not belong to transaction ${transactionId}")
+            throw new ValidationException("Payment ${paymentId} does not belong to transaction ${transactionId}")
         def party = partyRepository.findById(transaction.party.id)
             .orElseThrow { new RuntimeException("Party not found") }
 
