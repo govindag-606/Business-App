@@ -1,4 +1,7 @@
 {
+  "attribution": {
+    "commit": ""
+  },
   "permissions": {
     "allow": [
       "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn compile -q 2>&1 | tail -50)",
