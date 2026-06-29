@@ -22,23 +22,23 @@ class Inr {
         String intPart = dot >= 0 ? s.substring(0, dot) : s
         String decPart = dot >= 0 ? s.substring(dot) : ".00"
 
-        String grouped
-        int n = intPart.length()
-        if (n <= 3) {
-            grouped = intPart
-        } else {
-            // last three digits, then groups of two going left
-            String last3 = intPart.substring(n - 3)
-            String head  = intPart.substring(0, n - 3)
-            List<String> pairs = []
-            int i = head.length()
-            while (i > 2) {
-                pairs.add(0, head.substring(i - 2, i))
-                i -= 2
-            }
-            if (i > 0) pairs.add(0, head.substring(0, i))
-            grouped = pairs.join(',') + ',' + last3
-        }
+        String grouped = groupIndian(intPart)
         return (neg ? '-' : '') + grouped + decPart
+    }
+
+    private String groupIndian(String intPart) {
+        int n = intPart.length()
+        if (n <= 3) return intPart
+
+        String last3 = intPart.substring(n - 3)
+        String head = intPart.substring(0, n - 3)
+        List<String> pairs = []
+        int i = head.length()
+        while (i > 2) {
+            pairs.add(0, head.substring(i - 2, i))
+            i -= 2
+        }
+        if (i > 0) pairs.add(0, head.substring(0, i))
+        return pairs.join(',') + ',' + last3
     }
 }

@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.dto.AdvanceReversal
 import com.trading.app.entity.*
 import com.trading.app.repository.*
 import com.trading.app.util.AdvanceBalanceCalculator
@@ -120,7 +121,7 @@ class PaymentService {
      * Advance reversal delegated to caller to break AdvanceService ↔ PaymentService cycle.
      */
     @Transactional
-    Map<String, Object> deletePayment(Long transactionId, Long paymentId) {
+    Optional<AdvanceReversal> deletePayment(Long transactionId, Long paymentId) {
         // Load all three entities explicitly — avoids lazy-collection and proxy issues
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new RuntimeException("Transaction not found") }
@@ -131,14 +132,9 @@ class PaymentService {
         def party = partyRepository.findById(transaction.party.id)
             .orElseThrow { new RuntimeException("Party not found") }
 
-        def reversalInfo = null
+        def reversal = null
         if (payment.paymentMode == PaymentMode.ADVANCE) {
-            reversalInfo = [
-                needsReversal: true,
-                party: party,
-                transactionType: transaction.type,
-                amount: payment.amount
-            ]
+            reversal = new AdvanceReversal(party, transaction.type, payment.amount)
         }
 
         // Explicit delete first, then remove from collection so orphanRemoval is consistent
@@ -151,7 +147,7 @@ class PaymentService {
         balanceCalculator.recalculatePartyBalance(party, transactions)
         partyRepository.save(party)
 
-        return reversalInfo ?: [needsReversal: false]
+        return Optional.ofNullable(reversal)
     }
 
     /**
@@ -161,7 +157,7 @@ class PaymentService {
      * All operations are atomic.
      */
     @Transactional
-    Map<String, Object> clearAllPayments(Long transactionId) {
+    PaymentClearResult clearAllPayments(Long transactionId) {
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new RuntimeException("Transaction not found") }
         def party = partyRepository.findById(transaction.party.id)
@@ -170,12 +166,7 @@ class PaymentService {
         // Force-load payment history, collect reversal info instead of calling advanceService
         def payments = paymentHistoryRepository.findByTransactionId(transactionId)
         def reversals = payments.findAll { it.paymentMode == PaymentMode.ADVANCE }.collect { p ->
-            [
-                needsReversal: true,
-                party: party,
-                transactionType: transaction.type,
-                amount: p.amount
-            ]
+            new AdvanceReversal(party, transaction.type, p.amount)
         }
 
         paymentHistoryRepository.deleteAll(payments)
@@ -188,7 +179,17 @@ class PaymentService {
         balanceCalculator.recalculatePartyBalance(party, transactions)
         partyRepository.save(party)
 
-        return [transaction: saved, reversals: reversals]
+        return new PaymentClearResult(saved, reversals)
+    }
+
+    static class PaymentClearResult {
+        final Transaction transaction
+        final List<AdvanceReversal> reversals
+
+        PaymentClearResult(Transaction transaction, List<AdvanceReversal> reversals) {
+            this.transaction = transaction
+            this.reversals = reversals
+        }
     }
 
     /**
