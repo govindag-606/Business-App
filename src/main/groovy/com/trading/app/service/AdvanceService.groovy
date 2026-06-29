@@ -3,8 +3,6 @@ package com.trading.app.service
 import com.trading.app.entity.*
 import com.trading.app.repository.PartyRepository
 import com.trading.app.util.AdvanceBalanceCalculator
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -22,10 +20,9 @@ class AdvanceService {
 
     private final AdvanceBalanceCalculator advanceBalanceCalculator
     private final PartyRepository partyRepository
-    // TODO: Break AdvanceService ↔ PaymentService cycle by extracting shared concern to third service (e.g., AdvancePaymentService)
     private final PaymentService paymentService
 
-    AdvanceService(AdvanceBalanceCalculator advanceBalanceCalculator, PartyRepository partyRepository, @Lazy PaymentService paymentService) {
+    AdvanceService(AdvanceBalanceCalculator advanceBalanceCalculator, PartyRepository partyRepository, PaymentService paymentService) {
         this.advanceBalanceCalculator = advanceBalanceCalculator
         this.partyRepository = partyRepository
         this.paymentService = paymentService

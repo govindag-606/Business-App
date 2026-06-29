@@ -271,11 +271,18 @@ class TransactionService {
     }
 
     void deletePayment(Long transactionId, Long paymentId) {
-        paymentService.deletePayment(transactionId, paymentId)
+        def reversalInfo = paymentService.deletePayment(transactionId, paymentId)
+        if (reversalInfo?.needsReversal) {
+            advanceService.reverseAdvanceOnTransaction(reversalInfo.party, reversalInfo.transactionType, reversalInfo.amount)
+        }
     }
 
     Transaction clearAllPayments(Long transactionId) {
-        return paymentService.clearAllPayments(transactionId)
+        def result = paymentService.clearAllPayments(transactionId)
+        result.reversals?.each { reversal ->
+            advanceService.reverseAdvanceOnTransaction(reversal.party, reversal.transactionType, reversal.amount)
+        }
+        return result.transaction
     }
 
     void addPaymentRecord(Transaction transaction, BigDecimal amount,

@@ -5,7 +5,6 @@ import com.trading.app.repository.*
 import com.trading.app.util.AdvanceBalanceCalculator
 import com.trading.app.util.BalanceCalculator
 import com.trading.app.util.InputValidator
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -28,17 +27,15 @@ class PaymentService {
     private final PartyRepository partyRepository
     private final AccountService accountService
     private final BalanceCalculator balanceCalculator
-    private final AdvanceService advanceService
     private final AdvanceBalanceCalculator advanceBalanceCalculator
     private final InputValidator inputValidator
 
-    PaymentService(TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, PartyRepository partyRepository, AccountService accountService, BalanceCalculator balanceCalculator, AdvanceService advanceService, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator) {
+    PaymentService(TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, PartyRepository partyRepository, AccountService accountService, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator) {
         this.transactionRepository = transactionRepository
         this.paymentHistoryRepository = paymentHistoryRepository
         this.partyRepository = partyRepository
         this.accountService = accountService
         this.balanceCalculator = balanceCalculator
-        this.advanceService = advanceService
         this.advanceBalanceCalculator = advanceBalanceCalculator
         this.inputValidator = inputValidator
     }
@@ -118,11 +115,12 @@ class PaymentService {
 
     /**
      * Delete a single payment from a transaction.
-     * For ADVANCE payments, reverses the advance balance adjustment.
-     * All operations are atomic: payment deletion, advance reversal, balance recalculation.
+     * For ADVANCE payments, returns reversal info (caller handles the advance reversal).
+     * All operations are atomic: payment deletion, balance recalculation.
+     * Advance reversal delegated to caller to break AdvanceService ↔ PaymentService cycle.
      */
     @Transactional
-    void deletePayment(Long transactionId, Long paymentId) {
+    Map<String, Object> deletePayment(Long transactionId, Long paymentId) {
         // Load all three entities explicitly — avoids lazy-collection and proxy issues
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new RuntimeException("Transaction not found") }
@@ -133,8 +131,14 @@ class PaymentService {
         def party = partyRepository.findById(transaction.party.id)
             .orElseThrow { new RuntimeException("Party not found") }
 
+        def reversalInfo = null
         if (payment.paymentMode == PaymentMode.ADVANCE) {
-            advanceService.reverseAdvanceOnTransaction(party, transaction.type, payment.amount)
+            reversalInfo = [
+                needsReversal: true,
+                party: party,
+                transactionType: transaction.type,
+                amount: payment.amount
+            ]
         }
 
         // Explicit delete first, then remove from collection so orphanRemoval is consistent
@@ -146,25 +150,32 @@ class PaymentService {
         def transactions = transactionRepository.findByPartyId(party.id)
         balanceCalculator.recalculatePartyBalance(party, transactions)
         partyRepository.save(party)
+
+        return reversalInfo ?: [needsReversal: false]
     }
 
     /**
      * Clear all payments from a transaction.
-     * Reverses any advance payments, removes all payment records, recalculates balances.
+     * Collects advance-reversal info and removes all payment records, recalculates balances.
+     * Advance reversals delegated to caller to break AdvanceService ↔ PaymentService cycle.
      * All operations are atomic.
      */
     @Transactional
-    Transaction clearAllPayments(Long transactionId) {
+    Map<String, Object> clearAllPayments(Long transactionId) {
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new RuntimeException("Transaction not found") }
         def party = partyRepository.findById(transaction.party.id)
             .orElseThrow { new RuntimeException("Party not found") }
 
-        // Force-load payment history, then reverse any advance payments
+        // Force-load payment history, collect reversal info instead of calling advanceService
         def payments = paymentHistoryRepository.findByTransactionId(transactionId)
-        payments.findAll { it.paymentMode == PaymentMode.ADVANCE }.each { p ->
-            // reverseAdvanceOnTransaction also persists the party — fine to call per-payment
-            advanceService.reverseAdvanceOnTransaction(party, transaction.type, p.amount)
+        def reversals = payments.findAll { it.paymentMode == PaymentMode.ADVANCE }.collect { p ->
+            [
+                needsReversal: true,
+                party: party,
+                transactionType: transaction.type,
+                amount: p.amount
+            ]
         }
 
         paymentHistoryRepository.deleteAll(payments)
@@ -176,7 +187,8 @@ class PaymentService {
         def transactions = transactionRepository.findByPartyId(party.id)
         balanceCalculator.recalculatePartyBalance(party, transactions)
         partyRepository.save(party)
-        return saved
+
+        return [transaction: saved, reversals: reversals]
     }
 
     /**
