@@ -3,7 +3,6 @@ package com.trading.app.controller
 import com.trading.app.service.*
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.web.bind.annotation.*
 
 @RestController
@@ -12,14 +11,22 @@ class AjaxController {
 
     private static final Logger log = LoggerFactory.getLogger(AjaxController.class)
 
-    @Autowired PartyService        partyService
-    @Autowired ProductService      productService
-    @Autowired TransactionService  transactionService
-    @Autowired CashPaymentService  cashPaymentService
-    @Autowired InventoryService    inventoryService
+    private final PartyService partyService
+    private final ProductService productService
+    private final TransactionService transactionService
+    private final CashPaymentService cashPaymentService
+    private final InventoryService inventoryService
+
+    AjaxController(PartyService partyService, ProductService productService, TransactionService transactionService, CashPaymentService cashPaymentService, InventoryService inventoryService) {
+        this.partyService = partyService
+        this.productService = productService
+        this.transactionService = transactionService
+        this.cashPaymentService = cashPaymentService
+        this.inventoryService = inventoryService
+    }
 
     @GetMapping("/parties/{id}/advance-balance")
-    Map getPartyAdvanceBalance(@PathVariable Long id) {
+    Map getPartyAdvanceBalance(@PathVariable("id") Long id) {
         try {
             if (!id || id <= 0) {
                 return [error: "Invalid party ID", advanceBalance: 0.0]
@@ -35,7 +42,7 @@ class AjaxController {
     }
 
     @GetMapping("/products/{id}/stock")
-    Map getProductStock(@PathVariable Long id) {
+    Map getProductStock(@PathVariable("id") Long id) {
         try {
             if (!id || id <= 0) {
                 return [error: "Invalid product ID", quantity: 0, unit: "", productName: ""]
@@ -56,8 +63,8 @@ class AjaxController {
     }
 
     @GetMapping("/transactions/{transactionId}/stock")
-    Map getAvailableStockForEdit(@PathVariable Long transactionId,
-                                 @RequestParam(required = false) Long productId) {
+    Map getAvailableStockForEdit(@PathVariable("transactionId") Long transactionId,
+                                 @RequestParam(name = "productId", required = false) Long productId) {
         try {
             if (!transactionId || transactionId <= 0) {
                 return [error: "Invalid transaction ID"]
@@ -78,10 +85,10 @@ class AjaxController {
     }
 
     @GetMapping("/parties/{id}/available-advance")
-    Map getAvailableAdvance(@PathVariable Long id,
-                            @RequestParam String transactionType,
-                            @RequestParam(required = false) BigDecimal dueAmount,
-                            @RequestParam(required = false) Long transactionId) {
+    Map getAvailableAdvance(@PathVariable("id") Long id,
+                            @RequestParam("transactionType") String transactionType,
+                            @RequestParam(name = "dueAmount", required = false) BigDecimal dueAmount,
+                            @RequestParam(name = "transactionId", required = false) Long transactionId) {
         try {
             cashPaymentService.calculateAvailableAdvance(id, dueAmount, transactionType, transactionId)
         } catch (Exception e) {

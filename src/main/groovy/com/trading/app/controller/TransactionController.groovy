@@ -6,7 +6,6 @@ import com.trading.app.util.InputValidator
 import com.trading.app.dto.TransactionFilterCriteria
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -23,17 +22,31 @@ class TransactionController {
 
     private static final Logger log = LoggerFactory.getLogger(TransactionController.class)
 
-    @Autowired PartyService                           partyService
-    @Autowired ProductService                         productService
-    @Autowired TransactionService                     transactionService
-    @Autowired CashPaymentService                     cashPaymentService
-    @Autowired AccountService                         accountService
-    @Autowired InputValidator                         inputValidator
-    @Autowired com.trading.app.util.TransactionValidator transactionValidator
-    @Autowired TransactionExportService               exportService
-    @Autowired TransactionExportValidator             exportValidator
-    @Autowired DocumentService                        documentService
-    @Autowired TransactionFilterService               filterService
+    private final PartyService partyService
+    private final ProductService productService
+    private final TransactionService transactionService
+    private final CashPaymentService cashPaymentService
+    private final AccountService accountService
+    private final InputValidator inputValidator
+    private final com.trading.app.util.TransactionValidator transactionValidator
+    private final TransactionExportService exportService
+    private final TransactionExportValidator exportValidator
+    private final DocumentService documentService
+    private final TransactionFilterService filterService
+
+    TransactionController(PartyService partyService, ProductService productService, TransactionService transactionService, CashPaymentService cashPaymentService, AccountService accountService, InputValidator inputValidator, com.trading.app.util.TransactionValidator transactionValidator, TransactionExportService exportService, TransactionExportValidator exportValidator, DocumentService documentService, TransactionFilterService filterService) {
+        this.partyService = partyService
+        this.productService = productService
+        this.transactionService = transactionService
+        this.cashPaymentService = cashPaymentService
+        this.accountService = accountService
+        this.inputValidator = inputValidator
+        this.transactionValidator = transactionValidator
+        this.exportService = exportService
+        this.exportValidator = exportValidator
+        this.documentService = documentService
+        this.filterService = filterService
+    }
 
     @GetMapping
     String transactions(Model model,

@@ -35,7 +35,7 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between">
                             <div>
-                                <h4 th:text="${'₹' + #numbers.formatDecimal(totalStockValue, 0, 'COMMA', 2, 'POINT')}">₹0</h4>
+                                <h4 th:text="${'₹' + @inr.fmt(totalStockValue)}">₹0</h4>
                                 <p class="mb-0">Stock Value</p>
                             </div>
                             <div class="align-self-center">
@@ -100,13 +100,13 @@
                                 <div th:each="item : ${accountSummary.accounts}" class="d-flex justify-content-between mb-1">
                                     <span th:text="${item.account.name}"></span>
                                     <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
-                                          th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                          th:text="${'₹' + @inr.fmt(item.balance)}"></span>
                                 </div>
                                 <hr class="my-1">
                                 <div class="d-flex justify-content-between">
                                     <strong>Total Liquid</strong>
                                     <strong th:class="${accountSummary.grandTotal >= 0} ? 'text-success' : 'text-danger'"
-                                            th:text="${'₹' + #numbers.formatDecimal(accountSummary.grandTotal, 0, 'COMMA', 2, 'POINT')}"></strong>
+                                            th:text="${'₹' + @inr.fmt(accountSummary.grandTotal)}"></strong>
                                 </div>
                             </div>
                             <!-- Stock Value -->
@@ -115,13 +115,13 @@
                                 <div class="d-flex justify-content-between">
                                     <span>Current Stock</span>
                                     <span class="fw-bold text-primary"
-                                          th:text="${'₹' + #numbers.formatDecimal(totalStockValue, 0, 'COMMA', 2, 'POINT')}"></span>
+                                          th:text="${'₹' + @inr.fmt(totalStockValue)}"></span>
                                 </div>
                                 <hr class="my-1">
                                 <div class="d-flex justify-content-between">
                                     <strong>Total Assets</strong>
                                     <strong class="text-primary"
-                                            th:text="${'₹' + #numbers.formatDecimal(accountSummary.grandTotal + totalStockValue, 0, 'COMMA', 2, 'POINT')}"></strong>
+                                            th:text="${'₹' + @inr.fmt(accountSummary.grandTotal + totalStockValue)}"></strong>
                                 </div>
                             </div>
                             <!-- Quick Links -->
@@ -213,10 +213,10 @@
                                         <td>
                                             <!-- Universal sign convention: +ve = they owe us, -ve = we owe them -->
                                             <span th:if="${party.currentBalance > 0}" class="text-success">
-                                                They owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                                They owe: ₹<span th:text="${@inr.fmt(party.currentBalance)}"></span>
                                             </span>
                                             <span th:if="${party.currentBalance < 0}" class="text-danger">
-                                                We owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                                We owe: ₹<span th:text="${@inr.fmt(-party.currentBalance)}"></span>
                                             </span>
                                             <span th:if="${party.currentBalance == 0}" class="text-muted">
                                                 Settled
@@ -225,10 +225,10 @@
                                         <!-- Advance Balance - Show absolute value with red color when negative -->
                                         <td>
                                             <span th:if="${party.advanceBalance > 0}" class="text-success">
-                                                They paid: ₹<span th:text="${#numbers.formatDecimal(party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                                They paid: ₹<span th:text="${@inr.fmt(party.advanceBalance)}"></span>
                                             </span>
                                             <span th:if="${party.advanceBalance < 0}" class="text-danger">
-                                                We paid: ₹<span th:text="${#numbers.formatDecimal(-party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                                We paid: ₹<span th:text="${@inr.fmt(-party.advanceBalance)}"></span>
                                             </span>
                                             <span th:if="${party.advanceBalance == 0}" class="text-muted">
                                                 No advance
@@ -263,9 +263,9 @@
                                 <tbody>
                                     <tr th:each="item : ${stockItems}">
                                         <td th:text="${item.productName}"></td>
-                                        <td th:text="${#numbers.formatDecimal(item.quantity, 0, 'COMMA', 2, 'POINT') + ' ' + item.unit}"></td>
-                                        <td th:text="${'₹' + #numbers.formatDecimal(item.averagePrice, 0, 'COMMA', 2, 'POINT')}"></td>
-                                        <td th:text="${'₹' + #numbers.formatDecimal(item.stockValue, 0, 'COMMA', 2, 'POINT')}"></td>
+                                        <td th:text="${@inr.fmt(item.quantity) + ' ' + item.unit}"></td>
+                                        <td th:text="${'₹' + @inr.fmt(item.averagePrice)}"></td>
+                                        <td th:text="${'₹' + @inr.fmt(item.stockValue)}"></td>
                                     </tr>
                                 </tbody>
                             </table>

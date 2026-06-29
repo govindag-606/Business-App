@@ -4,7 +4,6 @@ import com.trading.app.service.FirmSettingsService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
@@ -18,8 +17,13 @@ class SettingsController {
 
     private static final Logger log = LoggerFactory.getLogger(SettingsController.class)
 
-    @Autowired FirmSettingsService firmSettingsService
-    @Autowired InputValidator      inputValidator
+    private final FirmSettingsService firmSettingsService
+    private final InputValidator inputValidator
+
+    SettingsController(FirmSettingsService firmSettingsService, InputValidator inputValidator) {
+        this.firmSettingsService = firmSettingsService
+        this.inputValidator = inputValidator
+    }
 
     @GetMapping
     String firmSettings(Model model) {
@@ -28,9 +32,9 @@ class SettingsController {
     }
 
     @PostMapping
-    String saveFirmSettings(@RequestParam String firmName,
-                            @RequestParam(required = false) String ownerName,
-                            @RequestParam(required = false) String financialYearStart,
+    String saveFirmSettings(@RequestParam("firmName") String firmName,
+                            @RequestParam(name = "ownerName", required = false) String ownerName,
+                            @RequestParam(name = "financialYearStart", required = false) String financialYearStart,
                             RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateRequired(firmName, "Firm name")

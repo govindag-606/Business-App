@@ -61,10 +61,10 @@
                                     <!-- For Suppliers -->
                                     <span th:if="${party.type.name() == 'SUPPLIER'}">
                                         <span th:if="${party.currentBalance > 0}" class="text-success fw-bold">
-                                            They owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            They owe: ₹<span th:text="${@inr.fmt(party.currentBalance)}"></span>
                                         </span>
                                         <span th:if="${party.currentBalance < 0}" class="text-danger fw-bold">
-                                            We owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            We owe: ₹<span th:text="${@inr.fmt(-party.currentBalance)}"></span>
                                         </span>
                                         <span th:if="${party.currentBalance == 0}" class="text-muted">
                                             Settled
@@ -74,10 +74,10 @@
                                     <!-- For Buyers -->
                                     <span th:if="${party.type.name() == 'BUYER'}">
                                         <span th:if="${party.currentBalance > 0}" class="text-danger fw-bold">
-                                            They owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            They owe: ₹<span th:text="${@inr.fmt(party.currentBalance)}"></span>
                                         </span>
                                         <span th:if="${party.currentBalance < 0}" class="text-success fw-bold">
-                                            We owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            We owe: ₹<span th:text="${@inr.fmt(-party.currentBalance)}"></span>
                                         </span>
                                         <span th:if="${party.currentBalance == 0}" class="text-muted">
                                             Settled
@@ -87,10 +87,10 @@
                                     <!-- For BOTH type -->
                                     <span th:if="${party.type.name() == 'BOTH'}">
                                         <span th:if="${party.currentBalance > 0}" class="text-danger fw-bold">
-                                            They owe: ₹<span th:text="${#numbers.formatDecimal(party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            They owe: ₹<span th:text="${@inr.fmt(party.currentBalance)}"></span>
                                         </span>
                                         <span th:if="${party.currentBalance < 0}" class="text-success fw-bold">
-                                            We owe: ₹<span th:text="${#numbers.formatDecimal(-party.currentBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            We owe: ₹<span th:text="${@inr.fmt(-party.currentBalance)}"></span>
                                         </span>
                                         <span th:if="${party.currentBalance == 0}" class="text-muted">
                                             Settled
@@ -99,10 +99,10 @@
                                 </td>
                                 <td>
                                     <span th:if="${party.advanceBalance > 0}" class="text-success fw-bold">
-                                        They paid: ₹<span th:text="${#numbers.formatDecimal(party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        They paid: ₹<span th:text="${@inr.fmt(party.advanceBalance)}"></span>
                                     </span>
                                     <span th:if="${party.advanceBalance < 0}" class="text-danger fw-bold">
-                                        We paid: ₹<span th:text="${#numbers.formatDecimal(-party.advanceBalance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        We paid: ₹<span th:text="${@inr.fmt(-party.advanceBalance)}"></span>
                                     </span>
                                     <span th:if="${party.advanceBalance == 0}" class="text-muted">No advance</span>
                                 </td>

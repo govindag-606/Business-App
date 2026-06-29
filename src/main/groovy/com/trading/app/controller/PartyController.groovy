@@ -5,7 +5,6 @@ import com.trading.app.service.PartyService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.validation.BindingResult
@@ -21,8 +20,13 @@ class PartyController {
 
     private static final Logger log = LoggerFactory.getLogger(PartyController.class)
 
-    @Autowired PartyService        partyService
-    @Autowired InputValidator      inputValidator
+    private final PartyService partyService
+    private final InputValidator inputValidator
+
+    PartyController(PartyService partyService, InputValidator inputValidator) {
+        this.partyService = partyService
+        this.inputValidator = inputValidator
+    }
 
     @GetMapping
     String parties(Model model) {
@@ -40,9 +44,9 @@ class PartyController {
     }
 
     @PostMapping
-    String createParty(@Valid @ModelAttribute Party party, BindingResult bindingResult,
-                       @RequestParam(required = false) String openingType,
-                       @RequestParam(required = false) BigDecimal openingAmount,
+    String createParty(@Valid @ModelAttribute("party") Party party, BindingResult bindingResult,
+                       @RequestParam(name = "openingType", required = false) String openingType,
+                       @RequestParam(name = "openingAmount", required = false) BigDecimal openingAmount,
                        RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
@@ -68,14 +72,14 @@ class PartyController {
     }
 
     @GetMapping("/{id}/edit")
-    String editPartyForm(@PathVariable Long id, Model model) {
+    String editPartyForm(@PathVariable("id") Long id, Model model) {
         model.addAttribute("party", partyService.getById(id))
         model.addAttribute("hasOpening", partyService.hasOpeningBalance(id))
         return "party-form"
     }
 
     @PostMapping("/{id}")
-    String updateParty(@PathVariable Long id, @Valid @ModelAttribute Party partyDetails, BindingResult bindingResult,
+    String updateParty(@PathVariable("id") Long id, @Valid @ModelAttribute("partyDetails") Party partyDetails, BindingResult bindingResult,
                        RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
@@ -99,13 +103,13 @@ class PartyController {
     }
 
     @GetMapping("/{id}/summary")
-    String partySummary(@PathVariable Long id, Model model) {
+    String partySummary(@PathVariable("id") Long id, Model model) {
         model.addAttribute("summary", partyService.getPartySummary(id))
         return "party-summary"
     }
 
     @GetMapping("/{id}/history")
-    String partyHistory(@PathVariable Long id, Model model) {
+    String partyHistory(@PathVariable("id") Long id, Model model) {
         model.addAttribute("ledger", partyService.getPartyLedger(id))
         return "party-history"
     }

@@ -4,7 +4,6 @@ import com.trading.app.service.ReportService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
@@ -19,14 +18,19 @@ class ReportController {
 
     private static final Logger log = LoggerFactory.getLogger(ReportController.class)
 
-    @Autowired ReportService   reportService
-    @Autowired InputValidator  inputValidator
+    private final ReportService reportService
+    private final InputValidator inputValidator
+
+    ReportController(ReportService reportService, InputValidator inputValidator) {
+        this.reportService = reportService
+        this.inputValidator = inputValidator
+    }
 
     @GetMapping
     String reports(Model model,
-                   @RequestParam(required = false) String fromDate,
-                   @RequestParam(required = false) String toDate,
-                   @RequestParam(required = false, defaultValue = "month") String period) {
+                   @RequestParam(name = "fromDate", required = false) String fromDate,
+                   @RequestParam(name = "toDate", required = false) String toDate,
+                   @RequestParam(name = "period", required = false, defaultValue = "month") String period) {
 
         try {
             LocalDate from, to

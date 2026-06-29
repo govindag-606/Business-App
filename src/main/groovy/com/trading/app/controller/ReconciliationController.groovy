@@ -23,15 +23,24 @@ class ReconciliationController {
 
     private static final Logger log = LoggerFactory.getLogger(ReconciliationController.class)
 
-    @Autowired ReconciliationService reconciliationService
-    @Autowired TransactionService transactionService
-    @Autowired InputValidator inputValidator
-    @Autowired com.trading.app.repository.TransactionRepository transactionRepository
-    @Autowired com.trading.app.repository.TransactionReconciliationRepository reconciliationRepository
-    @Autowired BankStatementParser bankStatementParser
+    private final ReconciliationService reconciliationService
+    private final TransactionService transactionService
+    private final InputValidator inputValidator
+    private final com.trading.app.repository.TransactionRepository transactionRepository
+    private final com.trading.app.repository.TransactionReconciliationRepository reconciliationRepository
+    private final BankStatementParser bankStatementParser
+
+    ReconciliationController(ReconciliationService reconciliationService, TransactionService transactionService, InputValidator inputValidator, com.trading.app.repository.TransactionRepository transactionRepository, com.trading.app.repository.TransactionReconciliationRepository reconciliationRepository, BankStatementParser bankStatementParser) {
+        this.reconciliationService = reconciliationService
+        this.transactionService = transactionService
+        this.inputValidator = inputValidator
+        this.transactionRepository = transactionRepository
+        this.reconciliationRepository = reconciliationRepository
+        this.bankStatementParser = bankStatementParser
+    }
 
     @GetMapping
-    String reconciliation(Model model, @RequestParam(required = false) String status) {
+    String reconciliation(Model model, @RequestParam(name = "status", required = false) String status) {
         List<TransactionReconciliation> recs
         if ("matched".equals(status)) {
             recs = reconciliationService.getMatchedReconciliations()
@@ -55,7 +64,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/import")
-    String importBankStatement(@RequestParam MultipartFile file, RedirectAttributes redirectAttributes) {
+    String importBankStatement(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttributes) {
         try {
             if (file.isEmpty()) throw new RuntimeException("File is empty")
 
@@ -89,7 +98,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/{id}/match")
-    String matchReconciliation(@PathVariable Long id, @RequestParam Long paymentId, RedirectAttributes redirectAttributes) {
+    String matchReconciliation(@PathVariable("id") Long id, @RequestParam("paymentId") Long paymentId, RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "reconciliation")
             inputValidator.validateId(paymentId, "payment")
@@ -103,7 +112,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/{id}/unmatched")
-    String markUnmatched(@PathVariable Long id, @RequestParam String reason, RedirectAttributes redirectAttributes) {
+    String markUnmatched(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "reconciliation")
             reconciliationService.markUnmatched(id, reason)
@@ -116,7 +125,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/{id}/override")
-    String overrideReconciliation(@PathVariable Long id, @RequestParam String reason, RedirectAttributes redirectAttributes) {
+    String overrideReconciliation(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "reconciliation")
             reconciliationService.manualOverride(id, reason)
@@ -129,7 +138,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/{id}/ambiguous")
-    String markAmbiguous(@PathVariable Long id, @RequestParam String reason, RedirectAttributes redirectAttributes) {
+    String markAmbiguous(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "reconciliation")
             reconciliationService.markAmbiguous(id, reason)

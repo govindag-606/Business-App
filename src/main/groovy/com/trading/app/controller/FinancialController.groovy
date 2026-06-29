@@ -5,7 +5,6 @@ import com.trading.app.service.*
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Controller
@@ -20,12 +19,21 @@ class FinancialController {
 
     private static final Logger log = LoggerFactory.getLogger(FinancialController.class)
 
-    @Autowired AccountService      accountService
-    @Autowired ExpenseService      expenseService
-    @Autowired CashPaymentService  cashPaymentService
-    @Autowired PartyService        partyService
-    @Autowired ReportService       reportService
-    @Autowired InputValidator      inputValidator
+    private final AccountService accountService
+    private final ExpenseService expenseService
+    private final CashPaymentService cashPaymentService
+    private final PartyService partyService
+    private final ReportService reportService
+    private final InputValidator inputValidator
+
+    FinancialController(AccountService accountService, ExpenseService expenseService, CashPaymentService cashPaymentService, PartyService partyService, ReportService reportService, InputValidator inputValidator) {
+        this.accountService = accountService
+        this.expenseService = expenseService
+        this.cashPaymentService = cashPaymentService
+        this.partyService = partyService
+        this.reportService = reportService
+        this.inputValidator = inputValidator
+    }
 
     // ─── ACCOUNTS ────────────────────────────────────────────────────────────
 
@@ -46,7 +54,7 @@ class FinancialController {
     }
 
     @PostMapping("/accounts")
-    String createAccount(@ModelAttribute Account account,
+    String createAccount(@ModelAttribute("account") Account account,
                          RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateAccount(account)
@@ -63,7 +71,7 @@ class FinancialController {
     }
 
     @GetMapping("/accounts/{id}/edit")
-    String editAccountForm(@PathVariable Long id, Model model) {
+    String editAccountForm(@PathVariable("id") Long id, Model model) {
         def account = accountService.getById(id)
         def hasCashAccount = accountService.getAllAccounts().any { it.type == AccountType.CASH }
         model.addAttribute("account", account)
@@ -74,8 +82,8 @@ class FinancialController {
     }
 
     @PostMapping("/accounts/{id}")
-    String updateAccount(@PathVariable Long id,
-                         @ModelAttribute Account details,
+    String updateAccount(@PathVariable("id") Long id,
+                         @ModelAttribute("details") Account details,
                          RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "account")
@@ -109,12 +117,12 @@ class FinancialController {
     }
 
     @PostMapping("/expenses")
-    String createExpense(@RequestParam String expenseDate,
-                         @RequestParam BigDecimal amount,
-                         @RequestParam String category,
-                         @RequestParam String description,
-                         @RequestParam(required = false) String paidTo,
-                         @RequestParam Long accountId,
+    String createExpense(@RequestParam("expenseDate") String expenseDate,
+                         @RequestParam("amount") BigDecimal amount,
+                         @RequestParam("category") String category,
+                         @RequestParam("description") String description,
+                         @RequestParam(name = "paidTo", required = false) String paidTo,
+                         @RequestParam("accountId") Long accountId,
                          RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateRequired(category, "Expense category")
@@ -157,7 +165,7 @@ class FinancialController {
     }
 
     @GetMapping("/expenses/{id}/delete")
-    String deleteExpense(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+    String deleteExpense(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(id, "expense")
             expenseService.deleteExpense(id)
@@ -182,7 +190,7 @@ class FinancialController {
 
     @GetMapping("/cash-payments/new")
     String newCashPaymentForm(Model model,
-                              @RequestParam(required = false) Long partyId) {
+                              @RequestParam(name = "partyId", required = false) Long partyId) {
         model.addAttribute("payment",         new CashPayment())
         model.addAttribute("parties",         partyService.getAllParties())
         model.addAttribute("accounts",        accountService.getAllAccounts())
@@ -195,14 +203,14 @@ class FinancialController {
     }
 
     @PostMapping("/cash-payments")
-    String createCashPayment(@RequestParam Long partyId,
-                             @RequestParam String type,
-                             @RequestParam BigDecimal amount,
-                             @RequestParam String paymentDate,
-                             @RequestParam String description,
-                             @RequestParam(required = false) String referenceNumber,
-                             @RequestParam(required = false) String remarks,
-                             @RequestParam(required = false) Long accountId,
+    String createCashPayment(@RequestParam("partyId") Long partyId,
+                             @RequestParam("type") String type,
+                             @RequestParam("amount") BigDecimal amount,
+                             @RequestParam("paymentDate") String paymentDate,
+                             @RequestParam("description") String description,
+                             @RequestParam(name = "referenceNumber", required = false) String referenceNumber,
+                             @RequestParam(name = "remarks", required = false) String remarks,
+                             @RequestParam(name = "accountId", required = false) Long accountId,
                              RedirectAttributes redirectAttributes) {
         try {
             log.info("Creating cash payment - partyId: {}, type: {}, amount: {}, paymentDate: {}, accountId: {}, description: {}",
@@ -262,8 +270,8 @@ class FinancialController {
     // ─── DAILY LEDGER ────────────────────────────────────────────────────────
 
     @GetMapping("/daily-ledger")
-    String dailyLedger(@RequestParam(required = false) String fromDate,
-                       @RequestParam(required = false) String toDate,
+    String dailyLedger(@RequestParam(name = "fromDate", required = false) String fromDate,
+                       @RequestParam(name = "toDate", required = false) String toDate,
                        Model model) {
         try {
             LocalDate from = fromDate ? inputValidator.validateLocalDate(fromDate) : LocalDate.now()
@@ -286,8 +294,8 @@ class FinancialController {
 
     @GetMapping("/daily-ledger/export")
     @ResponseBody
-    ResponseEntity<String> exportDailyLedger(@RequestParam(required = false) String fromDate,
-                                             @RequestParam(required = false) String toDate) {
+    ResponseEntity<String> exportDailyLedger(@RequestParam(name = "fromDate", required = false) String fromDate,
+                                             @RequestParam(name = "toDate", required = false) String toDate) {
         try {
             LocalDate from = fromDate ? inputValidator.validateLocalDate(fromDate) : LocalDate.now()
             LocalDate to   = toDate   ? inputValidator.validateLocalDate(toDate)   : LocalDate.now()

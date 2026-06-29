@@ -4,7 +4,6 @@ import com.trading.app.entity.*
 import com.trading.app.repository.*
 import com.trading.app.util.BalanceCalculator
 import com.trading.app.util.InputValidator
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -28,8 +27,9 @@ class SettlementService {
     private final BalanceCalculator balanceCalculator
     private final InputValidator inputValidator
     private final CashPaymentService cashPaymentService
+    private final TransactionService transactionService
 
-    SettlementService(PartyRepository partyRepository, TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, CashPaymentRepository cashPaymentRepository, AccountRepository accountRepository, BalanceCalculator balanceCalculator, InputValidator inputValidator, CashPaymentService cashPaymentService) {
+    SettlementService(PartyRepository partyRepository, TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, CashPaymentRepository cashPaymentRepository, AccountRepository accountRepository, BalanceCalculator balanceCalculator, InputValidator inputValidator, CashPaymentService cashPaymentService, TransactionService transactionService) {
         this.partyRepository = partyRepository
         this.transactionRepository = transactionRepository
         this.paymentHistoryRepository = paymentHistoryRepository
@@ -38,8 +38,8 @@ class SettlementService {
         this.balanceCalculator = balanceCalculator
         this.inputValidator = inputValidator
         this.cashPaymentService = cashPaymentService
+        this.transactionService = transactionService
     }
-    @Autowired TransactionService           transactionService
 
     // ─── SETTLEMENT ──────────────────────────────────────────────────────────
 

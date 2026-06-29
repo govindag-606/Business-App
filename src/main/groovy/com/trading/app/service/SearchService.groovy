@@ -4,7 +4,6 @@ import com.trading.app.entity.*
 import com.trading.app.repository.*
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -18,13 +17,14 @@ class SearchService {
     private final TransactionRepository transactionRepository
     private final PartyRepository partyRepository
     private final ProductRepository productRepository
+    private final ExpenseRepository expenseRepository
 
-    SearchService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository) {
+    SearchService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository, ExpenseRepository expenseRepository) {
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
         this.productRepository = productRepository
+        this.expenseRepository = expenseRepository
     }
-    @Autowired ExpenseRepository expenseRepository
 
     /**
      * Global search across all entities using database-side queries.

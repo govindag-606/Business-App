@@ -103,8 +103,8 @@
                                 <td th:text="${rec.transaction.id}"></td>
                                 <td th:text="${rec.transaction.party.name}"></td>
                                 <td th:text="${rec.transaction.product?.name ?: 'N/A'}"></td>
-                                <td th:text="${'₹' + #numbers.formatDecimal(rec.transaction.amount, 0, 'COMMA', 2, 'POINT')}"></td>
-                                <td th:text="${'₹' + #numbers.formatDecimal(rec.bankStatementAmount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td th:text="${'₹' + @inr.fmt(rec.transaction.amount)}"></td>
+                                <td th:text="${'₹' + @inr.fmt(rec.bankStatementAmount)}"></td>
                                 <td th:text="${rec.bankStatementDate}"></td>
                                 <td>
                                     <span th:class="'badge bg-' + ${rec.status.badgeColor}" th:text="${rec.status.label}"></span>
@@ -156,7 +156,7 @@
                                             th:attr="data-rec-id=${rec.id}, data-payment-id=${p.id}"
                                             data-bs-dismiss="modal">
                                         <strong th:text="${#temporals.format(p.paymentDate, 'dd MMM yyyy')}"></strong>
-                                        ₹<span th:text="${#numbers.formatDecimal(p.amount, 0, 'COMMA', 2, 'POINT')}"></span>
+                                        ₹<span th:text="${@inr.fmt(p.amount)}"></span>
                                         (<span th:text="${p.paymentMode}"></span>)
                                     </button>
                                 </th:block>

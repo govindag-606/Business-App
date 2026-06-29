@@ -3,7 +3,6 @@ package com.trading.app.controller
 import com.trading.app.service.*
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
@@ -15,12 +14,21 @@ class DashboardController {
 
     private static final Logger log = LoggerFactory.getLogger(DashboardController.class)
 
-    @Autowired PartyService        partyService
-    @Autowired ProductService      productService
-    @Autowired InventoryService    inventoryService
-    @Autowired ReportService       reportService
-    @Autowired AccountService      accountService
-    @Autowired FirmSettingsService firmSettingsService
+    private final PartyService partyService
+    private final ProductService productService
+    private final InventoryService inventoryService
+    private final ReportService reportService
+    private final AccountService accountService
+    private final FirmSettingsService firmSettingsService
+
+    DashboardController(PartyService partyService, ProductService productService, InventoryService inventoryService, ReportService reportService, AccountService accountService, FirmSettingsService firmSettingsService) {
+        this.partyService = partyService
+        this.productService = productService
+        this.inventoryService = inventoryService
+        this.reportService = reportService
+        this.accountService = accountService
+        this.firmSettingsService = firmSettingsService
+    }
 
     @GetMapping("/")
     String dashboard(Model model) {

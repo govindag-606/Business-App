@@ -64,7 +64,7 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="party" class="form-label">Party *</label>
-                                <select class="form-control" id="party" name="partyId" required onchange="updatePaymentType()}">
+                                <select class="form-control" id="party" name="partyId" required onchange="updatePaymentType()">
                                     <option value="">Select Party</option>
                                     <option th:each="party : ${parties}"
                                             th:value="${party.id}"

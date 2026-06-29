@@ -9,6 +9,7 @@ import com.trading.app.dto.PartyDTO
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
+import com.trading.app.util.AdvanceBalanceCalculator
 import com.trading.app.util.BalanceCalculator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -25,12 +26,14 @@ class PartyBalanceService {
     private final TransactionRepository transactionRepository
     private final CashPaymentRepository cashPaymentRepository
     private final BalanceCalculator balanceCalculator
+    private final AdvanceBalanceCalculator advanceBalanceCalculator
 
-    PartyBalanceService(PartyRepository partyRepository, TransactionRepository transactionRepository, CashPaymentRepository cashPaymentRepository, BalanceCalculator balanceCalculator) {
+    PartyBalanceService(PartyRepository partyRepository, TransactionRepository transactionRepository, CashPaymentRepository cashPaymentRepository, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator) {
         this.partyRepository = partyRepository
         this.transactionRepository = transactionRepository
         this.cashPaymentRepository = cashPaymentRepository
         this.balanceCalculator = balanceCalculator
+        this.advanceBalanceCalculator = advanceBalanceCalculator
     }
 
     /**
@@ -199,5 +202,29 @@ class PartyBalanceService {
             .find { it.paymentMode == PaymentMode.OPENING }
         if (!payment) return 0.0
         return payment.type == PaymentType.RECEIVED ? payment.amount : -payment.amount
+    }
+
+    Map getAdvanceSummary(Long partyId, String transactionType = null) {
+        def party = partyRepository.findById(partyId)
+            .orElseThrow { new RuntimeException("Party not found: $partyId") }
+        BigDecimal openingBalance = readOpeningCashPaymentAmount(partyId)
+        BigDecimal totalAdvancePosition = party.advanceBalance ?: 0.0G
+        BigDecimal liveAdvance = totalAdvancePosition - openingBalance
+        BigDecimal usableAdvance = transactionType ?
+            advanceBalanceCalculator.calculateUsableAdvance(party, transactionType) : 0.0
+
+        return [
+            party                  : party,
+            openingBalance         : openingBalance,
+            liveAdvance            : liveAdvance,
+            totalAdvancePosition   : totalAdvancePosition,
+            usableAdvance          : usableAdvance,
+            summary                : [
+                "Opening Balance"   : openingBalance,
+                "Live Advances"     : liveAdvance,
+                "Total Position"    : totalAdvancePosition,
+                "Available for New" : usableAdvance
+            ]
+        ]
     }
 }

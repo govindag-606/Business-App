@@ -31,7 +31,7 @@
         Cash paid out exceeds available funds on:
         <span th:each="item, iter : ${summary.negatives}">
             <span th:text="${item.account.name}"></span>
-            (<span class="fw-bold" th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>)<th:block th:unless="${iter.last}">, </th:block>
+            (<span class="fw-bold" th:text="${'₹' + @inr.fmt(item.balance)}"></span>)<th:block th:unless="${iter.last}">, </th:block>
         </span>.
         <span class="d-block small mt-1">Record the missing opening balance or a cash-received entry to reconcile.</span>
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -44,7 +44,7 @@
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h5 th:text="${'₹' + #numbers.formatDecimal(summary.cashTotal, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                            <h5 th:text="${'₹' + @inr.fmt(summary.cashTotal)}">₹0</h5>
                             <p class="mb-0">Total Cash in Hand</p>
                         </div>
                         <i class="bi bi-cash-stack fs-2"></i>
@@ -57,7 +57,7 @@
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h5 th:text="${'₹' + #numbers.formatDecimal(summary.bankTotal, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                            <h5 th:text="${'₹' + @inr.fmt(summary.bankTotal)}">₹0</h5>
                             <p class="mb-0">Total Bank Balance</p>
                         </div>
                         <i class="bi bi-bank fs-2"></i>
@@ -70,7 +70,7 @@
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h5 th:text="${'₹' + #numbers.formatDecimal(summary.grandTotal, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                            <h5 th:text="${'₹' + @inr.fmt(summary.grandTotal)}">₹0</h5>
                             <p class="mb-0">Grand Total (Cash + Bank)</p>
                         </div>
                         <i class="bi bi-wallet2 fs-2"></i>
@@ -102,10 +102,10 @@
                     <tbody>
                         <tr th:each="item : ${summary.cashAccounts}">
                             <td th:text="${item.account.name}"></td>
-                            <td th:text="${'₹' + #numbers.formatDecimal(item.account.openingBalance, 0, 'COMMA', 2, 'POINT')}"></td>
+                            <td th:text="${'₹' + @inr.fmt(item.account.openingBalance)}"></td>
                             <td>
                                 <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
-                                      th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                      th:text="${'₹' + @inr.fmt(item.balance)}"></span>
                             </td>
                             <td>
                                 <a th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-outline-secondary">
@@ -145,10 +145,10 @@
                             <td th:text="${item.account.name}"></td>
                             <td th:text="${item.account.bankName ?: '-'}"></td>
                             <td th:text="${item.account.accountNumber ?: '-'}"></td>
-                            <td th:text="${'₹' + #numbers.formatDecimal(item.account.openingBalance, 0, 'COMMA', 2, 'POINT')}"></td>
+                            <td th:text="${'₹' + @inr.fmt(item.account.openingBalance)}"></td>
                             <td>
                                 <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
-                                      th:text="${'₹' + #numbers.formatDecimal(item.balance, 0, 'COMMA', 2, 'POINT')}"></span>
+                                      th:text="${'₹' + @inr.fmt(item.balance)}"></span>
                             </td>
                             <td>
                                 <a th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-outline-secondary">

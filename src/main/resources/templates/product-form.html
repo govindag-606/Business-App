@@ -52,32 +52,62 @@
                                 <label for="unit" class="form-label">Unit *</label>
                                 <select class="form-control" id="unit" th:field="*{unit}" required>
                                     <option value="KG">KG</option>
-                                    <option value="Quintal">Quintal</option>
                                     <option value="Ton">Ton</option>
-                                    <option value="Bag">Bag</option>
+                                    <option value="Quintal">Quintal</option>
+                                    <option value="Tin">Tin</option>
                                 </select>
                             </div>
                         </div>
                     </div>
 
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="openingStock" class="form-label">Opening Stock Quantity</label>
                                 <input type="number" step="0.01" min="0" class="form-control"
-                                       id="openingStock" th:field="*{openingStock}" placeholder="0">
+                                       id="openingStock" th:field="*{openingStock}" placeholder="0"
+                                       oninput="recalcOpening('qty')">
                                 <div class="form-text">Stock you had before using this app.</div>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="mb-3">
-                                <label for="openingStockRate" class="form-label">Opening Stock Avg Rate (₹)</label>
+                                <label for="openingStockTotal" class="form-label">Opening Stock Total Amount (₹)</label>
                                 <input type="number" step="0.01" min="0" class="form-control"
-                                       id="openingStockRate" th:field="*{openingStockRate}" placeholder="0.00">
-                                <div class="form-text">Average purchase price of that opening stock.</div>
+                                       id="openingStockTotal" placeholder="0.00"
+                                       th:value="${product.openingStock != null and product.openingStockRate != null and product.openingStock > 0} ? ${T(java.lang.String).format('%.2f', product.openingStock * product.openingStockRate)} : ''"
+                                       oninput="recalcOpening('total')">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="openingStockRate" class="form-label">Avg Rate (₹/unit)</label>
+                                <input type="number" step="0.01" min="0" class="form-control"
+                                       id="openingStockRate" th:field="*{openingStockRate}"
+                                       placeholder="0.00" oninput="recalcOpening('rate')">
                             </div>
                         </div>
                     </div>
+
+                    <script>
+                        function recalcOpening(source) {
+                            const qtyEl   = document.getElementById('openingStock');
+                            const totalEl = document.getElementById('openingStockTotal');
+                            const rateEl  = document.getElementById('openingStockRate');
+                            const qty   = parseFloat(qtyEl.value)   || 0;
+                            const total = parseFloat(totalEl.value) || 0;
+                            const rate  = parseFloat(rateEl.value)  || 0;
+                            if (source === 'rate' && qty > 0) {
+                                totalEl.value = (qty * rate).toFixed(2);
+                            } else if (source === 'total' && qty > 0) {
+                                rateEl.value = (total / qty).toFixed(2);
+                            } else if (source === 'qty' && qty > 0) {
+                                // prefer keeping the user's last rate; recompute total
+                                if (rate > 0)       totalEl.value = (qty * rate).toFixed(2);
+                                else if (total > 0) rateEl.value  = (total / qty).toFixed(2);
+                            }
+                        }
+                    </script>
 
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                         <button type="submit" class="btn btn-primary">

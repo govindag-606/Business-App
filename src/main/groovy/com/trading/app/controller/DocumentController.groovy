@@ -3,7 +3,6 @@ package com.trading.app.controller
 import com.trading.app.service.DocumentService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -18,14 +17,18 @@ class DocumentController {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentController.class)
 
-    @Autowired DocumentService documentService
+    private final DocumentService documentService
+
+    DocumentController(DocumentService documentService) {
+        this.documentService = documentService
+    }
 
     @PostMapping("/upload")
     String uploadDocument(
-            @RequestParam MultipartFile file,
-            @RequestParam(required = false) Long partyId,
-            @RequestParam(required = false) Long transactionId,
-            @RequestParam(required = false) String notes,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(name = "partyId", required = false) Long partyId,
+            @RequestParam(name = "transactionId", required = false) Long transactionId,
+            @RequestParam(name = "notes", required = false) String notes,
             RedirectAttributes redirectAttributes) {
 
         try {
@@ -65,7 +68,7 @@ class DocumentController {
     }
 
     @GetMapping("/{id}/download")
-    ResponseEntity<byte[]> downloadDocument(@PathVariable Long id) {
+    ResponseEntity<byte[]> downloadDocument(@PathVariable("id") Long id) {
         try {
             def doc = documentService.getDocumentsForParty(null)  // Will fetch from DB via service
             byte[] fileData = documentService.downloadDocument(id)
@@ -81,7 +84,7 @@ class DocumentController {
     }
 
     @PostMapping("/{id}/delete")
-    String deleteDocument(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+    String deleteDocument(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
             documentService.deleteDocument(id)
             redirectAttributes.addFlashAttribute("success", "Document deleted successfully")

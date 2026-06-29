@@ -70,7 +70,7 @@
                                 <input type="number" class="form-control" id="quantity" name="quantity"
                                        step="0.01" min="0.01" required
                                        th:value="${transaction.quantity}"
-                                       oninput="handleQuantityChange()}">
+                                       oninput="handleQuantityChange()">
 
                                 <!-- STOCK INFO FOR EDIT MODE -->
                                 <div id="stockInfo" style="display: none;">
@@ -113,16 +113,16 @@
                 <div class="row text-center">
                     <div class="col-md-4">
                         <h6 class="text-muted mb-1">Current Amount</h6>
-                        <h4 class="text-primary fw-bold" id="amountDisplay" th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')}"></h4>
+                        <h4 class="text-primary fw-bold" id="amountDisplay" th:text="${'₹' + @inr.fmt(transaction.amount)}"></h4>
                     </div>
                     <div class="col-md-4">
                         <h6 class="text-muted mb-1">Paid Amount</h6>
-                        <h4 class="text-success fw-bold" id="paidAmountDisplay" th:text="${'₹' + #numbers.formatDecimal(transaction.paidAmount, 0, 'COMMA', 2, 'POINT')}"></h4>
+                        <h4 class="text-success fw-bold" id="paidAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></h4>
                         <small class="text-muted">Initial + Additional payments</small>
                     </div>
                     <div class="col-md-4">
                         <h6 class="text-muted mb-1">Due Amount</h6>
-                        <h4 class="text-warning fw-bold" id="dueAmountDisplay" th:text="${'₹' + #numbers.formatDecimal(transaction.dueAmount, 0, 'COMMA', 2, 'POINT')}"></h4>
+                        <h4 class="text-warning fw-bold" id="dueAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.dueAmount)}"></h4>
                     </div>
                 </div>
             </div>
@@ -153,7 +153,7 @@
                                         <tr th:each="payment : ${transaction.paymentHistory}"
                                             th:attr="data-payment-amount=${payment.amount},data-payment-mode=${payment.paymentMode},data-payment-remarks=${payment.remarks}">
                                             <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
-                                            <td th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                            <td th:text="${'₹' + @inr.fmt(payment.amount)}"></td>
                                             <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
                                             <td th:text="${payment.referenceNumber} ?: '-'"></td>
                                             <td th:text="${payment.remarks} ?: '-'"></td>
@@ -216,7 +216,7 @@
                             <i class="bi bi-plus-circle"></i> Add New Payment
                         </a>
                         <button type="button" class="btn btn-danger" th:if="${transaction.paymentHistory?.size() > 0}"
-                                onclick="clearAllPayments()}">
+                                onclick="clearAllPayments()">
                             <i class="bi bi-trash"></i> Clear All Payments
                         </button>
                     </div>

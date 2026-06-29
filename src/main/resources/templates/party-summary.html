@@ -42,24 +42,24 @@
 
                 <div class="col-md-3">
                     <small><i class="bi bi-cart-check text-success"></i> Total Sales</small>
-                    <h5 th:text="|₹${#numbers.formatDecimal(summary.totalSales,0,'COMMA',2,'POINT')}|"></h5>
+                    <h5 th:text="|₹${@inr.fmt(summary.totalSales)}|"></h5>
                 </div>
 
                 <div class="col-md-3">
                     <small><i class="bi bi-cart text-warning"></i> Total Purchases</small>
-                    <h5 th:text="|₹${#numbers.formatDecimal(summary.totalPurchases,0,'COMMA',2,'POINT')}|"></h5>
+                    <h5 th:text="|₹${@inr.fmt(summary.totalPurchases)}|"></h5>
                 </div>
 
                 <div class="col-md-3">
                     <small><i class="bi bi-arrow-down-circle text-success"></i> They Owe Us</small>
                     <h5 class="text-success"
-                        th:text="|₹${#numbers.formatDecimal(summary.salesDue,0,'COMMA',2,'POINT')}|"></h5>
+                        th:text="|₹${@inr.fmt(summary.salesDue)}|"></h5>
                 </div>
 
                 <div class="col-md-3">
                     <small><i class="bi bi-arrow-up-circle text-danger"></i> We Owe Them</small>
                     <h5 class="text-danger"
-                        th:text="|₹${#numbers.formatDecimal(summary.purchaseDue,0,'COMMA',2,'POINT')}|"></h5>
+                        th:text="|₹${@inr.fmt(summary.purchaseDue)}|"></h5>
                 </div>
 
             </div>
@@ -69,13 +69,13 @@
                 <div class="col-md-6">
                     <small><i class="bi bi-cash-stack text-primary"></i> Advance We Gave</small>
                     <h5 class="text-primary"
-                        th:text="|₹${#numbers.formatDecimal(summary.advanceGiven,0,'COMMA',2,'POINT')}|"></h5>
+                        th:text="|₹${@inr.fmt(summary.advanceGiven)}|"></h5>
                 </div>
 
                 <div class="col-md-6">
                     <small><i class="bi bi-cash-stack text-info"></i> Advance They Gave</small>
                     <h5 class="text-info"
-                        th:text="|₹${#numbers.formatDecimal(summary.advanceReceived,0,'COMMA',2,'POINT')}|"></h5>
+                        th:text="|₹${@inr.fmt(summary.advanceReceived)}|"></h5>
                 </div>
 
             </div>
@@ -84,9 +84,9 @@
                 <div class="col-md-12">
                     <small>Opening Balance (Pre-App, included in Advance)</small>
                     <h5 th:if="${summary.openingBalance > 0}" class="text-info"
-                        th:text="|They paid advance ₹${#numbers.formatDecimal(summary.openingBalance,0,'COMMA',2,'POINT')}|"></h5>
+                        th:text="|They paid advance ₹${@inr.fmt(summary.openingBalance)}|"></h5>
                     <h5 th:if="${summary.openingBalance < 0}" class="text-primary"
-                        th:text="|We paid advance ₹${#numbers.formatDecimal(summary.openingBalance.abs(),0,'COMMA',2,'POINT')}|"></h5>
+                        th:text="|We paid advance ₹${@inr.fmt(summary.openingBalance.abs())}|"></h5>
                 </div>
             </div>
 
@@ -100,13 +100,13 @@
 
                 <div th:if="${summary.finalPayable > 0}" class="alert alert-danger">
                     <h5>You Need To Pay ₹
-                        <span th:text="${#numbers.formatDecimal(summary.finalPayable,0,'COMMA',2,'POINT')}"></span>
+                        <span th:text="${@inr.fmt(summary.finalPayable)}"></span>
                     </h5>
                 </div>
 
                 <div th:if="${summary.finalReceivable > 0}" class="alert alert-success">
                     <h5>You Will Receive ₹
-                        <span th:text="${#numbers.formatDecimal(summary.finalReceivable,0,'COMMA',2,'POINT')}"></span>
+                        <span th:text="${@inr.fmt(summary.finalReceivable)}"></span>
                     </h5>
                 </div>
 

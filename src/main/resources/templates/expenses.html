@@ -27,7 +27,7 @@
         <div class="col-md-4">
             <div class="card text-white bg-danger">
                 <div class="card-body text-center">
-                    <h5 th:text="${'₹' + #numbers.formatDecimal(totalExpenses, 0, 'COMMA', 2, 'POINT')}">₹0</h5>
+                    <h5 th:text="${'₹' + @inr.fmt(totalExpenses)}">₹0</h5>
                     <p class="mb-0">Total Business Expenses</p>
                 </div>
             </div>
@@ -74,7 +74,7 @@
                                 <span th:if="${exp.account == null}" class="text-muted">—</span>
                             </td>
                             <td class="text-end fw-bold text-danger"
-                                th:text="${'₹' + #numbers.formatDecimal(exp.amount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                th:text="${'₹' + @inr.fmt(exp.amount)}"></td>
                             <td>
                                 <a th:href="@{/expenses/{id}/delete(id=${exp.id})}"
                                    class="btn btn-sm btn-outline-danger"
@@ -88,7 +88,7 @@
                         <tr class="table-danger">
                             <td colspan="5" class="fw-bold">Total</td>
                             <td class="text-end fw-bold"
-                                th:text="${'₹' + #numbers.formatDecimal(totalExpenses, 0, 'COMMA', 2, 'POINT')}"></td>
+                                th:text="${'₹' + @inr.fmt(totalExpenses)}"></td>
                             <td></td>
                         </tr>
                     </tfoot>

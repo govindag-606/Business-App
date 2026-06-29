@@ -4,15 +4,10 @@ import com.trading.app.entity.CashPayment
 import com.trading.app.entity.Party
 import com.trading.app.entity.PaymentType
 import com.trading.app.entity.PaymentMode
-import com.trading.app.entity.TransactionType
 import com.trading.app.dto.PartyDTO
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
-import com.trading.app.repository.TransactionRepository
-import com.trading.app.util.AdvanceBalanceCalculator
-import com.trading.app.util.BalanceCalculator
 import com.trading.app.util.InputValidator
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -21,23 +16,19 @@ import java.time.LocalDate
 class PartyService {
 
     private final PartyRepository partyRepository
-    private final TransactionRepository transactionRepository
     private final CashPaymentRepository cashPaymentRepository
     private final CashPaymentService cashPaymentService
     private final FirmSettingsService firmSettingsService
-    private final BalanceCalculator balanceCalculator
-    private final AdvanceBalanceCalculator advanceBalanceCalculator
     private final InputValidator inputValidator
+    private final PartyBalanceService balanceService
 
-    PartyService(PartyRepository partyRepository, TransactionRepository transactionRepository, CashPaymentRepository cashPaymentRepository, CashPaymentService cashPaymentService, FirmSettingsService firmSettingsService, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator) {
+    PartyService(PartyRepository partyRepository, CashPaymentRepository cashPaymentRepository, CashPaymentService cashPaymentService, FirmSettingsService firmSettingsService, InputValidator inputValidator, PartyBalanceService balanceService) {
         this.partyRepository = partyRepository
-        this.transactionRepository = transactionRepository
         this.cashPaymentRepository = cashPaymentRepository
         this.cashPaymentService = cashPaymentService
         this.firmSettingsService = firmSettingsService
-        this.balanceCalculator = balanceCalculator
-        this.advanceBalanceCalculator = advanceBalanceCalculator
         this.inputValidator = inputValidator
+        this.balanceService = balanceService
     }
 
     // ─── CRUD ────────────────────────────────────────────────────────────────
@@ -100,10 +91,8 @@ class PartyService {
     List<PartyDTO> getAllPartiesWithRefreshedBalances() {
         def parties = partyRepository.findAll()
         parties.each { party ->
-            def txns = transactionRepository.findByPartyId(party.id)
-            balanceCalculator.recalculatePartyBalance(party, txns)
+            balanceService.recalculatePartyBalance(party.id)
         }
-        partyRepository.saveAll(parties)
         return parties.collect { new PartyDTO(it) }
     }
 
@@ -143,190 +132,39 @@ class PartyService {
     // ─── BALANCE ─────────────────────────────────────────────────────────────
 
     BigDecimal getAdvanceBalance(Long partyId) {
-        // Net signed balance via the back-compat getter (advanceReceived - advanceGiven).
         partyRepository.findById(partyId).map { it.advanceBalance ?: 0.0G }.orElse(0.0G)
     }
 
-    /**
-     * Recalculate party balance from all transactions and payments.
-     * Reads all transaction history and atomically updates balance in one transaction.
-     * CRITICAL: Includes opening balance in final calculation (opening is stored as CashPayment).
-     * CRITICAL: Uses pessimistic write lock to prevent concurrent balance corruption.
-     */
     @Transactional
     void recalculatePartyBalance(Long partyId) {
-        // Pessimistic lock to prevent concurrent updates while recalculating
-        def party = partyRepository.findByIdForUpdate(partyId)
-            .orElseThrow { new RuntimeException("Party not found: $partyId") }
-        // Use findByPartyId (no JOIN FETCH) — BalanceCalculator only reads
-        // it.type and it.dueAmount (scalar fields). LEFT JOIN FETCH on the
-        // paymentHistory bag would double-populate the collection of a
-        // just-mutated transaction in the same session, breaking @PreUpdate.
-        def transactions = transactionRepository.findByPartyId(partyId)
-        balanceCalculator.recalculatePartyBalance(party, transactions)
-
-        // CRITICAL: Add opening balance to currentBalance (opening is stored as CashPayment)
-        BigDecimal openingBal = readOpeningCashPaymentAmount(partyId)
-        party.currentBalance = (party.currentBalance ?: 0.0) + openingBal
-
-        partyRepository.save(party)
+        balanceService.recalculatePartyBalance(partyId)
     }
 
     // ─── SUMMARY & LEDGER ────────────────────────────────────────────────────
 
     Map calculateNetPosition(Long partyId) {
         def party = getById(partyId)
-        def transactions = transactionRepository.findByPartyIdAndTransactionDateBetweenWithPayments(
-            partyId, LocalDate.now().minusDays(30).atStartOfDay(), LocalDate.now().atTime(23, 59, 59)
-        )
-        return balanceCalculator.calculateNetPosition(party, transactions)
+        return balanceService.calculateNetPosition(partyId, party)
     }
 
     Map getPartySummary(Long partyId) {
         def party = getById(partyId)
-        def transactions = transactionRepository.findByPartyId(party.id)
-
-        // Opening contribution is bundled into advanceReceived/advanceGiven via the opening CashPayment.
-        // Surfaced separately for informational display only (does not feed into netPosition).
-        BigDecimal openingForDisplay = readOpeningCashPaymentAmount(party.id)
-
-        BigDecimal advanceReceived = party.advanceReceived ?: 0.0G
-        BigDecimal advanceGiven    = party.advanceGiven    ?: 0.0G
-        BigDecimal netAdvance      = advanceReceived - advanceGiven
-
-        if (transactions.empty) {
-            BigDecimal netPos = -netAdvance  // +adv = they paid us → we owe them goods
-            return [
-                party: party, lastTransactionDate: null,
-                totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
-                advanceGiven   : advanceGiven,
-                advanceReceived: advanceReceived,
-                openingBalance : openingForDisplay,
-                finalPayable   : netPos < 0 ? netPos.abs() : 0.0G,
-                finalReceivable: netPos > 0 ? netPos : 0.0G,
-                isSettled      : netAdvance == 0.0G
-            ]
-        }
-
-        BigDecimal totalSales     = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.amount }     ?: 0.0G
-        BigDecimal totalPurchases = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.amount }     ?: 0.0G
-        BigDecimal salesPaid      = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.paidAmount } ?: 0.0G
-        BigDecimal purchasePaid   = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.paidAmount } ?: 0.0G
-
-        BigDecimal salesDue       = totalSales - salesPaid
-        BigDecimal purchaseDue    = totalPurchases - purchasePaid
-
-        BigDecimal netPosition = salesDue - purchaseDue - netAdvance
-
-        return [
-            party              : party,
-            lastTransactionDate: transactions.sort { it.transactionDate }.last()?.transactionDate,
-            totalSales         : totalSales,
-            totalPurchases     : totalPurchases,
-            salesDue           : salesDue,
-            purchaseDue        : purchaseDue,
-            advanceGiven       : advanceGiven,
-            advanceReceived    : advanceReceived,
-            openingBalance     : openingForDisplay,
-            finalPayable       : netPosition < 0 ? netPosition.abs() : 0.0,
-            finalReceivable    : netPosition > 0 ? netPosition       : 0.0,
-            isSettled          : netPosition == 0.0
-        ]
+        return balanceService.getPartySummary(partyId, party)
     }
 
     @Transactional(readOnly = true)
     Map getPartyLedger(Long partyId) {
-        def party        = getById(partyId)
-        def transactions = transactionRepository.findByPartyId(partyId)
-        def cashPayments = cashPaymentRepository.findByPartyIdAndPaymentDateBetween(
-            partyId, LocalDate.of(2000, 1, 1), LocalDate.now()
-        )
-
-        def entries = []
-
-        // Cash payment entries — opening uses paymentMode="OPENING" purely as a display tag.
-        // The PaymentType (RECEIVED / PAID) determines the debit / credit column.
-        cashPayments.each { p ->
-            boolean isOpening = (p.paymentMode == PaymentMode.OPENING)
-            String label = isOpening ? "Opening Balance"
-                         : p.type.toString() == 'PAID' ? 'Cash Paid'
-                         : 'Cash Received'
-            entries << [
-                date       : p.paymentDate,
-                description: label,
-                debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
-                credit     : p.type.toString() == "RECEIVED" ? p.amount : 0.0,
-                isOpening  : isOpening
-            ]
-        }
-
-        // Transaction entries + payment sub-entries
-        transactions.each { txn ->
-            entries << [
-                date       : txn.transactionDate,
-                description: "${txn.type} – ${txn.product.name}",
-                debit      : txn.type == TransactionType.SALE     ? txn.amount : 0.0,
-                credit     : txn.type == TransactionType.PURCHASE ? txn.amount : 0.0,
-                isOpening  : false
-            ]
-
-            txn.paymentHistory?.each { p ->
-                boolean isAdvance = p.paymentMode == PaymentMode.ADVANCE
-                BigDecimal pDebit  = 0.0
-                BigDecimal pCredit = 0.0
-
-                if (isAdvance) {
-                    // Advance adjustment — opposite direction to the transaction
-                    if (txn.type == TransactionType.PURCHASE) pCredit = p.amount
-                    else                        pDebit  = p.amount
-                } else {
-                    // Cash payment
-                    if (txn.type == TransactionType.PURCHASE) pDebit  = p.amount
-                    else                        pCredit = p.amount
-                }
-
-                entries << [
-                    date       : p.paymentDate,
-                    description: p.remarks ?: "Payment",
-                    debit      : pDebit,
-                    credit     : pCredit,
-                    isOpening  : false
-                ]
-            }
-        }
-
-        entries = entries.sort { it.date instanceof java.time.LocalDateTime ? it.date.toLocalDate() : it.date }
-
-        BigDecimal balance = 0.0
-        entries.each { e ->
-            balance += (e.debit  ?: 0.0)
-            balance -= (e.credit ?: 0.0)
-            e.balance = balance
-        }
-
-        return [party: party, entries: entries]
+        def ledger = balanceService.getPartyLedger(partyId)
+        def party = getById(partyId)
+        return [party: party, entries: ledger.entries]
     }
 
-    // True if this party already has an opening-balance entry — used by the UI to lock the field.
     boolean hasOpeningBalance(Long partyId) {
-        cashPaymentRepository.findByPartyId(partyId).any { it.paymentMode == PaymentMode.OPENING }
+        balanceService.hasOpeningBalance(partyId)
     }
 
     // ─── HELPERS ─────────────────────────────────────────────────────────────
 
-    // Returns the signed display value: + means they paid us advance (positive openingBalance input),
-    // − means we paid them advance. Reads the first OPENING CashPayment for the party.
-    private BigDecimal readOpeningCashPaymentAmount(Long partyId) {
-        def payment = cashPaymentRepository.findByPartyId(partyId)
-            .find { it.paymentMode == PaymentMode.OPENING }
-        if (!payment) return 0.0
-        return payment.type == PaymentType.RECEIVED ? payment.amount : -payment.amount
-    }
-
-    // Records the opening purely as an advance — no Account linkage. A bank/cash account
-    // tracks live cash on hand; an opening balance is a pre-app advance position, not a
-    // current cash movement, so it must not bump any account balance.
-    // IMPORTANT: PartyService owns the party mutation; CashPaymentService just creates the payment record.
     private void createOpeningAdvance(Party party, BigDecimal openingBal, LocalDate openingDate = null) {
         LocalDate effectiveDate = openingDate ?:
             (firmSettingsService.getSettings().financialYearStart ?: LocalDate.now())
@@ -334,82 +172,21 @@ class PartyService {
             party       : party,
             type        : openingBal > 0 ? PaymentType.RECEIVED : PaymentType.PAID,
             amount      : openingBal.abs(),
-            paymentMode : PaymentMode.OPENING,                        // display tag only
+            paymentMode : PaymentMode.OPENING,
             description : "Opening Balance",
             paymentDate : effectiveDate,
-            account     : null,                                       // intentionally not tied to a cash/bank account
+            account     : null,
             remarks     : "Pre-app opening balance"
         )
-        // Use the version that also updates party's advance balance
-        // PartyService owns this mutation; CashPaymentService just records payment
         cashPaymentService.createCashPaymentWithAdvanceUpdate(payment, party)
     }
 
-    /**
-     * Get comprehensive advance summary for a party.
-     * Separates opening balance (historical, immutable) from live transaction advances (current).
-     * Optionally calculates usable advance for a specific transaction type.
-     *
-     * @param partyId Party ID
-     * @param transactionType Optional transaction type ("SALE" or "PURCHASE") for usable advance calculation
-     * @return Map with opening balance, live advance, total position, and usable advance
-     */
     Map getAdvanceSummary(Long partyId, String transactionType = null) {
-        def party = getById(partyId)
-
-        // Read opening balance from the OPENING CashPayment (signed value)
-        BigDecimal openingBalance = readOpeningCashPaymentAmount(partyId)
-
-        // Calculate live advance: total minus opening (net signed = received - given)
-        BigDecimal totalAdvancePosition = party.advanceBalance ?: 0.0G
-        BigDecimal liveAdvance = totalAdvancePosition - openingBalance
-
-        // Calculate usable advance for specific transaction type (if provided)
-        BigDecimal usableAdvance = 0.0
-        if (transactionType) {
-            usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(party, transactionType)
-        }
-
-        return [
-            party                  : party,
-            openingBalance         : openingBalance,           // Historical (immutable)
-            liveAdvance            : liveAdvance,              // Current advances applied
-            totalAdvancePosition   : totalAdvancePosition,     // Sum of opening + live
-            usableAdvance          : usableAdvance,            // Available for new txn (if transactionType provided)
-            summary                : [
-                "Opening Balance"   : openingBalance,
-                "Live Advances"     : liveAdvance,
-                "Total Position"    : totalAdvancePosition,
-                "Available for New" : usableAdvance
-            ]
-        ]
+        return balanceService.getAdvanceSummary(partyId, transactionType)
     }
 
-    /**
-     * Get party status including limit compliance.
-     *
-     * @param partyId Party ID
-     * @return Map with party, advance status (current, limit, headroom, percent used), and credit status
-     */
     Map getPartyLimitStatus(Long partyId) {
         def party = getById(partyId)
-
-        return [
-            party: party,
-            advanceStatus: [
-                current: party.advanceReceived ?: 0.0G,
-                limit: party.advanceLimit,
-                headroom: party.advanceHeadroom,
-                percentUsed: party.advanceLimit > 0 ?
-                    (party.advanceReceived ?: 0.0G).divide(party.advanceLimit, 6, BigDecimal.ROUND_HALF_UP).multiply(100G).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
-            ],
-            creditStatus: [
-                current: party.currentBalance > 0 ? party.currentBalance : 0,
-                limit: party.creditLimit,
-                headroom: party.creditHeadroom,
-                percentUsed: party.creditLimit > 0 ?
-                    party.currentBalance.divide(party.creditLimit, 6, BigDecimal.ROUND_HALF_UP).multiply(100G).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
-            ]
-        ]
+        return balanceService.getPartyLimitStatus(partyId, party)
     }
 }

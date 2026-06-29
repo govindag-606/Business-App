@@ -143,15 +143,15 @@
                                     <span th:if="${transaction.type.name() == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
                                     <span th:if="${transaction.type.name() == 'SALE'}" class="badge bg-success">Sale</span>
                                 </td>
-                                <td th:text="${#numbers.formatDecimal(transaction.quantity, 0, 'COMMA', 2, 'POINT') + ' ' + transaction.productUnit}"></td>
-                                <td th:text="${'₹' + #numbers.formatDecimal(transaction.rate, 0, 'COMMA', 2, 'POINT')}"></td>
-                                <td th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')}"></td>
-                                <td th:text="${'₹' + #numbers.formatDecimal(transaction.paidAmount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td th:text="${@inr.fmt(transaction.quantity) + ' ' + transaction.productUnit}"></td>
+                                <td th:text="${'₹' + @inr.fmt(transaction.rate)}"></td>
+                                <td th:text="${'₹' + @inr.fmt(transaction.amount)}"></td>
+                                <td th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></td>
                                 <td>
                                     <span th:if="${transaction.type.name() == 'PURCHASE'}"
                                           th:class="${transaction.dueAmount > 0} ? 'text-danger fw-bold' : 'text-success fw-bold'">
                                         <span th:if="${transaction.dueAmount > 0}">
-                                            I Owe: ₹<span th:text="${#numbers.formatDecimal(transaction.dueAmount, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            I Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
                                         </span>
                                         <span th:if="${transaction.dueAmount <= 0}">
                                             Paid Fully
@@ -161,7 +161,7 @@
                                     <span th:if="${transaction.type.name() == 'SALE'}"
                                           th:class="${transaction.dueAmount > 0} ? 'text-warning fw-bold' : 'text-success fw-bold'">
                                         <span th:if="${transaction.dueAmount > 0}">
-                                            They Owe: ₹<span th:text="${#numbers.formatDecimal(transaction.dueAmount, 0, 'COMMA', 2, 'POINT')}"></span>
+                                            They Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
                                         </span>
                                         <span th:if="${transaction.dueAmount <= 0}">
                                             Received Fully
@@ -226,7 +226,7 @@
                                                         <tr th:each="payment, iter : ${transaction.paymentHistory}">
                                                             <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
                                                             <td>
-                                                                <span class="fw-bold" th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></span>
+                                                                <span class="fw-bold" th:text="${'₹' + @inr.fmt(payment.amount)}"></span>
                                                             </td>
                                                             <td>
                                                                 <span class="badge bg-secondary" th:text="${payment.paymentMode}"></span>
@@ -235,7 +235,7 @@
                                                             <td th:text="${payment.remarks} ?: '-'"></td>
                                                             <td>
                                                                 <!-- Simple remaining balance calculation -->
-                                                                <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount - (transaction.paidAmount ?: 0), 0, 'COMMA', 2, 'POINT')}"></span>
+                                                                <span th:text="${'₹' + @inr.fmt(transaction.amount - (transaction.paidAmount ?: 0))}"></span>
                                                             </td>
                                                         </tr>
 
@@ -243,12 +243,12 @@
                                                         <tr class="border-top">
                                                             <td><strong>Total</strong></td>
                                                             <td>
-                                                                <strong th:text="${'₹' + #numbers.formatDecimal(transaction.paidAmount, 0, 'COMMA', 2, 'POINT')}"></strong>
+                                                                <strong th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></strong>
                                                             </td>
                                                             <td colspan="3"></td>
                                                             <td>
                                                                 <strong th:class="${transaction.dueAmount > 0} ? 'text-danger' : 'text-success'"
-                                                                        th:text="${'₹' + #numbers.formatDecimal(transaction.dueAmount, 0, 'COMMA', 2, 'POINT')}">
+                                                                        th:text="${'₹' + @inr.fmt(transaction.dueAmount)}">
                                                                 </strong>
                                                                 <span th:if="${transaction.dueAmount > 0}" class="text-muted"> due</span>
                                                                 <span th:if="${transaction.dueAmount == 0}" class="text-muted"> settled</span>

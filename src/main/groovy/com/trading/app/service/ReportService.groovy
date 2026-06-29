@@ -6,7 +6,6 @@ import com.trading.app.entity.PartyType
 import com.trading.app.entity.TransactionType
 import com.trading.app.repository.*
 import com.trading.app.util.BalanceCalculator
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate

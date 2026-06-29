@@ -6,7 +6,6 @@ import com.trading.app.service.DataPortabilityService
 import com.trading.app.service.FirmSettingsService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Controller
@@ -21,9 +20,15 @@ class AdminController {
 
     private static final Logger log = LoggerFactory.getLogger(AdminController.class)
 
-    @Autowired FirmSettingsService    firmSettingsService
-    @Autowired DataPortabilityService dataPortabilityService
-    @Autowired BackupSchedulerService backupSchedulerService
+    private final FirmSettingsService firmSettingsService
+    private final DataPortabilityService dataPortabilityService
+    private final BackupSchedulerService backupSchedulerService
+
+    AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService) {
+        this.firmSettingsService = firmSettingsService
+        this.dataPortabilityService = dataPortabilityService
+        this.backupSchedulerService = backupSchedulerService
+    }
 
     @GetMapping("/data")
     String dataAdmin(Model model) {
@@ -81,9 +86,9 @@ class AdminController {
     }
 
     @PostMapping("/schedule")
-    String saveSchedule(@RequestParam String backupFrequency,
-                        @RequestParam(required = false, defaultValue = "7") Integer backupRetentionCount,
-                        @RequestParam(required = false, defaultValue = "./backups") String backupDirectory,
+    String saveSchedule(@RequestParam("backupFrequency") String backupFrequency,
+                        @RequestParam(name = "backupRetentionCount", required = false, defaultValue = "7") Integer backupRetentionCount,
+                        @RequestParam(name = "backupDirectory", required = false, defaultValue = "./backups") String backupDirectory,
                         RedirectAttributes ra) {
         try {
             def s = firmSettingsService.getSettings()

@@ -60,15 +60,15 @@
                         <td th:text="${entry.description}"></td>
 
                         <td class="text-end"
-                            th:text="${entry.debit > 0 ? '₹' + #numbers.formatDecimal(entry.debit,0,'COMMA',2,'POINT') : '-'}"
+                            th:text="${entry.debit > 0 ? '₹' + @inr.fmt(entry.debit) : '-'}"
                         </td>
 
                         <td class="text-end"
-                            th:text="${entry.credit > 0 ? '₹' + #numbers.formatDecimal(entry.credit,0,'COMMA',2,'POINT') : '-'}"
+                            th:text="${entry.credit > 0 ? '₹' + @inr.fmt(entry.credit) : '-'}"
                         </td>
 
                         <td class="text-end fw-bold"
-                            th:text="|₹${#numbers.formatDecimal(entry.balance,0,'COMMA',2,'POINT')}|">
+                            th:text="|₹${@inr.fmt(entry.balance)}|">
                         </td>
                     </tr>
 
