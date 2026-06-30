@@ -19,7 +19,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2>
             <i class="bi bi-bank"></i>
-            <span th:text="${account.id != null} ? 'Edit Account' : 'New Account'">Account</span>
+            <span th:text="${account?.id != null} ? 'Edit Account' : 'New Account'">Account</span>
         </h2>
         <a th:href="@{/accounts}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
     </div>
@@ -29,15 +29,14 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 
-    <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger alert-dismissible fade show">
-        <div th:each="err : ${#fields.allErrors()}" th:text="${err.defaultMessage}"></div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-
     <div class="card">
         <div class="card-body">
             <form th:object="${form}" th:action="${account != null and account.id != null} ? @{/accounts/{id}(id=${account.id})} : @{/accounts}"
                   method="post">
+                <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger alert-dismissible fade show">
+                    <div th:each="err : ${#fields.allErrors()}" th:text="${err.defaultMessage}"></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
 
                 <div class="row">
                     <div class="col-md-6">
@@ -121,7 +120,7 @@
                                        id="ifscCode" th:field="*{ifscCode}"
                                        pattern="[A-Z0-9]*"
                                        title="IFSC code must contain only uppercase letters and digits"
-                                       oninput="this.value = this.value.toUpperCase()}">
+                                       oninput="this.value = this.value.toUpperCase()">
                                 <div th:if="${#fields.hasErrors('ifscCode')}" class="invalid-feedback d-block">
                                     <span th:errors="*{ifscCode}"></span>
                                 </div>

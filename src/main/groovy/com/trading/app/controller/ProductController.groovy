@@ -46,20 +46,10 @@ class ProductController {
             redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
             return "redirect:/products/new"
         }
-        try {
-            deriveOpeningRate(product, openingStockTotal)
-            inputValidator.validateProduct(product)
-            productService.createProduct(product)
-            redirectAttributes.addFlashAttribute("success", "Product created successfully.")
-        } catch (RuntimeException e) {
-            log.error("Error creating product: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", e.message)
-            return "redirect:/products"
-        } catch (Exception e) {
-            log.error("Unexpected error creating product: ", e)
-            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
-            return "redirect:/products"
-        }
+        deriveOpeningRate(product, openingStockTotal)
+        inputValidator.validateProduct(product)
+        productService.createProduct(product)
+        redirectAttributes.addFlashAttribute("success", "Product created successfully.")
         return "redirect:/products"
     }
 
@@ -77,21 +67,11 @@ class ProductController {
             redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
             return "redirect:/products/${id}/edit"
         }
-        try {
-            inputValidator.validateId(id, "product")
-            deriveOpeningRate(details, openingStockTotal)
-            inputValidator.validateProduct(details)
-            productService.updateProduct(id, details)
-            redirectAttributes.addFlashAttribute("success", "Product updated successfully.")
-        } catch (RuntimeException e) {
-            log.error("Error updating product {}: {}", id, e.message)
-            redirectAttributes.addFlashAttribute("error", e.message)
-            return "redirect:/products"
-        } catch (Exception e) {
-            log.error("Unexpected error updating product {}: ", id, e)
-            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
-            return "redirect:/products"
-        }
+        inputValidator.validateId(id, "product")
+        deriveOpeningRate(details, openingStockTotal)
+        inputValidator.validateProduct(details)
+        productService.updateProduct(id, details)
+        redirectAttributes.addFlashAttribute("success", "Product updated successfully.")
         return "redirect:/products"
     }
 
@@ -105,17 +85,9 @@ class ProductController {
 
     @GetMapping("/{id}/delete")
     String deleteProduct(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        try {
-            inputValidator.validateId(id, "product")
-            productService.deleteProduct(id)
-            redirectAttributes.addFlashAttribute("success", "Product deleted successfully.")
-        } catch (RuntimeException e) {
-            log.error("Error deleting product {}: {}", id, e.message)
-            redirectAttributes.addFlashAttribute("error", e.message)
-        } catch (Exception e) {
-            log.error("Unexpected error deleting product {}: ", id, e)
-            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
-        }
+        inputValidator.validateId(id, "product")
+        productService.deleteProduct(id)
+        redirectAttributes.addFlashAttribute("success", "Product deleted successfully.")
         return "redirect:/products"
     }
 }

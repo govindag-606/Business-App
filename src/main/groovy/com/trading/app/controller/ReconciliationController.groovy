@@ -4,7 +4,6 @@ import com.trading.app.exception.ValidationException
 import com.trading.app.entity.*
 import com.trading.app.service.BankStatementParser
 import com.trading.app.service.BankStatementRecord
-import com.trading.app.service.InvalidBankStatementException
 import com.trading.app.service.ReconciliationService
 import com.trading.app.service.TransactionService
 import com.trading.app.util.InputValidator
@@ -66,88 +65,60 @@ class ReconciliationController {
 
     @PostMapping("/import")
     String importBankStatement(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttributes) {
-        try {
-            if (file.isEmpty()) throw new ValidationException("File is empty")
+        if (file.isEmpty()) throw new ValidationException("File is empty")
 
-            List<BankStatementRecord> records = bankStatementParser.parse(new String(file.bytes))
-            int created = 0
+        List<BankStatementRecord> records = bankStatementParser.parse(new String(file.bytes))
+        int created = 0
 
-            records.each { record ->
-                try {
-                    // Query DB for matching transactions by amount + date (efficient)
-                    def txns = transactionRepository.findByAmountAndDate(record.amount, record.date)
+        records.each { record ->
+            try {
+                // Query DB for matching transactions by amount + date (efficient)
+                def txns = transactionRepository.findByAmountAndDate(record.amount, record.date)
 
-                    txns.each { txn ->
-                        reconciliationService.createPendingReconciliation(txn, record.amount, record.date)
-                        created++
-                    }
-                } catch (Exception e) {
-                    log.warn("Skipping record {} due to error: {}", record, e.message)
+                txns.each { txn ->
+                    reconciliationService.createPendingReconciliation(txn, record.amount, record.date)
+                    created++
                 }
+            } catch (Exception e) {
+                log.warn("Skipping record {} due to error: {}", record, e.message)
             }
-
-            redirectAttributes.addFlashAttribute("success", "Imported $created transactions for reconciliation")
-            reconciliationService.autoMatchReconciliations()
-        } catch (InvalidBankStatementException e) {
-            log.error("Invalid bank statement file: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", "Invalid CSV format: ${e.message}")
-        } catch (Exception e) {
-            log.error("Error importing bank statement: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", "Import failed: ${e.message}")
         }
+
+        redirectAttributes.addFlashAttribute("success", "Imported $created transactions for reconciliation")
+        reconciliationService.autoMatchReconciliations()
         return "redirect:/reconciliation"
     }
 
     @PostMapping("/{id}/match")
     String matchReconciliation(@PathVariable("id") Long id, @RequestParam("paymentId") Long paymentId, RedirectAttributes redirectAttributes) {
-        try {
-            inputValidator.validateId(id, "reconciliation")
-            inputValidator.validateId(paymentId, "payment")
-            reconciliationService.manualMatch(id, paymentId)
-            redirectAttributes.addFlashAttribute("success", "Reconciliation matched successfully")
-        } catch (Exception e) {
-            log.error("Error matching reconciliation: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", e.message)
-        }
+        inputValidator.validateId(id, "reconciliation")
+        inputValidator.validateId(paymentId, "payment")
+        reconciliationService.manualMatch(id, paymentId)
+        redirectAttributes.addFlashAttribute("success", "Reconciliation matched successfully")
         return "redirect:/reconciliation"
     }
 
     @PostMapping("/{id}/unmatched")
     String markUnmatched(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
-        try {
-            inputValidator.validateId(id, "reconciliation")
-            reconciliationService.markUnmatched(id, reason)
-            redirectAttributes.addFlashAttribute("success", "Marked as unmatched")
-        } catch (Exception e) {
-            log.error("Error marking unmatched: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", e.message)
-        }
+        inputValidator.validateId(id, "reconciliation")
+        reconciliationService.markUnmatched(id, reason)
+        redirectAttributes.addFlashAttribute("success", "Marked as unmatched")
         return "redirect:/reconciliation"
     }
 
     @PostMapping("/{id}/override")
     String overrideReconciliation(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
-        try {
-            inputValidator.validateId(id, "reconciliation")
-            reconciliationService.manualOverride(id, reason)
-            redirectAttributes.addFlashAttribute("success", "Reconciliation overridden")
-        } catch (Exception e) {
-            log.error("Error overriding reconciliation: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", e.message)
-        }
+        inputValidator.validateId(id, "reconciliation")
+        reconciliationService.manualOverride(id, reason)
+        redirectAttributes.addFlashAttribute("success", "Reconciliation overridden")
         return "redirect:/reconciliation"
     }
 
     @PostMapping("/{id}/ambiguous")
     String markAmbiguous(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
-        try {
-            inputValidator.validateId(id, "reconciliation")
-            reconciliationService.markAmbiguous(id, reason)
-            redirectAttributes.addFlashAttribute("success", "Marked as ambiguous - requires manual selection")
-        } catch (Exception e) {
-            log.error("Error marking ambiguous: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", e.message)
-        }
+        inputValidator.validateId(id, "reconciliation")
+        reconciliationService.markAmbiguous(id, reason)
+        redirectAttributes.addFlashAttribute("success", "Marked as ambiguous - requires manual selection")
         return "redirect:/reconciliation"
     }
 

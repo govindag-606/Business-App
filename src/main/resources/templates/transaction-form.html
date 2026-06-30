@@ -167,8 +167,9 @@
                         </div>
                     </div>
 
-                    <!-- Advance Payment Section -->
-                    <div class="advance-section">
+                    <!-- ponytail: advance never auto-applied at creation — kept inputs in DOM
+                         so JS that reads useAdvanceCheck still has a target. Hidden from users. -->
+                    <div class="advance-section" style="display:none">
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-check form-switch mb-3">

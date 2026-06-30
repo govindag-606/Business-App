@@ -46,9 +46,10 @@ class PartyBalanceService {
         def party = partyRepository.findByIdForUpdate(partyId)
             .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
         def transactions = transactionRepository.findByPartyId(partyId)
+        // currentBalance reflects transactions only; opening balance lives in
+        // the advance bucket. They merge only when user explicitly applies advance
+        // via Cash Payment / Add Payment.
         balanceCalculator.recalculatePartyBalance(party, transactions)
-        BigDecimal openingBal = readOpeningCashPaymentAmount(partyId)
-        party.currentBalance = (party.currentBalance ?: 0.0) + openingBal
         partyRepository.save(party)
     }
 
@@ -202,7 +203,9 @@ class PartyBalanceService {
         def payment = cashPaymentRepository.findByPartyId(partyId)
             .find { it.paymentMode == PaymentMode.OPENING }
         if (!payment) return 0.0
-        return payment.type == PaymentType.RECEIVED ? payment.amount : -payment.amount
+        // Form-label semantics: RECEIVED (they paid us advance) → we owe them goods → negative.
+        // PAID (we paid them advance) → they owe us goods → positive.
+        return payment.type == PaymentType.RECEIVED ? -payment.amount : payment.amount
     }
 
     Map getAdvanceSummary(Long partyId, String transactionType = null) {
@@ -210,7 +213,7 @@ class PartyBalanceService {
             .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
         BigDecimal openingBalance = readOpeningCashPaymentAmount(partyId)
         BigDecimal totalAdvancePosition = party.advanceBalance ?: 0.0G
-        BigDecimal liveAdvance = totalAdvancePosition - openingBalance
+        BigDecimal liveAdvance = totalAdvancePosition + openingBalance
         BigDecimal usableAdvance = transactionType ?
             advanceBalanceCalculator.calculateUsableAdvance(party, transactionType) : 0.0
 

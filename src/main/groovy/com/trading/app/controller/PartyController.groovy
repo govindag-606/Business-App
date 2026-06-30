@@ -52,22 +52,12 @@ class PartyController {
             redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
             return "redirect:/parties/new"
         }
-        try {
-            if (openingType && openingAmount != null && openingAmount > 0) {
-                party.openingBalance = (openingType == "RECEIVED") ? openingAmount : openingAmount.negate()
-            }
-            inputValidator.validateParty(party)
-            partyService.createParty(party)
-            redirectAttributes.addFlashAttribute("success", "Party created successfully.")
-        } catch (RuntimeException e) {
-            log.error("Error creating party: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", e.message)
-            return "redirect:/parties/new"
-        } catch (Exception e) {
-            log.error("Unexpected error creating party: ", e)
-            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
-            return "redirect:/parties/new"
+        if (openingType && openingAmount != null && openingAmount > 0) {
+            party.openingBalance = (openingType == "RECEIVED") ? openingAmount : openingAmount.negate()
         }
+        inputValidator.validateParty(party)
+        partyService.createParty(party)
+        redirectAttributes.addFlashAttribute("success", "Party created successfully.")
         return "redirect:/parties"
     }
 
@@ -85,20 +75,10 @@ class PartyController {
             redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
             return "redirect:/parties/${id}/edit"
         }
-        try {
-            inputValidator.validateId(id, "party")
-            inputValidator.validateParty(partyDetails)
-            partyService.updateParty(id, partyDetails)
-            redirectAttributes.addFlashAttribute("success", "Party updated successfully.")
-        } catch (RuntimeException e) {
-            log.error("Error updating party {}: {}", id, e.message)
-            redirectAttributes.addFlashAttribute("error", e.message)
-            return "redirect:/parties/${id}/edit"
-        } catch (Exception e) {
-            log.error("Unexpected error updating party {}: ", id, e)
-            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred. Please try again.")
-            return "redirect:/parties/${id}/edit"
-        }
+        inputValidator.validateId(id, "party")
+        inputValidator.validateParty(partyDetails)
+        partyService.updateParty(id, partyDetails)
+        redirectAttributes.addFlashAttribute("success", "Party updated successfully.")
         return "redirect:/parties"
     }
 

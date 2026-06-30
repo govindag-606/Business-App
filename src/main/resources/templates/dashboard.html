@@ -204,7 +204,7 @@
                                     <tr th:each="party : ${recentParties}">
                                         <td th:text="${party.name}"></td>
                                         <td>
-                                            <span th:switch="${party.type}" class="badge">
+                                            <span th:switch="${party.type?.name()}" class="badge">
                                                 <span th:case="'SUPPLIER'" class="bg-warning">Supplier</span>
                                                 <span th:case="'BUYER'" class="bg-success">Buyer</span>
                                                 <span th:case="'BOTH'" class="bg-info">Both</span>
@@ -224,10 +224,10 @@
                                         </td>
                                         <!-- Advance Balance - Show absolute value with red color when negative -->
                                         <td>
-                                            <span th:if="${party.advanceBalance > 0}" class="text-success">
+                                            <span th:if="${party.advanceBalance > 0}" class="text-danger">
                                                 They paid: ₹<span th:text="${@inr.fmt(party.advanceBalance)}"></span>
                                             </span>
-                                            <span th:if="${party.advanceBalance < 0}" class="text-danger">
+                                            <span th:if="${party.advanceBalance < 0}" class="text-success">
                                                 We paid: ₹<span th:text="${@inr.fmt(-party.advanceBalance)}"></span>
                                             </span>
                                             <span th:if="${party.advanceBalance == 0}" class="text-muted">

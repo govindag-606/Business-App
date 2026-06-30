@@ -153,8 +153,12 @@ class BusinessLogicVerificationTest {
             openingBalance: 5000.0))
 
         def retrieved = partyService.getById(party.id)
-        assertEquals(5000.0, retrieved.currentBalance, 0.01,
-            "Opening balance should be included in currentBalance")
+        // Opening balance lives in the advance bucket only — currentBalance reflects transactions
+        // (none here), so it stays 0. advanceReceived holds the 5000.
+        assertEquals(0.0, retrieved.currentBalance, 0.01,
+            "Opening balance should NOT bleed into currentBalance — kept separate in advance bucket")
+        assertEquals(5000.0, retrieved.advanceReceived ?: 0.0, 0.01,
+            "RECEIVED opening lives in advanceReceived")
     }
 
     // ═════════════════════════════════════════════════════════════════════

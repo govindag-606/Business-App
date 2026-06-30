@@ -117,14 +117,17 @@ class AccountService {
 
     // Returns the default cash account ("Cash in Hand") used as the implicit destination
     // for transaction initial payments. Seeded at app startup via StartupSeed.
-    Account getDefaultCashAccount() {
-        def cash = accountRepository.findAll()
+    Optional<Account> findDefaultCashAccount() {
+        Optional.ofNullable(accountRepository.findAll()
             .findAll { it.active != false && it.type == AccountType.CASH }
             .sort { it.id }
-            .find { true }
-        if (cash == null)
-            throw new ValidationException("No CASH account configured. Create one on the Accounts page.")
-        return cash
+            .find { true })
+    }
+
+    Account getDefaultCashAccount() {
+        findDefaultCashAccount().orElseThrow {
+            new ValidationException("No CASH account configured. Create one on the Accounts page.")
+        }
     }
 
     // Returns all active accounts sorted: CASH first, then BANK, then by name

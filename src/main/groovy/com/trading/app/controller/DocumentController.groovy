@@ -31,39 +31,15 @@ class DocumentController {
             @RequestParam(name = "notes", required = false) String notes,
             RedirectAttributes redirectAttributes) {
 
-        try {
-            documentService.uploadDocument(file, partyId, transactionId, notes)
-            redirectAttributes.addFlashAttribute("success", "Document uploaded successfully")
+        documentService.uploadDocument(file, partyId, transactionId, notes)
+        redirectAttributes.addFlashAttribute("success", "Document uploaded successfully")
 
-            if (partyId) {
-                return "redirect:/parties/${partyId}"
-            } else if (transactionId) {
-                return "redirect:/transactions/${transactionId}/edit"
-            } else {
-                return "redirect:/transactions"
-            }
-        } catch (RuntimeException e) {
-            log.error("Error uploading document: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", "Upload failed: ${e.message}")
-
-            if (partyId) {
-                return "redirect:/parties/${partyId}"
-            } else if (transactionId) {
-                return "redirect:/transactions/${transactionId}/edit"
-            } else {
-                return "redirect:/transactions"
-            }
-        } catch (Exception e) {
-            log.error("Unexpected error uploading document: ", e)
-            redirectAttributes.addFlashAttribute("error", "An unexpected error occurred")
-
-            if (partyId) {
-                return "redirect:/parties/${partyId}"
-            } else if (transactionId) {
-                return "redirect:/transactions/${transactionId}/edit"
-            } else {
-                return "redirect:/transactions"
-            }
+        if (partyId) {
+            return "redirect:/parties/${partyId}"
+        } else if (transactionId) {
+            return "redirect:/transactions/${transactionId}/edit"
+        } else {
+            return "redirect:/transactions"
         }
     }
 
@@ -85,13 +61,8 @@ class DocumentController {
 
     @PostMapping("/{id}/delete")
     String deleteDocument(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        try {
-            documentService.deleteDocument(id)
-            redirectAttributes.addFlashAttribute("success", "Document deleted successfully")
-        } catch (RuntimeException e) {
-            log.error("Error deleting document {}: {}", id, e.message)
-            redirectAttributes.addFlashAttribute("error", "Delete failed: ${e.message}")
-        }
+        documentService.deleteDocument(id)
+        redirectAttributes.addFlashAttribute("success", "Document deleted successfully")
         return "redirect:/transactions"
     }
 }

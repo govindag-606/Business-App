@@ -5,6 +5,7 @@ import com.trading.app.service.*
 import com.trading.app.util.InputValidator
 import com.trading.app.dto.TransactionFilterCriteria
 import com.trading.app.dto.TransactionEditForm
+import com.trading.app.repository.TransactionRepository
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.format.annotation.DateTimeFormat
@@ -28,6 +29,7 @@ class TransactionController {
     private final PartyService partyService
     private final ProductService productService
     private final TransactionService transactionService
+    private final TransactionRepository transactionRepository
     private final CashPaymentService cashPaymentService
     private final AccountService accountService
     private final InputValidator inputValidator
@@ -37,10 +39,11 @@ class TransactionController {
     private final DocumentService documentService
     private final TransactionFilterService filterService
 
-    TransactionController(PartyService partyService, ProductService productService, TransactionService transactionService, CashPaymentService cashPaymentService, AccountService accountService, InputValidator inputValidator, com.trading.app.util.TransactionValidator transactionValidator, TransactionExportService exportService, TransactionExportValidator exportValidator, DocumentService documentService, TransactionFilterService filterService) {
+    TransactionController(PartyService partyService, ProductService productService, TransactionService transactionService, TransactionRepository transactionRepository, CashPaymentService cashPaymentService, AccountService accountService, InputValidator inputValidator, com.trading.app.util.TransactionValidator transactionValidator, TransactionExportService exportService, TransactionExportValidator exportValidator, DocumentService documentService, TransactionFilterService filterService) {
         this.partyService = partyService
         this.productService = productService
         this.transactionService = transactionService
+        this.transactionRepository = transactionRepository
         this.cashPaymentService = cashPaymentService
         this.accountService = accountService
         this.inputValidator = inputValidator
@@ -167,7 +170,7 @@ class TransactionController {
 
     @GetMapping("/{id}/edit")
     String editTransactionForm(@PathVariable("id") Long id, Model model) {
-        def transaction = transactionService.getById(id)
+        def transaction = transactionRepository.findById(id)
         def initialPayment = transaction.paymentHistory?.find { it.remarks == "Initial payment" }
         def initialAmount     = initialPayment?.amount ?: 0.0
         def initialAccountId  = initialPayment?.accountId

@@ -412,10 +412,10 @@ class DeepBusinessLogicValidationTest {
             type: PartyType.SUPPLIER,
             openingBalance: 100000.0))
 
-        // Verify opening balance is in currentBalance
+        // Opening balance is kept separate from currentBalance — lives in the advance bucket only.
         def retrieved = partyService.getById(partyWithOpening.id)
-        assertEquals(100000.0, retrieved.currentBalance, 0.01,
-            "Opening balance should be included in currentBalance")
+        assertEquals(0.0, retrieved.currentBalance, 0.01,
+            "Opening balance should NOT bleed into currentBalance")
 
         // Verify party was created successfully
         def entity = partyRepository.findById(partyWithOpening.id).get()

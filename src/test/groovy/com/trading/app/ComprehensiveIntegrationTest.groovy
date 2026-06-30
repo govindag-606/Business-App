@@ -122,9 +122,9 @@ class ComprehensiveIntegrationTest {
         )
         def createdDTO = partyService.createParty(party)
 
-        // Verify opening balance is included in currentBalance
+        // Opening lives in advance bucket only — currentBalance reflects transactions (none here).
         def retrieved = partyService.getById(createdDTO.id)
-        assertEquals(5000.0, retrieved.currentBalance, 0.01)
+        assertEquals(0.0, retrieved.currentBalance, 0.01)
     }
 
     @Test

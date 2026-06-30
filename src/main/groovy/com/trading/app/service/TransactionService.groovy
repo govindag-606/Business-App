@@ -97,8 +97,8 @@ class TransactionService {
             transaction.initialPayment = 0.0G  // materialized into PaymentHistory; drop the carrier
         }
 
-        if (advanceAmount > 0)
-            advanceService.applyAdvanceToTransaction(transaction, advanceAmount)
+        // ponytail: advance no longer auto-applied at transaction creation — keep gross dueAmount.
+        // Users transfer advance → payment explicitly via /{id}/add-payment with useAdvancePayment.
 
         def saved = transactionRepository.save(transaction)
 
@@ -217,21 +217,16 @@ class TransactionService {
     }
 
     private void reconcileAdvancePayment(Transaction transaction, Map context, Party newParty, Boolean useAdvance, BigDecimal newAdvanceAmount) {
+        // ponytail: advance no longer auto-applied via edit form. Any existing advance payment
+        // rows on a legacy transaction must still be reversible (e.g. when party changes), so we
+        // reverse but never re-apply from this path.
         BigDecimal oldAdvance = context.existingAdvance
-        BigDecimal finalAdvance = (useAdvance == true) ? (newAdvanceAmount ?: 0.0) : 0.0
-        boolean needsReverse = (oldAdvance > 0) && (finalAdvance != oldAdvance || context.partyChanged || context.needsAdvanceRecalc)
-        boolean needsApply = (finalAdvance > 0) && (finalAdvance != oldAdvance || context.partyChanged || context.needsAdvanceRecalc)
-
-        if (needsReverse) {
+        if (oldAdvance > 0 && (context.partyChanged || context.needsAdvanceRecalc)) {
             advanceService.reverseAdvanceOnTransaction(context.oldParty, context.originalType, oldAdvance)
             transaction.clearAdvancePayments()
         }
 
         if (context.partyChanged) transaction.party = newParty
-
-        if (needsApply) {
-            advanceService.applyAdvanceToTransaction(transaction, finalAdvance)
-        }
 
         transaction.updatePaymentState()
     }

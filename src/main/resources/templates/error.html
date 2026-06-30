@@ -34,7 +34,7 @@
             <p th:if="${message}" class="text-muted" th:text="${message}">An error occurred</p>
 
             <!-- Show detailed exception only in non-prod or with debug flag -->
-            <div th:if="${exception and #request.getParameter('debug')}" class="error-details">
+            <div th:if="${exception != null and #request.getParameter('debug') != null}" class="error-details">
                 <small><strong th:text="#{error.details.label}">Details:</strong></small><br>
                 <small th:text="${exception}"></small>
             </div>

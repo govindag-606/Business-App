@@ -56,33 +56,23 @@ class AdminController {
 
     @PostMapping("/backup-file/delete")
     String deleteAutoBackup(@RequestParam("name") String name, RedirectAttributes ra) {
-        try {
-            File f = backupSchedulerService.resolveAutoBackup(name)
-            if (f == null) {
-                ra.addFlashAttribute("error", "Backup file not found or invalid name.")
-            } else if (f.delete()) {
-                backupSchedulerService.invalidateBackupCache()
-                ra.addFlashAttribute("success", "Deleted ${f.name}.")
-            } else {
-                ra.addFlashAttribute("error", "Could not delete ${f.name} (filesystem refused).")
-            }
-        } catch (Exception e) {
-            log.error("Auto-backup delete failed for {}: {}", name, e.message)
-            ra.addFlashAttribute("error", "Delete failed: ${e.message}")
+        File f = backupSchedulerService.resolveAutoBackup(name)
+        if (f == null) {
+            ra.addFlashAttribute("error", "Backup file not found or invalid name.")
+        } else if (f.delete()) {
+            backupSchedulerService.invalidateBackupCache()
+            ra.addFlashAttribute("success", "Deleted ${f.name}.")
+        } else {
+            ra.addFlashAttribute("error", "Could not delete ${f.name} (filesystem refused).")
         }
         return "redirect:/admin/data"
     }
 
     @PostMapping("/backup-now")
     String backupNow(RedirectAttributes ra) {
-        try {
-            File out = backupSchedulerService.runNow()
-            backupSchedulerService.invalidateBackupCache()
-            ra.addFlashAttribute("success", "Backup written: ${out.absolutePath} (${out.length()} bytes).")
-        } catch (Exception e) {
-            log.error("Manual backup failed: {}", e.message, e)
-            ra.addFlashAttribute("error", "Backup failed: ${e.message}")
-        }
+        File out = backupSchedulerService.runNow()
+        backupSchedulerService.invalidateBackupCache()
+        ra.addFlashAttribute("success", "Backup written: ${out.absolutePath} (${out.length()} bytes).")
         return "redirect:/admin/data"
     }
 
@@ -91,17 +81,12 @@ class AdminController {
                         @RequestParam(name = "backupRetentionCount", required = false, defaultValue = "7") Integer backupRetentionCount,
                         @RequestParam(name = "backupDirectory", required = false, defaultValue = "./backups") String backupDirectory,
                         RedirectAttributes ra) {
-        try {
-            def s = firmSettingsService.getSettings()
-            s.backupFrequency      = BackupFrequency.valueOf(backupFrequency)
-            s.backupRetentionCount = Math.max(0, backupRetentionCount ?: 0)
-            s.backupDirectory      = (backupDirectory?.trim()) ?: "./backups"
-            firmSettingsService.saveSettings(s)
-            ra.addFlashAttribute("success", "Backup schedule updated.")
-        } catch (Exception e) {
-            log.error("Failed to save backup schedule: {}", e.message)
-            ra.addFlashAttribute("error", "Could not save schedule: ${e.message}")
-        }
+        def s = firmSettingsService.getSettings()
+        s.backupFrequency      = BackupFrequency.valueOf(backupFrequency)
+        s.backupRetentionCount = Math.max(0, backupRetentionCount ?: 0)
+        s.backupDirectory      = (backupDirectory?.trim()) ?: "./backups"
+        firmSettingsService.saveSettings(s)
+        ra.addFlashAttribute("success", "Backup schedule updated.")
         return "redirect:/admin/data"
     }
 
@@ -173,18 +158,10 @@ class AdminController {
 
     @PostMapping("/restore/csv")
     String restoreCsvBackup(@RequestParam("file") MultipartFile file, RedirectAttributes ra) {
-        try {
-            if (file == null || file.empty) throw new ValidationException("No file selected.")
-            if (!file.originalFilename?.endsWith(".zip")) throw new ValidationException("File must be a .zip bundle")
-            dataPortabilityService.importCsvBundle(file.bytes)
-            ra.addFlashAttribute("success", "Database restored from ${file.originalFilename}.")
-        } catch (RuntimeException e) {
-            log.error("CSV restore failed: {}", e.message)
-            ra.addFlashAttribute("error", e.message)
-        } catch (Exception e) {
-            log.error("Unexpected CSV restore error: ", e)
-            ra.addFlashAttribute("error", "Unexpected error during restore.")
-        }
+        if (file == null || file.empty) throw new ValidationException("No file selected.")
+        if (!file.originalFilename?.endsWith(".zip")) throw new ValidationException("File must be a .zip bundle")
+        dataPortabilityService.importCsvBundle(file.bytes)
+        ra.addFlashAttribute("success", "Database restored from ${file.originalFilename}.")
         return "redirect:/admin/data"
     }
 }
