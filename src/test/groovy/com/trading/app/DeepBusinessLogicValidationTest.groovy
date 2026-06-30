@@ -23,6 +23,7 @@ class DeepBusinessLogicValidationTest {
     @Autowired TransactionService transactionService
     @Autowired CashPaymentService cashPaymentService
     @Autowired SettlementService settlementService
+    @Autowired PartyReconciliationService partyReconciliationService
     @Autowired AdvanceRefundService advanceRefundService
 
     @Autowired PartyRepository partyRepository
@@ -165,7 +166,7 @@ class DeepBusinessLogicValidationTest {
         assertEquals(275000.0, expectedTotal, 0.01, "Total of all sales")
 
         // Get settlement report
-        def report = settlementService.getReconciliationReport(b.id)
+        def report = partyReconciliationService.getReconciliationReport(b.id)
         assertEquals(5, report.transactionCount, "Should have 5 transactions")
         assertEquals(expectedTotal, report.totalSales, 0.01, "Total sales should be 275000")
     }
@@ -327,7 +328,7 @@ class DeepBusinessLogicValidationTest {
         assertEquals(50000000.0, txn3.amount, 0.01, "Large txn 3: 50,000,000")
 
         // Get settlement report
-        def report = settlementService.getReconciliationReport(b.id)
+        def report = partyReconciliationService.getReconciliationReport(b.id)
         assertEquals(3, report.transactionCount, "Should have 3 transactions")
         assertEquals(150000000.0, report.totalSales, 0.01, "Total should be 150,000,000")
     }

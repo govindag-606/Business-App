@@ -179,44 +179,70 @@ class DataPortabilityService {
             try {
                 List<String> tables = []
                 runOnFreshConnection { s ->
-                    s.executeQuery("""SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
-                                      WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_TYPE = 'BASE TABLE'
-                                      ORDER BY TABLE_NAME""").withCloseable { rs ->
-                        while (rs.next()) tables << rs.getString(1)
-                    }
-                    // Export CSV data per table
-                    tables.each { t ->
-                        File csv = new File(tmpDir, "${t}.csv")
-                        s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', 'SELECT * FROM \"PUBLIC\".\"${t}\"')")
-                    }
+                    tables.addAll(listPublicTables(s))
+                    dumpTablesToCsv(tables, tmpDir, s)
                 }
+                extractCreateStatements(tmpDir)
+                String checksum = computeChecksum(tables.collect { new File(tmpDir, "${it}.csv") } + new File(tmpDir, "schema.sql"))
+                writeManifest(tmpDir, tables, checksum)
+                return zipDirectory(tmpDir)
+            } finally {
+                tmpDir.listFiles()?.each { it.delete() }
+                tmpDir.delete()
+            }
+        } finally {
+            LOCK.unlock()
+        }
+    }
 
-                // Export schema DDL via SCRIPT (H2 includes DROP statements which we'll remove)
-                File schemaTmp = File.createTempFile("trading-schema-", ".sql")
-                try {
-                    runOnFreshConnection { s ->
-                        s.execute("SCRIPT TO '${escape(schemaTmp.absolutePath)}'")
-                    }
-                    // Parse script to keep only CREATE TABLE (drop the INSERTs and DROP statements)
-                    String fullScript = new String(schemaTmp.readBytes(), "UTF-8")
-                    List<String> createStatements = fullScript.split(";").findAll { line ->
-                        line.trim().toUpperCase().startsWith("CREATE")
-                    }.collect { it.trim() + ";" }
-                    File schema = new File(tmpDir, "schema.sql")
-                    schema.text = createStatements.join("\n")
-                } finally {
-                    schemaTmp.delete()
-                }
+    private List<String> listPublicTables(java.sql.Statement s) {
+        List<String> tables = []
+        s.executeQuery("""SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+                          WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_TYPE = 'BASE TABLE'
+                          ORDER BY TABLE_NAME""").withCloseable { rs ->
+            while (rs.next()) tables << rs.getString(1)
+        }
+        return tables
+    }
 
-                // Calculate SHA256 checksum of all data files (for integrity verification)
-                MessageDigest md = MessageDigest.getInstance("SHA-256")
-                (tables.collect { new File(tmpDir, "${it}.csv") } + new File(tmpDir, "schema.sql")).each { f ->
-                    md.update(f.readBytes())
-                }
-                String checksum = md.digest().encodeHex().toString()
+    private void dumpTablesToCsv(List<String> tables, File tmpDir, java.sql.Statement s) {
+        tables.each { t ->
+            File csv = new File(tmpDir, "${t}.csv")
+            s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', 'SELECT * FROM \"PUBLIC\".\"${t}\"')")
+        }
+    }
 
-                File manifest = new File(tmpDir, "manifest.json")
-                manifest.text = """{
+    /** Runs SCRIPT TO and filters to only CREATE statements, writing schema.sql into tmpDir. */
+    private File extractCreateStatements(File tmpDir) {
+        // Export schema DDL via SCRIPT (H2 includes DROP statements which we'll remove)
+        File schemaTmp = File.createTempFile("trading-schema-", ".sql")
+        try {
+            runOnFreshConnection { s ->
+                s.execute("SCRIPT TO '${escape(schemaTmp.absolutePath)}'")
+            }
+            // Parse script to keep only CREATE TABLE (drop the INSERTs and DROP statements)
+            String fullScript = new String(schemaTmp.readBytes(), "UTF-8")
+            List<String> createStatements = fullScript.split(";").findAll { line ->
+                line.trim().toUpperCase().startsWith("CREATE")
+            }.collect { it.trim() + ";" }
+            File schema = new File(tmpDir, "schema.sql")
+            schema.text = createStatements.join("\n")
+            return schema
+        } finally {
+            schemaTmp.delete()
+        }
+    }
+
+    private String computeChecksum(List<File> files) {
+        // Calculate SHA256 checksum of all data files (for integrity verification)
+        MessageDigest md = MessageDigest.getInstance("SHA-256")
+        files.each { f -> md.update(f.readBytes()) }
+        return md.digest().encodeHex().toString()
+    }
+
+    private File writeManifest(File tmpDir, List<String> tables, String checksum) {
+        File manifest = new File(tmpDir, "manifest.json")
+        manifest.text = """{
   "app": "trading-app",
   "format": "csv-per-table-v1",
   "schemaVersion": "1.0",
@@ -231,23 +257,19 @@ class DataPortabilityService {
   "tables": ${tables.collect { "\"${it}\"" }}
 }
 """
+        return manifest
+    }
 
-                ByteArrayOutputStream baos = new ByteArrayOutputStream()
-                new ZipOutputStream(baos).withCloseable { zip ->
-                    (tables.collect { new File(tmpDir, "${it}.csv") } + new File(tmpDir, "schema.sql") + manifest).each { f ->
-                        zip.putNextEntry(new ZipEntry(f.name))
-                        zip.write(f.bytes)
-                        zip.closeEntry()
-                    }
-                }
-                return baos.toByteArray()
-            } finally {
-                tmpDir.listFiles()?.each { it.delete() }
-                tmpDir.delete()
+    private byte[] zipDirectory(File tmpDir) {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream()
+        new ZipOutputStream(baos).withCloseable { zip ->
+            tmpDir.listFiles()?.each { f ->
+                zip.putNextEntry(new ZipEntry(f.name))
+                zip.write(f.bytes)
+                zip.closeEntry()
             }
-        } finally {
-            LOCK.unlock()
         }
+        return baos.toByteArray()
     }
 
     /** Import CSV bundle (.zip): extract, recreate schema, load data. On failure, restore from snapshot. */
@@ -258,65 +280,27 @@ class DataPortabilityService {
         try {
             File restore = File.createTempFile("trading-restore-", ".sql")
             try {
-                // Snapshot current state before import
-                runOnFreshConnection { s -> s.execute("SCRIPT TO '${escape(restore.absolutePath)}'") }
+                snapshotCurrentDb(restore)
 
-                // Extract and validate zip
                 File tmpDir = File.createTempDir("trading-csv-import-")
                 try {
-                    new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipData)).withCloseable { zip ->
-                        java.util.zip.ZipEntry entry
-                        while ((entry = zip.nextEntry) != null) {
-                            File f = new File(tmpDir, entry.name)
-                            f.parentFile?.mkdirs()
-                            if (!entry.isDirectory()) {
-                                f.withOutputStream { out ->
-                                    out.write(zip.readAllBytes())
-                                }
-                            }
-                        }
-                    }
+                    extractZipTo(zipData, tmpDir)
 
-                    // Validate checksum before importing
                     File manifestFile = new File(tmpDir, "manifest.json")
                     if (manifestFile.exists()) {
                         validateCsvBundleChecksum(manifestFile, tmpDir.listFiles()?.findAll { it.name.endsWith(".csv") } ?: [])
                     }
 
-                    // Import: schema first, then CSV data
                     File schemaFile = new File(tmpDir, "schema.sql")
                     if (!schemaFile.exists()) throw new ValidationException("Missing schema.sql in ZIP")
 
                     runOnFreshConnection { s ->
-                        // Drop existing tables before recreating schema (CASCADE to handle FK dependencies)
-                        s.executeQuery("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_TYPE = 'BASE TABLE'").withCloseable { rs ->
-                            List<String> tables = []
-                            while (rs.next()) tables << rs.getString(1)
-                            tables.each { t -> s.execute("DROP TABLE IF EXISTS \"PUBLIC\".\"${t}\" CASCADE") }
-                        }
-
-                        // Execute schema DDL
-                        String schema = schemaFile.text
-                        schema.split(";").each { stmt ->
-                            if (stmt.trim()) s.execute(stmt.trim())
-                        }
-
-                        // Load CSV data into tables using H2's CSVREAD
-                        tmpDir.listFiles()?.each { f ->
-                            if (f.name.endsWith(".csv")) {
-                                String table = f.name.replaceFirst(/\.csv$/, "")
-                                s.execute("INSERT INTO \"PUBLIC\".\"${table}\" SELECT * FROM CSVREAD('${escape(f.absolutePath)}')")
-                            }
-                        }
+                        dropAllPublicTables(s)
+                        recreateSchema(schemaFile, s)
+                        loadCsvsIntoTables(tmpDir, s)
                     }
                 } catch (Exception e) {
-                    // Restore on failure
-                    log.warn("CSV import failed, restoring snapshot: {}", e.message)
-                    try {
-                        runOnFreshConnection { s -> s.execute("RUNSCRIPT FROM '${escape(restore.absolutePath)}'") }
-                    } catch (Exception e2) {
-                        log.error("Failed to restore from snapshot: {}", e2.message)
-                    }
+                    rollbackFromSnapshot(restore, e)
                     throw new ValidationException("Import failed and rolled back: ${e.message}")
                 } finally {
                     tmpDir.listFiles()?.each { it.delete() }
@@ -331,6 +315,63 @@ class DataPortabilityService {
         }
     }
 
+    private void snapshotCurrentDb(File destination) {
+        // Snapshot current state before import
+        runOnFreshConnection { s -> s.execute("SCRIPT TO '${escape(destination.absolutePath)}'") }
+    }
+
+    private void extractZipTo(byte[] zipData, File tmpDir) {
+        new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipData)).withCloseable { zip ->
+            java.util.zip.ZipEntry entry
+            while ((entry = zip.nextEntry) != null) {
+                File f = new File(tmpDir, entry.name)
+                f.parentFile?.mkdirs()
+                if (!entry.isDirectory()) {
+                    f.withOutputStream { out ->
+                        out.write(zip.readAllBytes())
+                    }
+                }
+            }
+        }
+    }
+
+    private void dropAllPublicTables(java.sql.Statement s) {
+        // Drop existing tables before recreating schema (CASCADE to handle FK dependencies)
+        s.executeQuery("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_TYPE = 'BASE TABLE'").withCloseable { rs ->
+            List<String> tables = []
+            while (rs.next()) tables << rs.getString(1)
+            tables.each { t -> s.execute("DROP TABLE IF EXISTS \"PUBLIC\".\"${t}\" CASCADE") }
+        }
+    }
+
+    private void recreateSchema(File schemaFile, java.sql.Statement s) {
+        // Execute schema DDL
+        String schema = schemaFile.text
+        schema.split(";").each { stmt ->
+            if (stmt.trim()) s.execute(stmt.trim())
+        }
+    }
+
+    private void loadCsvsIntoTables(File tmpDir, java.sql.Statement s) {
+        // Load CSV data into tables using H2's CSVREAD
+        tmpDir.listFiles()?.each { f ->
+            if (f.name.endsWith(".csv")) {
+                String table = f.name.replaceFirst(/\.csv$/, "")
+                s.execute("INSERT INTO \"PUBLIC\".\"${table}\" SELECT * FROM CSVREAD('${escape(f.absolutePath)}')")
+            }
+        }
+    }
+
+    private void rollbackFromSnapshot(File snapshot, Exception cause) {
+        // Restore on failure
+        log.warn("CSV import failed, restoring snapshot: {}", cause.message)
+        try {
+            runOnFreshConnection { s -> s.execute("RUNSCRIPT FROM '${escape(snapshot.absolutePath)}'") }
+        } catch (Exception e2) {
+            log.error("Failed to restore from snapshot: {}", e2.message)
+        }
+    }
+
     private void validateCsvBundleChecksum(File manifestFile, List<File> csvFiles) {
         ObjectMapper mapper = new ObjectMapper()
         Map manifest = mapper.readValue(manifestFile, Map.class)
@@ -342,7 +383,8 @@ class DataPortabilityService {
         }
 
         MessageDigest md = MessageDigest.getInstance("SHA-256")
-        (csvFiles + manifestFile.parentFile.listFiles()?.findAll { it.name == "schema.sql" } ?: []).each { f ->
+        def schemaFiles = manifestFile.parentFile.listFiles()?.findAll { it.name == "schema.sql" } ?: []
+        (csvFiles + schemaFiles).each { f ->
             if (f?.exists()) md.update(f.readBytes())
         }
         String computedChecksum = md.digest().encodeHex().toString()

@@ -20,6 +20,7 @@ class BusinessLogicVerificationTest {
     @Autowired PartyService partyService
     @Autowired TransactionService transactionService
     @Autowired SettlementService settlementService
+    @Autowired PartyReconciliationService partyReconciliationService
     @Autowired CashPaymentService cashPaymentService
 
     @Autowired PartyRepository partyRepository
@@ -217,7 +218,7 @@ class BusinessLogicVerificationTest {
             type: TransactionType.SALE, transactionCategory: TransactionCategory.STOCK,
             quantity: 25.0, rate: 80.0))   // 2000
 
-        def report = settlementService.getReconciliationReport(b.id)
+        def report = partyReconciliationService.getReconciliationReport(b.id)
         assertEquals(12000.0, report.totalSales, 0.01,
             "Total sales should be 5000+5000+2000=12000")
     }
@@ -232,7 +233,7 @@ class BusinessLogicVerificationTest {
                 quantity: 10.0, rate: 10.0))
         }
 
-        def report = settlementService.getReconciliationReport(b.id)
+        def report = partyReconciliationService.getReconciliationReport(b.id)
         assertEquals(5, report.transactionCount,
             "Transaction count should be 5")
     }

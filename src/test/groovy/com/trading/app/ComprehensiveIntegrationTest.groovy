@@ -27,6 +27,7 @@ class ComprehensiveIntegrationTest {
     @Autowired AccountService accountService
     @Autowired ProductService productService
     @Autowired SettlementService settlementService
+    @Autowired PartyReconciliationService partyReconciliationService
     @Autowired AdvanceRefundService advanceRefundService
 
     @Autowired PartyRepository partyRepository
@@ -346,7 +347,7 @@ class ComprehensiveIntegrationTest {
         transactionRepository.save(txn)
 
         // Get reconciliation report
-        def report = settlementService.getReconciliationReport(buyer.id)
+        def report = partyReconciliationService.getReconciliationReport(buyer.id)
         assertNotNull(report, "Report should not be null")
         assertNotNull(report.balanceHistory, "Report should have balanceHistory")
         assertEquals(1, report.transactionCount, "Should have 1 transaction")

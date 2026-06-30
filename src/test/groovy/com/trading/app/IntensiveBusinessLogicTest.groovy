@@ -27,6 +27,7 @@ class IntensiveBusinessLogicTest {
     @Autowired PartyService partyService
     @Autowired TransactionService transactionService
     @Autowired SettlementService settlementService
+    @Autowired PartyReconciliationService partyReconciliationService
     @Autowired CashPaymentService cashPaymentService
     @Autowired AdvanceRefundService advanceRefundService
 
@@ -255,7 +256,7 @@ class IntensiveBusinessLogicTest {
                 rate: (i * 100) as BigDecimal)
             transactionRepository.save(txn)
         }
-        def report = settlementService.getReconciliationReport(b.id)
+        def report = partyReconciliationService.getReconciliationReport(b.id)
         assertNotNull(report)
         assertEquals(3, report.transactionCount)
     }
@@ -278,8 +279,8 @@ class IntensiveBusinessLogicTest {
             transactionRepository.save(t2)
         }
 
-        def r1 = settlementService.getReconciliationReport(both_entity.id)
-        def r2 = settlementService.getReconciliationReport(supplier_entity.id)
+        def r1 = partyReconciliationService.getReconciliationReport(both_entity.id)
+        def r2 = partyReconciliationService.getReconciliationReport(supplier_entity.id)
         assertNotNull(r1)
         assertNotNull(r2)
     }
