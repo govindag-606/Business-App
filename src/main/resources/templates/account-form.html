@@ -29,23 +29,32 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 
+    <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger alert-dismissible fade show">
+        <div th:each="err : ${#fields.allErrors()}" th:text="${err.defaultMessage}"></div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
     <div class="card">
         <div class="card-body">
-            <form th:action="${account.id != null} ? @{/accounts/{id}(id=${account.id})} : @{/accounts}"
+            <form th:object="${form}" th:action="${account != null and account.id != null} ? @{/accounts/{id}(id=${account.id})} : @{/accounts}"
                   method="post">
 
                 <div class="row">
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label for="type" class="form-label">Account Type *</label>
-                            <select class="form-control" id="type" name="type" required onchange="toggleBankFields()">
+                            <select class="form-control" th:classappend="${#fields.hasErrors('type')} ? 'is-invalid'"
+                                    id="type" th:field="*{type}" required onchange="toggleBankFields()">
+                                <option value="">Select Type</option>
                                 <option th:each="t : ${T(com.trading.app.entity.AccountType).values()}"
                                         th:value="${t.name()}"
-                                        th:selected="${account.type != null and account.type.name() == t.name()}"
                                         th:text="${#strings.capitalize(t.name().toLowerCase())}"
                                         th:disabled="${t.name() == 'CASH' and hasCashAccount and !editingCashAccount}">
                                 </option>
                             </select>
+                            <div th:if="${#fields.hasErrors('type')}" class="invalid-feedback d-block">
+                                <span th:errors="*{type}"></span>
+                            </div>
                             <div th:if="${hasCashAccount and !editingCashAccount}" class="form-text text-muted">
                                 <i class="bi bi-info-circle"></i> Cash account already exists. You can only add Bank accounts.
                             </div>
@@ -54,9 +63,12 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label for="name" class="form-label">Account Name *</label>
-                            <input type="text" class="form-control" id="name" name="name" required
-                                   th:value="${account.name}"
+                            <input type="text" class="form-control" th:classappend="${#fields.hasErrors('name')} ? 'is-invalid'"
+                                   id="name" th:field="*{name}" required
                                    placeholder="e.g. Cash in Hand">
+                            <div th:if="${#fields.hasErrors('name')}" class="invalid-feedback d-block">
+                                <span th:errors="*{name}"></span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -65,9 +77,12 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label for="openingBalance" class="form-label">Opening Balance (₹)</label>
-                            <input type="number" class="form-control" id="openingBalance" name="openingBalance"
-                                   step="0.01" min="0"
-                                   th:value="${account.openingBalance ?: 0}">
+                            <input type="number" class="form-control" th:classappend="${#fields.hasErrors('openingBalance')} ? 'is-invalid'"
+                                   id="openingBalance" th:field="*{openingBalance}"
+                                   step="0.01" min="0">
+                            <div th:if="${#fields.hasErrors('openingBalance')}" class="invalid-feedback d-block">
+                                <span th:errors="*{openingBalance}"></span>
+                            </div>
                             <div class="form-text">Amount already in this account before app usage started.</div>
                         </div>
                     </div>
@@ -80,27 +95,36 @@
                         <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="bankName" class="form-label">Bank Name *</label>
-                                <input type="text" class="form-control" id="bankName" name="bankName"
-                                       th:value="${account.bankName}"
+                                <input type="text" class="form-control" th:classappend="${#fields.hasErrors('bankName')} ? 'is-invalid'"
+                                       id="bankName" th:field="*{bankName}"
                                        placeholder="e.g. SBI, HDFC, PNB">
+                                <div th:if="${#fields.hasErrors('bankName')}" class="invalid-feedback d-block">
+                                    <span th:errors="*{bankName}"></span>
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="accountNumber" class="form-label">Account Number *</label>
-                                <input type="text" class="form-control" id="accountNumber" name="accountNumber"
-                                       th:value="${account.accountNumber}">
+                                <input type="text" class="form-control" th:classappend="${#fields.hasErrors('accountNumber')} ? 'is-invalid'"
+                                       id="accountNumber" th:field="*{accountNumber}">
+                                <div th:if="${#fields.hasErrors('accountNumber')}" class="invalid-feedback d-block">
+                                    <span th:errors="*{accountNumber}"></span>
+                                </div>
                                 <div class="form-text">Required for Bank accounts — each bank account number must be unique.</div>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="ifscCode" class="form-label">IFSC Code</label>
-                                <input type="text" class="form-control" id="ifscCode" name="ifscCode"
-                                       th:value="${account.ifscCode}"
+                                <input type="text" class="form-control" th:classappend="${#fields.hasErrors('ifscCode')} ? 'is-invalid'"
+                                       id="ifscCode" th:field="*{ifscCode}"
                                        pattern="[A-Z0-9]*"
                                        title="IFSC code must contain only uppercase letters and digits"
                                        oninput="this.value = this.value.toUpperCase()}">
+                                <div th:if="${#fields.hasErrors('ifscCode')}" class="invalid-feedback d-block">
+                                    <span th:errors="*{ifscCode}"></span>
+                                </div>
                                 <div class="form-text">Uppercase letters and digits only (e.g. HDFC0001234)</div>
                             </div>
                         </div>
