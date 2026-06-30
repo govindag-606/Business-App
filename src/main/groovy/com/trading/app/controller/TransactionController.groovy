@@ -4,14 +4,17 @@ import com.trading.app.entity.*
 import com.trading.app.service.*
 import com.trading.app.util.InputValidator
 import com.trading.app.dto.TransactionFilterCriteria
+import com.trading.app.dto.TransactionEditForm
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
+import org.springframework.validation.BindingResult
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import jakarta.servlet.http.HttpServletResponse
+import jakarta.validation.Valid
 
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -171,6 +174,23 @@ class TransactionController {
         def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
         def documents = documentService.getDocumentsForTransaction(id)
 
+        // Populate form DTO with transaction data
+        def form = new TransactionEditForm()
+        form.partyId = transaction.party?.id
+        form.productId = transaction.product?.id
+        form.type = transaction.type.toString()
+        form.quantity = transaction.quantity
+        form.rate = transaction.rate
+        form.transactionDate = transaction.transactionDate
+        form.initialAmount = initialAmount
+        form.advanceAmountEdit = existingAdvance
+        form.useAdvanceEdit = existingAdvance > 0
+        form.invoiceNumber = transaction.invoiceNumber
+        form.vehicleNumber = transaction.vehicleNumber
+        form.remarks = transaction.remarks
+        form.notes = transaction.notes
+
+        model.addAttribute("form",              form)
         model.addAttribute("transaction",       transaction)
         model.addAttribute("parties",           partyService.getAllParties())
         model.addAttribute("products",          productService.getAllProducts())
@@ -184,43 +204,49 @@ class TransactionController {
 
     @PostMapping("/{id}/edit")
     String updateTransaction(@PathVariable("id") Long id,
-                             @ModelAttribute("transactionDetails") Transaction transactionDetails,
-                             @RequestParam("partyId") Long partyId,
-                             @RequestParam("productId") Long productId,
-                             @RequestParam(name = "initialAmount", required = false) BigDecimal initialAmount,
-                             @RequestParam(name = "useAdvanceEdit", required = false) Boolean useAdvanceEdit,
-                             @RequestParam(name = "advanceAmountEdit", required = false) BigDecimal advanceAmountEdit,
-                             @RequestParam(name = "invoiceNumber", required = false) String invoiceNumber,
-                             @RequestParam(name = "vehicleNumber", required = false) String vehicleNumber,
-                             @RequestParam(name = "remarks", required = false) String remarks,
-                             @RequestParam(name = "notes", required = false) String notes,
+                             @ModelAttribute("form") @Valid TransactionEditForm form,
+                             BindingResult result,
                              RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "transaction")
-        inputValidator.validateId(partyId, "party")
-        inputValidator.validateId(productId, "product")
 
-        transactionDetails.party = partyService.getEntityById(partyId)
-        transactionDetails.product = productService.getById(productId)
-        transactionDetails.invoiceNumber = invoiceNumber
-        transactionDetails.vehicleNumber = vehicleNumber
-        transactionDetails.remarks = remarks
-        if (notes) {
-            transactionDetails.notes = notes
+        if (result.hasErrors()) {
+            log.warn("Form validation failed for transaction edit id=${id}: ${result.allErrors}")
+            redirectAttributes.addFlashAttribute("error", "Please fix the validation errors and try again")
+            return "redirect:/transactions/${id}/edit"
+        }
+
+        inputValidator.validateId(form.partyId, "party")
+        inputValidator.validateId(form.productId, "product")
+
+        // Build transaction entity from form DTO
+        def transactionDetails = new Transaction()
+        transactionDetails.type = TransactionType.valueOf(form.type)
+        transactionDetails.quantity = form.quantity
+        transactionDetails.rate = form.rate
+        transactionDetails.transactionDate = form.transactionDate
+        transactionDetails.party = partyService.getEntityById(form.partyId)
+        transactionDetails.product = productService.getById(form.productId)
+        transactionDetails.invoiceNumber = form.invoiceNumber
+        transactionDetails.vehicleNumber = form.vehicleNumber
+        transactionDetails.remarks = form.remarks
+        if (form.notes) {
+            transactionDetails.notes = form.notes
             transactionDetails.notesUpdatedAt = new Date()
         }
+
         inputValidator.validateTransaction(transactionDetails)
-        if (initialAmount != null) {
-            inputValidator.validateAmount(initialAmount, true)
+        if (form.initialAmount != null) {
+            inputValidator.validateAmount(form.initialAmount, true)
         }
-        if (useAdvanceEdit && advanceAmountEdit) {
-            inputValidator.validateAmount(advanceAmountEdit)
+        if (form.useAdvanceEdit && form.advanceAmountEdit) {
+            inputValidator.validateAmount(form.advanceAmountEdit)
         }
 
-        Long initialAccountId = (initialAmount != null && initialAmount > 0)
+        Long initialAccountId = (form.initialAmount != null && form.initialAmount > 0)
             ? accountService.getDefaultCashAccount().id : null
         transactionService.updateTransaction(
-            id, transactionDetails, partyId, productId,
-            initialAmount, useAdvanceEdit, advanceAmountEdit, initialAccountId
+            id, transactionDetails, form.partyId, form.productId,
+            form.initialAmount, form.useAdvanceEdit, form.advanceAmountEdit, initialAccountId
         )
         redirectAttributes.addFlashAttribute("success", "Transaction updated successfully!")
         return "redirect:/transactions"

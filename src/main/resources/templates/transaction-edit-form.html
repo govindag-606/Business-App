@@ -15,7 +15,7 @@
 
         <div class="card">
             <div class="card-body">
-                <form th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post">
+                <form id="transactionForm" th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post" th:object="${form}">
                 <div id="validationErrors" style="display: none;"></div>
                     <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mb-4">
                         <i class="bi bi-exclamation-triangle"></i>
@@ -28,7 +28,7 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="party" class="form-label">Party *</label>
-                                <select class="form-control" id="party" name="partyId" required>
+                                <select class="form-control" id="party" th:field="*{partyId}" required>
                                     <option value="">Select Party</option>
                                     <option th:each="party : ${parties}"
                                             th:value="${party.id}"
@@ -41,7 +41,7 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="product" class="form-label">Product *</label>
-                                <select class="form-control" id="product" name="productId" required>
+                                <select class="form-control" id="product" th:field="*{productId}" required>
                                     <option value="">Select Product</option>
                                     <option th:each="product : ${products}"
                                             th:value="${product.id}"
@@ -58,18 +58,17 @@
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="type" class="form-label">Transaction Type *</label>
-                                <select class="form-control" id="type" name="type" required>
-                                    <option value="PURCHASE" th:selected="${transaction.type == 'PURCHASE'}">Purchase</option>
-                                    <option value="SALE" th:selected="${transaction.type == 'SALE'}">Sale</option>
+                                <select class="form-control" id="type" th:field="*{type}" required>
+                                    <option value="PURCHASE">Purchase</option>
+                                    <option value="SALE">Sale</option>
                                 </select>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="quantity" class="form-label">Quantity *</label>
-                                <input type="number" class="form-control" id="quantity" name="quantity"
+                                <input type="number" class="form-control" id="quantity" th:field="*{quantity}"
                                        step="0.01" min="0.01" required
-                                       th:value="${transaction.quantity}"
                                        oninput="handleQuantityChange()">
 
                                 <!-- STOCK INFO FOR EDIT MODE -->
@@ -88,17 +87,15 @@
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="rate" class="form-label">Rate (₹) *</label>
-                                <input type="number" class="form-control" id="rate" name="rate"
-                                       step="0.01" min="0.01" required
-                                       th:value="${transaction.rate}">
+                                <input type="number" class="form-control" id="rate" th:field="*{rate}"
+                                       step="0.01" min="0.01" required>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="initialAmount" class="form-label">Initial Amount (₹)</label>
-                                <input type="number" class="form-control" id="initialAmount" name="initialAmount"
-                                       step="0.01" min="0"
-                                       th:value="${initialAmount}">
+                                <input type="number" class="form-control" id="initialAmount" th:field="*{initialAmount}"
+                                       step="0.01" min="0">
                                 <small class="text-muted" id="maxInitialAmountHelp"></small>
                             </div>
                         </div>
@@ -181,8 +178,7 @@
                                 <div class="col-md-6">
                                     <div class="form-check form-switch mb-3">
                                         <input class="form-check-input" type="checkbox" id="useAdvanceEdit"
-                                               name="useAdvanceEdit" onchange="toggleAdvanceAmountEdit()"
-                                                >
+                                               th:field="*{useAdvanceEdit}" onchange="toggleAdvanceAmountEdit()">
                                         <label class="form-check-label fw-bold" for="useAdvanceEdit">
                                             Use Advance Payment
                                         </label>
@@ -198,8 +194,7 @@
                                     <div class="mb-3" id="advanceAmountSectionEdit" style="display: none;">
                                         <label for="advanceAmountEdit" class="form-label fw-bold">Advance Amount (₹)</label>
                                         <input type="number" class="form-control" id="advanceAmountEdit"
-                                               name="advanceAmountEdit" step="0.01" min="0"
-                                               th:value="${existingAdvanceUsed}">
+                                               th:field="*{advanceAmountEdit}" step="0.01" min="0">
                                         <small class="text-muted">
                                             Maximum: <span id="maxAdvanceAmountEdit" class="fw-bold">₹0.00</span>
                                         </small>
@@ -226,30 +221,26 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="invoiceNumber" class="form-label">Invoice Number</label>
-                                <input type="text" class="form-control" id="invoiceNumber" name="invoiceNumber"
-                                       th:value="${transaction.invoiceNumber}">
+                                <input type="text" class="form-control" id="invoiceNumber" th:field="*{invoiceNumber}">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="vehicleNumber" class="form-label">Vehicle Number</label>
-                                <input type="text" class="form-control" id="vehicleNumber" name="vehicleNumber"
-                                       th:value="${transaction.vehicleNumber}">
+                                <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">
                             </div>
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label for="remarks" class="form-label">Remarks</label>
-                        <textarea class="form-control" id="remarks" name="remarks" rows="3"
-                                  th:text="${transaction.remarks}"></textarea>
+                        <textarea class="form-control" id="remarks" th:field="*{remarks}" rows="3"></textarea>
                     </div>
 
                     <div class="mb-3">
                         <label for="notes" class="form-label"><i class="bi bi-sticky"></i> Quick Notes / Memo</label>
-                        <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000"
-                                  placeholder="Add internal notes, follow-ups, or context..."
-                                  th:text="${transaction.notes}"></textarea>
+                        <textarea class="form-control" id="notes" th:field="*{notes}" rows="3" maxlength="1000"
+                                  placeholder="Add internal notes, follow-ups, or context..."></textarea>
                         <small class="text-muted" th:if="${transaction.notesUpdatedAt}">
                             Last updated: <span th:text="${#dates.format(transaction.notesUpdatedAt, 'dd MMM yyyy HH:mm')}"></span>
                         </small>
@@ -325,14 +316,10 @@
 
         <div class="card mt-4">
             <div class="card-body">
-                <form th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post">
-                    <input type="hidden" name="notes" th:value="${transaction.notes}">
-
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Update Transaction</button>
-                        <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
-                    </div>
-                </form>
+                <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                    <button type="submit" form="transactionForm" class="btn btn-primary"><i class="bi bi-check-circle"></i> Update Transaction</button>
+                    <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
+                </div>
             </div>
         </div>
 
