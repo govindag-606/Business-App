@@ -2,8 +2,8 @@ package com.trading.app.controller
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.service.ReportService
-import com.trading.app.util.CsvEscaper
 import com.trading.app.util.InputValidator
+import com.trading.app.util.LedgerCsvExporter
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
@@ -54,20 +54,12 @@ class DailyLedgerController {
                 throw new ValidationException("From date cannot be after To date")
             }
             def ledger = reportService.getDailyLedger(from, to)
-
-            def sb = new StringBuilder()
-            sb.append(CsvEscaper.row("Type", "Date", "Party", "Product", "Quantity", "Amount"))
-            ledger.purchases?.each { p ->
-                sb.append(CsvEscaper.row("PURCHASE", p.transactionDate, p.party?.name, p.product?.name, p.quantity, p.amount))
-            }
-            ledger.sales?.each { s ->
-                sb.append(CsvEscaper.row("SALE", s.transactionDate, s.party?.name, s.product?.name, s.quantity, s.amount))
-            }
+            def csv = LedgerCsvExporter.buildLedgerCsv(ledger)
 
             def headers = new HttpHeaders()
             headers.set("Content-Disposition", "attachment; filename=\"ledger-${from}-to-${to}.csv\"")
             headers.set("Content-Type", "text/csv")
-            return ResponseEntity.ok().headers(headers).body(sb.toString())
+            return ResponseEntity.ok().headers(headers).body(csv)
         } catch (RuntimeException e) {
             log.error("Error exporting daily ledger: {}", e.message)
             return ResponseEntity.badRequest().body("Error exporting ledger: ${e.message}")
