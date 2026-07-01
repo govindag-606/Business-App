@@ -1,0 +1,134 @@
+package com.trading.app.service
+
+import com.trading.app.entity.Inventory
+import com.trading.app.entity.Product
+import com.trading.app.entity.TransactionType
+import com.trading.app.repository.InventoryRepository
+import com.trading.app.repository.TransactionRepository
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
+
+@Service
+class InventoryService {
+
+    private final InventoryRepository inventoryRepository
+    private final TransactionRepository transactionRepository
+
+    InventoryService(InventoryRepository inventoryRepository, TransactionRepository transactionRepository) {
+        this.inventoryRepository = inventoryRepository
+        this.transactionRepository = transactionRepository
+    }
+
+    /**
+     * Recalculate inventory quantity and average price from all transactions and opening stock.
+     * Reads all relevant transactions and atomically updates inventory record.
+     * Safe to call with product=null for CASH_ONLY transactions.
+     */
+    @Transactional
+    void recalculate(Product product) {
+        if (product == null) return
+
+        def purchases = transactionRepository.findByProductIdAndType(product.id, TransactionType.PURCHASE)
+        def sales     = transactionRepository.findByProductIdAndType(product.id, TransactionType.SALE)
+
+        BigDecimal openingQty   = product.openingStock     ?: 0.0
+        BigDecimal openingValue = openingQty * (product.openingStockRate ?: 0.0)
+        BigDecimal purchaseQty  = purchases.sum { it.quantity } ?: 0.0
+        BigDecimal soldQty      = sales.sum     { it.quantity } ?: 0.0
+
+        BigDecimal netQty        = [openingQty + purchaseQty - soldQty, 0.0].max()
+        BigDecimal purchaseValue = purchases.sum { it.quantity * it.rate } ?: 0.0
+        BigDecimal totalForAvg   = openingQty + purchaseQty
+        BigDecimal avgPrice      = totalForAvg > 0 ? (openingValue + purchaseValue).divide(totalForAvg, 4, BigDecimal.ROUND_HALF_UP) : 0.0
+
+        def inventory = inventoryRepository.findByProduct(product) ?: new Inventory(product: product)
+        inventory.quantity    = netQty
+        inventory.averagePrice = avgPrice
+        inventory.lastUpdated = new Date()
+        inventoryRepository.save(inventory)
+    }
+
+    /**
+     * Initialize inventory when a product is created with opening stock.
+     */
+    @Transactional
+    void initialize(Product product) {
+        if (product == null) return
+        if ((product.openingStock ?: 0.0) <= 0) return
+        def inventory = inventoryRepository.findByProduct(product) ?: new Inventory(product: product)
+        inventory.quantity     = product.openingStock
+        inventory.averagePrice = product.openingStockRate ?: 0.0
+        inventory.lastUpdated  = new Date()
+        inventoryRepository.save(inventory)
+    }
+
+    BigDecimal getQuantity(Product product) {
+        if (product == null) return 0.0
+        inventoryRepository.findByProduct(product)?.quantity ?: 0.0
+    }
+
+    BigDecimal getAveragePrice(Product product) {
+        if (product == null) return 0.0
+        inventoryRepository.findByProduct(product)?.averagePrice ?: 0.0
+    }
+
+    // Max quantity available for a brand-new sale.
+    BigDecimal availableForNewSale(Product product) {
+        getQuantity(product)
+    }
+
+    // Max quantity available when editing an existing sale (excluding the transaction being edited).
+    BigDecimal availableForEditSale(Product product, Long excludeTransactionId) {
+        if (product == null) return 0.0
+        def purchases  = transactionRepository.findByProductIdAndType(product.id, TransactionType.PURCHASE)
+        def allSales   = transactionRepository.findByProductIdAndType(product.id, TransactionType.SALE)
+
+        BigDecimal openingQty      = product.openingStock ?: 0.0
+        BigDecimal totalPurchases  = purchases.sum { it.quantity } ?: 0.0
+        BigDecimal otherSales      = allSales.findAll { it.id != excludeTransactionId }.sum { it.quantity } ?: 0.0
+
+        return [openingQty + totalPurchases - otherSales, 0.0].max()
+    }
+
+    Map getProductWiseSummary() {
+        def items = inventoryRepository.findAll()
+        def summary = items
+            .findAll { it.quantity > 0 }
+            .collect { inv ->
+                [
+                    productName : inv.product.name,
+                    grade       : inv.product.grade,
+                    unit        : inv.product.unit,
+                    quantity    : inv.quantity,
+                    averagePrice: inv.averagePrice,
+                    stockValue  : inv.quantity * inv.averagePrice,
+                    lastUpdated : inv.lastUpdated
+                ]
+            }
+        return [
+            stockSummary : summary,
+            totalValue   : summary.sum { it.stockValue }  ?: 0.0,
+            totalQuantity: summary.sum { it.quantity }    ?: 0.0,
+            totalProducts: summary.size()
+        ]
+    }
+
+    // Stock info map for the API endpoint used by the edit-transaction form.
+    Map stockInfoForEdit(Long transactionId, Product product) {
+        if (product == null) return [:]
+        def transaction = transactionRepository.findById(transactionId).orElse(null)
+        BigDecimal available = availableForEditSale(product, transactionId)
+
+        return [
+            quantity              : getQuantity(product),
+            unit                  : product.unit,
+            productName           : product.name,
+            availableForEdit      : available,
+            existingTransactionQty: transaction?.quantity ?: 0.0,
+            maxAllowedQuantity    : available,
+            canEdit               : available > 0
+        ]
+    }
+}

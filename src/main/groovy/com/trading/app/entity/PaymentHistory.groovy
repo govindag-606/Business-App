@@ -1,0 +1,82 @@
+package com.trading.app.entity
+
+import jakarta.persistence.*
+import org.springframework.format.annotation.DateTimeFormat
+import java.time.LocalDate
+import java.time.LocalDateTime
+import jakarta.validation.constraints.*
+
+@Entity
+@Table(name = "payment_history")
+class PaymentHistory {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    Long id
+
+    @NotNull(message = "Transaction must be associated with payment")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "transaction_id")
+    Transaction transaction
+
+    @NotNull(message = "Payment amount cannot be null")
+    @DecimalMin(value = "0.01", message = "Payment amount must be greater than zero")
+    BigDecimal amount = 0.0
+
+    @NotNull(message = "Payment date cannot be null")
+    @PastOrPresent(message = "Payment date cannot be in the future")
+    LocalDate paymentDate
+
+    // Wall-clock moment the row was created — ledger uses this for second-precision display.
+    LocalDateTime createdAt = LocalDateTime.now()
+
+    @NotNull(message = "Payment mode must be specified")
+    @Enumerated(EnumType.STRING)
+    PaymentMode paymentMode
+
+    @Size(max = 100, message = "Reference number cannot exceed 100 characters")
+    String referenceNumber
+
+    @Size(max = 500, message = "Remarks cannot exceed 500 characters")
+    String remarks
+
+    // Cash/bank account this payment moved through. Null only for ADVANCE-mode payments
+    // (no real cash moves — advance balance is just reused).
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id")
+    Account account
+
+    // Payment allocation tracking: links this payment to the specific transaction it settles
+    // Nullable: allows payment to specify which transaction it settles (for multi-invoice payments)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "target_transaction_id")
+    Transaction targetTransaction
+
+    // Audit fields
+    @Version
+    Long version = 0L
+
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
+    Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
+    Date lastUpdated = new Date()
+
+    @PrePersist
+    void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.lastUpdated = new Date()
+    }
+
+    @Override
+    String toString() {
+        return "PaymentHistory[id=$id, amount=$amount, date=$paymentDate, mode=$paymentMode]"
+    }
+}
+

@@ -1,0 +1,86 @@
+package com.trading.app.controller
+
+import com.trading.app.dto.CashPaymentForm
+import com.trading.app.entity.Account
+import com.trading.app.entity.CashPayment
+import com.trading.app.entity.Party
+import com.trading.app.service.AccountService
+import com.trading.app.service.CashPaymentFactory
+import com.trading.app.service.CashPaymentService
+import com.trading.app.service.PartyService
+import com.trading.app.util.InputValidator
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.web.bind.annotation.*
+import org.springframework.web.servlet.mvc.support.RedirectAttributes
+
+import java.time.LocalDate
+
+@Controller
+class CashPaymentController {
+
+    private static final Logger log = LoggerFactory.getLogger(CashPaymentController.class)
+
+    private final AccountService accountService
+    private final CashPaymentService cashPaymentService
+    private final PartyService partyService
+    private final InputValidator inputValidator
+    private final CashPaymentFactory cashPaymentFactory
+
+    CashPaymentController(AccountService accountService,
+                          CashPaymentService cashPaymentService,
+                          PartyService partyService,
+                          InputValidator inputValidator,
+                          CashPaymentFactory cashPaymentFactory) {
+        this.accountService = accountService
+        this.cashPaymentService = cashPaymentService
+        this.partyService = partyService
+        this.inputValidator = inputValidator
+        this.cashPaymentFactory = cashPaymentFactory
+    }
+
+    @GetMapping("/cash-payments")
+    String cashPayments(Model model) {
+        model.addAttribute("payments", cashPaymentService.getAllCashPayments())
+        return "cash-payments"
+    }
+
+    @GetMapping("/cash-payments/new")
+    String newCashPaymentForm(Model model,
+                              @RequestParam(name = "partyId", required = false) Long partyId) {
+        model.addAttribute("payment",         new CashPayment())
+        model.addAttribute("parties",         partyService.getAllParties())
+        model.addAttribute("accounts",        accountService.getAllAccounts())
+        model.addAttribute("selectedPartyId", partyId)
+        accountService.findDefaultCashAccount().ifPresent { model.addAttribute("defaultAccountId", it.id) }
+        return "cash-payment-form"
+    }
+
+    @PostMapping("/cash-payments")
+    String createCashPayment(@ModelAttribute CashPaymentForm form, RedirectAttributes flash) {
+        log.info("Creating cash payment - partyId: {}, type: {}, amount: {}, paymentDate: {}, accountId: {}, description: {}",
+            form.partyId, form.type, form.amount, form.paymentDate, form.accountId, form.description)
+
+        LocalDate date = validate(form)
+        Party party = partyService.getEntityById(form.partyId)
+        Account account = accountService.getById(form.accountId)
+        cashPaymentService.createCashPaymentWithAdvanceUpdate(
+            cashPaymentFactory.build(form, party, account, date), party)
+        flash.addFlashAttribute("success", "Cash payment created successfully.")
+        return "redirect:/cash-payments"
+    }
+
+    private LocalDate validate(CashPaymentForm form) {
+        inputValidator.validateId(form.partyId, "party")
+        inputValidator.validatePaymentType(form.type)
+        inputValidator.validateRequired(form.description, "Description")
+        inputValidator.validateId(form.accountId, "account")
+        inputValidator.validateAmount(form.amount)
+        LocalDate parsedDate = inputValidator.validateLocalDate(form.paymentDate)
+        inputValidator.validateStringLength(form.description, "Description", 500)
+        inputValidator.validateStringLength(form.remarks, "Remarks", 500)
+        return parsedDate
+    }
+}

@@ -1,0 +1,42 @@
+package com.trading.app.repository
+
+import com.trading.app.entity.Party
+import com.trading.app.entity.PartyType
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+import org.springframework.stereotype.Repository
+import jakarta.persistence.LockModeType
+
+@Repository
+interface PartyRepository extends JpaRepository<Party, Long> {
+    List<Party> findByType(PartyType type)
+    List<Party> findByNameContainingIgnoreCase(String name)
+
+    /**
+     * Find party by ID with pessimistic WRITE lock.
+     * Prevents concurrent modifications to party's balance fields.
+     * Use when updating advanceBalance, currentBalance, or party details.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Party p WHERE p.id = :id")
+    Optional<Party> findByIdForUpdate(@Param("id") Long id)
+
+    /**
+     * Find all parties of a specific type (for party list views).
+     * Returns all attributes without N+1 issues.
+     */
+    @Query("SELECT p FROM Party p WHERE p.type = :type ORDER BY p.name ASC")
+    List<Party> findByTypeWithDetails(@Param("type") PartyType type)
+
+    /**
+     * Find parties by name pattern (for search/autocomplete).
+     * Returns parties with matching names in ascending order.
+     */
+    @Query("SELECT p FROM Party p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :namePattern, '%')) ORDER BY p.name ASC")
+    List<Party> findByNamePatternWithDetails(@Param("namePattern") String namePattern)
+
+    @Query("SELECT p FROM Party p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' ORDER BY p.dateCreated DESC")
+    List<Party> searchByQuery(@Param("query") String query)
+}

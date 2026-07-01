@@ -1,0 +1,59 @@
+{
+  "attribution": {
+    "commit": ""
+  },
+  "permissions": {
+    "allow": [
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn compile -q 2>&1 | tail -50)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn compile -q 2>&1)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn compile -q 2>&1 && echo \"BUILD OK\")",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && ./gradlew compileGroovy 2>&1 | tail -20)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && ./mvnw compile -q 2>&1 | tail -20)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn compile -q 2>&1 | tail -20)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && ./mvnw clean package -q -DskipTests 2>&1 | tail -20)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn clean package -q -DskipTests 2>&1 | tail -20)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn clean package -q -DskipTests 2>&1 | tail -10)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn spring-boot:run 2>&1 | grep -E \"ERROR|Exception|Caused by|No mapping|Started|Failed\" | head -30)",
+      "Bash(kill 273386 && echo \"killed\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8080/ 2>&1)",
+      "Bash(javap -p \"/home/rxadmin/Downloads/Downloads2/Trading App/target/classes/com/trading/app/controller/WebController.class\" 2>&1 | grep -E \"exportDailyLedger\\\\|transactions\\\\|ResponseEntity\")",
+      "Bash(find \"/home/rxadmin/Downloads/Downloads2/Trading App/target\" -name \"*.class\" 2>/dev/null | head -20)",
+      "Bash(kill 274363 2>/dev/null; kill 274295 2>/dev/null; echo \"done\")",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && ./mvnw spring-boot:run 2>&1 | head -100)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && grep -n \"findByProduct\" src/main/java/com/trading/app/repository/*.groovy 2>&1)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && ./mvnw compile 2>&1 | grep -E \"ERROR|error:|WARN|BUILD\" | head -30)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && ./mvnw compile 2>&1 | tail -20)",
+      "Bash(which mvn:*)",
+      "Bash(ss -tlnp | grep 8080 2>&1; curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8080/ 2>&1)",
+      "Bash(curl -v http://localhost:8080/ 2>&1 | head -30)",
+      "Bash(find \"/home/rxadmin/Downloads/Downloads2/Trading App/target\" -name \"*.class\" 2>/dev/null | grep -i \"controller\\\\|web\" | head -10)",
+      "Bash(find \"/home/rxadmin/.cache/JetBrains/IntelliJIdea2025.3\" -name \"build-log*\" -o -name \"groovy*\" 2>/dev/null | head -10)",
+      "Bash(find \"/home/rxadmin/Downloads/Downloads2/Trading App\" -name \"*.class\" 2>/dev/null | head -20)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && ./mvnw clean compile -q 2>&1 | tail -50)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn clean compile -q 2>&1 | tail -60)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn test -q 2>&1 | tail -30)",
+      "Bash(cd \"/home/rxadmin/Downloads/Downloads2/Trading App\" && mvn test -q 2>&1 | tail -20)",
+      "Bash(./mvnw spring-boot:run)",
+      "Bash(mkdir -p \"/home/rxadmin/Downloads/Downloads2/Trading App/.mvn/wrapper\")",
+      "Bash(\"/home/rxadmin/Downloads/Downloads2/Trading App/.mvn/wrapper/maven-wrapper.properties\":*)",
+      "Bash(groovyc --version)",
+      "Bash(./mvnw compile:*)",
+      "Bash(pkill -f \"TradingApplication\")",
+      "Bash(pkill -f \"spring-boot:run\")",
+      "Bash(kill 62025)",
+      "Bash(kill 61884)",
+      "Read(//home/rxadmin/.config/JetBrains/**)",
+      "Bash(./mvnw clean *)",
+      "Bash(timeout 30 ./mvnw spring-boot:run -q)",
+      "Bash(curl -s http://localhost:8080/)",
+      "Bash(timeout 35 ./mvnw spring-boot:run -q)",
+      "Bash(pkill -9 -f java)",
+      "Bash(pkill -9 -f mvn)",
+      "Bash(rm -rf \"/home/rxadmin/Downloads/Downloads2/Trading App/data/\"*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  }
+}

@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
     title='Add Party',
     content=~{::.content}
-)">
+)}">
 <head>
     <title>Add Party - Trading App</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 </head>
 <body>
     <div class="content">
@@ -12,6 +13,12 @@
             <h2 th:if="${party.id == null}"><i class="bi bi-person-plus"></i> Add New Party</h2>
             <h2 th:unless="${party.id == null}"><i class="bi bi-pencil"></i> Edit Party</h2>
             <a th:href="@{/parties}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+        </div>
+
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+            <i class="bi bi-exclamation-triangle"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
         <div class="card">
@@ -45,9 +52,9 @@
                                 <label for="type" class="form-label">Type *</label>
                                 <select class="form-control" id="type" th:field="*{type}" required>
                                     <option value="">Select Type</option>
-                                    <option value="SUPPLIER">Supplier</option>
-                                    <option value="BUYER">Buyer</option>
-                                    <option value="BOTH">Both</option>
+                                    <option value="SUPPLIER">Supplier (stock)</option>
+                                    <option value="BUYER">Buyer (stock)</option>
+                                    <option value="BOTH">Both (stock)</option>
                                 </select>
                             </div>
                         </div>
@@ -58,14 +65,51 @@
                         <textarea class="form-control" id="address" th:field="*{address}" rows="3"></textarea>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="openingBalance" class="form-label">Opening Balance</label>
-                        <input type="number" step="0.01" class="form-control" id="openingBalance"
-                               th:field="*{openingBalance}" placeholder="0.00">
-                        <div class="form-text">
-                            Enter the balance from before you started using this app.
-                            <strong>Positive</strong> = they owe you &nbsp;|&nbsp;
-                            <strong>Negative</strong> = you owe them
+                    <!-- Opening Balance — purely an advance position, NOT tied to any cash/bank
+                         account. Immutable after creation; edit screen disables it. -->
+                    <div class="row" th:if="${party.id == null}">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="openingType" class="form-label">Opening Advance Type</label>
+                                <select class="form-control" id="openingType" name="openingType">
+                                    <option value="">— None —</option>
+                                    <option value="RECEIVED">Received (they paid us advance)</option>
+                                    <option value="PAID">Paid (we paid them advance)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="openingAmount" class="form-label">Amount (₹)</label>
+                                <input type="number" step="0.01" min="0" class="form-control"
+                                       id="openingAmount" name="openingAmount" placeholder="0.00">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="openingBalanceDate" class="form-label">Opening Date</label>
+                                <input type="text" class="form-control" id="openingBalanceDate"
+                                       th:field="*{openingBalanceDate}"
+                                       placeholder="dd-mm-yyyy" autocomplete="off">
+                                <div class="form-text">Defaults to financial year start if blank.</div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-text">
+                                <em class="text-info">💡 Historical balance from before you started using this app. Same convention as Cash Payments. Record-keeping only — no bank transaction created.</em>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3" th:unless="${party.id == null}">
+                        <label class="form-label">Opening Balance</label>
+                        <div class="alert alert-secondary mb-0 py-2 small" th:if="${hasOpening}">
+                            <i class="bi bi-lock"></i> Opening balance is locked after creation. See the party ledger.
+                            To correct it, post a normal cash payment in the opposite direction.
+                        </div>
+                        <div class="alert alert-secondary mb-0 py-2 small" th:unless="${hasOpening}">
+                            <i class="bi bi-lock"></i> No opening balance was set when this party was created.
+                            Add cash movements via the Cash Payments page.
                         </div>
                     </div>
 
@@ -80,6 +124,21 @@
                 </form>
             </div>
         </div>
+
+        <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+        <script th:inline="javascript">
+            (function () {
+                var el = document.getElementById('openingBalanceDate');
+                if (!el || typeof flatpickr === 'undefined') return;
+                flatpickr(el, {
+                    altInput: true,
+                    altFormat: 'd-m-Y',
+                    dateFormat: 'Y-m-d',
+                    allowInput: true,
+                    maxDate: 'today'
+                });
+            })();
+        </script>
     </div>
 </body>
 </html>

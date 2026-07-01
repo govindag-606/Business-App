@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
     title='Edit Transaction',
     content=~{::.content}
-)">
+)}">
 <head>
     <title>Edit Transaction - Trading App</title>
 </head>
@@ -15,7 +15,8 @@
 
         <div class="card">
             <div class="card-body">
-                <form th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post">
+                <form id="transactionForm" th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post" th:object="${form}">
+                <div id="validationErrors" style="display: none;"></div>
                     <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mb-4">
                         <i class="bi bi-exclamation-triangle"></i>
                         <span th:text="${error}"></span>
@@ -27,12 +28,12 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="party" class="form-label">Party *</label>
-                                <select class="form-control" id="party" name="partyId" required>
+                                <select class="form-control" id="party" th:field="*{partyId}" required>
                                     <option value="">Select Party</option>
                                     <option th:each="party : ${parties}"
                                             th:value="${party.id}"
                                             th:text="${party.name + ' (' + party.type + ')'}"
-                                            th:selected="${party.id == transaction.party?.id}">
+                                            th:selected="${party.id == transaction.partyId}">
                                     </option>
                                 </select>
                             </div>
@@ -40,12 +41,12 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="product" class="form-label">Product *</label>
-                                <select class="form-control" id="product" name="productId" required>
+                                <select class="form-control" id="product" th:field="*{productId}" required>
                                     <option value="">Select Product</option>
                                     <option th:each="product : ${products}"
                                             th:value="${product.id}"
                                             th:text="${product.name}"
-                                            th:selected="${product.id == transaction.product?.id}">
+                                            th:selected="${product.id == transaction.productId}">
                                     </option>
                                 </select>
                             </div>
@@ -57,51 +58,49 @@
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="type" class="form-label">Transaction Type *</label>
-                                <select class="form-control" id="type" name="type" required>
-                                    <option value="PURCHASE" th:selected="${transaction.type == 'PURCHASE'}">Purchase</option>
-                                    <option value="SALE" th:selected="${transaction.type == 'SALE'}">Sale</option>
+                                <select class="form-control" id="type" th:field="*{type}" required>
+                                    <option value="PURCHASE">Purchase</option>
+                                    <option value="SALE">Sale</option>
                                 </select>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="mb-3">
-    <label for="quantity" class="form-label">Quantity *</label>
-    <input type="number" class="form-control" id="quantity" name="quantity"
-           step="0.01" min="0.01" required
-           th:value="${transaction.quantity}"
-           oninput="handleQuantityChange()">
+                                <label for="quantity" class="form-label">Quantity *</label>
+                                <input type="number" class="form-control" id="quantity" th:field="*{quantity}"
+                                       step="0.01" min="0.01" required
+                                       oninput="handleQuantityChange()">
 
-    <!-- STOCK INFO FOR EDIT MODE - matches initial amount styling -->
-    <div id="stockInfo" style="display: none;">
-        <div class="form-text">
-            Available: <span id="availableStock" class="fw-bold text-success">0</span>
-            <span id="stockUnit"></span>
-        </div>
-        <div id="stockBreakdown" class="form-text text-muted small" style="display: none;">
-            <!-- Will show: (Current Stock: X + Current Transaction: Y) -->
-        </div>
-        <small class="text-danger" id="stockError" style="display: none;"></small>
-    </div>
-</div>
+                                <!-- STOCK INFO FOR EDIT MODE -->
+                                <div id="stockInfo" style="display: none;">
+                                    <div class="form-text">
+                                        Available: <span id="availableStock" class="fw-bold text-success">0</span>
+                                        <span id="stockUnit"></span>
+                                    </div>
+                                    <div id="stockBreakdown" class="form-text text-muted small" style="display: none;">
+                                        <!-- Will show: (Current Stock: X + Current Transaction: Y) -->
+                                    </div>
+                                    <small class="text-danger" id="stockError" style="display: none;"></small>
+                                </div>
+                            </div>
                         </div>
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="rate" class="form-label">Rate (₹) *</label>
-                                <input type="number" class="form-control" id="rate" name="rate"
-                                       step="0.01" min="0.01" required
-                                       th:value="${transaction.rate}">
+                                <input type="number" class="form-control" id="rate" th:field="*{rate}"
+                                       step="0.01" min="0.01" required>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="initialAmount" class="form-label">Initial Amount (₹)</label>
-                                <input type="number" class="form-control" id="initialAmount" name="initialAmount"
-                                       step="0.01" min="0"
-                                       th:value="${initialAmount}">
+                                <input type="number" class="form-control" id="initialAmount" th:field="*{initialAmount}"
+                                       step="0.01" min="0">
                                 <small class="text-muted" id="maxInitialAmountHelp"></small>
                             </div>
                         </div>
                     </div>
+
 
 <!-- Amount Summary (Display Only) -->
 <div class="row mb-4">
@@ -111,16 +110,16 @@
                 <div class="row text-center">
                     <div class="col-md-4">
                         <h6 class="text-muted mb-1">Current Amount</h6>
-                        <h4 class="text-primary fw-bold" id="amountDisplay" th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')}"></h4>
+                        <h4 class="text-primary fw-bold" id="amountDisplay" th:text="${'₹' + @inr.fmt(transaction.amount)}"></h4>
                     </div>
                     <div class="col-md-4">
                         <h6 class="text-muted mb-1">Paid Amount</h6>
-                        <h4 class="text-success fw-bold" id="paidAmountDisplay" th:text="${'₹' + #numbers.formatDecimal(transaction.paidAmount, 0, 'COMMA', 2, 'POINT')}"></h4>
+                        <h4 class="text-success fw-bold" id="paidAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></h4>
                         <small class="text-muted">Initial + Additional payments</small>
                     </div>
                     <div class="col-md-4">
                         <h6 class="text-muted mb-1">Due Amount</h6>
-                        <h4 class="text-warning fw-bold" id="dueAmountDisplay" th:text="${'₹' + #numbers.formatDecimal(transaction.dueAmount, 0, 'COMMA', 2, 'POINT')}"></h4>
+                        <h4 class="text-warning fw-bold" id="dueAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.dueAmount)}"></h4>
                     </div>
                 </div>
             </div>
@@ -136,7 +135,7 @@
                         </div>
                         <div class="card-body">
                             <div class="table-responsive">
-                                <table class="table table-sm">
+                                <table class="table table-sm payment-history-table">
                                     <thead>
                                         <tr>
                                             <th>Date</th>
@@ -148,9 +147,10 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr th:each="payment : ${transaction.paymentHistory}">
+                                        <tr th:each="payment : ${transaction.paymentHistory}"
+                                            th:attr="data-payment-amount=${payment.amount},data-payment-mode=${payment.paymentMode},data-payment-remarks=${payment.remarks}">
                                             <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
-                                            <td th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                            <td th:text="${'₹' + @inr.fmt(payment.amount)}"></td>
                                             <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
                                             <td th:text="${payment.referenceNumber} ?: '-'"></td>
                                             <td th:text="${payment.remarks} ?: '-'"></td>
@@ -168,8 +168,8 @@
                         </div>
                     </div>
 
-                    <!-- Advance Payment Section -->
-                    <div class="card mb-4">
+                    <!-- ponytail: advance never auto-applied via edit — kept inputs in DOM so existing JS still has targets. Hidden from users. -->
+                    <div class="card mb-4" style="display:none">
                         <div class="card-header">
                             <h6 class="card-title mb-0">Advance Payment</h6>
                         </div>
@@ -178,8 +178,7 @@
                                 <div class="col-md-6">
                                     <div class="form-check form-switch mb-3">
                                         <input class="form-check-input" type="checkbox" id="useAdvanceEdit"
-                                               name="useAdvanceEdit" onchange="toggleAdvanceAmountEdit()"
-                                                >
+                                               th:field="*{useAdvanceEdit}" onchange="toggleAdvanceAmountEdit()">
                                         <label class="form-check-label fw-bold" for="useAdvanceEdit">
                                             Use Advance Payment
                                         </label>
@@ -195,8 +194,7 @@
                                     <div class="mb-3" id="advanceAmountSectionEdit" style="display: none;">
                                         <label for="advanceAmountEdit" class="form-label fw-bold">Advance Amount (₹)</label>
                                         <input type="number" class="form-control" id="advanceAmountEdit"
-                                               name="advanceAmountEdit" step="0.01" min="0"
-                                               th:value="${existingAdvanceUsed}">
+                                               th:field="*{advanceAmountEdit}" step="0.01" min="0">
                                         <small class="text-muted">
                                             Maximum: <span id="maxAdvanceAmountEdit" class="fw-bold">₹0.00</span>
                                         </small>
@@ -223,30 +221,105 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="invoiceNumber" class="form-label">Invoice Number</label>
-                                <input type="text" class="form-control" id="invoiceNumber" name="invoiceNumber"
-                                       th:value="${transaction.invoiceNumber}">
+                                <input type="text" class="form-control" id="invoiceNumber" th:field="*{invoiceNumber}">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="vehicleNumber" class="form-label">Vehicle Number</label>
-                                <input type="text" class="form-control" id="vehicleNumber" name="vehicleNumber"
-                                       th:value="${transaction.vehicleNumber}">
+                                <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">
                             </div>
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label for="remarks" class="form-label">Remarks</label>
-                        <textarea class="form-control" id="remarks" name="remarks" rows="3"
-                                  th:text="${transaction.remarks}"></textarea>
+                        <textarea class="form-control" id="remarks" th:field="*{remarks}" rows="3"></textarea>
                     </div>
 
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Update Transaction</button>
-                        <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
+                    <div class="mb-3">
+                        <label for="notes" class="form-label"><i class="bi bi-sticky"></i> Quick Notes / Memo</label>
+                        <textarea class="form-control" id="notes" th:field="*{notes}" rows="3" maxlength="1000"
+                                  placeholder="Add internal notes, follow-ups, or context..."></textarea>
+                        <small class="text-muted" th:if="${transaction.notesUpdatedAt}">
+                            Last updated: <span th:text="${#dates.format(transaction.notesUpdatedAt, 'dd MMM yyyy HH:mm')}"></span>
+                        </small>
                     </div>
+
                 </form>
+            </div>
+        </div>
+
+        <!-- Documents Section -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="bi bi-paperclip"></i> Attached Documents</h6>
+            </div>
+            <div class="card-body">
+                <div th:if="${transaction.id}" class="mb-3">
+                    <form method="post" action="/documents/upload" enctype="multipart/form-data" class="needs-validation">
+                        <div class="row">
+                            <div class="col-md-7">
+                                <input type="file" name="file" class="form-control" required
+                                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+                                <small class="text-muted">Max 5MB • PDF, JPG, PNG, DOC, DOCX, XLS, XLSX</small>
+                            </div>
+                            <div class="col-md-3">
+                                <input type="text" name="notes" class="form-control" placeholder="Notes (optional)" maxlength="500">
+                            </div>
+                            <div class="col-md-2">
+                                <input type="hidden" name="transactionId" th:value="${transaction.id}">
+                                <button type="submit" class="btn btn-sm btn-success w-100">
+                                    <i class="bi bi-upload"></i> Upload
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div th:if="${documents != null and not documents.empty}" class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>File Name</th>
+                                <th>Size</th>
+                                <th>Uploaded</th>
+                                <th>Notes</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="doc : ${documents}">
+                                <td><i class="bi bi-file"></i> <span th:text="${doc.fileName}"></span></td>
+                                <td><small th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(doc.fileSize / 1024), ',', '')} + ' KB'"></small></td>
+                                <td><small th:text="${#dates.format(doc.uploadedAt, 'dd MMM yyyy')}"></small></td>
+                                <td><small th:text="${doc.notes ?: '-'}" class="text-muted"></small></td>
+                                <td>
+                                    <a th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-download"></i>
+                                    </a>
+                                    <form method="post" th:action="@{/documents/{id}/delete(id=${doc.id})}" style="display: inline;">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this document?')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:if="${documents == null or documents.empty}" class="text-muted small">
+                    No documents attached yet.
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-body">
+                <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                    <button type="submit" form="transactionForm" class="btn btn-primary"><i class="bi bi-check-circle"></i> Update Transaction</button>
+                    <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
+                </div>
             </div>
         </div>
 
@@ -254,7 +327,7 @@
             var transactionAmount = [[${transaction.amount}]];
             var transactionPaid = [[${transaction.paidAmount}]];
             var transactionDue = [[${transaction.dueAmount}]];
-            var existingAdvanceUsed = [[${#aggregates.sum(transaction.paymentHistory.?[paymentMode == 'ADVANCE'].![amount])}]] || 0;
+            var existingAdvanceUsed = [[${existingAdvanceUsed}]] || 0;
             var currentTransactionId = [[${transaction.id}]];  // SINGLE SOURCE OF TRUTH
         </script>
 
@@ -262,7 +335,7 @@
             // Stock validation variables
             let currentProductId = null;
             let availableForEdit = 0;
-            let partyAdvanceTotal = 0;
+            let partyAdvanceTotal = existingAdvanceUsed || 0;  // ponytail: seed with already-applied advance so initial max doesn't reject pre-filled value before /available-advance fetch returns
             let existingTransactionQty = 0;
             let currentStock = 0;
             let stockUnit = 'KG';
@@ -363,57 +436,37 @@ function hideStockInfo() {
                 }
             }
 
-function updateAmountDisplay() {
+            function updateAmountDisplay() {
     const quantity = parseFloat(document.getElementById('quantity').value) || 0;
     const rate = parseFloat(document.getElementById('rate').value) || 0;
+    const totalAmount = quantity * rate;
+
     const initialInput = parseFloat(document.getElementById('initialAmount').value) || 0;
     const useAdvance = document.getElementById('useAdvanceEdit').checked;
     const advanceInput = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
 
-    const totalAmount = quantity * rate;
+    // Calculate payments from history using data attributes (not HTML parsing)
+    let otherPaymentsTotal = 0;
+    document.querySelectorAll('.payment-history-table tbody tr').forEach(row => {
+        const amount = parseFloat(row.getAttribute('data-payment-amount')) || 0;
+        const mode = row.getAttribute('data-payment-mode') || '';
+        const remarks = row.getAttribute('data-payment-remarks') || '';
 
-    // Calculate ALL payments from history table
-    let paymentsTotal = 0;
-    document.querySelectorAll('table tbody tr').forEach(row => {
-        const amountText = row.cells[1]?.textContent.replace('₹','').replace(/,/g,'') || "0";
-        paymentsTotal += parseFloat(amountText) || 0;
-    });
-
-    // MAX INITIAL = totalAmount - (payments already in history) - (advance being added now)
-    // But we need to subtract the current initial amount if it's already in history
-    let currentInitialInHistory = 0;
-    let currentAdvanceInHistory = 0;
-
-    document.querySelectorAll('table tbody tr').forEach(row => {
-        const remarks = row.cells[4]?.textContent || "";
-        const amountText = row.cells[1]?.textContent.replace('₹','').replace(/,/g,'') || "0";
-        const amount = parseFloat(amountText) || 0;
-
-        if (remarks.includes("Initial payment")) {
-            currentInitialInHistory = amount;
-        }
-        if (remarks.includes("ADVANCE") || remarks.includes("advance balance")) {
-            currentAdvanceInHistory = amount;
+        // Skip initial (identified by remarks) and advance payments — handled separately via form fields
+        if (remarks !== 'Initial payment' && mode !== 'ADVANCE') {
+            otherPaymentsTotal += amount;
         }
     });
-
-    // Payments excluding current initial and advance (to avoid double counting)
-    let otherPaymentsTotal = paymentsTotal - currentInitialInHistory - currentAdvanceInHistory;
 
     // MAX INITIAL = totalAmount - other payments - advance being used
     let maxInitial = totalAmount - otherPaymentsTotal - (useAdvance ? advanceInput : 0);
     if (maxInitial < 0) maxInitial = 0;
-    document.getElementById('initialAmount').max = maxInitial.toFixed(2);
     document.getElementById('maxInitialAmountHelp').innerHTML =
     '<span class="text-muted">Maximum: ₹' + maxInitial.toLocaleString('en-IN',{minimumFractionDigits:2}) + '</span>';
 
-    // MAX ADVANCE
-    let maxAdvance = Math.min(
-        partyAdvanceTotal,
-        totalAmount - otherPaymentsTotal - initialInput
-    );
-    if (maxAdvance < 0) maxAdvance = 0;
-    document.getElementById('advanceAmountEdit').max = maxAdvance.toFixed(2);
+    // MAX ADVANCE — show remaining transaction amount that can be paid via advance
+    // Server validates on submit that total advance doesn't exceed party's balance
+    let maxAdvance = Math.max(0, totalAmount - otherPaymentsTotal - initialInput);
     document.getElementById('maxAdvanceAmountEdit').textContent =
         "₹" + maxAdvance.toLocaleString('en-IN',{minimumFractionDigits:2});
 
@@ -421,7 +474,6 @@ function updateAmountDisplay() {
     let newInitial = initialInput;
     let newAdvance = useAdvance ? advanceInput : 0;
 
-    // If initial input matches what's in history, don't double count
     let totalPaid = otherPaymentsTotal;
     if (newInitial > 0) totalPaid += newInitial;
     if (newAdvance > 0) totalPaid += newAdvance;
@@ -434,6 +486,22 @@ function updateAmountDisplay() {
         "₹" + totalPaid.toLocaleString('en-IN',{minimumFractionDigits:2});
     document.getElementById('dueAmountDisplay').textContent =
         "₹" + dueAmount.toLocaleString('en-IN',{minimumFractionDigits:2});
+
+    // Red paidAmount when overpaid — matches new-transaction form's cue.
+    const paidEl = document.getElementById('paidAmountDisplay');
+    const overpaid = totalPaid > totalAmount;
+    paidEl.classList.toggle('text-danger', overpaid);
+    paidEl.classList.toggle('text-success', !overpaid);
+
+    // Inputs use HTML5 max attribute — browser shows native validation popup on submit.
+    // Mirror new-transaction form: clear max when 0 to avoid native "min > max" error.
+    const advanceInputEl = document.getElementById('advanceAmountEdit');
+    if (maxAdvance > 0) advanceInputEl.max = maxAdvance.toFixed(2);
+    else advanceInputEl.removeAttribute('max');
+
+    const initialInputEl = document.getElementById('initialAmount');
+    if (maxInitial > 0) initialInputEl.max = maxInitial.toFixed(2);
+    else initialInputEl.removeAttribute('max');
 }
 
             function deletePayment(paymentId) {
@@ -512,59 +580,44 @@ function updateAmountDisplay() {
                                 maximumFractionDigits: 2
                             });
 
-                        document.getElementById('advanceAmountEdit').max = data.maxAdvance || 0;
+                        // Validation happens on form submission only
                         partyAdvanceTotal = data.maxAdvance || 0;
                         updateAmountDisplay();
                     });
             }
 
             function validateFormEdit() {
-                const useAdvance = document.getElementById('useAdvanceEdit').checked;
-                const advanceAmount = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
-                const initialAmount = parseFloat(document.getElementById('initialAmount').value) || 0;
-
-                let additionalPaymentsTotal = 0;
-                document.querySelectorAll('table tbody tr').forEach(row => {
-                    const remarksCell = row.cells[4];
-                    const amountCell = row.cells[1];
-                    if (remarksCell && amountCell && remarksCell.textContent.includes('Additional payment')) {
-                        const amountText = amountCell.textContent.replace('₹', '').replace(/,/g, '');
-                        additionalPaymentsTotal += parseFloat(amountText) || 0;
-                    }
-                });
-
-                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
-                const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const totalAmount = quantity * rate;
-
-                if (useAdvance && advanceAmount > 0) {
-                    const maxAdvance = parseFloat(document.getElementById('advanceAmountEdit').max) || 0;
-                    if (advanceAmount > maxAdvance) {
-                        alert('Advance amount cannot exceed available balance: ₹' + maxAdvance.toLocaleString('en-IN'));
-                        return false;
-                    }
-                }
-
-                const transactionType = document.getElementById('type').value;
-                if (transactionType === 'SALE') {
-                    const currentQuantity = parseFloat(document.getElementById('quantity').value) || 0;
-                    if (currentQuantity > availableForEdit) {
-                        alert(`Quantity cannot exceed available stock! Maximum: ${availableForEdit.toLocaleString('en-IN')} ${stockUnit}`);
-                        document.getElementById('quantity').focus();
-                        return false;
-                    }
-                }
-
                 const party = document.getElementById('party').value;
                 const product = document.getElementById('product').value;
                 const quantityField = document.getElementById('quantity').value;
                 const rateField = document.getElementById('rate').value;
+                const type = document.getElementById('type').value;
+                const useAdvance = document.getElementById('useAdvanceEdit').checked;
+                const advanceAmount = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
 
+                // Validate required fields
                 if (!party || !product || !quantityField || !rateField) {
                     alert('Please fill all required fields');
                     return false;
                 }
 
+                const quantity = parseFloat(quantityField) || 0;
+                const rate = parseFloat(rateField) || 0;
+
+                if (quantity <= 0 || rate <= 0) {
+                    alert('Quantity and Rate must be greater than zero');
+                    return false;
+                }
+
+                // Stock validation for SALE
+                if (type === 'SALE' && quantity > availableForEdit) {
+                    alert(`Quantity cannot exceed available stock! Maximum: ${availableForEdit.toLocaleString('en-IN')} ${stockUnit}`);
+                    document.getElementById('quantity').focus();
+                    return false;
+                }
+
+                // Advance / initial max enforced by HTML5 `max` attribute on the input —
+                // browser shows its native validation tooltip on submit.
                 return true;
             }
 
@@ -632,5 +685,170 @@ function updateAmountDisplay() {
         </script>
 
     </div>
-</body>
+
+        <script>
+/**
+ * Centralized Transaction Validator
+ * Mirrors backend InputValidator.validateTransaction() logic
+ * Called on form submission ONLY
+ */
+
+function validateTransactionForm(formId) {
+    const errors = [];
+
+    // Get form values
+    const party = document.getElementById('party')?.value;
+    const product = document.getElementById('product')?.value;
+    const type = document.getElementById('type')?.value;
+    const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
+    const rate = parseFloat(document.getElementById('rate')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
+    const useAdvance = document.getElementById('useAdvanceCheck')?.checked;
+    const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmount')?.value) || 0) : 0;
+    
+    // Validation rules (mirrors backend InputValidator)
+    if (!party) {
+        errors.push("Party must be selected");
+    }
+
+    if (!product) {
+        errors.push("Product must be selected");
+    }
+
+    if (!type) {
+        errors.push("Transaction type must be specified");
+    } else if (!['PURCHASE', 'SALE'].includes(type)) {
+        errors.push("Invalid transaction type. Must be PURCHASE or SALE");
+    }
+
+    if (quantity <= 0) {
+        errors.push("Quantity must be greater than zero");
+    }
+
+    if (rate <= 0) {
+        errors.push("Rate must be greater than zero");
+    }
+
+    const amount = quantity * rate;
+    if (amount <= 0) {
+        errors.push("Amount must be greater than zero");
+    }
+
+    // Advance validation
+    const maxAdvance = parseFloat(document.getElementById('advanceAmount')?.max) || 0;
+    if (useAdvance && advanceAmount > maxAdvance && maxAdvance > 0) {
+        errors.push(`Advance amount (₹${advanceAmount.toFixed(2)}) exceeds maximum (₹${maxAdvance.toFixed(2)})`);
+    }
+
+    // Stock validation for SALE
+    if (type === 'SALE') {
+        const currentStock = window.currentStock || 0;
+        if (quantity > currentStock) {
+            errors.push(`Insufficient stock! Available: ${currentStock}, Requested: ${quantity}`);
+        }
+    }
+
+    // Display errors or allow submission
+    return displayValidationErrors(errors);
+}
+
+function displayValidationErrors(errors) {
+    const errorContainer = document.getElementById('validationErrors');
+    
+    if (errors.length === 0) {
+        // No errors - hide error container and allow submission
+        if (errorContainer) {
+            errorContainer.style.display = 'none';
+            errorContainer.innerHTML = '';
+        }
+        return true;
+    }
+
+    // Errors found - display them and prevent submission
+    if (!errorContainer) {
+        console.error("Error container not found!");
+        return false;
+    }
+
+    let errorHTML = '<div class="alert alert-danger alert-dismissible fade show" role="alert">' +
+        '<strong>Please fix the following errors:</strong>' +
+        '<ul class="mb-0 mt-2">';
+    
+    errors.forEach(error => {
+        errorHTML += `<li>${error}</li>`;
+    });
+
+    errorHTML += '</ul>' +
+        '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>' +
+        '</div>';
+
+    errorContainer.innerHTML = errorHTML;
+    errorContainer.style.display = 'block';
+    
+    // Scroll to errors
+    errorContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    
+    return false;
+}
+
+// Similar validator for edit form
+function validateTransactionEditForm(formId) {
+    const errors = [];
+
+    const party = document.getElementById('party')?.value;
+    const product = document.getElementById('product')?.value;
+    const type = document.getElementById('type')?.value;
+    const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
+    const rate = parseFloat(document.getElementById('rate')?.value) || 0;
+    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
+    const useAdvance = document.getElementById('useAdvanceEdit')?.checked;
+    const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmountEdit')?.value) || 0) : 0;
+
+    if (!party) {
+        errors.push("Party must be selected");
+    }
+
+    if (!product) {
+        errors.push("Product must be selected");
+    }
+
+    if (!type) {
+        errors.push("Transaction type must be specified");
+    } else if (!['PURCHASE', 'SALE'].includes(type)) {
+        errors.push("Invalid transaction type");
+    }
+
+    if (quantity <= 0) {
+        errors.push("Quantity must be greater than zero");
+    }
+
+    if (rate <= 0) {
+        errors.push("Rate must be greater than zero");
+    }
+
+    const amount = quantity * rate;
+    if (amount <= 0) {
+        errors.push("Amount must be greater than zero");
+    }
+
+    // Advance validation
+    const maxAdvance = parseFloat(document.getElementById('advanceAmountEdit')?.max) || 0;
+    if (useAdvance && advanceAmount > maxAdvance && maxAdvance > 0) {
+        errors.push(`Advance amount exceeds maximum`);
+    }
+
+    // Stock validation
+    if (type === 'SALE') {
+        const availableForEdit = window.availableForEdit || 0;
+        if (quantity > availableForEdit) {
+            errors.push(`Quantity exceeds available stock for editing`);
+        }
+    }
+
+    return displayValidationErrors(errors);
+}
+
+        </script>
+
+    </body>
 </html>

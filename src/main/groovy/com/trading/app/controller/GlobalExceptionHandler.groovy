@@ -1,0 +1,40 @@
+package com.trading.app.controller
+
+import com.trading.app.exception.ValidationException
+import org.springframework.web.bind.annotation.ControllerAdvice
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.servlet.mvc.support.RedirectAttributes
+import org.springframework.web.context.request.WebRequest
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+
+@ControllerAdvice
+class GlobalExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler)
+
+    @ExceptionHandler(ValidationException)
+    String handleValidationException(ValidationException ex, RedirectAttributes redirectAttributes, WebRequest request) {
+        log.error("Validation error: {}", ex.message)
+        redirectAttributes.addFlashAttribute("error", ex.message)
+        return getRedirectPath(request)
+    }
+
+    @ExceptionHandler(Exception)
+    String handleGenericException(Exception ex, RedirectAttributes redirectAttributes, WebRequest request) {
+        log.error("Unexpected error: ", ex)
+        Throwable cause = ex.cause
+        while (cause != null) {
+            log.error("Caused by: {} - {}", cause.class.simpleName, cause.message)
+            cause = cause.cause
+        }
+        String errorMsg = ex.cause?.message ?: ex.message ?: "An unexpected error occurred"
+        redirectAttributes.addFlashAttribute("error", errorMsg)
+        return getRedirectPath(request)
+    }
+
+    private String getRedirectPath(WebRequest request) {
+        String referrer = request.getHeader("Referer")
+        // Redirect to source page if Referer exists, else home
+        return referrer ? "redirect:${referrer}" : "redirect:/"
+    }
+}

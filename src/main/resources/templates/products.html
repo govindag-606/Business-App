@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
     title='Products',
     content=~{::.content}
-)">
+)}">
 <head>
     <title>Products - Trading App</title>
 </head>
@@ -55,7 +55,7 @@
                                     <a th:href="@{'/products/' + ${product.id} + '/delete'}"
                                        class="btn btn-sm btn-outline-danger"
                                        title="Delete Product"
-                                       onclick="return confirm('Are you sure you want to delete this product?')">
+                                       onclick="return confirm('Are you sure you want to delete this product?')}">
                                         <i class="bi bi-trash"></i>
                                     </a>
                                 </td>

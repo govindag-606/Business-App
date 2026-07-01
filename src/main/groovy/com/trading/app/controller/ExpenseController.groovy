@@ -1,0 +1,74 @@
+package com.trading.app.controller
+
+import com.trading.app.dto.ExpenseForm
+import com.trading.app.entity.Expense
+import com.trading.app.entity.ExpenseCategory
+import com.trading.app.service.AccountService
+import com.trading.app.service.ExpenseService
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.validation.BindingResult
+import org.springframework.web.bind.annotation.*
+import org.springframework.web.servlet.mvc.support.RedirectAttributes
+import jakarta.validation.Valid
+
+@Controller
+class ExpenseController {
+
+    private static final Logger log = LoggerFactory.getLogger(ExpenseController.class)
+
+    private final AccountService accountService
+    private final ExpenseService expenseService
+
+    ExpenseController(AccountService accountService, ExpenseService expenseService) {
+        this.accountService = accountService
+        this.expenseService = expenseService
+    }
+
+    @GetMapping("/expenses")
+    String expenses(Model model) {
+        def all = expenseService.getAllExpenses()
+        model.addAttribute("expenses",      all)
+        model.addAttribute("totalExpenses", all.sum { it.amount } ?: 0.0)
+        return "expenses"
+    }
+
+    @GetMapping("/expenses/new")
+    String newExpenseForm(Model model) {
+        model.addAttribute("form", new ExpenseForm())
+        model.addAttribute("accounts", accountService.getAllAccounts())
+        return "expense-form"
+    }
+
+    @PostMapping("/expenses")
+    String createExpense(@ModelAttribute("form") @Valid ExpenseForm form,
+                         BindingResult result,
+                         Model model,
+                         RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            model.addAttribute("accounts", accountService.getAllAccounts())
+            return "expense-form"
+        }
+
+        def expense = new Expense(
+            expenseDate : form.expenseDate,
+            amount      : form.amount,
+            category    : ExpenseCategory.valueOf(form.category),
+            description : form.description,
+            paidTo      : form.paidTo,
+            account     : accountService.getById(form.accountId)
+        )
+        expenseService.createExpense(expense)
+        redirectAttributes.addFlashAttribute("success", "Expense recorded successfully.")
+        return "redirect:/expenses"
+    }
+
+    @GetMapping("/expenses/{id}/delete")
+    String deleteExpense(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+        expenseService.deleteExpense(id)
+        redirectAttributes.addFlashAttribute("success", "Expense deleted successfully.")
+        return "redirect:/expenses"
+    }
+}

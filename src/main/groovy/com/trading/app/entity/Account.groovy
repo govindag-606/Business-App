@@ -1,0 +1,61 @@
+package com.trading.app.entity
+
+import groovy.transform.ToString
+import jakarta.persistence.*
+import jakarta.persistence.Version
+import jakarta.validation.constraints.*
+import org.springframework.format.annotation.DateTimeFormat
+
+@Entity
+@ToString(includeNames = true)
+@Table(name = "account", uniqueConstraints = @UniqueConstraint(columnNames = "accountNumber", name = "uk_account_number"))
+class Account {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    Long id
+
+    @NotBlank(message = "Account name cannot be blank")
+    @Size(min = 2, max = 255, message = "Account name must be between 2 and 255 characters")
+    String name                  // e.g. "Cash in Hand", "SBI Current Account"
+
+    @NotNull(message = 'Account type must be specified')
+    @Enumerated(EnumType.STRING)
+    AccountType type                  // CASH, BANK
+
+    @Size(max = 100, message = "Bank name cannot exceed 100 characters")
+    String bankName              // for BANK type only
+
+    @Size(max = 50, message = "Account number cannot exceed 50 characters")
+    String accountNumber         // for BANK type only
+
+    @Size(max = 20, message = 'IFSC code cannot exceed 20 characters')
+    @Pattern(regexp = '^[A-Z0-9]*$', message = 'IFSC code must contain only uppercase letters and digits')
+    String ifscCode              // for BANK type only
+
+    @DecimalMin(value = "0", message = "Opening balance cannot be negative")
+    @DecimalMax(value = "999999999999", message = "Opening balance cannot exceed 999,999,999,999")
+    BigDecimal openingBalance = 0.0
+
+    Boolean active = true        // soft delete / deactivate
+
+    @Version Long version = 0L
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
+    Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
+    Date lastUpdated = new Date()
+
+    @PrePersist
+    void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.lastUpdated = new Date()
+    }
+}
+

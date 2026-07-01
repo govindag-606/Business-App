@@ -1,0 +1,90 @@
+package com.trading.app.service
+import com.trading.app.exception.InvalidProductException
+
+import com.trading.app.exception.ValidationException
+import com.trading.app.entity.Product
+import com.trading.app.repository.ProductRepository
+import com.trading.app.repository.TransactionRepository
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+class ProductService {
+
+    private final ProductRepository productRepository
+    private final InventoryService inventoryService
+    private final TransactionRepository transactionRepository
+
+    ProductService(ProductRepository productRepository, InventoryService inventoryService, TransactionRepository transactionRepository) {
+        this.productRepository = productRepository
+        this.inventoryService = inventoryService
+        this.transactionRepository = transactionRepository
+    }
+
+    /**
+     * Create a new product with optional opening stock.
+     * Atomically creates the product and initializes inventory if opening stock is provided.
+     */
+    @Transactional
+    Product createProduct(Product product) {
+        def saved = productRepository.save(product)
+        inventoryService.initialize(saved)
+        return saved
+    }
+
+    Product getById(Long id) {
+        productRepository.findById(id).orElseThrow { new InvalidProductException("Product not found: $id") }
+    }
+
+    /**
+     * Get all products ordered by name.
+     */
+    List<Product> getAllProducts() {
+        productRepository.findAllOrderByName()
+    }
+
+    /**
+     * Update product details including opening stock.
+     * Atomically updates product and recalculates inventory.
+     */
+    @Transactional
+    Product updateProduct(Long id, Product details) {
+        def product = getById(id)
+        product.name             = details.name
+        product.grade            = details.grade
+        product.unit             = details.unit
+        product.openingStock     = details.openingStock     ?: 0.0
+        product.openingStockRate = details.openingStockRate ?: 0.0
+        def saved = productRepository.save(product)
+        inventoryService.recalculate(saved)
+        return saved
+    }
+
+    /**
+     * Delete a product only if no transactions reference it.
+     * Prevents orphaned transaction records.
+     * @param id Product ID to delete
+     * @throws BusinessRuleViolationException if transactions exist for this product
+     */
+    @Transactional
+    void deleteProduct(Long id) {
+        def product = getById(id)  // Verify product exists first
+
+        // Check for any transactions using this product
+        def existingTransactions = transactionRepository.findByProductId(id)
+        if (!existingTransactions.empty) {
+            throw new ValidationException(
+                "Cannot delete product '${product.name}': ${existingTransactions.size()} transaction(s) reference it. " +
+                "Delete or reassign those transactions first."
+            )
+        }
+
+        // Safe to delete
+        productRepository.deleteById(id)
+    }
+
+    Map getProductWiseSummary() {
+        inventoryService.getProductWiseSummary()
+    }
+}

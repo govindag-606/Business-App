@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
     title='Cash Payments',
     content=~{::.content}
-)">
+)}">
 <head>
     <title>Cash Payments - Trading App</title>
 </head>
@@ -13,6 +13,17 @@
             <a th:href="@{/cash-payments/new}" class="btn btn-primary">
                 <i class="bi bi-plus-circle"></i> New Payment
             </a>
+        </div>
+
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+            <i class="bi bi-exclamation-triangle"></i>
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+            <i class="bi bi-check-circle"></i>
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
         <div class="card">
@@ -36,16 +47,16 @@
                         <tbody>
                             <tr th:each="payment : ${payments}">
                                 <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
-                                <td th:text="${payment.party.name}"></td>
+                                <td th:text="${payment.partyName}"></td>
                                 <td>
-                                    <span th:if="${payment.type == 'RECEIVED'}" class="badge bg-success">Received</span>
-                                    <span th:if="${payment.type == 'PAID'}" class="badge bg-warning">Paid</span>
+                                    <span th:if="${payment.type.name() == 'RECEIVED'}" class="badge bg-success">Received</span>
+                                    <span th:if="${payment.type.name() == 'PAID'}" class="badge bg-warning">Paid</span>
                                 </td>
-                                <td th:text="${'₹' + #numbers.formatDecimal(payment.amount, 0, 'COMMA', 2, 'POINT')}"></td>
+                                <td th:text="${'₹' + @inr.fmt(payment.amount)}"></td>
                                 <td th:text="${payment.paymentMode}"></td>
                                 <td>
                                     <span th:text="${payment.description}"></span>
-                                    <small class="text-info d-block">Advance Payment</small>
+                                    <small class="text-info d-block">Cash Payment</small>
                                 </td>
                                 <td th:text="${payment.referenceNumber}"></td>
                             </tr>

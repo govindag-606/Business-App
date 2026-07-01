@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# H2 data file — runtime state, not source
+data/
+backups/
+*.mv.db
+*.trace.db
+*.log

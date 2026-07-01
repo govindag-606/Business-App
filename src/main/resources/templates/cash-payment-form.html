@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="layout :: html(
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
     title='Cash Payment',
     content=~{::.content}
-)">
+)}">
 <head>
     <title>Cash Payment - Trading App</title>
     <script>
@@ -36,8 +36,8 @@
             } else if (partyType === 'BOTH') {
                 typeSelect.innerHTML = `
                     <option value="">Select Type</option>
-                    <option value="RECEIVED">Received (Customer paid us)</option>
-                    <option value="PAID">Paid (We paid supplier)</option>
+                    <option value="RECEIVED">We Received (payment or advance received)</option>
+                    <option value="PAID">We Paid (payment or advance given)</option>
                 `;
                 typeSelect.disabled = false;
             }
@@ -88,28 +88,18 @@
                     </div>
 
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="amount" class="form-label">Amount (₹) *</label>
                                 <input type="number" class="form-control" id="amount" name="amount" step="0.01" min="0.01" required>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="paymentDate" class="form-label">Payment Date *</label>
                                 <input type="date" class="form-control" id="paymentDate" name="paymentDate"
-                                       th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}" required>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="paymentMode" class="form-label">Payment Mode</label>
-                                <select class="form-control" id="paymentMode" name="paymentMode">
-                                    <option value="CASH">Cash</option>
-                                    <option value="CHEQUE">Cheque</option>
-                                    <option value="ONLINE">Online</option>
-                                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                                </select>
+                                       th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}"
+                                       th:attr="max=${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}" required>
                             </div>
                         </div>
                     </div>
@@ -134,6 +124,19 @@
                     <div class="mb-3">
                         <label for="remarks" class="form-label">Remarks</label>
                         <textarea class="form-control" id="remarks" name="remarks" rows="3"></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="accountId" class="form-label">Pay From / Receive Into *</label>
+                        <select class="form-control" id="accountId" name="accountId" required>
+                            <option value="">— Select account —</option>
+                            <option th:each="acc : ${accounts}"
+                                    th:value="${acc.id}"
+                                    th:selected="${acc.id == defaultAccountId}"
+                                    th:text="${acc.name + ' (' + acc.type + ')'}">
+                            </option>
+                        </select>
+                        <div class="form-text">Cash or Bank account this payment moves through. Payment mode is taken from the account type — use Reference Number for cheque no / UTR.</div>
                     </div>
 
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="layout :: html(
+      th:replace="~{layout :: html(
           title='Daily Ledger',
           content=~{::.content}
-)">
+)}">
 <head>
     <title>Daily Ledger - Trading App</title>
 </head>
@@ -69,29 +69,29 @@
 
                     <p>Cash From Sales:
                         <strong class="text-success"
-                                th:text="${ledger.cash.saleCashReceived}"></strong>
+                                th:text="${'₹' + @inr.fmt(ledger.cash.saleCashReceived)}"></strong>
                     </p>
 
                     <p>Advance Received:
                         <strong class="text-success"
-                                th:text="${ledger.cash.advanceReceived}"></strong>
+                                th:text="${'₹' + @inr.fmt(ledger.cash.advanceReceived)}"></strong>
                     </p>
 
                     <p>Cash Paid For Purchases:
                         <strong class="text-danger"
-                                th:text="${ledger.cash.purchaseCashPaid}"></strong>
+                                th:text="${'₹' + @inr.fmt(ledger.cash.purchaseCashPaid)}"></strong>
                     </p>
 
                     <p>Advance Paid:
                         <strong class="text-danger"
-                                th:text="${ledger.cash.advancePaid}"></strong>
+                                th:text="${'₹' + @inr.fmt(ledger.cash.advancePaid)}"></strong>
                     </p>
 
                     <hr>
 
                     <h5>
                         Net Cash:
-                        <span th:text="${ledger.cash.netCash}"></span>
+                        <span th:text="${'₹' + @inr.fmt(ledger.cash.netCash)}"></span>
                     </h5>
 
                 </div>
@@ -104,11 +104,11 @@
                 <div class="card-body">
 
                     <p>Total Quantity:
-                        <strong th:text="${ledger.stock.totalQuantity}"></strong>
+                        <strong th:text="${@inr.fmt(ledger.stock.totalQuantity)}"></strong>
                     </p>
 
                     <p>Total Stock Value:
-                        <strong th:text="${ledger.stock.totalValue}"></strong>
+                        <strong th:text="${'₹' + @inr.fmt(ledger.stock.totalValue)}"></strong>
                     </p>
 
                 </div>
@@ -126,24 +126,28 @@
                 <div class="card-body">
 
                     <h5 class="text-danger">Purchases</h5>
-                    <table class="table table-sm table-bordered">
-                        <tr th:each="p : ${ledger.purchases}">
-                            <td th:text="${p.transactionDate}"></td>
-                            <td th:text="${p.party.name}"></td>
-                            <td th:text="${p.quantity}"></td>
-                            <td th:text="${p.amount}"></td>
-                        </tr>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered">
+                            <tr th:each="p : ${ledger.purchases}">
+                                <td th:text="${#temporals.format(p.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                                <td th:text="${p.party.name}"></td>
+                                <td th:text="${@inr.fmt(p.quantity)}"></td>
+                                <td th:text="${'₹' + @inr.fmt(p.amount)}"></td>
+                            </tr>
+                        </table>
+                    </div>
 
                     <h5 class="text-success mt-4">Sales</h5>
-                    <table class="table table-sm table-bordered">
-                        <tr th:each="s : ${ledger.sales}">
-                            <td th:text="${s.transactionDate}"></td>
-                            <td th:text="${s.party.name}"></td>
-                            <td th:text="${s.quantity}"></td>
-                            <td th:text="${s.amount}"></td>
-                        </tr>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered">
+                            <tr th:each="s : ${ledger.sales}">
+                                <td th:text="${#temporals.format(s.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                                <td th:text="${s.party.name}"></td>
+                                <td th:text="${@inr.fmt(s.quantity)}"></td>
+                                <td th:text="${'₹' + @inr.fmt(s.amount)}"></td>
+                            </tr>
+                        </table>
+                    </div>
 
                 </div>
             </div>

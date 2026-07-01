@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="layout :: html(title='Business Reports', content=~{::.content})">
+      th:replace="~{layout :: html(title='Business Reports', content=~{::.content})}">
 
 <body>
 <div class="content">
@@ -69,7 +69,7 @@
                 <div class="card border-0 shadow-sm">
                     <div class="card-body">
                         <small class="text-muted">Sales</small>
-                        <h4 th:text="|₹${#numbers.formatDecimal(reportData.profit.totalSalesRevenue,0,'COMMA',2,'POINT')}|"></h4>
+                        <h4 th:text="|₹${@inr.fmt(reportData.profit.totalSalesRevenue)}|"></h4>
                     </div>
                 </div>
             </div>
@@ -78,7 +78,7 @@
                 <div class="card border-0 shadow-sm">
                     <div class="card-body">
                         <small class="text-muted">Purchases</small>
-                        <h4 th:text="|₹${#numbers.formatDecimal(reportData.profit.totalPurchaseCost,0,'COMMA',2,'POINT')}|"></h4>
+                        <h4 th:text="|₹${@inr.fmt(reportData.profit.totalPurchaseCost)}|"></h4>
                     </div>
                 </div>
             </div>
@@ -88,7 +88,7 @@
                     <div class="card-body">
                         <small class="text-muted">Gross Profit</small>
                         <h4 th:classappend="${reportData.profit.grossProfit >= 0} ? 'text-success' : 'text-danger'"
-                            th:text="|₹${#numbers.formatDecimal(reportData.profit.grossProfit,0,'COMMA',2,'POINT')}|"></h4>
+                            th:text="|₹${@inr.fmt(reportData.profit.grossProfit)}|"></h4>
                     </div>
                 </div>
             </div>
@@ -98,7 +98,7 @@
                     <div class="card-body">
                         <small class="text-muted">Net Cash Flow</small>
                         <h4 th:classappend="${reportData.cashFlow.netCashFlow >= 0} ? 'text-success' : 'text-danger'"
-                            th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.netCashFlow,0,'COMMA',2,'POINT')}|"></h4>
+                            th:text="|₹${@inr.fmt(reportData.cashFlow.netCashFlow)}|"></h4>
                     </div>
                 </div>
             </div>
@@ -111,28 +111,30 @@
                 <strong>Profit Summary</strong>
             </div>
             <div class="card-body">
+                <div class="table-responsive">
                 <table class="table table-sm">
                     <tr>
                         <td>Total Sales</td>
                         <td class="text-end"
-                            th:text="|₹${#numbers.formatDecimal(reportData.profit.totalSalesRevenue,0,'COMMA',2,'POINT')}|"></td>
+                            th:text="|₹${@inr.fmt(reportData.profit.totalSalesRevenue)}|"></td>
                     </tr>
                     <tr>
                         <td>Cost of Goods Sold</td>
                         <td class="text-end"
-                            th:text="|₹${#numbers.formatDecimal(reportData.profit.costOfGoodsSold,0,'COMMA',2,'POINT')}|"></td>
+                            th:text="|₹${@inr.fmt(reportData.profit.costOfGoodsSold)}|"></td>
                     </tr>
                     <tr class="table-light">
                         <td><strong>Gross Profit</strong></td>
                         <td class="text-end fw-bold"
-                            th:text="|₹${#numbers.formatDecimal(reportData.profit.grossProfit,0,'COMMA',2,'POINT')}|"></td>
+                            th:text="|₹${@inr.fmt(reportData.profit.grossProfit)}|"></td>
                     </tr>
                     <tr>
                         <td>Profit Margin</td>
                         <td class="text-end"
-                            th:text="|${#numbers.formatDecimal(reportData.profit.grossProfitMargin,0,'COMMA',2,'POINT')}%|"></td>
+                            th:text="|${@inr.fmt(reportData.profit.grossProfitMargin)}%|"></td>
                     </tr>
                 </table>
+                </div>
             </div>
         </div>
 
@@ -145,43 +147,47 @@
                 <div class="row">
 
                     <div class="col-md-6">
+                        <div class="table-responsive">
                         <table class="table table-sm">
                             <tr>
                                 <td>Cash from Sales</td>
                                 <td class="text-end"
-                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.cashFromSales,0,'COMMA',2,'POINT')}|"></td>
+                                    th:text="|₹${@inr.fmt(reportData.cashFlow.cashFromSales)}|"></td>
                             </tr>
                             <tr>
                                 <td>Advance Received</td>
                                 <td class="text-end"
-                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.advanceReceived,0,'COMMA',2,'POINT')}|"></td>
+                                    th:text="|₹${@inr.fmt(reportData.cashFlow.advanceReceived)}|"></td>
                             </tr>
                             <tr class="table-light">
                                 <td><strong>Total Cash In</strong></td>
                                 <td class="text-end fw-bold"
-                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.totalCashIn,0,'COMMA',2,'POINT')}|"></td>
+                                    th:text="|₹${@inr.fmt(reportData.cashFlow.totalCashIn)}|"></td>
                             </tr>
                         </table>
+                        </div>
                     </div>
 
                     <div class="col-md-6">
+                        <div class="table-responsive">
                         <table class="table table-sm">
                             <tr>
                                 <td>Cash for Purchases</td>
                                 <td class="text-end"
-                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.cashForPurchases,0,'COMMA',2,'POINT')}|"></td>
+                                    th:text="|₹${@inr.fmt(reportData.cashFlow.cashForPurchases)}|"></td>
                             </tr>
                             <tr>
                                 <td>Advance Paid</td>
                                 <td class="text-end"
-                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.advancePaid,0,'COMMA',2,'POINT')}|"></td>
+                                    th:text="|₹${@inr.fmt(reportData.cashFlow.advancePaid)}|"></td>
                             </tr>
                             <tr class="table-light">
                                 <td><strong>Total Cash Out</strong></td>
                                 <td class="text-end fw-bold"
-                                    th:text="|₹${#numbers.formatDecimal(reportData.cashFlow.totalCashOut,0,'COMMA',2,'POINT')}|"></td>
+                                    th:text="|₹${@inr.fmt(reportData.cashFlow.totalCashOut)}|"></td>
                             </tr>
                         </table>
+                        </div>
                     </div>
 
                 </div>
@@ -198,28 +204,32 @@
 
                     <div class="col-md-6">
                         <h6>Receivables</h6>
+                        <div class="table-responsive">
                         <table class="table table-sm">
                             <tr th:each="d : ${reportData.outstanding.debtors}">
                                 <td th:text="${d.name}"></td>
                                 <td class="text-end"
-                                    th:text="|₹${#numbers.formatDecimal(d.due,0,'COMMA',2,'POINT')}|"></td>
+                                    th:text="|₹${@inr.fmt(d.due)}|"></td>
                             </tr>
                         </table>
+                        </div>
                         <strong>Total:</strong>
-                        <span th:text="|₹${#numbers.formatDecimal(reportData.outstanding.totalDebtors,0,'COMMA',2,'POINT')}|"></span>
+                        <span th:text="|₹${@inr.fmt(reportData.outstanding.totalDebtors)}|"></span>
                     </div>
 
                     <div class="col-md-6">
                         <h6>Payables</h6>
+                        <div class="table-responsive">
                         <table class="table table-sm">
                             <tr th:each="c : ${reportData.outstanding.creditors}">
                                 <td th:text="${c.name}"></td>
                                 <td class="text-end"
-                                    th:text="|₹${#numbers.formatDecimal(c.due,0,'COMMA',2,'POINT')}|"></td>
+                                    th:text="|₹${@inr.fmt(c.due)}|"></td>
                             </tr>
                         </table>
+                        </div>
                         <strong>Total:</strong>
-                        <span th:text="|₹${#numbers.formatDecimal(reportData.outstanding.totalCreditors,0,'COMMA',2,'POINT')}|"></span>
+                        <span th:text="|₹${@inr.fmt(reportData.outstanding.totalCreditors)}|"></span>
                     </div>
 
                 </div>
@@ -232,6 +242,7 @@
                 <strong>Inventory Position</strong>
             </div>
             <div class="card-body">
+                <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
                     <tr>
@@ -244,12 +255,13 @@
                     <tbody>
                     <tr th:each="item : ${reportData.stock.stockAnalysis}">
                         <td th:text="${item.productName}"></td>
-                        <td th:text="|${#numbers.formatDecimal(item.quantity,0,'COMMA',2,'POINT')} ${item.unit}|"></td>
-                        <td th:text="|₹${#numbers.formatDecimal(item.averagePrice,0,'COMMA',2,'POINT')}|"></td>
-                        <td th:text="|₹${#numbers.formatDecimal(item.stockValue,0,'COMMA',2,'POINT')}|"></td>
+                        <td th:text="|${@inr.fmt(item.quantity)} ${item.unit}|"></td>
+                        <td th:text="|₹${@inr.fmt(item.averagePrice)}|"></td>
+                        <td th:text="|₹${@inr.fmt(item.stockValue)}|"></td>
                     </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
 
