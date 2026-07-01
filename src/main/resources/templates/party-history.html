@@ -56,15 +56,15 @@
                     <tbody>
                     <tr th:each="entry : ${ledger.entries}"
                         th:classappend="${entry.isOpening} ? 'table-secondary fw-bold' : ''">
-                        <td th:text="${entry.isOpening} ? 'Opening' : (entry.date instanceof T(java.time.LocalDateTime) ? #temporals.format(entry.date,'dd MMM yyyy HH:mm:ss') : #temporals.format(entry.date,'dd MMM yyyy'))}"></td>
+                        <td th:text="${entry.isOpening ? 'Opening' : entry.dateDisplay}"></td>
                         <td th:text="${entry.description}"></td>
 
                         <td class="text-end"
-                            th:text="${entry.debit > 0 ? '₹' + @inr.fmt(entry.debit) : '-'}"
+                            th:text="${entry.debit > 0 ? '₹' + @inr.fmt(entry.debit) : '-'}">
                         </td>
 
                         <td class="text-end"
-                            th:text="${entry.credit > 0 ? '₹' + @inr.fmt(entry.credit) : '-'}"
+                            th:text="${entry.credit > 0 ? '₹' + @inr.fmt(entry.credit) : '-'}">
                         </td>
 
                         <td class="text-end fw-bold"

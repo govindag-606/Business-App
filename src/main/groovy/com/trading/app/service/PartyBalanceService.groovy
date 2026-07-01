@@ -15,6 +15,8 @@ import com.trading.app.util.BalanceCalculator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Party balance calculations: recalculation, summaries, ledger, limit status.
@@ -122,8 +124,10 @@ class PartyBalanceService {
             String label = isOpening ? "Opening Balance"
                          : p.type.toString() == 'PAID' ? 'Cash Paid'
                          : 'Cash Received'
+            def displayMoment = p.createdAt ?: p.paymentDate
             entries << [
                 date       : p.paymentDate,
+                dateDisplay: formatLedgerDate(displayMoment),
                 description: label,
                 debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
                 credit     : p.type.toString() == "RECEIVED" ? p.amount : 0.0,
@@ -134,6 +138,7 @@ class PartyBalanceService {
         transactions.each { txn ->
             entries << [
                 date       : txn.transactionDate,
+                dateDisplay: formatLedgerDate(txn.transactionDate),
                 description: "${txn.type} – ${txn.product.name}",
                 debit      : txn.type == TransactionType.SALE     ? txn.amount : 0.0,
                 credit     : txn.type == TransactionType.PURCHASE ? txn.amount : 0.0,
@@ -153,8 +158,10 @@ class PartyBalanceService {
                     else                        pCredit = p.amount
                 }
 
+                def pDisplayMoment = p.createdAt ?: p.paymentDate
                 entries << [
                     date       : p.paymentDate,
+                    dateDisplay: formatLedgerDate(pDisplayMoment),
                     description: p.remarks ?: "Payment",
                     debit      : pDebit,
                     credit     : pCredit,
@@ -197,6 +204,13 @@ class PartyBalanceService {
                     party.currentBalance.divide(party.creditLimit, 6, BigDecimal.ROUND_HALF_UP).multiply(100G).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
             ]
         ]
+    }
+
+    private static final DateTimeFormatter LEDGER_DATETIME = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm:ss")
+    private static final DateTimeFormatter LEDGER_DATE = DateTimeFormatter.ofPattern("dd MMM yyyy")
+
+    private String formatLedgerDate(date) {
+        date instanceof LocalDateTime ? LEDGER_DATETIME.format(date) : LEDGER_DATE.format(date)
     }
 
     private BigDecimal readOpeningCashPaymentAmount(Long partyId) {

@@ -5,6 +5,7 @@ import org.springframework.format.annotation.DateTimeFormat
 import jakarta.persistence.*
 import jakarta.persistence.Version
 import java.time.LocalDate
+import java.time.LocalDateTime
 import jakarta.validation.constraints.*
 
 @Entity
@@ -23,6 +24,9 @@ class CashPayment {
     @NotNull(message = "Payment date cannot be null")
     @PastOrPresent(message = "Payment date cannot be in the future")
     LocalDate paymentDate = LocalDate.now()
+
+    // Wall-clock moment the row was created — ledger uses this for second-precision display.
+    LocalDateTime createdAt = LocalDateTime.now()
 
     @NotNull(message = "Payment amount cannot be null")
     @DecimalMin(value = "0.01", message = "Payment amount must be greater than zero")

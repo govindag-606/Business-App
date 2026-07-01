@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.*
+import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.service.*
 import com.trading.app.util.InputValidator
 import com.trading.app.dto.TransactionFilterCriteria
@@ -171,6 +172,7 @@ class TransactionController {
     @GetMapping("/{id}/edit")
     String editTransactionForm(@PathVariable("id") Long id, Model model) {
         def transaction = transactionRepository.findById(id)
+            .orElseThrow { new InvalidTransactionException("Transaction not found: $id") }
         def initialPayment = transaction.paymentHistory?.find { it.remarks == "Initial payment" }
         def initialAmount     = initialPayment?.amount ?: 0.0
         def initialAccountId  = initialPayment?.accountId

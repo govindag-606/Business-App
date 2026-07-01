@@ -3,6 +3,7 @@ package com.trading.app.entity
 import jakarta.persistence.*
 import org.springframework.format.annotation.DateTimeFormat
 import java.time.LocalDate
+import java.time.LocalDateTime
 import jakarta.validation.constraints.*
 
 @Entity
@@ -25,6 +26,9 @@ class PaymentHistory {
     @NotNull(message = "Payment date cannot be null")
     @PastOrPresent(message = "Payment date cannot be in the future")
     LocalDate paymentDate
+
+    // Wall-clock moment the row was created — ledger uses this for second-precision display.
+    LocalDateTime createdAt = LocalDateTime.now()
 
     @NotNull(message = "Payment mode must be specified")
     @Enumerated(EnumType.STRING)
