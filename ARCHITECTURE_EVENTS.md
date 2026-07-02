@@ -1,18 +1,29 @@
 # Domain Events & Sagas Architecture
 
-This document explains the event-driven architecture and saga patterns implemented to decouple services and ensure atomic multi-step workflows.
+This document explains the event-driven architecture and saga patterns implemented for auditing and logging.
 
 ---
 
-## Domain Events
+## Domain Events (Audit/Logging Only)
 
-Domain events represent important things that happened in the business. They decouple services: instead of `ServiceA` directly calling `ServiceB`, `ServiceA` publishes an event, and listeners act on it.
+Domain events represent important business actions for logging purposes.
+
+### Important Note: Events Are NOT For Critical Operations
+
+**Events run AFTER transaction commits** — they are for logging/auditing, NOT for business-critical operations.
+
+**Critical operations** (inventory updates, balance calculations) happen WITHIN `@Transactional` boundaries in the service layer.
 
 ### Benefits
-- **Loose Coupling:** Services don't know about each other; only about events they care about
-- **Scalability:** Listeners can be async in the future (move to message queues)
-- **Testability:** Mock listeners; test service in isolation
 - **Auditability:** Event log shows what happened and when
+- **Future Extensibility:** Easy to add new listeners later (email, webhooks, etc.)
+- **Loose Coupling:** Services don't need to know about audit logging
+
+### Important Limitation
+- Events run AFTER transaction commits
+- If a listener fails, transaction is already committed
+- Listeners should handle their own errors gracefully
+- Listeners are NOT critical to system correctness
 
 ### Events
 
@@ -20,56 +31,85 @@ Domain events represent important things that happened in the business. They dec
 Published when a transaction is created (PURCHASE or SALE).
 
 **Listeners:**
-- `BalanceUpdateListener.onTransactionCreated()` — Recalculates party balance
-- `InventoryUpdateListener.onTransactionCreated()` — Updates inventory (add/remove stock)
+- `BalanceUpdateListener.onTransactionCreated()` — Logs transaction creation
+- `InventoryUpdateListener.onTransactionCreated()` — Logs inventory change
 
 **Flow:**
 ```
 TransactionService.createTransaction(txn)
-  → transactionRepository.save(txn)
-  → eventPublisher.publishEvent(new TransactionCreatedEvent(txn, tenantId))
-    → BalanceUpdateListener: recalculateBalance(party.id)
-    → InventoryUpdateListener: removeStock(product.id, qty) OR addStock(...)
+  ├─→ Within @Transactional:
+  │    ├─→ transactionRepository.save(txn) ✅
+  │    ├─→ inventoryService.removeStock() OR addStock() ✅ (within transaction)
+  │    └─→ partyBalanceService.recalculate() ✅ (within transaction)
+  │
+  └─→ AFTER transaction commits:
+       ├─→ eventPublisher.publishEvent(new TransactionCreatedEvent(txn))
+       │   ├─→ BalanceUpdateListener: Logs what happened
+       │   └─→ InventoryUpdateListener: Logs what happened
 ```
+
+**Key Point:** Balance and inventory are updated IN the transaction (guaranteed).
+Listeners just log it AFTER (audit trail).
+
 
 #### PaymentAppliedEvent
 Published when a payment is applied to a transaction.
 
 **Listeners:**
-- `BalanceUpdateListener.onPaymentApplied()` — Recalculates party balance
+- `BalanceUpdateListener.onPaymentApplied()` — Logs payment application
 
 **Flow:**
 ```
 PaymentService.applyPayment(txn, amount)
-  → paymentHistoryRepository.save(payment)
-  → txn.dueAmount -= amount  // @Formula computes from DB
-  → eventPublisher.publishEvent(new PaymentAppliedEvent(payment, txnId, partyId, amount, tenantId))
-    → BalanceUpdateListener: recalculateBalance(party.id)
+  ├─→ Within @Transactional:
+  │    ├─→ paymentHistoryRepository.save(payment) ✅
+  │    ├─→ txn.dueAmount -= amount (@Formula recalculates from DB) ✅
+  │    └─→ partyBalanceService.recalculate() ✅ (within transaction)
+  │
+  └─→ AFTER transaction commits:
+       └─→ BalanceUpdateListener: Logs payment applied
 ```
+
+**Key Point:** Balance is updated IN the transaction (guaranteed atomic).
+Listener just logs it AFTER.
+
 
 #### TransactionReversedEvent
 Published when a transaction is reversed.
 
 **Listeners:**
-- `BalanceUpdateListener.onTransactionReversed()` — Recalculates party balance
-- `InventoryUpdateListener.onTransactionReversed()` — Reverses inventory changes
+- `BalanceUpdateListener.onTransactionReversed()` — Logs transaction reversal
+- `InventoryUpdateListener.onTransactionReversed()` — Logs inventory reversal
 
 **Flow:**
 ```
 TransactionReversalSaga.reverseTransaction(txnId)
-  → paymentService.clearAllPayments(txnId)
-  → txn.status = REVERSED
-  → transactionRepository.save(txn)
-  → eventPublisher.publishEvent(new TransactionReversedEvent(txn, tenantId))
-    → BalanceUpdateListener: recalculateBalance(party.id)
-    → InventoryUpdateListener: reverseStock changes
+  ├─→ Within @Transactional:
+  │    ├─→ paymentService.clearAllPayments(txnId) ✅
+  │    ├─→ txn.status = REVERSED ✅
+  │    ├─→ transactionRepository.save(txn) ✅
+  │    ├─→ inventoryService.reverseStock() ✅ (within transaction)
+  │    └─→ partyBalanceService.recalculate() ✅ (within transaction)
+  │
+  └─→ AFTER transaction commits:
+       ├─→ BalanceUpdateListener: Logs transaction reversal
+       └─→ InventoryUpdateListener: Logs inventory reversal
 ```
+
+**Key Point:** All updates are within one @Transactional block (atomic).
+If ANY step fails, entire reversal rolls back. Listeners only log AFTER success.
+
 
 ---
 
 ## How to Add a New Event Listener
 
-If you want to add a side effect to an existing event (e.g., send email on transaction creation):
+Listeners are for **non-critical side effects** (email, notifications, logging, analytics).
+
+**IMPORTANT:** Do NOT add critical business logic to listeners. All critical operations
+(balance, inventory, status) must happen WITHIN `@Transactional` in the service layer.
+
+If you want to add a non-critical side effect to an existing event (e.g., send email on transaction creation):
 
 ### Step 1: Create a Listener Component
 
@@ -256,106 +296,149 @@ PaymentService
 
 ## Testing Domain Events
 
-### Unit Test: Service publishes event, no listener
+### Unit Test: Verify Critical Operations Happen in Transaction
 ```groovy
 @SpringBootTest
-class TransactionServiceEventTest {
+class TransactionServiceAtomicityTest {
     @Autowired TransactionService transactionService
-    @Autowired ApplicationEventPublisher eventPublisher
-    @MockBean BalanceUpdateListener balanceListener
+    @Autowired TransactionRepository transactionRepository
+    @Autowired InventoryRepository inventoryRepository
     
     @Test
-    void testTransactionPublishesEvent() {
-        def txn = new Transaction(...)
-        transactionService.createTransaction(txn)
+    void testTransactionCreationIsAtomic() {
+        def party = partyRepository.save(new Party(...))
+        def product = productRepository.save(new Product(...))
         
-        // Verify event was published (can check via spy/mock if needed)
-        verify(eventPublisher, times(1)).publishEvent(any(TransactionCreatedEvent))
+        transactionService.createTransaction(
+            new Transaction(party: party, product: product, amount: 100))
+        
+        // Verify: ALL updates succeeded atomically
+        def txn = transactionRepository.findById(txn.id).get()
+        assertEquals(100, txn.amount)  ✓
+        
+        def inventory = inventoryRepository.findById(product.id).get()
+        assertEquals(-5, inventory.quantity)  // Stock deducted ✓
+        
+        def updatedParty = partyRepository.findById(party.id).get()
+        assertEquals(-100, updatedParty.currentBalance)  // Balance updated ✓
+    }
+    
+    @Test
+    void testTransactionRollsBackOnFailure() {
+        // Mock InventoryService to throw exception
+        doThrow(new RuntimeException("Inventory error"))
+            .when(inventoryService).updateStock(anyLong(), any())
+        
+        // Try to create transaction
+        assertThrows(RuntimeException.class) {
+            transactionService.createTransaction(txn)
+        }
+        
+        // Verify: Transaction ROLLED BACK (not in DB)
+        def notFound = transactionRepository.findById(txn.id)
+        assertTrue(notFound.isEmpty())  ✓
+        
+        // Verify: Balance NOT updated
+        def party = partyRepository.findById(txn.party.id).get()
+        assertEquals(0, party.currentBalance)  // Unchanged ✓
     }
 }
 ```
 
-### Integration Test: Event + Listener
+### Note: Listener Tests
+
+Listeners are for logging/auditing. If they fail, system correctness is unaffected:
+
 ```groovy
-@SpringBootTest
-class BalanceUpdateListenerTest {
-    @Autowired ApplicationEventPublisher eventPublisher
-    @Autowired PartyBalanceService balanceService
+@Test
+void testListenerFailureDoesntAffectTransaction() {
+    // Mock listener to throw exception
+    doThrow(new RuntimeException("Email service down"))
+        .when(emailListener).onTransactionCreated(any())
     
-    @Test
-    void testBalanceUpdatedOnTransactionEvent() {
-        def txn = new Transaction(party: party, amount: 100)
-        def event = new TransactionCreatedEvent(this, txn, 1L)
-        
-        eventPublisher.publishEvent(event)
-        
-        def updatedParty = partyRepository.findById(party.id).get()
-        assertEquals(100, updatedParty.currentBalance)
-    }
+    // Create transaction (listener is mocked to fail)
+    transactionService.createTransaction(txn)
+    
+    // Verify: Transaction STILL succeeded (listener failure doesn't matter)
+    def saved = transactionRepository.findById(txn.id).get()
+    assertNotNull(saved)  ✓
 }
 ```
 
 ---
 
-## Error Handling in Events & Sagas
+## Error Handling in Sagas
 
-### Event Listener Errors
-If a listener throws an exception, the saga continues (event listeners are independent).
+### Saga Errors: All-or-Nothing Rollback
+
+If ANY step in a saga fails, ALL changes rollback. Example:
 
 ```groovy
-// If BalanceUpdateListener throws, InventoryUpdateListener still runs
+@Component
+class TransactionReversalSaga {
+    @Transactional  // All steps in one transaction
+    void reverseTransaction(txnId) {
+        try {
+            paymentService.clearPayments(txnId)       // Step 1
+            txn.status = REVERSED                      // Step 2
+            transactionRepository.save(txn)            // Step 3
+            inventoryService.reverseStock(...)         // Step 4
+            partyBalanceService.recalculate(...)       // Step 5
+            // All 5 steps succeeded; transaction commits
+        } catch (Exception e) {
+            // ANY step failed; Spring rolls back ALL steps
+            log.error("Reversal failed, rolling back: {}", e)
+            throw e  // Transaction rolls back
+        }
+    }
+}
 ```
 
-**Best Practice:** Wrap listener logic in try-catch; log errors; don't propagate to caller.
+**Result:** Transaction is either fully reversed or fully unchanged. No partial state.
 
-### Saga Errors
-If a saga step fails, rollback via compensating transaction:
+### Listener Errors: Graceful Degradation
+
+Listeners are non-critical. They should handle their own errors:
 
 ```groovy
 @EventListener
 void onTransactionCreated(TransactionCreatedEvent event) {
     try {
-        // Do work
+        emailService.notifyParty(event.transaction.party.email)
     } catch (Exception e) {
-        // Compensate: undo step 2
-        log.error("Listener failed: {}", e)
-        // Optionally publish a failure event
+        log.warn("Email notification failed: {}", e.message)
+        // Don't rethrow; don't crash listener
+        // Transaction already committed; email is just a bonus
     }
 }
 ```
 
----
-
-## Future: Async Events
-
-Currently, events are synchronous (listeners run before method returns). For high-traffic scenarios, make listeners async:
-
-```groovy
-@Component
-@EnableAsync
-class BalanceUpdateListener {
-    
-    @EventListener
-    @Async("taskExecutor")
-    void onTransactionCreated(TransactionCreatedEvent event) {
-        // Runs in thread pool; doesn't block caller
-        partyBalanceService.recalculateBalance(event.transaction.party.id)
-    }
-}
-```
-
-Benefits:
-- Faster transaction creation (don't wait for balance recalc)
-- Scales to high volume
-- Trade-off: eventual consistency (balance updates after small delay)
+**Result:** Even if email fails, transaction is committed. User still got the transaction.
 
 ---
 
 ## Summary
 
-- **Events:** Decouple services; publish-subscribe pattern
-- **Sagas:** Orchestrate multi-step workflows; ensure atomicity
-- **Testing:** Unit test publishers; integration test listeners
-- **Future:** Move to async event listeners (message queues) if needed
+- **Events:** For logging/auditing ONLY (non-critical side effects)
+- **Sagas:** Orchestrate multi-step workflows with atomic @Transactional boundaries
+- **Critical Operations:** Happen IN service layer within @Transactional, NOT in listeners
+- **Atomicity:** If ANY step fails, entire @Transactional rolls back
+- **Testing:** Test that ALL critical ops succeed atomically; test rollback on failure
+
+## Key Principle
+
+```
+CRITICAL (must succeed or rollback):
+  ├─→ Balance updates
+  ├─→ Inventory updates
+  ├─→ Status changes
+  └─→ Happens IN @Transactional service methods
+
+NON-CRITICAL (can fail without affecting transaction):
+  ├─→ Email notifications
+  ├─→ Logging/auditing
+  ├─→ Webhooks
+  └─→ Happens IN event listeners (AFTER transaction commits)
+```
 
 For questions or adding new events, see existing listeners in `src/main/groovy/com/trading/app/event/listener/`.
