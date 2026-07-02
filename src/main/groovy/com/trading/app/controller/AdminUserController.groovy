@@ -8,6 +8,7 @@ import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.service.UserService
 import jakarta.validation.Valid
+import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Controller
@@ -48,12 +49,17 @@ class AdminUserController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     String create(@ModelAttribute("form") @Valid UserForm form,
                   BindingResult result,
                   RedirectAttributes redirectAttributes,
                   Model model) {
+        // Check for active or soft-deleted users with same username
         if (userRepository.existsByUsername(form.username)) {
             result.rejectValue("username", "duplicate", "Username already exists")
+        }
+        if (userRepository.findByUsernameIncludingDeleted(form.username).isPresent()) {
+            result.rejectValue("username", "duplicate", "Username was previously used and cannot be reused")
         }
         if (result.hasErrors()) {
             return "admin-user-form"
@@ -80,15 +86,11 @@ class AdminUserController {
     }
 
     @PostMapping("/{id}/delete")
+    @PreAuthorize("hasRole('ADMIN')")
     String delete(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
-            // Authorization: only ADMIN can delete users
+            // Get current admin user
             def auth = SecurityContextHolder.getContext().getAuthentication()
-            if (auth == null || !auth.getAuthorities().any { it.getAuthority() == "ROLE_ADMIN" }) {
-                redirectAttributes.addFlashAttribute("error", "Unauthorized")
-                return "redirect:/admin/users"
-            }
-
             def currentUser = userRepository.findByUsername(auth.getName()).orElse(null)
             userService.deleteUserAndFirmData(id, currentUser?.id)
             redirectAttributes.addFlashAttribute("success",
@@ -103,6 +105,7 @@ class AdminUserController {
     }
 
     @GetMapping("/{id}/change-password")
+    @PreAuthorize("hasRole('ADMIN')")
     String changePasswordForm(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
         def user = userRepository.findById(id).orElse(null)
         if (user == null) {
@@ -114,19 +117,12 @@ class AdminUserController {
     }
 
     @PostMapping("/{id}/change-password")
+    @PreAuthorize("hasRole('ADMIN') or @userService.isCurrentUser(#id)")
     String changePassword(@PathVariable Long id,
                          @RequestParam String newPassword,
                          @RequestParam String confirmPassword,
                          RedirectAttributes redirectAttributes) {
-        // Authorization: ADMIN or self
-        def auth = SecurityContextHolder.getContext().getAuthentication()
-        def currentUser = userRepository.findByUsername(auth.getName()).orElse(null)
-        boolean isAdmin = auth?.getAuthorities()?.any { it.getAuthority() == "ROLE_ADMIN" } ?: false
-
-        if (!isAdmin && currentUser?.id != id) {
-            redirectAttributes.addFlashAttribute("error", "Cannot change password for other users")
-            return "redirect:/admin/users"
-        }
+        // Authorization enforced by @PreAuthorize
 
         def user = userRepository.findById(id).orElse(null)
         if (user == null) {

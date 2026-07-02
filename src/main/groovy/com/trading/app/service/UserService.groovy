@@ -4,6 +4,7 @@ import com.trading.app.event.UserDeletedEvent
 import com.trading.app.repository.*
 import jakarta.persistence.EntityManager
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.slf4j.Logger
@@ -26,11 +27,20 @@ class UserService {
         this.eventPublisher = eventPublisher
     }
 
+    // Helper for @PreAuthorize("... or @userService.isCurrentUser(#id)")
+    boolean isCurrentUser(Long userId) {
+        def auth = SecurityContextHolder.getContext().getAuthentication()
+        if (auth == null || !auth.isAuthenticated()) return false
+        def currentUser = userRepository.findByUsername(auth.getName()).orElse(null)
+        return currentUser?.id == userId
+    }
+
     @Transactional
     void deleteUserAndFirmData(Long userId, Long deletedByUserId) {
+        long startTime = System.currentTimeMillis()
         def user = userRepository.findById(userId).orElse(null)
         if (user == null) {
-            throw new IllegalArgumentException("User not found")
+            throw new IllegalArgumentException("User not found: $userId")
         }
 
         if (user.role == "ADMIN") {
@@ -40,36 +50,37 @@ class UserService {
         // Soft-delete: mark user as deleted
         user.deletedAt = new Date()
         userRepository.save(user)
+        log.debug("Soft-deleted user {} in {}ms", userId, System.currentTimeMillis() - startTime)
 
         // Hard-delete firm data (no recovery needed for tenant data)
-        log.info("Deleting all firm data for user {}", userId)
-        entityManager.createNativeQuery(
-            "DELETE FROM TRANSACTION_RECONCILIATION WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM DOCUMENT WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM PAYMENT_HISTORY WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM ADVANCE_REFUND WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM EXPENSE WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM CASH_PAYMENT WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM TRANSACTION WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM INVENTORY WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM ACCOUNT WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM PRODUCT WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM PARTY WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
-        entityManager.createNativeQuery(
-            "DELETE FROM FIRM_SETTINGS WHERE OWNER_USER_ID = ?1").setParameter(1, userId).executeUpdate()
+        // Delete in reverse FK dependency order to avoid constraint violations
+        long firmDataStart = System.currentTimeMillis()
+        log.info("Cascading delete of firm data for user {} (username: {})", userId, user.username)
+
+        def tables = [
+            'TRANSACTION_RECONCILIATION', 'DOCUMENT', 'PAYMENT_HISTORY', 'ADVANCE_REFUND',
+            'EXPENSE', 'CASH_PAYMENT', 'TRANSACTION', 'INVENTORY', 'ACCOUNT',
+            'PRODUCT', 'PARTY', 'FIRM_SETTINGS'
+        ]
+
+        tables.each { table ->
+            long tableStart = System.currentTimeMillis()
+            int rowsDeleted = entityManager.createNativeQuery(
+                "DELETE FROM \"PUBLIC\".\"${table}\" WHERE OWNER_USER_ID = ?1")
+                .setParameter(1, userId).executeUpdate()
+            long tableDuration = System.currentTimeMillis() - tableStart
+            if (rowsDeleted > 0) {
+                log.debug("Deleted {} rows from {} in {}ms", rowsDeleted, table, tableDuration)
+            }
+        }
+
+        long firmDataDuration = System.currentTimeMillis() - firmDataStart
+        log.info("Firm data deletion complete in {}ms", firmDataDuration)
 
         // Publish event for listeners (audit, notifications, etc.)
         eventPublisher.publishEvent(new UserDeletedEvent(this, user, deletedByUserId))
-        log.info("User {} deleted by {}", userId, deletedByUserId)
+
+        long totalDuration = System.currentTimeMillis() - startTime
+        log.info("User {} completely deleted by {} in {}ms", userId, deletedByUserId, totalDuration)
     }
 }

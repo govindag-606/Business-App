@@ -9,6 +9,8 @@ import org.springframework.format.annotation.DateTimeFormat
 
 // "user" is reserved in most SQL dialects, hence table name app_user.
 // User is NOT tenant-scoped — it IS the tenant identity. No @TenantId here.
+// Soft-delete: @Where filters deleted_at IS NULL from queries.
+// Unique constraint on username applies only to active users (enforced via query validation).
 @Entity
 @ToString(includeNames = true, excludes = "passwordHash")
 @Where(clause = "deleted_at IS NULL")
