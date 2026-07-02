@@ -27,15 +27,18 @@ class AdminUserController {
     private final PasswordEncoder passwordEncoder
     private final AccountRepository accountRepository
     private final UserService userService
+    private final EntityManager entityManager
 
     AdminUserController(UserRepository userRepository,
                         PasswordEncoder passwordEncoder,
                         AccountRepository accountRepository,
-                        UserService userService) {
+                        UserService userService,
+                        EntityManager entityManager) {
         this.userRepository = userRepository
         this.passwordEncoder = passwordEncoder
         this.accountRepository = accountRepository
         this.userService = userService
+        this.entityManager = entityManager
     }
 
     @GetMapping
