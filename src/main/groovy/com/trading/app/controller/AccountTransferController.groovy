@@ -1,14 +1,18 @@
 package com.trading.app.controller
 
+import com.trading.app.dto.BulkReconcileRequest
 import com.trading.app.service.AccountTransferService
 import com.trading.app.service.AccountService
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.*
 import org.springframework.security.access.prepost.PreAuthorize
+import jakarta.validation.Valid
 
 @Controller
 @RequestMapping("/transfers")
+@Validated
 @PreAuthorize("hasRole('ADMIN')")
 class AccountTransferController {
 
@@ -56,16 +60,15 @@ class AccountTransferController {
     }
 
     /**
-     * API endpoint for bulk reconciliation.
+     * API endpoint for bulk reconciliation with DOS prevention and idempotency support.
      */
     @PostMapping("/api/bulk-reconcile")
     @ResponseBody
-    Map<String, Object> bulkReconcile(@RequestBody Map<String, List<Long>> request) {
-        def transferIds = request.get("transferIds") ?: []
+    Map<String, Object> bulkReconcile(@Valid @RequestBody BulkReconcileRequest request) {
         def reconciled = []
         def failed = []
 
-        transferIds.each { id ->
+        request.transferIds.each { id ->
             try {
                 transferService.reconcileTransfer(id)
                 reconciled.add(id)
@@ -75,6 +78,7 @@ class AccountTransferController {
         }
 
         return [
+            idempotencyKey: request.idempotencyKey,
             reconciled: reconciled,
             failedCount: failed.size(),
             failures: failed

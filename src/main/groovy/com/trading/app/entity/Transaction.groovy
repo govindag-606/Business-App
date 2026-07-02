@@ -3,9 +3,7 @@ package com.trading.app.entity
 
 import jakarta.persistence.*
 import org.springframework.format.annotation.DateTimeFormat
-import jakarta.persistence.Version
 import org.hibernate.annotations.Formula
-import org.hibernate.annotations.TenantId
 import java.time.LocalDate
 import java.time.LocalDateTime
 import com.trading.app.entity.TransactionCategory
@@ -13,16 +11,7 @@ import jakarta.validation.constraints.*
 
 @Entity
 @Table(name = "transaction")
-class Transaction {
-
-    @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
-
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id
+class Transaction extends MoneyMovement {
 
     @NotNull(message = "Party must be selected")
     @ManyToOne(fetch = FetchType.EAGER)
@@ -44,10 +33,6 @@ class Transaction {
     @DecimalMin(value = "0.01", message = "Rate must be greater than zero")
     @DecimalMax(value = "999999999", message = "Rate cannot exceed 999,999,999")
     BigDecimal rate = 0.0
-
-    @DecimalMin(value = "0", message = "Amount cannot be negative")
-    @DecimalMax(value = "999999999999", message = "Amount cannot exceed 999,999,999,999")
-    BigDecimal amount = 0.0
 
     @NotNull(message = "Transaction type must be specified")
     @Enumerated(EnumType.STRING)
@@ -89,20 +74,6 @@ class Transaction {
 
     @Temporal(TemporalType.TIMESTAMP)
     Date notesUpdatedAt
-
-    // For reversals: links to the original transaction this reverses
-    // E.g., if original was PURCHASE type, reversal is SALE type with linkedToId=originalId
-    // Nullable; only set for reversal entries
-    @Column(name = "linked_to_id")
-    Long linkedToId
-
-    @Version Long version = 0L
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-    @Temporal(TemporalType.TIMESTAMP)
-    Date dateCreated = new Date()
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-    @Temporal(TemporalType.TIMESTAMP)
-    Date lastUpdated = new Date()
 
     @OneToMany(mappedBy = "transaction", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
     List<PaymentHistory> paymentHistory = []
