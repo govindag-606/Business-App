@@ -25,4 +25,12 @@ interface InventoryRepository extends JpaRepository<Inventory, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Inventory i WHERE i.product = :product")
     Optional<Inventory> findByProductForUpdate(@Param("product") Product product)
+
+    /**
+     * Find inventory by id with pessimistic WRITE lock.
+     * Prevents race conditions on concurrent stock updates.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Inventory i WHERE i.id = :id")
+    Optional<Inventory> findByIdForUpdate(@Param("id") Long id)
 }
