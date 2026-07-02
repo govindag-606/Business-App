@@ -3,6 +3,7 @@ package com.trading.app.controller
 import com.trading.app.service.*
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
@@ -32,6 +33,12 @@ class DashboardController {
 
     @GetMapping("/")
     String dashboard(Model model) {
+        // Admins have no firm data of their own — send them straight to user management.
+        def auth = SecurityContextHolder.getContext().getAuthentication()
+        if (auth != null && auth.getAuthorities().any { it.getAuthority() == "ROLE_ADMIN" }) {
+            return "redirect:/admin/users"
+        }
+
         def parties       = partyService.getAllPartiesWithRefreshedBalances()
         def products      = productService.getAllProducts()
         def stock         = inventoryService.getProductWiseSummary()

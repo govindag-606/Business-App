@@ -17,21 +17,23 @@ class FirmSettingsService {
         this.firmSettingsRepository = firmSettingsRepository
     }
 
-    // Always returns something — if DB is empty (fresh start) returns an
-    // in-memory default without persisting it.
+    // Tenant-scoped: Hibernate @TenantId restricts findAll() to the current firm's row.
+    // Returns an in-memory default if the firm hasn't saved settings yet.
     FirmSettings getSettings() {
-        firmSettingsRepository.findById(1L).orElse(
-            new FirmSettings(
-                id                 : 1L,
-                firmName           : "My Trading Firm",
-                ownerName          : "Owner",
-                financialYearStart : LocalDate.now().withMonth(4).withDayOfMonth(1)
-            )
+        def rows = firmSettingsRepository.findAll()
+        if (!rows.isEmpty()) return rows.first()
+        return new FirmSettings(
+            firmName           : "My Trading Firm",
+            ownerName          : "Owner",
+            financialYearStart : LocalDate.now().withMonth(4).withDayOfMonth(1)
         )
     }
 
     FirmSettings saveSettings(FirmSettings settings) {
-        settings.id          = 1L
+        def existing = firmSettingsRepository.findAll()
+        if (!existing.isEmpty()) {
+            settings.id = existing.first().id
+        }
         settings.lastUpdated = new Date()
         firmSettingsRepository.save(settings)
     }

@@ -1,14 +1,21 @@
 package com.trading.app.entity
 
 import jakarta.persistence.*
+import org.hibernate.annotations.TenantId
 import org.springframework.format.annotation.DateTimeFormat
 import java.time.LocalDate
 
-// Singleton entity — always uses id = 1L.
-// Stores firm-level identity info. Opening cash lives in Account entity.
+// One row per firm-user (tenant-scoped). Stores firm-level identity info;
+// opening cash lives in Account entity.
 @Entity
-@Table(name = "firm_settings", uniqueConstraints = @UniqueConstraint(columnNames = "id", name = "uk_firm_settings_singleton"))
+@Table(name = "firm_settings",
+       uniqueConstraints = @UniqueConstraint(columnNames = "owner_user_id", name = "uk_firm_settings_owner"))
 class FirmSettings {
+
+    @TenantId
+    @Column(name = "owner_user_id")
+    Long ownerUserId
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

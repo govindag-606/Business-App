@@ -28,6 +28,13 @@ class ProductService {
      */
     @Transactional
     Product createProduct(Product product) {
+        // Set tenant ID from current security context
+        Long currentUserId = TenantContext.getUserId()
+        if (currentUserId == null || currentUserId == -1L) {
+            throw new IllegalStateException("No tenant context available for product creation")
+        }
+        product.ownerUserId = currentUserId
+
         def saved = productRepository.save(product)
         inventoryService.initialize(saved)
         return saved
@@ -51,6 +58,13 @@ class ProductService {
     @Transactional
     Product updateProduct(Long id, Product details) {
         def product = getById(id)
+        // Ensure tenant ID is set (should already exist, but set for safety)
+        Long currentUserId = TenantContext.getUserId()
+        if (currentUserId == null || currentUserId == -1L) {
+            throw new IllegalStateException("No tenant context available for product update")
+        }
+        product.ownerUserId = currentUserId
+
         product.name             = details.name
         product.grade            = details.grade
         product.unit             = details.unit

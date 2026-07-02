@@ -1,6 +1,7 @@
 package com.trading.app.entity
 
 import jakarta.persistence.*
+import org.hibernate.annotations.TenantId
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -14,6 +15,11 @@ import java.time.LocalDateTime
     @Index(name = "idx_status", columnList = "status")
 ])
 class TransactionReconciliation {
+
+    @TenantId
+    @Column(name = "owner_user_id")
+    Long ownerUserId
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

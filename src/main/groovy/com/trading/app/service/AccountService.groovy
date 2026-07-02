@@ -34,6 +34,13 @@ class AccountService {
      */
     @Transactional
     Account createAccount(Account account) {
+        // Set tenant ID from current security context
+        Long currentUserId = TenantContext.getUserId()
+        if (currentUserId == null || currentUserId == -1L) {
+            throw new IllegalStateException("No tenant context available for account creation")
+        }
+        account.ownerUserId = currentUserId
+
         if (account.type == AccountType.CASH) {
             def existingCash = accountRepository.findAll()
                 .findAll { it.active != false && it.type == AccountType.CASH }
@@ -57,7 +64,14 @@ class AccountService {
      */
     @Transactional
     Account updateAccount(Long id, Account details) {
+        // Set tenant ID from current security context
+        Long currentUserId = TenantContext.getUserId()
+        if (currentUserId == null || currentUserId == -1L) {
+            throw new IllegalStateException("No tenant context available for account update")
+        }
         def account = getById(id)
+        // Ensure the tenant ID is set (should already exist, but set, but set for safety)
+        account.ownerUserId = currentUserId
 
         // Check if trying to change to CASH type when a different CASH account exists
         if (details.type == AccountType.CASH && account.type != AccountType.CASH) {
@@ -209,6 +223,7 @@ class AccountService {
     // Totals by account type (for dashboard + accounts page).
     // Pre-filters cash/bank lists here so Thymeleaf templates never need
     // Groovy closure syntax (which SpringEL doesn't support).
+    @Transactional(readOnly = true)
     Map getBalanceSummary() {
         def all          = getAllAccountsWithBalance()
         def cashAccounts = all.findAll { it.account.type == AccountType.CASH }

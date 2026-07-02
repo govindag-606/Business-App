@@ -1,0 +1,58 @@
+package com.trading.app.entity
+
+import groovy.transform.ToString
+import jakarta.persistence.*
+import jakarta.persistence.Version
+import jakarta.validation.constraints.*
+import org.springframework.format.annotation.DateTimeFormat
+
+// "user" is reserved in most SQL dialects, hence table name app_user.
+// User is NOT tenant-scoped — it IS the tenant identity. No @TenantId here.
+@Entity
+@ToString(includeNames = true, excludes = "passwordHash")
+@Table(name = "app_user",
+       uniqueConstraints = @UniqueConstraint(columnNames = "username", name = "uk_app_user_username"))
+class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    Long id
+
+    @NotBlank(message = "Username cannot be blank")
+    @Size(min = 3, max = 64, message = "Username must be between 3 and 64 characters")
+    @Pattern(regexp = '^[a-zA-Z0-9_.-]+$',
+             message = 'Username may only contain letters, digits, and _ . -')
+    String username
+
+    @NotBlank
+    @Column(nullable = false, length = 100)
+    String passwordHash
+
+    @NotBlank(message = "Role cannot be blank")
+    @Size(max = 16)
+    String role                  // "ADMIN" or "FIRM"
+
+    @Size(max = 200, message = "Firm name cannot exceed 200 characters")
+    String firmName              // display name for FIRM users; null for ADMIN
+
+    Boolean active = true
+
+    @Version Long version = 0L
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
+    Date dateCreated = new Date()
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
+    Date lastUpdated = new Date()
+
+    @PrePersist
+    void onPersist() {
+        this.dateCreated = this.dateCreated ?: new Date()
+        this.lastUpdated = new Date()
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.lastUpdated = new Date()
+    }
+}

@@ -42,6 +42,13 @@ class PartyService {
      */
     @Transactional
     PartyDTO createParty(Party party) {
+        // Set tenant ID from current security context
+        Long currentUserId = TenantContext.getUserId()
+        if (currentUserId == null || currentUserId == -1L) {
+            throw new IllegalStateException("No tenant context available for party creation")
+        }
+        party.ownerUserId = currentUserId
+
         inputValidator.validateParty(party)
         BigDecimal openingBal = party.openingBalance ?: 0.0
         LocalDate openingDate = party.openingBalanceDate
@@ -104,6 +111,11 @@ class PartyService {
      */
     @Transactional
     PartyDTO updateParty(Long id, Party details) {
+        // Set tenant ID from current security context
+        Long currentUserId = TenantContext.getUserId()
+        if (currentUserId == null || currentUserId == -1L) {
+            throw new IllegalStateException("No tenant context available for party update")
+        }
         // Pessimistic lock to prevent concurrent modifications
         def party = partyRepository.findByIdForUpdate(id)
             .orElseThrow { new InvalidPartyException("Party not found: $id") }

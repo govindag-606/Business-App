@@ -1,6 +1,7 @@
 package com.trading.app.entity
 
 import jakarta.persistence.*
+import org.hibernate.annotations.TenantId
 import org.springframework.format.annotation.DateTimeFormat
 import jakarta.validation.constraints.*
 import java.time.LocalDateTime
@@ -8,6 +9,11 @@ import java.time.LocalDateTime
 @Entity
 @Table(name = "document")
 class Document {
+
+    @TenantId
+    @Column(name = "owner_user_id")
+    Long ownerUserId
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

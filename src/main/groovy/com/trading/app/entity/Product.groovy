@@ -3,15 +3,21 @@ package com.trading.app.entity
 import groovy.transform.ToString
 import jakarta.persistence.*
 import jakarta.validation.constraints.*
+import org.hibernate.annotations.TenantId
 import org.springframework.format.annotation.DateTimeFormat
 
 @Entity
 @ToString(includeNames = true)
 @Table(name = "product", uniqueConstraints = @UniqueConstraint(
-    columnNames = ["name", "grade", "unit"],
+    columnNames = ["owner_user_id", "name", "grade", "unit"],
     name = "uk_product_key"
 ))
 class Product {
+
+    @TenantId
+    @Column(name = "owner_user_id")
+    Long ownerUserId
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id

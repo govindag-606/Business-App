@@ -1,6 +1,7 @@
 package com.trading.app.entity
 
 import groovy.transform.ToString
+import org.hibernate.annotations.TenantId
 import org.springframework.format.annotation.DateTimeFormat
 import jakarta.persistence.*
 import java.time.LocalDate
@@ -10,6 +11,11 @@ import java.time.LocalDate
 @ToString(includeNames = true)
 @Table(name = "inventory")
 class Inventory {
+
+    @TenantId
+    @Column(name = "owner_user_id")
+    Long ownerUserId
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id

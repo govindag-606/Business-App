@@ -4,12 +4,19 @@ import groovy.transform.ToString
 import jakarta.persistence.*
 import jakarta.persistence.Version
 import jakarta.validation.constraints.*
+import org.hibernate.annotations.TenantId
 import org.springframework.format.annotation.DateTimeFormat
 
 @Entity
 @ToString(includeNames = true)
-@Table(name = "account", uniqueConstraints = @UniqueConstraint(columnNames = "accountNumber", name = "uk_account_number"))
+@Table(name = "account",
+       uniqueConstraints = @UniqueConstraint(columnNames = ["owner_user_id", "accountNumber"], name = "uk_account_owner_number"))
 class Account {
+
+    @TenantId
+    @Column(name = "owner_user_id")
+    Long ownerUserId
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

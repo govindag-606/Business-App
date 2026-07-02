@@ -1,6 +1,7 @@
 package com.trading.app.entity
 
 import groovy.transform.ToString
+import org.hibernate.annotations.TenantId
 import org.springframework.format.annotation.DateTimeFormat
 import jakarta.persistence.*
 import jakarta.persistence.Version
@@ -12,6 +13,11 @@ import jakarta.validation.constraints.*
 @ToString(includeNames = true)
 @Table(name = "cash_payment")
 class CashPayment {
+
+    @TenantId
+    @Column(name = "owner_user_id")
+    Long ownerUserId
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id

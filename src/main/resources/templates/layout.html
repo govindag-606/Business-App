@@ -62,10 +62,19 @@
             <a class="navbar-brand me-auto" href="/">
                 <i class="bi bi-graph-up"></i> Trading Business App
             </a>
-            <form method="get" action="/search" class="d-flex" role="search" style="max-width: 240px;">
+            <form method="get" action="/search" class="d-flex me-2" role="search" style="max-width: 240px;">
                 <input class="form-control form-control-sm me-2" type="search" name="q" placeholder="Search..." required>
                 <button class="btn btn-light btn-sm" type="submit">
                     <i class="bi bi-search"></i>
+                </button>
+            </form>
+            <span th:if="${currentUsername != null}" class="text-white small me-2 d-none d-md-inline">
+                <i class="bi bi-person-circle"></i>
+                <span th:text="${currentUsername}"></span>
+            </span>
+            <form th:if="${currentUsername != null}" method="post" action="/logout" class="d-inline">
+                <button type="submit" class="btn btn-light btn-sm">
+                    <i class="bi bi-box-arrow-right"></i> Logout
                 </button>
             </form>
         </div>
@@ -81,39 +90,45 @@
                 </div>
                 <div class="offcanvas-body p-3 p-md-0">
                     <nav class="nav flex-column">
-                        <a class="nav-link" th:href="@{/}">
-                            <i class="bi bi-speedometer2"></i> Dashboard
-                        </a>
-                        <a class="nav-link" th:href="@{/parties}">
-                            <i class="bi bi-people"></i> Parties
-                        </a>
-                        <a class="nav-link" th:href="@{/products}">
-                            <i class="bi bi-box"></i> Products
-                        </a>
-                        <a class="nav-link" th:href="@{/transactions}">
-                            <i class="bi bi-arrow-left-right"></i> Transactions
-                        </a>
-                        <a class="nav-link" th:href="@{/inventory}">
-                            <i class="bi bi-clipboard-data"></i> Stock
-                        </a>
-                        <a class="nav-link" th:href="@{/reports}">
-                            <i class="bi bi-bar-chart"></i> Reports
-                        </a>
-                        <a class="nav-link" th:href="@{/daily-ledger}">
-                            <i class="bi bi-journal-text"></i> Ledger
-                        </a>
-                        <hr class="my-2">
-                        <a class="nav-link" th:href="@{/accounts}">
-                            <i class="bi bi-bank"></i> Accounts
-                        </a>
-                        <a class="nav-link" th:href="@{/expenses}">
-                            <i class="bi bi-receipt"></i> Expenses
-                        </a>
-                        <a class="nav-link" th:href="@{/settings}">
-                            <i class="bi bi-gear"></i> Settings
-                        </a>
-                        <a class="nav-link" th:href="@{/admin/data}">
-                            <i class="bi bi-hdd"></i> Backup
+                        <!-- Firm-user menu: hidden for admins (admin has no data of their own). -->
+                        <th:block th:unless="${isAdmin}">
+                            <a class="nav-link" th:href="@{/}">
+                                <i class="bi bi-speedometer2"></i> Dashboard
+                            </a>
+                            <a class="nav-link" th:href="@{/parties}">
+                                <i class="bi bi-people"></i> Parties
+                            </a>
+                            <a class="nav-link" th:href="@{/products}">
+                                <i class="bi bi-box"></i> Products
+                            </a>
+                            <a class="nav-link" th:href="@{/transactions}">
+                                <i class="bi bi-arrow-left-right"></i> Transactions
+                            </a>
+                            <a class="nav-link" th:href="@{/inventory}">
+                                <i class="bi bi-clipboard-data"></i> Stock
+                            </a>
+                            <a class="nav-link" th:href="@{/reports}">
+                                <i class="bi bi-bar-chart"></i> Reports
+                            </a>
+                            <a class="nav-link" th:href="@{/daily-ledger}">
+                                <i class="bi bi-journal-text"></i> Ledger
+                            </a>
+                            <hr class="my-2">
+                            <a class="nav-link" th:href="@{/accounts}">
+                                <i class="bi bi-bank"></i> Accounts
+                            </a>
+                            <a class="nav-link" th:href="@{/expenses}">
+                                <i class="bi bi-receipt"></i> Expenses
+                            </a>
+                            <a class="nav-link" th:href="@{/settings}">
+                                <i class="bi bi-gear"></i> Settings
+                            </a>
+                            <a class="nav-link" th:href="@{/backup}">
+                                <i class="bi bi-hdd"></i> Backup
+                            </a>
+                        </th:block>
+                        <a th:if="${isAdmin}" class="nav-link" th:href="@{/admin/users}">
+                            <i class="bi bi-people-fill"></i> Firm Users
                         </a>
                     </nav>
                 </div>

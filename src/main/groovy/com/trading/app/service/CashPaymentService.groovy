@@ -46,6 +46,12 @@ class CashPaymentService {
      */
     @Transactional
     CashPayment createCashPayment(CashPayment payment) {
+        // Set tenant ID from current security context
+        Long currentUserId = TenantContext.getUserId()
+        if (currentUserId == null || currentUserId == -1L) {
+            throw new IllegalStateException("No tenant context available for cash payment creation")
+        }
+        payment.ownerUserId = currentUserId
         inputValidator.validateAmount(payment.amount)
         return cashPaymentRepository.save(payment)
     }
@@ -57,6 +63,12 @@ class CashPaymentService {
      */
     @Transactional
     CashPayment createCashPaymentWithAdvanceUpdate(CashPayment payment, Party party) {
+        // Set tenant ID from current security context
+        Long currentUserId = TenantContext.getUserId()
+        if (currentUserId == null || currentUserId == -1L) {
+            throw new IllegalStateException("No tenant context available for cash payment creation")
+        }
+        payment.ownerUserId = currentUserId
         inputValidator.validateAmount(payment.amount)
 
         // Check advance limits before accepting advance payment (skip for opening balance)

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
+    title='Firm Users',
+    content=~{::.content}
+)}">
+<head><title>Firm Users</title></head>
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-people-fill"></i> Firm Users</h2>
+        <a th:href="@{/admin/users/new}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Add Firm User
+        </a>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div th:if="${users.empty}" class="text-muted">
+                No users yet. <a th:href="@{/admin/users/new}">Add one.</a>
+            </div>
+            <div class="table-responsive" th:unless="${users.empty}">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Firm Name</th>
+                            <th>Role</th>
+                            <th>Active</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="u : ${users}">
+                            <td th:text="${u.username}"></td>
+                            <td th:text="${u.firmName ?: '-'}"></td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${u.role == 'ADMIN'} ? 'bg-dark' : 'bg-primary'"
+                                      th:text="${u.role}"></span>
+                            </td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${u.active} ? 'bg-success' : 'bg-secondary'"
+                                      th:text="${u.active} ? 'Yes' : 'No'"></span>
+                            </td>
+                            <td th:text="${#dates.format(u.dateCreated, 'yyyy-MM-dd HH:mm')}"></td>
+                            <td>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    <th:block th:if="${u.role == 'FIRM'}">
+                                        <a th:href="@{/admin/users/{id}/backup(id=${u.id})}"
+                                           class="btn btn-sm btn-outline-primary" title="Download backup">
+                                            <i class="bi bi-download"></i>
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-outline-warning"
+                                                title="Import backup (replaces this firm's data)"
+                                                data-bs-toggle="modal"
+                                                th:data-bs-target="'#importModal-' + ${u.id}">
+                                            <i class="bi bi-upload"></i>
+                                        </button>
+                                    </th:block>
+                                    <a th:href="@{/admin/users/{id}/change-password(id=${u.id})}"
+                                       class="btn btn-sm btn-outline-info" title="Change password">
+                                        <i class="bi bi-key"></i>
+                                    </a>
+                                    <th:block th:if="${u.role == 'FIRM'}">
+                                        <form th:action="@{/admin/users/{id}/delete(id=${u.id})}" method="post" class="d-inline"
+                                              onsubmit="return confirm('Delete user &quot;' + [[${u.username}]] + '&quot; and ALL their firm data? This cannot be undone.');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete user and all data">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </th:block>
+                                </div>
+
+                                <!-- Import modal per firm — small dialog with file input + confirm text -->
+                                <div th:if="${u.role == 'FIRM'}" class="modal fade" th:id="'importModal-' + ${u.id}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <form th:action="@{/admin/users/{id}/import(id=${u.id})}"
+                                              method="post" enctype="multipart/form-data" class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">
+                                                    Import backup into <span th:text="${u.username}"></span>
+                                                </h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <div class="alert alert-warning py-2 mb-3 small">
+                                                    <i class="bi bi-exclamation-triangle"></i>
+                                                    This <strong>replaces</strong> all existing data for
+                                                    <span th:text="${u.username}"></span>. Other firms are untouched.
+                                                </div>
+                                                <input type="file" name="file" accept=".zip" class="form-control" required>
+                                                <div class="form-text">Upload a ZIP produced by "Download backup".</div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                <button type="submit" class="btn btn-danger">
+                                                    <i class="bi bi-upload"></i> Import (replace data)
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

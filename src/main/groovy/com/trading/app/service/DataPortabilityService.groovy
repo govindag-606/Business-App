@@ -417,4 +417,259 @@ class DataPortabilityService {
     private static String escape(String path) {
         path.replace("'", "''")
     }
+
+    // ==== Tenant-scoped (per-firm) export / import ====
+    //
+    // Tables listed in dependency order (parents before children). Used for both:
+    //   - export CSVs (order doesn't matter, but keeping consistent is nice for humans)
+    //   - import inserts (parents first — child FK values need remapped parent IDs)
+    // Reverse this list for delete/purge (children first, no FK violations).
+    //
+    // Each entry has a `name` (SQL table) and `fks` (map of FK column name → referenced table name).
+    // Column names are UPPERCASE because H2 uppercases identifiers by default.
+    private static final List<Map<String, Object>> TENANT_TABLES = [
+        [name: 'PARTY',                       fks: [:]],
+        [name: 'PRODUCT',                     fks: [:]],
+        [name: 'ACCOUNT',                     fks: [:]],
+        [name: 'FIRM_SETTINGS',               fks: [:]],
+        [name: 'INVENTORY',                   fks: ['PRODUCT_ID': 'PRODUCT']],
+        [name: 'TRANSACTION',                 fks: ['PARTY_ID': 'PARTY', 'PRODUCT_ID': 'PRODUCT']],
+        [name: 'CASH_PAYMENT',                fks: ['PARTY_ID': 'PARTY', 'ACCOUNT_ID': 'ACCOUNT']],
+        [name: 'PAYMENT_HISTORY',             fks: ['TRANSACTION_ID': 'TRANSACTION', 'ACCOUNT_ID': 'ACCOUNT', 'TARGET_TRANSACTION_ID': 'TRANSACTION']],
+        [name: 'ADVANCE_REFUND',              fks: ['PARTY_ID': 'PARTY', 'CASH_PAYMENT_ID': 'CASH_PAYMENT']],
+        [name: 'EXPENSE',                     fks: ['ACCOUNT_ID': 'ACCOUNT']],
+        [name: 'TRANSACTION_RECONCILIATION',  fks: ['TRANSACTION_ID': 'TRANSACTION', 'MATCHED_PAYMENT_ID': 'PAYMENT_HISTORY']],
+        [name: 'DOCUMENT',                    fks: ['PARTY_ID': 'PARTY', 'TRANSACTION_ID': 'TRANSACTION']]
+    ]
+
+    /**
+     * Export a single firm's data as a CSV bundle. Only tenant-owned tables are included.
+     * Each CSV contains rows with OWNER_USER_ID = ownerUserId; the manifest records the
+     * source firm's owner id so admins can trace what came from where.
+     */
+    byte[] exportFirmCsvBundle(Long ownerUserId) {
+        if (ownerUserId == null) throw new ValidationException("ownerUserId is required")
+        LOCK.lock()
+        try {
+            File tmpDir = File.createTempDir("trading-firm-csv-")
+            try {
+                List<String> tables = TENANT_TABLES.collect { it.name as String }
+                runOnFreshConnection { s ->
+                    tables.each { t ->
+                        File csv = new File(tmpDir, "${t}.csv")
+                        // Filter each dump by owner. H2's CSVWRITE returns a numeric count; we ignore it.
+                        s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', " +
+                                  "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE OWNER_USER_ID = ${ownerUserId}')")
+                    }
+                }
+                writeFirmManifest(tmpDir, tables, ownerUserId)
+                return zipDirectory(tmpDir)
+            } finally {
+                tmpDir.listFiles()?.each { it.delete() }
+                tmpDir.delete()
+            }
+        } finally {
+            LOCK.unlock()
+        }
+    }
+
+    private void writeFirmManifest(File tmpDir, List<String> tables, Long sourceOwnerUserId) {
+        File manifest = new File(tmpDir, "manifest.json")
+        manifest.text = """{
+  "app": "trading-app",
+  "format": "firm-csv-v1",
+  "sourceOwnerUserId": ${sourceOwnerUserId},
+  "exportedAt": "${Instant.now()}",
+  "tables": ${tables.collect { "\"${it}\"" }}
+}
+"""
+    }
+
+    /**
+     * Import a firm CSV bundle into the target firm. DESTRUCTIVE: existing rows for
+     * targetOwnerUserId are purged first; then source rows are re-inserted with FKs
+     * remapped to new IDs so they can coexist with other firms in a shared DB.
+     *
+     * On any failure, the full-DB snapshot taken before the import is replayed.
+     */
+    void importFirmCsvBundle(byte[] zipData, Long targetOwnerUserId) {
+        if (targetOwnerUserId == null) throw new ValidationException("targetOwnerUserId is required")
+        if (!zipData || zipData.length == 0) throw new ValidationException("Empty file — nothing to import.")
+
+        LOCK.lock()
+        try {
+            File snapshot = File.createTempFile("trading-firm-restore-", ".sql")
+            File tmpDir   = File.createTempDir("trading-firm-import-")
+            try {
+                snapshotCurrentDb(snapshot)
+                extractZipTo(zipData, tmpDir)
+                verifyFirmBundleTables(tmpDir)
+
+                try {
+                    dataSource.connection.withCloseable { conn ->
+                        conn.autoCommit = false
+                        try {
+                            purgeFirm(conn, targetOwnerUserId)
+                            Map<String, Map<Long, Long>> remap = [:]
+                            TENANT_TABLES.each { tableSpec ->
+                                importTableFromCsv(conn, tmpDir, tableSpec, targetOwnerUserId, remap)
+                            }
+                            conn.commit()
+                        } catch (Exception e) {
+                            try { conn.rollback() } catch (ignored) { /* best effort */ }
+                            throw e
+                        }
+                    }
+                } catch (Exception e) {
+                    rollbackFromSnapshot(snapshot, e)
+                    throw new ValidationException("Firm import failed and rolled back: ${e.message}", e)
+                }
+            } finally {
+                tmpDir.listFiles()?.each { it.delete() }
+                tmpDir.delete()
+                snapshot.delete()
+            }
+        } finally {
+            LOCK.unlock()
+            evictPooledConnections()
+        }
+    }
+
+    private void verifyFirmBundleTables(File tmpDir) {
+        File manifest = new File(tmpDir, "manifest.json")
+        if (!manifest.exists()) throw new ValidationException("Missing manifest.json — not a firm backup ZIP")
+        Map m = new ObjectMapper().readValue(manifest, Map.class)
+        if (m.format != "firm-csv-v1") {
+            throw new ValidationException("Wrong bundle format: expected firm-csv-v1, got ${m.format}")
+        }
+        TENANT_TABLES.each { t ->
+            File csv = new File(tmpDir, "${t.name}.csv")
+            if (!csv.exists()) throw new ValidationException("Missing ${t.name}.csv in firm backup")
+            validateCsvStructure(csv, t.name as String)
+        }
+    }
+
+    private void validateCsvStructure(File csvFile, String tableName) {
+        try {
+            org.apache.commons.csv.CSVParser parser = org.apache.commons.csv.CSVParser.parse(
+                csvFile, java.nio.charset.StandardCharsets.UTF_8,
+                org.apache.commons.csv.CSVFormat.RFC4180.builder().setHeader().setSkipHeaderRecord(true).build())
+            try {
+                List<String> headers = parser.headerNames
+                if (!headers.contains("ID") || !headers.contains("OWNER_USER_ID")) {
+                    throw new ValidationException("${tableName}.csv missing required columns: ID or OWNER_USER_ID")
+                }
+                int rowCount = 0
+                for (org.apache.commons.csv.CSVRecord row : parser) {
+                    rowCount++
+                    // Validate ID is numeric
+                    String id = row.get("ID")
+                    if (!id?.isNumber()) {
+                        throw new ValidationException("${tableName}.csv row ${rowCount}: invalid ID '${id}'")
+                    }
+                    // Validate owner_user_id is numeric
+                    String owner = row.get("OWNER_USER_ID")
+                    if (!owner?.isNumber()) {
+                        throw new ValidationException("${tableName}.csv row ${rowCount}: invalid OWNER_USER_ID '${owner}'")
+                    }
+                }
+                log.info("CSV validation passed: ${tableName} — ${rowCount} rows")
+            } finally {
+                parser.close()
+            }
+        } catch (Exception e) {
+            if (e instanceof ValidationException) throw e
+            throw new ValidationException("Failed to validate ${tableName}.csv: ${e.message}")
+        }
+    }
+
+    /** Delete existing rows for targetOwnerUserId across all tenant tables, children first. */
+    private void purgeFirm(java.sql.Connection conn, Long targetOwnerUserId) {
+        conn.createStatement().withCloseable { s ->
+            TENANT_TABLES.reverse().each { t ->
+                s.executeUpdate("DELETE FROM \"PUBLIC\".\"${t.name}\" WHERE OWNER_USER_ID = ${targetOwnerUserId}")
+            }
+        }
+    }
+
+    /**
+     * Read one CSV, INSERT each row into the target table with:
+     *   - ID column omitted (IDENTITY generates a fresh one, captured via generated keys)
+     *   - OWNER_USER_ID overridden to targetOwnerUserId
+     *   - FK columns remapped via `remap[referencedTable][sourceId]`
+     * Populates remap[currentTable] with source_id → new_id for downstream tables.
+     */
+    private void importTableFromCsv(java.sql.Connection conn, File tmpDir,
+                                    Map<String, Object> tableSpec, Long targetOwnerUserId,
+                                    Map<String, Map<Long, Long>> remap) {
+        String table = tableSpec.name as String
+        Map<String, String> fks = (Map<String, String>) tableSpec.fks
+        File csvFile = new File(tmpDir, "${table}.csv")
+
+        // Use commons-csv to handle quoting/escaping correctly.
+        org.apache.commons.csv.CSVParser parser = org.apache.commons.csv.CSVParser.parse(
+            csvFile, java.nio.charset.StandardCharsets.UTF_8,
+            org.apache.commons.csv.CSVFormat.RFC4180.builder().setHeader().setSkipHeaderRecord(true).build())
+        try {
+            List<String> allCols = parser.headerNames.collect { it.toUpperCase() }
+            int idIdx        = allCols.indexOf("ID")
+            int ownerIdx     = allCols.indexOf("OWNER_USER_ID")
+            if (idIdx < 0)    throw new ValidationException("${table}.csv missing ID column")
+            if (ownerIdx < 0) throw new ValidationException("${table}.csv missing OWNER_USER_ID column")
+
+            // Insert column list = all columns EXCEPT ID (let IDENTITY assign it).
+            List<Integer> insertColIndices = (0..<allCols.size()).findAll { it != idIdx }
+            List<String>  insertColNames   = insertColIndices.collect { allCols[it] }
+            String colList     = insertColNames.collect { "\"${it}\"" }.join(", ")
+            String placeholders = (["?"] * insertColNames.size()).join(", ")
+            String insertSql   = "INSERT INTO \"PUBLIC\".\"${table}\" (${colList}) VALUES (${placeholders})"
+
+            Map<Long, Long> myRemap = [:]
+            remap[table] = myRemap
+
+            java.sql.PreparedStatement ps = conn.prepareStatement(insertSql, java.sql.Statement.RETURN_GENERATED_KEYS)
+            try {
+                for (org.apache.commons.csv.CSVRecord row : parser) {
+                    Long sourceId = Long.valueOf(row.get(idIdx))
+                    insertColIndices.eachWithIndex { srcIdx, dstIdx ->
+                        String colName = allCols[srcIdx]
+                        String rawVal = row.get(srcIdx)
+                        Object bound
+                        if (colName == "OWNER_USER_ID") {
+                            bound = targetOwnerUserId
+                        } else if (fks.containsKey(colName)) {
+                            // FK column: remap or NULL
+                            if (rawVal == null || rawVal.isEmpty()) {
+                                bound = null
+                            } else {
+                                String refTable = fks[colName]
+                                Long sourceFk = Long.valueOf(rawVal)
+                                Long newFk = remap[refTable]?.get(sourceFk)
+                                if (newFk == null) {
+                                    throw new ValidationException(
+                                        "Broken FK in ${table}: ${colName}=${sourceFk} not found in imported ${refTable}")
+                                }
+                                bound = newFk
+                            }
+                        } else {
+                            // Everything else: pass string through, let JDBC coerce; empty → null.
+                            bound = (rawVal == null || rawVal.isEmpty()) ? null : rawVal
+                        }
+                        ps.setObject(dstIdx + 1, bound)
+                    }
+                    ps.executeUpdate()
+                    java.sql.ResultSet keys = ps.getGeneratedKeys()
+                    if (keys.next()) {
+                        myRemap[sourceId] = keys.getLong(1)
+                    }
+                    keys.close()
+                }
+            } finally {
+                ps.close()
+            }
+            log.info("Firm import: {} → inserted {} rows", table, myRemap.size())
+        } finally {
+            parser.close()
+        }
+    }
 }

@@ -92,6 +92,7 @@ class InventoryService {
         return [openingQty + totalPurchases - otherSales, 0.0].max()
     }
 
+    @Transactional(readOnly = true)
     Map getProductWiseSummary() {
         def items = inventoryRepository.findAll()
         def summary = items
