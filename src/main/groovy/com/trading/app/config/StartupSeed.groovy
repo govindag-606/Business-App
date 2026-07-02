@@ -63,8 +63,8 @@ class StartupSeed implements CommandLineRunner {
         [users: userRepository, parties: partyRepository, products: productRepository,
          accounts: accountRepository, transactions: transactionRepository,
          paymentHistory: paymentHistoryRepository, cashPayments: cashPaymentRepository,
-         advanceRefunds: advanceRefundRepository, expenses: expenseRepository,
-         inventory: inventoryRepository, firmSettings: firmSettingsRepository]
+         expenses: expenseRepository, inventory: inventoryRepository,
+         firmSettings: firmSettingsRepository]
             .each { name, repo -> log.info("  {:<15}: {}", name, repo.count()) }
         log.info("================================")
     }

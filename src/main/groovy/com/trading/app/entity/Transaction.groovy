@@ -195,25 +195,14 @@ def validatePartyTypeConstraints() {
     }
 }
 
-/**
- * Fix #36: Validate status constraints.
- * Only ACTIVE status is valid for new transactions.
- * REVERSED and CANCELLED are for soft-delete only (set via reverseTransaction/cancelTransaction).
- * On updates, allow REVERSED/CANCELLED for soft-delete operations.
- *
- * @throws IllegalStateException if status is invalid
- */
 def validateStatusConstraints() {
     if (this.status == null) {
         throw new IllegalStateException("Transaction status cannot be null")
     }
     // Only enforce ACTIVE constraint on NEW transactions (id == null)
-    // Updates may change status to REVERSED/CANCELLED for soft-delete
     if (this.id == null && this.status != TransactionStatus.ACTIVE) {
         throw new IllegalStateException(
-            "Invalid transaction status: $status. " +
-            "Only ACTIVE status is valid for regular operations. " +
-            "Use reverseTransaction() or cancelTransaction() for soft-deletes."
+            "Invalid transaction status: $status. Only ACTIVE status is valid for new transactions."
         )
     }
 }

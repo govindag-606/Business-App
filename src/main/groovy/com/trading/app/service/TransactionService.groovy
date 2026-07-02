@@ -297,55 +297,6 @@ class TransactionService {
         paymentService.addPaymentRecord(transaction, amount, date, mode, ref, remarks, account)
     }
 
-    // ─── SOFT-DELETE (Fix #30) ───────────────────────────────────────────────
-
-    /**
-     * Reverse a transaction (soft-delete).
-     * Sets status to REVERSED, logs reversal with timestamp.
-     * Reverses all payment history entries to reset balances.
-     * All operations are atomic.
-     *
-     * @param transactionId Transaction ID to reverse
-     * @param reason Reason for reversal (optional)
-     * @return Updated Transaction with REVERSED status
-     * @throws RuntimeException if transaction not found or already reversed
-     */
-    @Transactional
-    Transaction reverseTransaction(Long transactionId, String reason = "Manual reversal") {
-        def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new InvalidTransactionException("Transaction not found") }
-
-        if (transaction.status == TransactionStatus.REVERSED) {
-            throw new ValidationException("Transaction ${transactionId} has already been reversed")
-        }
-        if (transaction.status == TransactionStatus.CANCELLED) {
-            throw new ValidationException("Transaction ${transactionId} has been cancelled and cannot be reversed")
-        }
-
-        def party = partyRepository.findById(transaction.party.id)
-            .orElseThrow { new InvalidTransactionException("Party not found") }
-
-        // Reverse all advance payments
-        transaction.getAdvancePayments().each { p ->
-            advanceService.reverseAdvanceOnTransaction(party, transaction.type, p.amount)
-        }
-
-        // Mark as reversed
-        transaction.status = TransactionStatus.REVERSED
-        transaction.remarks = (transaction.remarks ?: "") + "\n[REVERSED: $reason at ${new Date()}]"
-        transaction.updatePaymentState()
-
-        def saved = transactionRepository.save(transaction)
-        partyRepository.save(party)
-
-        // Recalculate party balance
-        def transactions = transactionRepository.findByPartyId(party.id)
-        balanceCalculator.recalculatePartyBalance(party, transactions)
-        partyRepository.save(party)
-
-        return saved
-    }
-
     // ─── QUERIES ─────────────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)

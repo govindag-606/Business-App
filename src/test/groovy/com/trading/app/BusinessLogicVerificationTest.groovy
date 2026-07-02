@@ -10,6 +10,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import static org.junit.jupiter.api.Assertions.*
+import jakarta.persistence.EntityManager
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDate
 
 /**
@@ -24,6 +27,8 @@ class BusinessLogicVerificationTest {
     @Autowired SettlementService settlementService
     @Autowired PartyReconciliationService partyReconciliationService
     @Autowired CashPaymentService cashPaymentService
+    @Autowired EntityManager em
+    @Autowired PlatformTransactionManager transactionManager
 
     @Autowired PartyRepository partyRepository
     @Autowired TransactionRepository transactionRepository
@@ -36,13 +41,17 @@ class BusinessLogicVerificationTest {
 
     @BeforeEach
     void setup() {
+        new TransactionTemplate(transactionManager).execute { _ ->
+            TenantContext.setUserId(1L)
+            em.createNativeQuery("DELETE FROM payment_history").executeUpdate()
+            em.createNativeQuery("DELETE FROM transaction").executeUpdate()
+            em.createNativeQuery("DELETE FROM cash_payment").executeUpdate()
+            em.createNativeQuery("DELETE FROM party").executeUpdate()
+            em.createNativeQuery("DELETE FROM product").executeUpdate()
+            em.createNativeQuery("DELETE FROM account").executeUpdate()
+            null
+        }
         TenantContext.setUserId(1L)
-        paymentHistoryRepository.deleteAll()
-        transactionRepository.deleteAll()
-        cashPaymentRepository.deleteAll()
-        partyRepository.deleteAll()
-        productRepository.deleteAll()
-        accountRepository.deleteAll()
 
         long ts = System.currentTimeMillis()
 
@@ -327,21 +336,6 @@ class BusinessLogicVerificationTest {
             "New transaction should have ACTIVE status by default")
     }
 
-    @Test
-    void testTransactionCanBeReversed() {
-        def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
-        def txn = new Transaction(party: b, product: product,
-            type: TransactionType.SALE, transactionCategory: TransactionCategory.STOCK,
-            quantity: 100.0, rate: 100.0)
-        def saved = transactionRepository.save(txn)
-
-        // Reverse it
-        transactionService.reverseTransaction(saved.id)
-
-        def reversed = transactionRepository.findById(saved.id).get()
-        assertEquals(TransactionStatus.REVERSED, reversed.status,
-            "Transaction should have REVERSED status after reversal")
-    }
 
     // ═════════════════════════════════════════════════════════════════════
     // NUMERIC EDGE CASES

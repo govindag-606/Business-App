@@ -68,6 +68,15 @@ class CashPayment {
     @Column(name = "linked_to_id")
     Long linkedToId
 
+    // Bank reconciliation: tracks whether payment has been matched to bank statement
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reconciliation_status")
+    ReconciliationStatus reconciliationStatus = ReconciliationStatus.PENDING
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "reconciliation_date")
+    Date reconciliationDate
+
     @Version Long version = 0L
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

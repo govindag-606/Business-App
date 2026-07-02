@@ -1,6 +1,7 @@
 package com.trading.app.repository
 
 import com.trading.app.entity.PaymentHistory
+import com.trading.app.entity.ReconciliationStatus
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -22,4 +23,9 @@ interface PaymentHistoryRepository extends JpaRepository<PaymentHistory, Long> {
      * Find all payments using a specific account (for delete validations).
      */
     List<PaymentHistory> findByAccountId(Long accountId)
+
+    /**
+     * Find payments by account and reconciliation status (for bank statement matching).
+     */
+    List<PaymentHistory> findByAccountIdAndReconciliationStatus(Long accountId, ReconciliationStatus status)
 }

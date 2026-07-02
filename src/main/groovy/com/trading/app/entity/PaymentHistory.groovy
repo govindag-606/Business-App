@@ -58,6 +58,15 @@ class PaymentHistory {
     @JoinColumn(name = "target_transaction_id")
     Transaction targetTransaction
 
+    // Bank reconciliation: tracks whether payment has been matched to bank statement
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reconciliation_status")
+    ReconciliationStatus reconciliationStatus = ReconciliationStatus.PENDING
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "reconciliation_date")
+    Date reconciliationDate
+
     // Audit fields
     @Version
     Long version = 0L
