@@ -103,15 +103,13 @@ class AccountController {
             return "account-form"
         }
 
-        def details = new Account(
-            name: form.name,
-            type: AccountType.valueOf(form.type),
-            bankName: form.bankName,
-            accountNumber: form.accountNumber,
-            ifscCode: form.ifscCode,
-            openingBalance: form.openingBalance ?: 0.0
-        )
-        accountService.updateAccount(id, details)
+        accountService.updateAccount(id,
+            AccountType.valueOf(form.type),
+            form.name,
+            form.bankName,
+            form.accountNumber,
+            form.ifscCode,
+            form.openingBalance ?: 0.0)
         redirectAttributes.addFlashAttribute("success", "Account updated successfully.")
         return "redirect:/accounts"
     }

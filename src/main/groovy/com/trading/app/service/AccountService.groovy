@@ -64,18 +64,19 @@ class AccountService {
      * NOTE: Use deactivateAccount() to deactivate accounts — active status is NOT modified here.
      */
     @Transactional
-    Account updateAccount(Long id, Account details) {
+    Account updateAccount(Long id, AccountType type, String name, String bankName,
+                          String accountNumber, String ifscCode, BigDecimal openingBalance) {
         // Set tenant ID from current security context
         Long currentUserId = TenantContext.getUserId()
         if (currentUserId == null || currentUserId == -1L) {
             throw new IllegalStateException("No tenant context available for account update")
         }
         def account = getById(id)
-        // Ensure the tenant ID is set (should already exist, but set, but set for safety)
+        // Ensure the tenant ID is set (should already exist, but set for safety)
         account.ownerUserId = currentUserId
 
         // Check if trying to change to CASH type when a different CASH account exists
-        if (details.type == AccountType.CASH && account.type != AccountType.CASH) {
+        if (type == AccountType.CASH && account.type != AccountType.CASH) {
             def existingCash = accountRepository.findAll()
                 .findAll { it.active != false && it.type == AccountType.CASH }
             if (!existingCash.isEmpty()) {
@@ -86,11 +87,11 @@ class AccountService {
             }
         }
 
-        account.type          = details.type
-        account.bankName      = details.bankName
-        account.accountNumber = details.accountNumber
-        account.ifscCode      = details.ifscCode
-        account.openingBalance = details.openingBalance ?: 0.0
+        account.type          = type
+        account.bankName      = bankName
+        account.accountNumber = accountNumber
+        account.ifscCode      = ifscCode
+        account.openingBalance = openingBalance ?: 0.0
         // DO NOT modify account.active here — use deactivateAccount() method for explicit deactivation
         normalizeBankFields(account)
         account.name          = deriveName(account)
