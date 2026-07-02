@@ -62,6 +62,12 @@ class CashPayment {
     @JoinColumn(name = "account_id")
     Account account
 
+    // For reversals/corrections: links to the original payment this reverses
+    // E.g., if original was RECEIVED ₹1000, reversal is PAID ₹1000 with linkedTo=originalId
+    // Nullable; only set for reversal entries
+    @Column(name = "linked_to_id")
+    Long linkedToId
+
     @Version Long version = 0L
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

@@ -90,6 +90,12 @@ class Transaction {
     @Temporal(TemporalType.TIMESTAMP)
     Date notesUpdatedAt
 
+    // For reversals: links to the original transaction this reverses
+    // E.g., if original was PURCHASE type, reversal is SALE type with linkedToId=originalId
+    // Nullable; only set for reversal entries
+    @Column(name = "linked_to_id")
+    Long linkedToId
+
     @Version Long version = 0L
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

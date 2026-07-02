@@ -26,7 +26,6 @@ class StartupSeed implements CommandLineRunner {
     @Autowired TransactionRepository    transactionRepository
     @Autowired PaymentHistoryRepository paymentHistoryRepository
     @Autowired CashPaymentRepository    cashPaymentRepository
-    @Autowired AdvanceRefundRepository  advanceRefundRepository
     @Autowired ProductRepository        productRepository
     @Autowired AccountRepository        accountRepository
     @Autowired ExpenseRepository        expenseRepository
