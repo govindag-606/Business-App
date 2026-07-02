@@ -61,17 +61,12 @@ class StartupSeed implements CommandLineRunner {
 
     private void logRowCounts() {
         log.info("=== DB row counts on startup ===")
-        log.info("  users          : {}", userRepository.count())
-        log.info("  parties        : {}", partyRepository.count())
-        log.info("  products       : {}", productRepository.count())
-        log.info("  accounts       : {}", accountRepository.count())
-        log.info("  transactions   : {}", transactionRepository.count())
-        log.info("  paymentHistory : {}", paymentHistoryRepository.count())
-        log.info("  cashPayments   : {}", cashPaymentRepository.count())
-        log.info("  advanceRefunds : {}", advanceRefundRepository.count())
-        log.info("  expenses       : {}", expenseRepository.count())
-        log.info("  inventory      : {}", inventoryRepository.count())
-        log.info("  firmSettings   : {}", firmSettingsRepository.count())
+        [users: userRepository, parties: partyRepository, products: productRepository,
+         accounts: accountRepository, transactions: transactionRepository,
+         paymentHistory: paymentHistoryRepository, cashPayments: cashPaymentRepository,
+         advanceRefunds: advanceRefundRepository, expenses: expenseRepository,
+         inventory: inventoryRepository, firmSettings: firmSettingsRepository]
+            .each { name, repo -> log.info("  {:<15}: {}", name, repo.count()) }
         log.info("================================")
     }
 }

@@ -5,10 +5,12 @@ import com.trading.app.dto.*
 import com.trading.app.repository.*
 import com.trading.app.service.*
 import com.trading.app.util.*
+import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.transaction.annotation.Transactional
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.DisplayName
 import static org.junit.jupiter.api.Assertions.*
@@ -42,6 +44,7 @@ class IntensiveBusinessLogicTest {
 
     @BeforeEach
     void setup() {
+        TenantContext.setUserId(1L)
         paymentHistoryRepository.deleteAll()
         transactionRepository.deleteAll()
         cashPaymentRepository.deleteAll()
@@ -75,6 +78,11 @@ class IntensiveBusinessLogicTest {
             name: "Both ${ts}", type: PartyType.BOTH,
             advanceLimit: 75000.0, creditLimit: 150000.0
         ))
+    }
+
+    @AfterEach
+    void cleanup() {
+        TenantContext.clear()
     }
 
     @Test

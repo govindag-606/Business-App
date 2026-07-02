@@ -3,9 +3,11 @@ package com.trading.app
 import com.trading.app.entity.*
 import com.trading.app.repository.*
 import com.trading.app.service.*
+import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.transaction.annotation.Transactional
 import static org.junit.jupiter.api.Assertions.*
@@ -42,6 +44,7 @@ class DeepBusinessLogicValidationTest {
 
     @BeforeEach
     void setup() {
+        TenantContext.setUserId(1L)
         // Delete in FK dependency order to avoid constraint violations
         advanceRefundRepository.deleteAll()
         paymentHistoryRepository.deleteAll()
@@ -71,6 +74,11 @@ class DeepBusinessLogicValidationTest {
             name: "Prime Buyer ${ts}", type: PartyType.BUYER,
             contactPerson: "Jane Buyer", phone: "8888888888",
             advanceLimit: 500000.0, creditLimit: 1000000.0))
+    }
+
+    @AfterEach
+    void cleanup() {
+        TenantContext.clear()
     }
 
     // ═════════════════════════════════════════════════════════════════════════════

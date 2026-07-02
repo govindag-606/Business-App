@@ -3,9 +3,11 @@ package com.trading.app
 import com.trading.app.entity.*
 import com.trading.app.repository.*
 import com.trading.app.service.*
+import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import static org.junit.jupiter.api.Assertions.*
 import java.time.LocalDate
@@ -34,6 +36,7 @@ class BusinessLogicVerificationTest {
 
     @BeforeEach
     void setup() {
+        TenantContext.setUserId(1L)
         paymentHistoryRepository.deleteAll()
         transactionRepository.deleteAll()
         cashPaymentRepository.deleteAll()
@@ -57,6 +60,11 @@ class BusinessLogicVerificationTest {
         buyer = partyService.createParty(new Party(
             name: "Buyer ${ts}", type: PartyType.BUYER,
             advanceLimit: 100000.0, creditLimit: 200000.0))
+    }
+
+    @AfterEach
+    void cleanup() {
+        TenantContext.clear()
     }
 
     // ═════════════════════════════════════════════════════════════════════

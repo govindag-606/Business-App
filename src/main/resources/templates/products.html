@@ -30,7 +30,7 @@
                     <table class="table table-striped">
                         <thead>
                             <tr>
-                                <th>ID</th>
+                                <th>S.No</th>
                                 <th>Name</th>
                                 <th>Grade</th>
                                 <th>Unit</th>
@@ -39,8 +39,8 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="product : ${products}">
-                                <td th:text="${product.id}"></td>
+                            <tr th:each="product, iter : ${products}">
+                                <td th:text="${iter.count}"></td>
                                 <td th:text="${product.name}"></td>
                                 <td>
                                     <span class="badge" th:text="${product.grade}"></span>

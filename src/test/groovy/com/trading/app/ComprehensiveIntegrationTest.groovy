@@ -5,10 +5,12 @@ import com.trading.app.dto.*
 import com.trading.app.repository.*
 import com.trading.app.service.*
 import com.trading.app.util.*
+import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.transaction.annotation.Transactional
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.DisplayName
 import static org.junit.jupiter.api.Assertions.*
@@ -46,6 +48,7 @@ class ComprehensiveIntegrationTest {
 
     @BeforeEach
     void setup() {
+        TenantContext.setUserId(1L)
         // Clean up in reverse order of dependencies to avoid FK constraint violations
         advanceRefundRepository.deleteAll()
         paymentHistoryRepository.deleteAll()
@@ -97,6 +100,11 @@ class ComprehensiveIntegrationTest {
         buyerDTO = partyService.createParty(buyerEntity)
         // Get the entity for tests that need it
         buyer = partyRepository.findById(buyerDTO.id).get()
+    }
+
+    @AfterEach
+    void cleanup() {
+        TenantContext.clear()
     }
 
     // ─────────────────────────────────────────────────────────────────────────

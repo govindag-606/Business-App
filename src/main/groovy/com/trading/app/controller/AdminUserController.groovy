@@ -80,8 +80,8 @@ class AdminUserController {
         // Seed a default Cash account via native SQL to bypass @TenantId validation.
         // Admin (-1) is seeding data for tenant newUser.id; entity-level validation blocks this.
         entityManager.createNativeQuery(
-            'INSERT INTO ACCOUNT (OWNER_USER_ID, NAME, TYPE, OPENING_BALANCE, ACTIVE, DATE_CREATED, LAST_UPDATED) ' +
-            'VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+            'INSERT INTO ACCOUNT (OWNER_USER_ID, NAME, TYPE, OPENING_BALANCE, ACTIVE, DATE_CREATED, LAST_UPDATED, VERSION) ' +
+            'VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
             .setParameter(1, newUser.id)
             .setParameter(2, "Cash in Hand")
             .setParameter(3, AccountType.CASH.name())
@@ -89,6 +89,7 @@ class AdminUserController {
             .setParameter(5, true)
             .setParameter(6, new Date())
             .setParameter(7, new Date())
+            .setParameter(8, 0L)
             .executeUpdate()
         entityManager.flush()
         redirectAttributes.addFlashAttribute("success",
