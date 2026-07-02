@@ -11,6 +11,9 @@ import org.springframework.format.annotation.DateTimeFormat
 // User is NOT tenant-scoped — it IS the tenant identity. No @TenantId here.
 // Soft-delete: @Where filters deleted_at IS NULL from queries.
 // Unique constraint on username applies only to active users (enforced via query validation).
+// Database recommendations (for production):
+//   CREATE INDEX idx_app_user_deleted_at ON app_user(deleted_at)  -- for soft-delete filtering
+//   CREATE INDEX idx_app_user_username_active ON app_user(username) WHERE deleted_at IS NULL  -- partial index
 @Entity
 @ToString(includeNames = true, excludes = "passwordHash")
 @Where(clause = "deleted_at IS NULL")

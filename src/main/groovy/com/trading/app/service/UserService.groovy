@@ -53,7 +53,18 @@ class UserService {
         log.debug("Soft-deleted user {} in {}ms", userId, System.currentTimeMillis() - startTime)
 
         // Hard-delete firm data (no recovery needed for tenant data)
-        // Delete in reverse FK dependency order to avoid constraint violations
+        // Delete in reverse FK dependency order to avoid constraint violations.
+        // FK dependencies (child → parent):
+        //   TRANSACTION_RECONCILIATION → TRANSACTION, PAYMENT_HISTORY
+        //   DOCUMENT → PARTY, TRANSACTION
+        //   PAYMENT_HISTORY → TRANSACTION, ACCOUNT
+        //   ADVANCE_REFUND → PARTY, CASH_PAYMENT
+        //   EXPENSE → ACCOUNT
+        //   CASH_PAYMENT → PARTY, ACCOUNT
+        //   TRANSACTION → PARTY, PRODUCT
+        //   INVENTORY → PRODUCT
+        //   (ACCOUNT, PRODUCT, PARTY, FIRM_SETTINGS have no FK dependencies)
+        // If new FKs added, update delete order below.
         long firmDataStart = System.currentTimeMillis()
         log.info("Cascading delete of firm data for user {} (username: {})", userId, user.username)
 
