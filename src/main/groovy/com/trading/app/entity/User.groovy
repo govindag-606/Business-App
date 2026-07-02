@@ -4,12 +4,14 @@ import groovy.transform.ToString
 import jakarta.persistence.*
 import jakarta.persistence.Version
 import jakarta.validation.constraints.*
+import org.hibernate.annotations.Where
 import org.springframework.format.annotation.DateTimeFormat
 
 // "user" is reserved in most SQL dialects, hence table name app_user.
 // User is NOT tenant-scoped — it IS the tenant identity. No @TenantId here.
 @Entity
 @ToString(includeNames = true, excludes = "passwordHash")
+@Where(clause = "deleted_at IS NULL")
 @Table(name = "app_user",
        uniqueConstraints = @UniqueConstraint(columnNames = "username", name = "uk_app_user_username"))
 class User {
@@ -36,6 +38,10 @@ class User {
     String firmName              // display name for FIRM users; null for ADMIN
 
     Boolean active = true
+
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Temporal(TemporalType.TIMESTAMP)
+    Date deletedAt               // soft-delete; null = active
 
     @Version Long version = 0L
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)

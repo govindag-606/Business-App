@@ -8,6 +8,7 @@ import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.service.UserService
 import jakarta.validation.Valid
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -81,7 +82,15 @@ class AdminUserController {
     @PostMapping("/{id}/delete")
     String delete(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
-            userService.deleteUserAndFirmData(id)
+            // Authorization: only ADMIN can delete users
+            def auth = SecurityContextHolder.getContext().getAuthentication()
+            if (auth == null || !auth.getAuthorities().any { it.getAuthority() == "ROLE_ADMIN" }) {
+                redirectAttributes.addFlashAttribute("error", "Unauthorized")
+                return "redirect:/admin/users"
+            }
+
+            def currentUser = userRepository.findByUsername(auth.getName()).orElse(null)
+            userService.deleteUserAndFirmData(id, currentUser?.id)
             redirectAttributes.addFlashAttribute("success",
                 "User and all their firm data deleted.")
         } catch (IllegalArgumentException e) {
@@ -109,6 +118,16 @@ class AdminUserController {
                          @RequestParam String newPassword,
                          @RequestParam String confirmPassword,
                          RedirectAttributes redirectAttributes) {
+        // Authorization: ADMIN or self
+        def auth = SecurityContextHolder.getContext().getAuthentication()
+        def currentUser = userRepository.findByUsername(auth.getName()).orElse(null)
+        boolean isAdmin = auth?.getAuthorities()?.any { it.getAuthority() == "ROLE_ADMIN" } ?: false
+
+        if (!isAdmin && currentUser?.id != id) {
+            redirectAttributes.addFlashAttribute("error", "Cannot change password for other users")
+            return "redirect:/admin/users"
+        }
+
         def user = userRepository.findById(id).orElse(null)
         if (user == null) {
             redirectAttributes.addFlashAttribute("error", "User not found")
