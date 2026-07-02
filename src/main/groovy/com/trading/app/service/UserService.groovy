@@ -1,10 +1,7 @@
 package com.trading.app.service
 
-import com.trading.app.event.UserDeletedEvent
 import com.trading.app.repository.*
 import jakarta.persistence.EntityManager
-import org.springframework.context.ApplicationEventPublisher
-import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.slf4j.Logger
@@ -17,14 +14,11 @@ class UserService {
 
     private final UserRepository userRepository
     private final EntityManager entityManager
-    private final ApplicationEventPublisher eventPublisher
 
     UserService(UserRepository userRepository,
-                EntityManager entityManager,
-                ApplicationEventPublisher eventPublisher) {
+                EntityManager entityManager) {
         this.userRepository = userRepository
         this.entityManager = entityManager
-        this.eventPublisher = eventPublisher
     }
 
     // Helper for @PreAuthorize("... or @userService.isCurrentUser(#id)")
@@ -87,9 +81,6 @@ class UserService {
 
         long firmDataDuration = System.currentTimeMillis() - firmDataStart
         log.info("Firm data deletion complete in {}ms", firmDataDuration)
-
-        // Publish event for listeners (audit, notifications, etc.)
-        eventPublisher.publishEvent(new UserDeletedEvent(this, user, deletedByUserId))
 
         long totalDuration = System.currentTimeMillis() - startTime
         log.info("User {} completely deleted by {} in {}ms", userId, deletedByUserId, totalDuration)

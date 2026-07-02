@@ -9,6 +9,7 @@ import com.trading.app.entity.PaymentMode
 import com.trading.app.dto.PartyDTO
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
+import com.trading.app.security.TenantContext
 import com.trading.app.util.InputValidator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional

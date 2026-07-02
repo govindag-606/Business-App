@@ -8,6 +8,7 @@ import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PaymentHistoryRepository
 import com.trading.app.repository.ExpenseRepository
+import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional

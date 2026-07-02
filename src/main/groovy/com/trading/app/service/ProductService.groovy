@@ -5,6 +5,7 @@ import com.trading.app.exception.ValidationException
 import com.trading.app.entity.Product
 import com.trading.app.repository.ProductRepository
 import com.trading.app.repository.TransactionRepository
+import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional

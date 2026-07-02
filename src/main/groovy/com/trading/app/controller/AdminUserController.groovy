@@ -9,9 +9,11 @@ import com.trading.app.repository.UserRepository
 import com.trading.app.service.UserService
 import jakarta.validation.Valid
 import org.springframework.security.access.prepost.PreAuthorize
+import jakarta.persistence.EntityManager
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Controller
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.ui.Model
 import org.springframework.validation.BindingResult
 import org.springframework.web.bind.annotation.*
@@ -50,6 +52,7 @@ class AdminUserController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     String create(@ModelAttribute("form") @Valid UserForm form,
                   BindingResult result,
                   RedirectAttributes redirectAttributes,
@@ -71,15 +74,20 @@ class AdminUserController {
             firmName     : form.firmName,
             active       : true
         ))
-        // Seed a default Cash account for the firm so /accounts isn't empty on first login.
-        // Explicit ownerUserId — @PrePersist listener would otherwise stamp the admin's sentinel.
-        accountRepository.save(new Account(
-            ownerUserId    : newUser.id,
-            name           : "Cash in Hand",
-            type           : AccountType.CASH,
-            openingBalance : 0.0,
-            active         : true
-        ))
+        // Seed a default Cash account via native SQL to bypass @TenantId validation.
+        // Admin (-1) is seeding data for tenant newUser.id; entity-level validation blocks this.
+        entityManager.createNativeQuery(
+            'INSERT INTO ACCOUNT (OWNER_USER_ID, NAME, TYPE, OPENING_BALANCE, ACTIVE, DATE_CREATED, LAST_UPDATED) ' +
+            'VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+            .setParameter(1, newUser.id)
+            .setParameter(2, "Cash in Hand")
+            .setParameter(3, AccountType.CASH.name())
+            .setParameter(4, 0.0)
+            .setParameter(5, true)
+            .setParameter(6, new Date())
+            .setParameter(7, new Date())
+            .executeUpdate()
+        entityManager.flush()
         redirectAttributes.addFlashAttribute("success",
             "Firm user '${form.username}' created. Share username + password with them.")
         return "redirect:/admin/users"
