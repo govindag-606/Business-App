@@ -33,7 +33,7 @@
                                     <option th:each="party : ${parties}"
                                             th:value="${party.id}"
                                             th:text="${party.name + ' (' + party.type + ')'}"
-                                            th:selected="${party.id == transaction.partyId}">
+                                            th:selected="${party.id == #root.form.partyId}">
                                     </option>
                                 </select>
                             </div>
@@ -46,7 +46,7 @@
                                     <option th:each="product : ${products}"
                                             th:value="${product.id}"
                                             th:text="${product.name}"
-                                            th:selected="${product.id == transaction.productId}">
+                                            th:selected="${product.id == form.productId}">
                                     </option>
                                 </select>
                             </div>
