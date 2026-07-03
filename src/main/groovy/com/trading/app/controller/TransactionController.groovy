@@ -1,12 +1,13 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.service.*
 import com.trading.app.util.InputValidator
 import com.trading.app.dto.TransactionFilterCriteria
 import com.trading.app.dto.TransactionEditForm
-import com.trading.app.repository.TransactionRepository
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.format.annotation.DateTimeFormat
@@ -15,7 +16,7 @@ import org.springframework.ui.Model
 import org.springframework.validation.BindingResult
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
-import jakarta.servlet.http.HttpServletResponse
+import org.springframework.transaction.annotation.Transactional
 import jakarta.validation.Valid
 
 import java.time.LocalDate
@@ -30,27 +31,19 @@ class TransactionController {
     private final PartyService partyService
     private final ProductService productService
     private final TransactionService transactionService
-    private final TransactionRepository transactionRepository
-    private final CashPaymentService cashPaymentService
     private final AccountService accountService
     private final InputValidator inputValidator
-    private final com.trading.app.util.TransactionValidator transactionValidator
-    private final TransactionExportService exportService
-    private final TransactionExportValidator exportValidator
+    private final com.trading.app.service.TransactionValidator transactionValidator
     private final DocumentService documentService
     private final TransactionFilterService filterService
 
-    TransactionController(PartyService partyService, ProductService productService, TransactionService transactionService, TransactionRepository transactionRepository, CashPaymentService cashPaymentService, AccountService accountService, InputValidator inputValidator, com.trading.app.util.TransactionValidator transactionValidator, TransactionExportService exportService, TransactionExportValidator exportValidator, DocumentService documentService, TransactionFilterService filterService) {
+    TransactionController(PartyService partyService, ProductService productService, TransactionService transactionService, AccountService accountService, InputValidator inputValidator, com.trading.app.service.TransactionValidator transactionValidator, DocumentService documentService, TransactionFilterService filterService) {
         this.partyService = partyService
         this.productService = productService
         this.transactionService = transactionService
-        this.transactionRepository = transactionRepository
-        this.cashPaymentService = cashPaymentService
         this.accountService = accountService
         this.inputValidator = inputValidator
         this.transactionValidator = transactionValidator
-        this.exportService = exportService
-        this.exportValidator = exportValidator
         this.documentService = documentService
         this.filterService = filterService
     }
@@ -71,29 +64,6 @@ class TransactionController {
         model.addAttribute("filterFromDate", fromDate)
         model.addAttribute("filterToDate",   toDate)
         return "transactions"
-    }
-
-    @GetMapping("/export")
-    void exportTransactions(@RequestParam(name = "type", required = false) String type,
-                           @RequestParam(name = "partyId", required = false) Long partyId,
-                           @RequestParam(name = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-                           @RequestParam(name = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
-                           @RequestParam(name = "format", required = false, defaultValue = "csv") String format,
-                           @RequestParam(name = "includePayments", required = false, defaultValue = "false") Boolean includePayments,
-                           HttpServletResponse response) {
-        exportValidator.validateDateRange(fromDate, toDate)
-        exportValidator.validateFormat(format)
-
-        def all = transactionService.getAllTransactions()
-        def criteria = new TransactionFilterCriteria(type: type, partyId: partyId, fromDate: fromDate, toDate: toDate)
-        all = filterService.filter(all, criteria)
-
-        String csv = includePayments ? exportService.exportPaymentDetailsAsCsv(all) : exportService.exportTransactionsAsCsv(all)
-        String filename = "transactions-${LocalDate.now()}.csv"
-
-        response.setContentType("text/csv")
-        response.setHeader("Content-Disposition", "attachment; filename=\"${filename}\"")
-        response.getWriter().write(csv)
     }
 
     @GetMapping("/new")
@@ -170,12 +140,13 @@ class TransactionController {
     }
 
     @GetMapping("/{id}/edit")
+    @Transactional(readOnly = true)
     String editTransactionForm(@PathVariable("id") Long id, Model model) {
-        def transaction = transactionRepository.findById(id)
-            .orElseThrow { new InvalidTransactionException("Transaction not found: $id") }
+        def transaction = transactionService.findById(id)
+        if (transaction == null) throw new InvalidTransactionException("Transaction not found: $id")
         def initialPayment = transaction.paymentHistory?.find { it.remarks == "Initial payment" }
         def initialAmount     = initialPayment?.amount ?: 0.0
-        def initialAccountId  = initialPayment?.accountId
+        def initialAccountId  = initialPayment?.account?.id
         def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
         def documents = documentService.getDocumentsForTransaction(id)
 
@@ -255,70 +226,6 @@ class TransactionController {
         )
         redirectAttributes.addFlashAttribute("success", "Transaction updated successfully!")
         return "redirect:/transactions"
-    }
-
-    @GetMapping("/{id}/add-payment")
-    String addPaymentForm(@PathVariable("id") Long id, Model model) {
-        def transaction = transactionService.getById(id)
-        if (transaction.dueAmount > 0) {
-            model.addAttribute("transaction", transaction)
-            model.addAttribute("accounts",    accountService.getAllAccounts())
-            try {
-                model.addAttribute("defaultAccountId", accountService.getDefaultCashAccount().id)
-            } catch (RuntimeException ignored) {
-            }
-            return "transaction-payment-form"
-        }
-        return "redirect:/transactions"
-    }
-
-    @PostMapping("/{id}/add-payment")
-    String addPayment(@PathVariable("id") Long id,
-                      @RequestParam("paymentAmount") BigDecimal paymentAmount,
-                      @RequestParam(name = "referenceNumber", required = false) String referenceNumber,
-                      @RequestParam(name = "remarks", required = false) String remarks,
-                      @RequestParam(name = "useAdvancePayment", required = false, defaultValue = "false") Boolean useAdvancePayment,
-                      @RequestParam(name = "advanceAmountPayment", required = false, defaultValue = "0") BigDecimal advanceAmountPayment,
-                      @RequestParam(name = "accountId", required = false) Long accountId,
-                      RedirectAttributes redirectAttributes) {
-        inputValidator.validateId(id, "transaction")
-
-        String derivedMode = "CASH"
-        if (!useAdvancePayment && accountId != null) {
-            def acct = accountService.getById(accountId)
-            derivedMode = (acct.type == AccountType.CASH) ? "CASH" : "BANK_TRANSFER"
-        }
-
-        BigDecimal finalAmount = useAdvancePayment ? advanceAmountPayment : paymentAmount
-        String     finalMode   = useAdvancePayment ? "ADVANCE"            : derivedMode
-        String     finalRemarks = useAdvancePayment ? "Paid from advance balance" : (remarks ?: "Additional payment")
-        Long       finalAccountId = useAdvancePayment ? null : accountId
-
-        inputValidator.validateAmount(finalAmount)
-        inputValidator.validateStringLength(finalRemarks, "Remarks", 500)
-
-        transactionService.addPaymentToTransaction(id, finalAmount, finalMode, referenceNumber ?: "", finalRemarks, finalAccountId)
-        redirectAttributes.addFlashAttribute("success", "Payment added successfully.")
-        return "redirect:/transactions"
-    }
-
-    @GetMapping("/{transactionId}/delete-payment/{paymentId}")
-    String deletePayment(@PathVariable("transactionId") Long transactionId,
-                         @PathVariable("paymentId") Long paymentId,
-                         RedirectAttributes redirectAttributes) {
-        inputValidator.validateId(transactionId, "transaction")
-        inputValidator.validateId(paymentId, "payment")
-        transactionService.deletePayment(transactionId, paymentId)
-        redirectAttributes.addFlashAttribute("success", "Payment deleted successfully.")
-        return "redirect:/transactions/${transactionId}/edit"
-    }
-
-    @PostMapping("/{id}/clear-payments")
-    String clearAllPayments(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        inputValidator.validateId(id, "transaction")
-        transactionService.clearAllPayments(id)
-        redirectAttributes.addFlashAttribute("success", "All payments cleared successfully.")
-        return "redirect:/transactions/${id}/edit"
     }
 
 }
