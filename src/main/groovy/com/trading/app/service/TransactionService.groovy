@@ -1,13 +1,17 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.dto.TransactionDTO
 import com.trading.app.repository.*
 import com.trading.app.util.InputValidator
-import com.trading.app.util.BalanceCalculator
-import com.trading.app.util.TransactionValidator
+import com.trading.app.service.BalanceCalculator
+import com.trading.app.service.TransactionValidator
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -17,16 +21,16 @@ import java.time.LocalDateTime
 @Service
 class TransactionService {
 
-    private final TransactionRepository transactionRepository
-    private final PartyRepository partyRepository
-    private final ProductService productService
-    private final InventoryService inventoryService
-    private final AccountService accountService
-    private final InputValidator inputValidator
-    private final BalanceCalculator balanceCalculator
-    private final TransactionValidator transactionValidator
-    private final PaymentService paymentService
-    private final AdvanceService advanceService
+    @PackageScope final TransactionRepository transactionRepository
+    @PackageScope final PartyRepository partyRepository
+    @PackageScope final ProductService productService
+    @PackageScope final InventoryService inventoryService
+    @PackageScope final AccountService accountService
+    @PackageScope final InputValidator inputValidator
+    @PackageScope final BalanceCalculator balanceCalculator
+    @PackageScope final TransactionValidator transactionValidator
+    @PackageScope final PaymentService paymentService
+    @PackageScope final AdvanceService advanceService
 
     TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService) {
         this.transactionRepository = transactionRepository
@@ -97,10 +101,12 @@ class TransactionService {
             transaction.initialPayment = 0.0G  // materialized into PaymentHistory; drop the carrier
         }
 
-        // ponytail: advance no longer auto-applied at transaction creation — keep gross dueAmount.
-        // Users transfer advance → payment explicitly via /{id}/add-payment with useAdvancePayment.
-
         def saved = transactionRepository.save(transaction)
+
+        // Apply advance if provided at creation time
+        if (advanceAmount && advanceAmount > 0) {
+            advanceService.applyAdvanceToTransaction(saved, advanceAmount)
+        }
 
         // Only recalculate inventory for STOCK transactions
         if (transaction.transactionCategory == TransactionCategory.STOCK) {
@@ -310,6 +316,11 @@ class TransactionService {
             t.updatePaymentState()
         }
         return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
+    }
+
+    @Transactional(readOnly = true)
+    Transaction findById(Long id) {
+        transactionRepository.findById(id).orElse(null)
     }
 
     @Transactional(readOnly = true)
