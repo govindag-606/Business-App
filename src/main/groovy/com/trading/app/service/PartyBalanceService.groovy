@@ -230,6 +230,9 @@ class PartyBalanceService {
         // Calculate invoice due and advance remaining at each step
         BigDecimal cumulativeInvoice = 0.0
         BigDecimal currentAdvance = openingBalanceAmount.abs()
+        // Track the type of advance (RECEIVED=red liability, PAID=green asset) for consistent color coding
+        def advanceType = cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type
+
 
         entries.each { e ->
             // Invoice Due: accumulate from transactions and payments
@@ -259,6 +262,8 @@ class PartyBalanceService {
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
             }
 
+            // Propagate opening advance type to all subsequent entries
+            if (e.advancePaymentType == null && advanceType != null) e.advancePaymentType = advanceType
             e.advance = currentAdvance.max(0.0G)
         }
 
