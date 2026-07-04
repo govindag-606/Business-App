@@ -120,7 +120,12 @@ class PartyBalanceService {
         cashPayments.each { p ->
             // Skip opening balance from ledger table — show it as separate header
             if (p.paymentMode == PaymentMode.OPENING) return
-            String label = p.type.toString() == 'PAID' ? 'Cash Paid' : 'Cash Received'
+
+            // Label based on payment mode
+            String label = p.paymentMode == PaymentMode.ADVANCE ?
+                (p.type.toString() == 'PAID' ? 'Advance Paid' : 'Advance Received') :
+                (p.type.toString() == 'PAID' ? 'Cash Paid' : 'Cash Received')
+
             def displayMoment = p.createdAt ?: p.paymentDate
             entries << [
                 date       : p.paymentDate,
@@ -128,6 +133,7 @@ class PartyBalanceService {
                 description: label,
                 debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
                 credit     : p.type.toString() == "RECEIVED" ? p.amount : 0.0,
+                actualAmount: p.amount,
                 isOpening  : false
             ]
         }
