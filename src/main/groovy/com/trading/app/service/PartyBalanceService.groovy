@@ -111,6 +111,10 @@ class PartyBalanceService {
     @Transactional(readOnly = true)
     Map getPartyLedger(Long partyId) {
         def transactions = transactionRepository.findByPartyId(partyId)
+        // Force-load lazy paymentHistory collection to ensure all entries appear in ledger
+        transactions.each { t ->
+            t.paymentHistory?.size()
+        }
         def cashPayments = cashPaymentRepository.findByPartyIdAndPaymentDateBetween(
             partyId, LocalDate.of(2000, 1, 1), LocalDate.now()
         )
