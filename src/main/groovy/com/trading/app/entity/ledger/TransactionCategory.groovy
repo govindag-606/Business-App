@@ -1,4 +1,4 @@
-package com.trading.app.entity
+package com.trading.app.entity.ledger
 
 enum TransactionCategory {
     STOCK("Stock Transaction", "Purchase/sale with inventory movement"),

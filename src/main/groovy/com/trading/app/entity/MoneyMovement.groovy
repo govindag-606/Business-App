@@ -5,16 +5,7 @@ import org.springframework.format.annotation.DateTimeFormat
 import org.hibernate.annotations.TenantId
 import jakarta.validation.constraints.*
 
-/**
- * Abstract base class for financial movements (transactions and transfers).
- * Captures shared fields: tenant id, unique identity, amount, reconciliation, and audit trail.
- *
- * Entity-specific behavior (business rules, relationships, lifecycle hooks) belongs in subclasses.
- * Inheritance is data-model focused, not behavioral.
- *
- * IMPORTANT: This uses mapping from concrete subclasses (SINGLE_TABLE with per-table overrides).
- * To preserve existing table schemas, do NOT use @Entity here. Subclasses must handle persistence.
- */
+/** Shared columns for Transaction and AccountTransfer. */
 @MappedSuperclass
 abstract class MoneyMovement {
 
@@ -42,12 +33,6 @@ abstract class MoneyMovement {
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "reconciliation_date")
     Date reconciliationDate
-
-    // For reversals: links to the original movement this reverses
-    // E.g., if original was PURCHASE type, reversal is SALE type with linkedToId=originalId
-    // Nullable; only set for reversal entries
-    @Column(name = "linked_to_id")
-    Long linkedToId
 
     @Version
     Long version = 0L

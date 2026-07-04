@@ -1,9 +1,10 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.InvalidPartyException
 import com.trading.app.exception.ValidationException
 
-import com.trading.app.entity.Account
-import com.trading.app.entity.AccountType
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.account.AccountType
 import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PaymentHistoryRepository
@@ -16,10 +17,10 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class AccountService {
 
-    private final AccountRepository accountRepository
-    private final CashPaymentRepository cashPaymentRepository
-    private final PaymentHistoryRepository paymentHistoryRepository
-    private final ExpenseRepository expenseRepository
+    @PackageScope final AccountRepository accountRepository
+    @PackageScope final CashPaymentRepository cashPaymentRepository
+    @PackageScope final PaymentHistoryRepository paymentHistoryRepository
+    @PackageScope final ExpenseRepository expenseRepository
 
     AccountService(AccountRepository accountRepository, CashPaymentRepository cashPaymentRepository, PaymentHistoryRepository paymentHistoryRepository, ExpenseRepository expenseRepository) {
         this.accountRepository = accountRepository

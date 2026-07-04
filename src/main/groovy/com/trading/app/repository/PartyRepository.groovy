@@ -1,7 +1,7 @@
 package com.trading.app.repository
 
-import com.trading.app.entity.Party
-import com.trading.app.entity.PartyType
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.party.PartyType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query

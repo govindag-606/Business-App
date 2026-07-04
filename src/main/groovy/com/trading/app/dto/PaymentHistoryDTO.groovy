@@ -1,7 +1,7 @@
 package com.trading.app.dto
 
-import com.trading.app.entity.PaymentHistory
-import com.trading.app.entity.PaymentMode
+import com.trading.app.entity.ledger.PaymentHistory
+import com.trading.app.entity.ledger.PaymentMode
 import java.io.Serializable
 import java.time.LocalDate
 

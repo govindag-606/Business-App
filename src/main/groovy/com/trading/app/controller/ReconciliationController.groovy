@@ -2,6 +2,9 @@ package com.trading.app.controller
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.service.BankStatementParser
 import com.trading.app.service.BankStatementRecord
 import com.trading.app.service.ReconciliationService
@@ -26,16 +29,12 @@ class ReconciliationController {
     private final ReconciliationService reconciliationService
     private final TransactionService transactionService
     private final InputValidator inputValidator
-    private final com.trading.app.repository.TransactionRepository transactionRepository
-    private final com.trading.app.repository.TransactionReconciliationRepository reconciliationRepository
     private final BankStatementParser bankStatementParser
 
-    ReconciliationController(ReconciliationService reconciliationService, TransactionService transactionService, InputValidator inputValidator, com.trading.app.repository.TransactionRepository transactionRepository, com.trading.app.repository.TransactionReconciliationRepository reconciliationRepository, BankStatementParser bankStatementParser) {
+    ReconciliationController(ReconciliationService reconciliationService, TransactionService transactionService, InputValidator inputValidator, BankStatementParser bankStatementParser) {
         this.reconciliationService = reconciliationService
         this.transactionService = transactionService
         this.inputValidator = inputValidator
-        this.transactionRepository = transactionRepository
-        this.reconciliationRepository = reconciliationRepository
         this.bankStatementParser = bankStatementParser
     }
 
@@ -47,7 +46,7 @@ class ReconciliationController {
         } else if ("unmatched".equals(status)) {
             recs = reconciliationService.getUnmatchedReconciliations()
         } else if ("ambiguous".equals(status)) {
-            recs = reconciliationRepository.findByStatusOrderByCreatedAtDesc(ReconciliationStatus.AMBIGUOUS)
+            recs = reconciliationService.getAmbiguousReconciliations()
         } else {
             recs = reconciliationService.getPendingReconciliations()
         }
@@ -72,8 +71,7 @@ class ReconciliationController {
 
         records.each { record ->
             try {
-                // Query DB for matching transactions by amount + date (efficient)
-                def txns = transactionRepository.findByAmountAndDate(record.amount, record.date)
+                def txns = reconciliationService.findCandidateTransactions(record.amount, record.date)
 
                 txns.each { txn ->
                     reconciliationService.createPendingReconciliation(txn, record.amount, record.date)

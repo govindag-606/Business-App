@@ -1,4 +1,5 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
 
@@ -30,9 +31,9 @@ class DocumentService {
     ] as Set
     private static final String DOCUMENT_BASE_DIR = "./documents"
 
-    private final DocumentRepository documentRepository
-    private final PartyRepository partyRepository
-    private final TransactionRepository transactionRepository
+    @PackageScope final DocumentRepository documentRepository
+    @PackageScope final PartyRepository partyRepository
+    @PackageScope final TransactionRepository transactionRepository
 
     DocumentService(DocumentRepository documentRepository, PartyRepository partyRepository, TransactionRepository transactionRepository) {
         this.documentRepository = documentRepository

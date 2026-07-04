@@ -1,7 +1,7 @@
 package com.trading.app
 
-import com.trading.app.entity.Party
-import com.trading.app.entity.PartyType
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.party.PartyType
 import com.trading.app.repository.PartyRepository
 import com.trading.app.service.DataPortabilityService
 import org.junit.jupiter.api.Test

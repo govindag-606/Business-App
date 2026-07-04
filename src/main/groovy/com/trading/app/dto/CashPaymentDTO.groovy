@@ -1,8 +1,8 @@
 package com.trading.app.dto
 
-import com.trading.app.entity.CashPayment
-import com.trading.app.entity.PaymentType
-import com.trading.app.entity.PaymentMode
+import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.entity.ledger.PaymentType
+import com.trading.app.entity.ledger.PaymentMode
 import java.io.Serializable
 import java.time.LocalDate
 

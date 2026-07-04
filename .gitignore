@@ -38,3 +38,6 @@ backups/
 *.mv.db
 *.trace.db
 *.log
+
+# JVM attach-listener sockets left behind by IDE debug attach
+.attach_pid*

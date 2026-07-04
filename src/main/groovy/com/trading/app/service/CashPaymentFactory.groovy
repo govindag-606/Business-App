@@ -1,12 +1,12 @@
 package com.trading.app.service
 
 import com.trading.app.dto.CashPaymentForm
-import com.trading.app.entity.Account
-import com.trading.app.entity.AccountType
-import com.trading.app.entity.CashPayment
-import com.trading.app.entity.Party
-import com.trading.app.entity.PaymentMode
-import com.trading.app.entity.PaymentType
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.account.AccountType
+import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.ledger.PaymentMode
+import com.trading.app.entity.ledger.PaymentType
 import org.springframework.stereotype.Service
 
 import java.time.LocalDate

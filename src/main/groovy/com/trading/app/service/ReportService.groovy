@@ -1,12 +1,13 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 
-import com.trading.app.entity.PaymentMode
-import com.trading.app.entity.PaymentType
-import com.trading.app.entity.PartyType
-import com.trading.app.entity.TransactionType
+import com.trading.app.entity.ledger.PaymentMode
+import com.trading.app.entity.ledger.PaymentType
+import com.trading.app.entity.party.PartyType
+import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.repository.*
 import com.trading.app.util.AppConstants
-import com.trading.app.util.BalanceCalculator
+import com.trading.app.service.BalanceCalculator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -15,12 +16,12 @@ import java.time.LocalDate
 @Transactional
 class ReportService {
 
-    private final TransactionRepository transactionRepository
-    private final PartyRepository partyRepository
-    private final ProductRepository productRepository
-    private final InventoryRepository inventoryRepository
-    private final CashPaymentRepository cashPaymentRepository
-    private final BalanceCalculator balanceCalculator
+    @PackageScope final TransactionRepository transactionRepository
+    @PackageScope final PartyRepository partyRepository
+    @PackageScope final ProductRepository productRepository
+    @PackageScope final InventoryRepository inventoryRepository
+    @PackageScope final CashPaymentRepository cashPaymentRepository
+    @PackageScope final BalanceCalculator balanceCalculator
 
     ReportService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository, InventoryRepository inventoryRepository, CashPaymentRepository cashPaymentRepository, BalanceCalculator balanceCalculator) {
         this.transactionRepository = transactionRepository

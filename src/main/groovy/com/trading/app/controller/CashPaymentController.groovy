@@ -1,9 +1,9 @@
 package com.trading.app.controller
 
 import com.trading.app.dto.CashPaymentForm
-import com.trading.app.entity.Account
-import com.trading.app.entity.CashPayment
-import com.trading.app.entity.Party
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.entity.party.Party
 import com.trading.app.service.AccountService
 import com.trading.app.service.CashPaymentFactory
 import com.trading.app.service.CashPaymentService

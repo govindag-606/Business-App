@@ -1,9 +1,10 @@
 package com.trading.app.service
 
-import com.trading.app.entity.AccountTransfer
+import com.trading.app.entity.account.AccountTransfer
 import com.trading.app.entity.ReconciliationStatus
 import com.trading.app.repository.AccountTransferRepository
 import com.trading.app.repository.AccountRepository
+import groovy.transform.PackageScope
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.Date
@@ -12,8 +13,8 @@ import java.time.LocalDate
 @Service
 class AccountTransferService {
 
-    private final AccountTransferRepository transferRepository
-    private final AccountRepository accountRepository
+    @PackageScope final AccountTransferRepository transferRepository
+    @PackageScope final AccountRepository accountRepository
 
     AccountTransferService(AccountTransferRepository transferRepository,
                           AccountRepository accountRepository) {
@@ -59,6 +60,15 @@ class AccountTransferService {
         transfer.reconciliationStatus = ReconciliationStatus.MATCHED
         transfer.reconciliationDate = new Date()
         return transferRepository.save(transfer)
+    }
+
+    AccountTransfer findById(Long id) {
+        transferRepository.findById(id).orElse(null)
+    }
+
+    /** Most recent 20 transfers across all accounts, newest first. */
+    List<AccountTransfer> getRecentTransfers() {
+        transferRepository.findTop20ByOrderByTransferDateDesc()
     }
 
     /**

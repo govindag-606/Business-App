@@ -45,7 +45,7 @@
                             <select class="form-control" th:classappend="${#fields.hasErrors('type')} ? 'is-invalid'"
                                     id="type" th:field="*{type}" required onchange="toggleBankFields()">
                                 <option value="">Select Type</option>
-                                <option th:each="t : ${T(com.trading.app.entity.AccountType).values()}"
+                                <option th:each="t : ${T(com.trading.app.entity.account.AccountType).values()}"
                                         th:value="${t.name()}"
                                         th:text="${#strings.capitalize(t.name().toLowerCase())}"
                                         th:disabled="${t.name() == 'CASH' and hasCashAccount and !editingCashAccount}">

@@ -1,9 +1,9 @@
-package com.trading.app.util
+package com.trading.app.service
 
-import com.trading.app.entity.Party
-import com.trading.app.entity.Transaction
-import com.trading.app.entity.TransactionType
-import com.trading.app.entity.PartyType
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.ledger.Transaction
+import com.trading.app.entity.ledger.TransactionType
+import com.trading.app.entity.party.PartyType
 import org.springframework.stereotype.Component
 
 @Component

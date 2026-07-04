@@ -2,7 +2,7 @@ package com.trading.app.service
 
 import com.trading.app.dto.TransactionFilterCriteria
 import com.trading.app.dto.TransactionDTO
-import com.trading.app.entity.TransactionType
+import com.trading.app.entity.ledger.TransactionType
 import org.springframework.stereotype.Service
 
 /**

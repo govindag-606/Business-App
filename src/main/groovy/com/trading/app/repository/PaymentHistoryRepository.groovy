@@ -1,6 +1,6 @@
 package com.trading.app.repository
 
-import com.trading.app.entity.PaymentHistory
+import com.trading.app.entity.ledger.PaymentHistory
 import com.trading.app.entity.ReconciliationStatus
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query

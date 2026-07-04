@@ -1,5 +1,7 @@
-package com.trading.app.entity
+package com.trading.app.entity.ledger
 
+import com.trading.app.entity.ReconciliationStatus
+import com.trading.app.entity.account.Account
 import jakarta.persistence.*
 import org.hibernate.annotations.TenantId
 import org.springframework.format.annotation.DateTimeFormat

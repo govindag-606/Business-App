@@ -1,8 +1,9 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 
 import com.trading.app.entity.Inventory
 import com.trading.app.entity.Product
-import com.trading.app.entity.TransactionType
+import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.repository.InventoryRepository
 import com.trading.app.repository.TransactionRepository
 import org.springframework.beans.factory.annotation.Autowired
@@ -13,8 +14,8 @@ import java.time.LocalDate
 @Service
 class InventoryService {
 
-    private final InventoryRepository inventoryRepository
-    private final TransactionRepository transactionRepository
+    @PackageScope final InventoryRepository inventoryRepository
+    @PackageScope final TransactionRepository transactionRepository
 
     InventoryService(InventoryRepository inventoryRepository, TransactionRepository transactionRepository) {
         this.inventoryRepository = inventoryRepository

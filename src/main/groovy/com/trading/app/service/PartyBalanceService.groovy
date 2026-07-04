@@ -1,17 +1,18 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.InvalidPartyException
 
-import com.trading.app.entity.CashPayment
-import com.trading.app.entity.PaymentMode
-import com.trading.app.entity.PaymentType
-import com.trading.app.entity.Party
-import com.trading.app.entity.TransactionType
+import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.entity.ledger.PaymentMode
+import com.trading.app.entity.ledger.PaymentType
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.dto.PartyDTO
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
-import com.trading.app.util.AdvanceBalanceCalculator
-import com.trading.app.util.BalanceCalculator
+import com.trading.app.service.AdvanceBalanceCalculator
+import com.trading.app.service.BalanceCalculator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -25,11 +26,11 @@ import java.time.format.DateTimeFormatter
 @Service
 class PartyBalanceService {
 
-    private final PartyRepository partyRepository
-    private final TransactionRepository transactionRepository
-    private final CashPaymentRepository cashPaymentRepository
-    private final BalanceCalculator balanceCalculator
-    private final AdvanceBalanceCalculator advanceBalanceCalculator
+    @PackageScope final PartyRepository partyRepository
+    @PackageScope final TransactionRepository transactionRepository
+    @PackageScope final CashPaymentRepository cashPaymentRepository
+    @PackageScope final BalanceCalculator balanceCalculator
+    @PackageScope final AdvanceBalanceCalculator advanceBalanceCalculator
 
     PartyBalanceService(PartyRepository partyRepository, TransactionRepository transactionRepository, CashPaymentRepository cashPaymentRepository, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator) {
         this.partyRepository = partyRepository

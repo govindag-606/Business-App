@@ -1,7 +1,7 @@
 package com.trading.app.util
 
-import com.trading.app.entity.Party
-import com.trading.app.entity.Transaction
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.ledger.Transaction
 import com.trading.app.exception.ValidationException
 import org.springframework.stereotype.Component
 import java.time.LocalDate
@@ -227,12 +227,12 @@ class InputValidator {
      * @param account Account to validate
      * @throws RuntimeException if account data is invalid
      */
-    void validateAccount(com.trading.app.entity.Account account) {
+    void validateAccount(com.trading.app.entity.account.Account account) {
         if (!account) throw new ValidationException("Account object cannot be null")
         validateRequired(account.name, "Account name")
         validateStringLength(account.name, "Account name", 255)
         if (!account.type) throw new ValidationException("Account type must be specified")
-        if (account.type == com.trading.app.entity.AccountType.BANK &&
+        if (account.type == com.trading.app.entity.account.AccountType.BANK &&
             (!account.accountNumber || account.accountNumber.trim().isEmpty())) {
             throw new ValidationException("Account Number is required for Bank accounts.")
         }
@@ -254,7 +254,7 @@ class InputValidator {
      */
     void validatePaymentType(String type) {
         if (!type || type.trim().isEmpty()) throw new ValidationException("Payment type cannot be empty")
-        def validTypes = com.trading.app.entity.PaymentType.values().collect { it.toString() }
+        def validTypes = com.trading.app.entity.ledger.PaymentType.values().collect { it.toString() }
         if (!validTypes.contains(type)) throw new ValidationException("Payment type must be one of: ${validTypes.join(', ')}")
     }
 }

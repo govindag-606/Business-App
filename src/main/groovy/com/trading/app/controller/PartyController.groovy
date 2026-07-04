@@ -1,6 +1,6 @@
 package com.trading.app.controller
 
-import com.trading.app.entity.Party
+import com.trading.app.entity.party.Party
 import com.trading.app.service.PartyService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger

@@ -1,4 +1,5 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.ValidationException
 
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -33,7 +34,7 @@ class DataPortabilityService {
 
     private static final Logger log = LoggerFactory.getLogger(DataPortabilityService.class)
 
-    private final DataSource dataSource
+    @PackageScope final DataSource dataSource
 
     DataPortabilityService(DataSource dataSource) {
         this.dataSource = dataSource

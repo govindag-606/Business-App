@@ -1,4 +1,5 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 
 import com.trading.app.entity.FirmSettings
 import com.trading.app.repository.FirmSettingsRepository
@@ -11,7 +12,7 @@ import java.time.LocalDate
 @Transactional
 class FirmSettingsService {
 
-    private final FirmSettingsRepository firmSettingsRepository
+    @PackageScope final FirmSettingsRepository firmSettingsRepository
 
     FirmSettingsService(FirmSettingsRepository firmSettingsRepository) {
         this.firmSettingsRepository = firmSettingsRepository

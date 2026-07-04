@@ -1,4 +1,5 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 
 import com.trading.app.repository.UserRepository
 import org.springframework.security.core.authority.SimpleGrantedAuthority
@@ -11,7 +12,7 @@ import org.springframework.stereotype.Service
 @Service
 class UserDetailsServiceImpl implements UserDetailsService {
 
-    private final UserRepository userRepository
+    @PackageScope final UserRepository userRepository
 
     UserDetailsServiceImpl(UserRepository userRepository) {
         this.userRepository = userRepository

@@ -1,12 +1,15 @@
-package com.trading.app.entity
+package com.trading.app.entity.ledger
 
-
+import com.trading.app.entity.MoneyMovement
+import com.trading.app.entity.Product
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.party.PartyType
 import jakarta.persistence.*
 import org.springframework.format.annotation.DateTimeFormat
 import org.hibernate.annotations.Formula
 import java.time.LocalDate
 import java.time.LocalDateTime
-import com.trading.app.entity.TransactionCategory
 import jakarta.validation.constraints.*
 
 @Entity

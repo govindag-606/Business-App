@@ -1,7 +1,7 @@
 package com.trading.app.repository
 
-import com.trading.app.entity.CashPayment
-import com.trading.app.entity.PaymentType
+import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.entity.ledger.PaymentType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param

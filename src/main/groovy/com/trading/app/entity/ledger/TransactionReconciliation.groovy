@@ -1,5 +1,6 @@
-package com.trading.app.entity
+package com.trading.app.entity.ledger
 
+import com.trading.app.entity.ReconciliationStatus
 import jakarta.persistence.*
 import org.hibernate.annotations.TenantId
 import java.time.LocalDate

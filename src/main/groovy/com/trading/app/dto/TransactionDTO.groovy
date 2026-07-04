@@ -1,8 +1,8 @@
 package com.trading.app.dto
 
-import com.trading.app.entity.Transaction
-import com.trading.app.entity.TransactionType
-import com.trading.app.entity.TransactionCategory
+import com.trading.app.entity.ledger.Transaction
+import com.trading.app.entity.ledger.TransactionType
+import com.trading.app.entity.ledger.TransactionCategory
 import java.io.Serializable
 import java.time.LocalDate
 import java.time.LocalDateTime

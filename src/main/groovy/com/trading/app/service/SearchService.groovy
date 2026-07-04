@@ -1,6 +1,10 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.repository.*
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -14,10 +18,10 @@ class SearchService {
     private static final Logger log = LoggerFactory.getLogger(SearchService.class)
     private static final int MAX_RESULTS = 100  // Pagination: max results to prevent memory overload
 
-    private final TransactionRepository transactionRepository
-    private final PartyRepository partyRepository
-    private final ProductRepository productRepository
-    private final ExpenseRepository expenseRepository
+    @PackageScope final TransactionRepository transactionRepository
+    @PackageScope final PartyRepository partyRepository
+    @PackageScope final ProductRepository productRepository
+    @PackageScope final ExpenseRepository expenseRepository
 
     SearchService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository, ExpenseRepository expenseRepository) {
         this.transactionRepository = transactionRepository

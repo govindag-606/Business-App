@@ -1,12 +1,16 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
 
 import com.trading.app.dto.AdvanceReversal
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.repository.*
-import com.trading.app.util.AdvanceBalanceCalculator
-import com.trading.app.util.BalanceCalculator
+import com.trading.app.service.AdvanceBalanceCalculator
+import com.trading.app.service.BalanceCalculator
 import com.trading.app.util.InputValidator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -25,13 +29,13 @@ import java.time.LocalDate
 @Service
 class PaymentService {
 
-    private final TransactionRepository transactionRepository
-    private final PaymentHistoryRepository paymentHistoryRepository
-    private final PartyRepository partyRepository
-    private final AccountService accountService
-    private final BalanceCalculator balanceCalculator
-    private final AdvanceBalanceCalculator advanceBalanceCalculator
-    private final InputValidator inputValidator
+    @PackageScope final TransactionRepository transactionRepository
+    @PackageScope final PaymentHistoryRepository paymentHistoryRepository
+    @PackageScope final PartyRepository partyRepository
+    @PackageScope final AccountService accountService
+    @PackageScope final BalanceCalculator balanceCalculator
+    @PackageScope final AdvanceBalanceCalculator advanceBalanceCalculator
+    @PackageScope final InputValidator inputValidator
 
     PaymentService(TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, PartyRepository partyRepository, AccountService accountService, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator) {
         this.transactionRepository = transactionRepository

@@ -1,7 +1,11 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.ReconciliationException
 
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.repository.*
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
@@ -16,9 +20,9 @@ import java.time.LocalDateTime
 @Service
 class ReconciliationService {
 
-    private final TransactionReconciliationRepository reconciliationRepository
-    private final TransactionRepository transactionRepository
-    private final PaymentHistoryRepository paymentHistoryRepository
+    @PackageScope final TransactionReconciliationRepository reconciliationRepository
+    @PackageScope final TransactionRepository transactionRepository
+    @PackageScope final PaymentHistoryRepository paymentHistoryRepository
 
     ReconciliationService(TransactionReconciliationRepository reconciliationRepository, TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository) {
         this.reconciliationRepository = reconciliationRepository
@@ -104,6 +108,15 @@ class ReconciliationService {
 
     List<TransactionReconciliation> getUnmatchedReconciliations() {
         return reconciliationRepository.findByStatusOrderByCreatedAtDesc(ReconciliationStatus.UNMATCHED)
+    }
+
+    List<TransactionReconciliation> getAmbiguousReconciliations() {
+        return reconciliationRepository.findByStatusOrderByCreatedAtDesc(ReconciliationStatus.AMBIGUOUS)
+    }
+
+    /** Candidate ledger transactions for a bank-statement line (exact amount + date). */
+    List<Transaction> findCandidateTransactions(BigDecimal amount, LocalDate date) {
+        return transactionRepository.findByAmountAndDate(amount, date)
     }
 
     Map<String, Long> getReconciliationStats() {

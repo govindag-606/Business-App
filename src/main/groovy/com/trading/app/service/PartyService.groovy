@@ -1,11 +1,12 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.InvalidPartyException
 
 import com.trading.app.exception.ValidationException
-import com.trading.app.entity.CashPayment
-import com.trading.app.entity.Party
-import com.trading.app.entity.PaymentType
-import com.trading.app.entity.PaymentMode
+import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.ledger.PaymentType
+import com.trading.app.entity.ledger.PaymentMode
 import com.trading.app.dto.PartyDTO
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
@@ -18,12 +19,12 @@ import java.time.LocalDate
 @Service
 class PartyService {
 
-    private final PartyRepository partyRepository
-    private final CashPaymentRepository cashPaymentRepository
-    private final CashPaymentService cashPaymentService
-    private final FirmSettingsService firmSettingsService
-    private final InputValidator inputValidator
-    private final PartyBalanceService balanceService
+    @PackageScope final PartyRepository partyRepository
+    @PackageScope final CashPaymentRepository cashPaymentRepository
+    @PackageScope final CashPaymentService cashPaymentService
+    @PackageScope final FirmSettingsService firmSettingsService
+    @PackageScope final InputValidator inputValidator
+    @PackageScope final PartyBalanceService balanceService
 
     PartyService(PartyRepository partyRepository, CashPaymentRepository cashPaymentRepository, CashPaymentService cashPaymentService, FirmSettingsService firmSettingsService, InputValidator inputValidator, PartyBalanceService balanceService) {
         this.partyRepository = partyRepository

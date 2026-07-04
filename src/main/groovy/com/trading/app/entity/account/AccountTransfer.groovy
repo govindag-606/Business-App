@@ -1,5 +1,6 @@
-package com.trading.app.entity
+package com.trading.app.entity.account
 
+import com.trading.app.entity.MoneyMovement
 import groovy.transform.ToString
 import jakarta.persistence.*
 import jakarta.validation.constraints.*

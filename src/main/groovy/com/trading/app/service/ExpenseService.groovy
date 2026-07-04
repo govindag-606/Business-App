@@ -1,4 +1,5 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.InvalidTransactionException
 
 import com.trading.app.exception.ValidationException
@@ -13,7 +14,7 @@ import java.time.LocalDate
 @Transactional
 class ExpenseService {
 
-    private final ExpenseRepository expenseRepository
+    @PackageScope final ExpenseRepository expenseRepository
 
     ExpenseService(ExpenseRepository expenseRepository) {
         this.expenseRepository = expenseRepository

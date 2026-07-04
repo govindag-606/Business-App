@@ -1,10 +1,14 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.AdvanceBalanceException
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.repository.PartyRepository
-import com.trading.app.util.AdvanceBalanceCalculator
+import com.trading.app.service.AdvanceBalanceCalculator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -20,9 +24,9 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class AdvanceService {
 
-    private final AdvanceBalanceCalculator advanceBalanceCalculator
-    private final PartyRepository partyRepository
-    private final PaymentService paymentService
+    @PackageScope final AdvanceBalanceCalculator advanceBalanceCalculator
+    @PackageScope final PartyRepository partyRepository
+    @PackageScope final PaymentService paymentService
 
     AdvanceService(AdvanceBalanceCalculator advanceBalanceCalculator, PartyRepository partyRepository, PaymentService paymentService) {
         this.advanceBalanceCalculator = advanceBalanceCalculator

@@ -1,6 +1,6 @@
 package com.trading.app.repository
 
-import com.trading.app.entity.Account
+import com.trading.app.entity.account.Account
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -12,13 +12,13 @@ interface AccountRepository extends JpaRepository<Account, Long> {
     /**
      * Sum of all CashPayments RECEIVED into a specific account
      */
-    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM CashPayment p WHERE p.account.id = :accountId AND p.type = com.trading.app.entity.PaymentType.RECEIVED")
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM CashPayment p WHERE p.account.id = :accountId AND p.type = com.trading.app.entity.ledger.PaymentType.RECEIVED")
     BigDecimal sumCashReceivedByAccountId(@Param("accountId") Long accountId)
 
     /**
      * Sum of all CashPayments PAID from a specific account
      */
-    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM CashPayment p WHERE p.account.id = :accountId AND p.type = com.trading.app.entity.PaymentType.PAID")
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM CashPayment p WHERE p.account.id = :accountId AND p.type = com.trading.app.entity.ledger.PaymentType.PAID")
     BigDecimal sumCashPaidByAccountId(@Param("accountId") Long accountId)
 
     /**

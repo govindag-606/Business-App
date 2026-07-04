@@ -1,4 +1,5 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 
 import com.trading.app.repository.*
 import jakarta.persistence.EntityManager
@@ -12,8 +13,8 @@ class UserService {
 
     private static final Logger log = LoggerFactory.getLogger(UserService.class)
 
-    private final UserRepository userRepository
-    private final EntityManager entityManager
+    @PackageScope final UserRepository userRepository
+    @PackageScope final EntityManager entityManager
 
     UserService(UserRepository userRepository,
                 EntityManager entityManager) {
@@ -27,6 +28,14 @@ class UserService {
         if (auth == null || !auth.isAuthenticated()) return false
         def currentUser = userRepository.findByUsername(auth.getName()).orElse(null)
         return currentUser?.id == userId
+    }
+
+    @Transactional
+    void updatePassword(Long userId, String encodedPassword) {
+        def user = userRepository.findById(userId)
+            .orElseThrow { new IllegalArgumentException("User not found: $userId") }
+        user.passwordHash = encodedPassword
+        userRepository.save(user)
     }
 
     @Transactional

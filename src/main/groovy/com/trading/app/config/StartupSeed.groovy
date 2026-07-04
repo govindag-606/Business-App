@@ -1,7 +1,5 @@
 package com.trading.app.config
 
-import com.trading.app.entity.Account
-import com.trading.app.entity.AccountType
 import com.trading.app.entity.User
 import com.trading.app.repository.*
 import com.trading.app.service.AccountService
@@ -12,7 +10,6 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.CommandLineRunner
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
-
 // Seed a default Cash in Hand account on first startup, then log a per-table row
 // snapshot so anything weird (empty DB after a botched restore, schema drift,
 // surprise data loss) is visible immediately in the logs.
@@ -60,12 +57,8 @@ class StartupSeed implements CommandLineRunner {
 
     private void logRowCounts() {
         log.info("=== DB row counts on startup ===")
-        [users: userRepository, parties: partyRepository, products: productRepository,
-         accounts: accountRepository, transactions: transactionRepository,
-         paymentHistory: paymentHistoryRepository, cashPayments: cashPaymentRepository,
-         expenses: expenseRepository, inventory: inventoryRepository,
-         firmSettings: firmSettingsRepository]
-            .each { name, repo -> log.info("  {:<15}: {}", name, repo.count()) }
+        [users: userRepository, accounts: accountRepository]
+            .each { name, repo -> log.info("  {}: {}", name.padRight(15), repo.count()) }
         log.info("================================")
     }
 }

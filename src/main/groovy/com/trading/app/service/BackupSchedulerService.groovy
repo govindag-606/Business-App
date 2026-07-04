@@ -1,4 +1,5 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.BackupFrequency
@@ -29,8 +30,8 @@ class BackupSchedulerService {
     private static volatile long lastCacheTime = 0
     private static final long CACHE_TTL_MS = 10000  // 10 second cache
 
-    private final FirmSettingsRepository firmSettingsRepository
-    private final DataPortabilityService dataPortabilityService
+    @PackageScope final FirmSettingsRepository firmSettingsRepository
+    @PackageScope final DataPortabilityService dataPortabilityService
 
     BackupSchedulerService(FirmSettingsRepository firmSettingsRepository, DataPortabilityService dataPortabilityService) {
         this.firmSettingsRepository = firmSettingsRepository

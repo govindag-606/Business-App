@@ -1,7 +1,7 @@
-package com.trading.app.util
+package com.trading.app.service
 
 import com.trading.app.exception.ValidationException
-import com.trading.app.entity.Party
+import com.trading.app.entity.party.Party
 import org.springframework.stereotype.Component
 
 /**

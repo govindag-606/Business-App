@@ -1,6 +1,9 @@
 package com.trading.app
 
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.repository.*
 import com.trading.app.service.DataPortabilityService
 import org.junit.jupiter.api.Test

@@ -1,4 +1,4 @@
-package com.trading.app.entity
+package com.trading.app.entity.party
 
 import groovy.transform.ToString
 import jakarta.persistence.*

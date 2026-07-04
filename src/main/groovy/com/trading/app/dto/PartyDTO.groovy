@@ -1,7 +1,7 @@
 package com.trading.app.dto
 
-import com.trading.app.entity.Party
-import com.trading.app.entity.PartyType
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.party.PartyType
 import java.io.Serializable
 
 /**

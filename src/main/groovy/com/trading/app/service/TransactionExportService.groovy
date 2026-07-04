@@ -1,7 +1,7 @@
 package com.trading.app.service
 
 import com.trading.app.dto.TransactionDTO
-import com.trading.app.entity.Transaction
+import com.trading.app.entity.ledger.Transaction
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter

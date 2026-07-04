@@ -1,6 +1,9 @@
 package com.trading.app
 
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.dto.*
 import com.trading.app.repository.*
 import com.trading.app.service.*
@@ -11,11 +14,11 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.test.context.transaction.BeforeTransaction
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Disabled
 import static org.junit.jupiter.api.Assertions.*
 import java.time.LocalDate
 
@@ -24,7 +27,6 @@ import java.time.LocalDate
  * Tests critical data integrity, architecture, and business logic
  */
 @SpringBootTest
-@Disabled("Temporarily disabled due to multi-tenancy @TenantId session initialization issues in test setup")
 class ComprehensiveIntegrationTest {
 
     @Autowired PartyService partyService
@@ -53,6 +55,13 @@ class ComprehensiveIntegrationTest {
     def buyer, buyerDTO
     def account
     def product
+
+    // Runs before Spring opens the test-scoped transaction, so @Transactional test methods
+    // (e.g. Fix #6) get a Hibernate Session bound to tenant=1 instead of the -1 sentinel.
+    @BeforeTransaction
+    void setTenantBeforeTx() {
+        TenantContext.setUserId(1L)
+    }
 
     @BeforeEach
     void setup() {

@@ -1,6 +1,9 @@
 package com.trading.app
 
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.repository.*
 import com.trading.app.service.*
 import com.trading.app.security.TenantContext
@@ -9,7 +12,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.Disabled
 import static org.junit.jupiter.api.Assertions.*
 import jakarta.persistence.EntityManager
 import org.springframework.transaction.PlatformTransactionManager
@@ -341,19 +343,6 @@ class BusinessLogicVerificationTest {
     // ═════════════════════════════════════════════════════════════════════
     // NUMERIC EDGE CASES
     // ═════════════════════════════════════════════════════════════════════
-
-    @Test
-    @Disabled("Amount constraint violation: 0.01 * 0.01 = 0.0001 < @DecimalMin(0.01)")
-    void testVerySmallAmounts() {
-        def s = partyRepository.findById(partyService.getById(supplier.id).id).get()
-        def txn = new Transaction(party: s, product: product,
-            type: TransactionType.PURCHASE, transactionCategory: TransactionCategory.STOCK,
-            quantity: 0.01, rate: 0.01)
-        def saved = transactionRepository.save(txn)
-
-        assertEquals(0.0001, saved.amount, 0.00001,
-            "Should handle very small decimal amounts correctly")
-    }
 
     @Test
     void testVeryLargeAmounts() {

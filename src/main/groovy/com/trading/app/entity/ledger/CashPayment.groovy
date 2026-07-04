@@ -1,5 +1,8 @@
-package com.trading.app.entity
+package com.trading.app.entity.ledger
 
+import com.trading.app.entity.ReconciliationStatus
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.party.Party
 import groovy.transform.ToString
 import org.hibernate.annotations.TenantId
 import org.springframework.format.annotation.DateTimeFormat
@@ -61,12 +64,6 @@ class CashPayment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "account_id")
     Account account
-
-    // For reversals/corrections: links to the original payment this reverses
-    // E.g., if original was RECEIVED ₹1000, reversal is PAID ₹1000 with linkedTo=originalId
-    // Nullable; only set for reversal entries
-    @Column(name = "linked_to_id")
-    Long linkedToId
 
     // Bank reconciliation: tracks whether payment has been matched to bank statement
     @Enumerated(EnumType.STRING)

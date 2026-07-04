@@ -1,8 +1,8 @@
 package com.trading.app.controller
 
 import com.trading.app.dto.AccountForm
-import com.trading.app.entity.Account
-import com.trading.app.entity.AccountType
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.account.AccountType
 import com.trading.app.service.AccountService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory

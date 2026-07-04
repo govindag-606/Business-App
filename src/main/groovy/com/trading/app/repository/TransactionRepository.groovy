@@ -1,7 +1,7 @@
 package com.trading.app.repository
 
-import com.trading.app.entity.Transaction
-import com.trading.app.entity.TransactionType
+import com.trading.app.entity.ledger.Transaction
+import com.trading.app.entity.ledger.TransactionType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query

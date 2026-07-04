@@ -1,8 +1,8 @@
 package com.trading.app.controller
 
 import com.trading.app.dto.UserForm
-import com.trading.app.entity.Account
-import com.trading.app.entity.AccountType
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.account.AccountType
 import com.trading.app.entity.User
 import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.UserRepository
@@ -136,11 +136,6 @@ class AdminUserController {
                          RedirectAttributes redirectAttributes) {
         // Authorization enforced by @PreAuthorize
 
-        def user = userRepository.findById(id).orElse(null)
-        if (user == null) {
-            redirectAttributes.addFlashAttribute("error", "User not found")
-            return "redirect:/admin/users"
-        }
         if (!newPassword || newPassword.length() < 6) {
             redirectAttributes.addFlashAttribute("error", "Password must be at least 6 characters")
             return "redirect:/admin/users/${id}/change-password"
@@ -149,10 +144,12 @@ class AdminUserController {
             redirectAttributes.addFlashAttribute("error", "Passwords do not match")
             return "redirect:/admin/users/${id}/change-password"
         }
-        user.passwordHash = passwordEncoder.encode(newPassword)
-        userRepository.save(user)
-        redirectAttributes.addFlashAttribute("success",
-            "Password updated for '${user.username}'")
+        try {
+            userService.updatePassword(id, passwordEncoder.encode(newPassword))
+            redirectAttributes.addFlashAttribute("success", "Password updated")
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
         return "redirect:/admin/users"
     }
 }

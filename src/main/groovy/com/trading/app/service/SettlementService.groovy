@@ -1,10 +1,14 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.BusinessRuleViolationException
 import com.trading.app.exception.InvalidPartyException
 
 import com.trading.app.entity.*
+import com.trading.app.entity.account.*
+import com.trading.app.entity.party.*
+import com.trading.app.entity.ledger.*
 import com.trading.app.repository.*
-import com.trading.app.util.BalanceCalculator
+import com.trading.app.service.BalanceCalculator
 import com.trading.app.util.InputValidator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -23,12 +27,12 @@ import java.time.LocalDate
 @Service
 class SettlementService {
 
-    private final PartyRepository partyRepository
-    private final TransactionRepository transactionRepository
-    private final AccountRepository accountRepository
-    private final BalanceCalculator balanceCalculator
-    private final InputValidator inputValidator
-    private final TransactionService transactionService
+    @PackageScope final PartyRepository partyRepository
+    @PackageScope final TransactionRepository transactionRepository
+    @PackageScope final AccountRepository accountRepository
+    @PackageScope final BalanceCalculator balanceCalculator
+    @PackageScope final InputValidator inputValidator
+    @PackageScope final TransactionService transactionService
 
     SettlementService(PartyRepository partyRepository, TransactionRepository transactionRepository, AccountRepository accountRepository, BalanceCalculator balanceCalculator, InputValidator inputValidator, TransactionService transactionService) {
         this.partyRepository = partyRepository

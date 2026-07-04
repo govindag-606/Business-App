@@ -5,14 +5,12 @@ import com.trading.app.service.AccountTransferService
 import com.trading.app.service.AccountService
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
-import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.*
 import org.springframework.security.access.prepost.PreAuthorize
 import jakarta.validation.Valid
 
 @Controller
 @RequestMapping("/transfers")
-@Validated
 @PreAuthorize("hasRole('ADMIN')")
 class AccountTransferController {
 
@@ -29,12 +27,8 @@ class AccountTransferController {
      */
     @GetMapping
     String transferPage(Model model) {
-        def accounts = accountService.getAllAccounts()
-        def recentTransfers = transferService.transferRepository.findAll()
-            .sort { it.transferDate }.reverse().take(20)
-
-        model.addAttribute("accounts", accounts)
-        model.addAttribute("transfers", recentTransfers)
+        model.addAttribute("accounts", accountService.getAllAccounts())
+        model.addAttribute("transfers", transferService.getRecentTransfers())
         return "transfers/index"
     }
 
@@ -60,7 +54,7 @@ class AccountTransferController {
     }
 
     /**
-     * API endpoint for bulk reconciliation with DOS prevention and idempotency support.
+     * Bulk reconcile up to 100 transfers per request.
      */
     @PostMapping("/api/bulk-reconcile")
     @ResponseBody
@@ -78,7 +72,6 @@ class AccountTransferController {
         }
 
         return [
-            idempotencyKey: request.idempotencyKey,
             reconciled: reconciled,
             failedCount: failed.size(),
             failures: failed

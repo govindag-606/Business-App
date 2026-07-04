@@ -1,16 +1,20 @@
-package com.trading.app.util
+package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.ValidationException
 
-import com.trading.app.entity.Party
+import com.trading.app.entity.party.Party
 import com.trading.app.entity.Product
-import com.trading.app.entity.TransactionType
-import org.springframework.beans.factory.annotation.Autowired
+import com.trading.app.entity.ledger.TransactionType
 import org.springframework.stereotype.Component
 
 @Component
 class TransactionValidator {
 
-    @Autowired AdvanceBalanceCalculator advanceBalanceCalculator
+    @PackageScope final AdvanceBalanceCalculator advanceBalanceCalculator
+
+    TransactionValidator(AdvanceBalanceCalculator advanceBalanceCalculator) {
+        this.advanceBalanceCalculator = advanceBalanceCalculator
+    }
 
     void validateTransactionType(String type) {
         if (!type || type.trim().isEmpty()) {

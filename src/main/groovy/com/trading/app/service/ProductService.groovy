@@ -1,4 +1,5 @@
 package com.trading.app.service
+import groovy.transform.PackageScope
 import com.trading.app.exception.InvalidProductException
 
 import com.trading.app.exception.ValidationException
@@ -13,9 +14,9 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class ProductService {
 
-    private final ProductRepository productRepository
-    private final InventoryService inventoryService
-    private final TransactionRepository transactionRepository
+    @PackageScope final ProductRepository productRepository
+    @PackageScope final InventoryService inventoryService
+    @PackageScope final TransactionRepository transactionRepository
 
     ProductService(ProductRepository productRepository, InventoryService inventoryService, TransactionRepository transactionRepository) {
         this.productRepository = productRepository
