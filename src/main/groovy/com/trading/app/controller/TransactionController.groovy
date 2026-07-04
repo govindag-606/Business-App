@@ -144,7 +144,7 @@ class TransactionController {
     String editTransactionForm(@PathVariable("id") Long id, Model model) {
         def transaction = transactionService.findById(id)
         if (transaction == null) throw new InvalidTransactionException("Transaction not found: $id")
-        def initialPayment = transaction.paymentHistory?.find { it.remarks == "Initial payment" }
+        def initialPayment = transaction.paymentHistory?.find { it.remarks == TransactionService.INITIAL_PAYMENT_REMARK }
         def initialAmount     = initialPayment?.amount ?: 0.0
         def initialAccountId  = initialPayment?.account?.id
         def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
