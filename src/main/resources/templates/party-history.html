@@ -70,7 +70,7 @@
                         </td>
 
                         <td class="text-end fw-bold"
-                            th:classappend="${entry.advance > 0 ? (entry.advancePaymentType?.toString() == 'RECEIVED' ? 'text-danger' : 'text-success') : ''}"
+                            th:classappend="${entry['advance'] > 0 ? (entry['advancePaymentType']?.toString() == 'RECEIVED' ? 'text-danger' : 'text-success') : ''}"
                             th:text="${entry.advance == 0 ? 'Nil' : '₹' + @inr.fmt(entry.advance)}">
                         </td>
                     </tr>
