@@ -36,11 +36,6 @@
         </div>
     </div>
 
-    <!-- OPENING BALANCE -->
-    <div class="mb-3" th:if="${ledger.summary != null and ledger.summary.openingBalance != 0}">
-        <h6 class="text-muted" th:text="|Opening Balance: ${ledger.summary.openingBalance > 0 ? 'Dr' : 'Cr'} ₹${@inr.fmt(ledger.summary.openingBalance.abs())}|"></h6>
-    </div>
-
     <!-- LEDGER TABLE -->
     <div class="card">
         <div class="card-body">
@@ -60,7 +55,7 @@
 
                     <tbody>
                     <tr th:each="entry : ${ledger.entries}"
-                        th:classappend="${entry.isOpening} ? 'table-secondary fw-bold' : ''">
+                        th:classappend="${entry.isOpening} ? 'table-light fw-bold border-top border-bottom' : ''">
                         <td th:text="${entry.isOpening ? 'Opening' : entry.dateDisplay}"></td>
                         <td th:text="${entry.description}"></td>
 

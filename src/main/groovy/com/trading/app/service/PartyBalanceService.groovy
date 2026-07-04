@@ -179,8 +179,21 @@ class PartyBalanceService {
             ? -(cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.amount ?: 0.0G)
             : (cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.amount ?: 0.0G))
 
-        // Running balance starts from opening and accumulates through transactions
-        BigDecimal balance = openingBalanceAmount
+        // Add opening balance as first ledger entry if it exists
+        if (openingBalanceAmount != 0.0) {
+            entries.add(0, [
+                date       : null,
+                dateDisplay: 'Opening',
+                description: 'Opening Balance',
+                debit      : openingBalanceAmount > 0 ? openingBalanceAmount : 0.0,
+                credit     : openingBalanceAmount < 0 ? openingBalanceAmount.abs() : 0.0,
+                isOpening  : true,
+                balance    : 0.0
+            ])
+        }
+
+        // Running balance starts from 0 and accumulates through all entries (including opening)
+        BigDecimal balance = 0.0
         entries.each { e ->
             balance += (e.debit  ?: 0.0)
             balance -= (e.credit ?: 0.0)
