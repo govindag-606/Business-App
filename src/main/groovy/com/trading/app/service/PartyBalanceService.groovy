@@ -228,26 +228,29 @@ class PartyBalanceService {
 
         entries.each { e ->
             // Invoice Due: accumulate from transactions and payments
-            if (e.isOpening || e.description == 'Opening Advance') {
+            String desc = e.description?.trim()
+
+            if (e.isOpening || desc == 'Opening Advance' || desc?.startsWith('Opening')) {
                 // Opening balance is shown separately; does NOT contribute to outstanding invoice
                 e.invoiceDue = 0.0
-            } else if (e.description?.trim() == 'Advance Adjusted') {
-                // Advance adjustment reduces both invoice due and advance balance (check FIRST before 'Paid' keyword)
-                // Trim whitespace to handle any formatting issues
+            } else if (desc == 'Advance Adjusted') {
+                // Advance adjustment reduces both invoice due and advance balance
                 BigDecimal advanceAmount = (e.actualAmount ?: 0.0)
                 cumulativeInvoice -= advanceAmount
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
                 currentAdvance -= advanceAmount
-            } else if (e.description?.contains('Payment') || e.description?.contains('Cash') || e.description?.contains('Paid') || e.description?.contains('Received')) {
-                // Cash payments reduce invoice due - use actualAmount for advance entries (which have 0 debit/credit)
+            } else if (desc?.contains('Payment') || desc?.contains('Cash') || desc?.contains('Paid') || desc?.contains('Received')) {
+                // Cash/cheque/online payments reduce invoice due
                 BigDecimal paymentAmount = (e.actualAmount ?: e.debit ?: 0.0)
                 cumulativeInvoice -= paymentAmount
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
-            } else {
-                // Transactions (sales, purchases) increase invoice due
-                // SALE: debit=amount, credit=0; PURCHASE: debit=0, credit=amount
+            } else if (desc?.contains('PURCHASE') || desc?.contains('SALE') || desc?.contains('–')) {
+                // Transaction entries: PURCHASE or SALE
                 BigDecimal transactionAmount = (e.debit > 0 ? e.debit : e.credit) ?: 0.0
                 cumulativeInvoice += transactionAmount
+                e.invoiceDue = cumulativeInvoice.max(0.0G)
+            } else {
+                // Unknown entry type - log for debugging
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
             }
 
