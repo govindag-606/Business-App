@@ -139,6 +139,7 @@ class PartyBalanceService {
                 debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
                 credit     : p.type.toString() == "RECEIVED" ? p.amount : 0.0,
                 actualAmount: p.amount,
+                advancePaymentType: p.paymentMode == PaymentMode.ADVANCE ? p.type : null,  // PAID vs RECEIVED for advance entries
                 isOpening  : false
             ]
         }
@@ -184,7 +185,7 @@ class PartyBalanceService {
                     debit      : pDebit,
                     credit     : pCredit,
                     actualAmount: actualAmount,  // Store actual amount for invoice/advance calculations
-                    advancePaymentType: isAdvance ? p.type : null,  // Track PAID vs RECEIVED for color coding
+                    advancePaymentType: null,  // PaymentHistory has no type field; only CashPayment has it
                     isOpening  : false
                 ]
             }
