@@ -212,6 +212,7 @@ class PartyBalanceService {
 
         // Add opening balance as first ledger entry if it exists
         if (openingBalanceAmount != 0.0) {
+            def openingPaymentType = cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type
             entries.add(0, [
                 date       : null,
                 sortDate   : java.time.LocalDateTime.of(java.time.LocalDate.of(1900, 1, 1), java.time.LocalTime.MIDNIGHT),
@@ -221,7 +222,8 @@ class PartyBalanceService {
                 credit     : openingBalanceAmount < 0 ? openingBalanceAmount.abs() : 0.0,
                 isOpening  : true,
                 invoiceDue : 0.0,
-                advance    : openingBalanceAmount.abs()
+                advance    : openingBalanceAmount.abs(),
+                advancePaymentType: openingPaymentType  // Color code opening advance by type
             ])
         }
 
