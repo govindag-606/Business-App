@@ -180,7 +180,18 @@ class PartyBalanceService {
             }
         }
 
-        entries = entries.sort { it.date instanceof java.time.LocalDateTime ? it.date.toLocalDate() : it.date }
+        // Sort by full datetime, converting LocalDate to LocalDateTime for consistent ordering
+        entries = entries.sort { entry ->
+            if (entry.date == null) {
+                // Opening balance goes first
+                java.time.LocalDateTime.of(java.time.LocalDate.of(1900, 1, 1), java.time.LocalTime.MIDNIGHT)
+            } else if (entry.date instanceof java.time.LocalDateTime) {
+                entry.date
+            } else {
+                // LocalDate: convert to LocalDateTime at start of day
+                ((java.time.LocalDate) entry.date).atStartOfDay()
+            }
+        }
 
         // Standard accounting summary: opening balance, current total, closing balance
         BigDecimal openingBalanceAmount = (cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type == PaymentType.RECEIVED
