@@ -167,9 +167,10 @@ class PartyBalanceService {
                     else                                      pCredit = p.amount
                 }
 
-                def pDisplayMoment = p.createdAt ?: p.paymentDate
+                // Use transaction's timestamp for payment entries (ensures correct chronological order)
+                def pDisplayMoment = p.createdAt ?: txn.transactionDate
                 entries << [
-                    date       : p.paymentDate,
+                    date       : txn.transactionDate,  // Use txn timestamp, not payment date
                     dateDisplay: formatLedgerDate(pDisplayMoment),
                     description: pDescription,
                     debit      : pDebit,
