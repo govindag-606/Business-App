@@ -231,17 +231,17 @@ class PartyBalanceService {
             if (e.isOpening) {
                 // Opening doesn't affect invoice due
                 e.invoiceDue = 0.0
+            } else if (e.description == 'Advance Adjusted') {
+                // Advance adjustment reduces both invoice due and advance balance (check FIRST before 'Paid' keyword)
+                BigDecimal advanceAmount = (e.actualAmount ?: 0.0)
+                cumulativeInvoice -= advanceAmount
+                e.invoiceDue = cumulativeInvoice.max(0.0G)
+                currentAdvance -= advanceAmount
             } else if (e.description?.contains('Payment') || e.description?.contains('Cash') || e.description?.contains('Paid') || e.description?.contains('Received')) {
                 // Cash payments reduce invoice due - use actualAmount for advance entries (which have 0 debit/credit)
                 BigDecimal paymentAmount = (e.actualAmount ?: e.debit ?: 0.0)
                 cumulativeInvoice -= paymentAmount
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
-            } else if (e.description == 'Advance Adjusted') {
-                // Advance adjustment reduces both invoice due and advance balance
-                BigDecimal advanceAmount = (e.actualAmount ?: 0.0)
-                cumulativeInvoice -= advanceAmount
-                e.invoiceDue = cumulativeInvoice.max(0.0G)
-                currentAdvance -= advanceAmount
             } else {
                 // Transactions (sales, purchases) increase invoice due
                 // SALE: debit=amount, credit=0; PURCHASE: debit=0, credit=amount
