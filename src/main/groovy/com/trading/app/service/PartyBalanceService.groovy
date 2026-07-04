@@ -184,20 +184,40 @@ class PartyBalanceService {
             entries.add(0, [
                 date       : null,
                 dateDisplay: 'Opening',
-                description: 'Opening Balance',
+                description: 'Opening Advance',
                 debit      : openingBalanceAmount > 0 ? openingBalanceAmount : 0.0,
                 credit     : openingBalanceAmount < 0 ? openingBalanceAmount.abs() : 0.0,
                 isOpening  : true,
-                balance    : 0.0
+                invoiceDue : 0.0,
+                advance    : openingBalanceAmount.abs()
             ])
         }
 
-        // Running balance starts from 0 and accumulates through all entries (including opening)
-        BigDecimal balance = 0.0
+        // Calculate invoice due and advance remaining at each step
+        BigDecimal cumulativeInvoice = 0.0
+        BigDecimal currentAdvance = openingBalanceAmount.abs()
+
         entries.each { e ->
-            balance += (e.debit  ?: 0.0)
-            balance -= (e.credit ?: 0.0)
-            e.balance = balance
+            // Invoice Due: accumulate from transactions (credit = amount owed by party)
+            if (e.isOpening) {
+                // Opening doesn't affect invoice due
+                e.invoiceDue = 0.0
+            } else if (e.description?.contains('Payment') || e.description?.contains('Cash') || e.description?.contains('Paid')) {
+                // Payments reduce invoice due
+                cumulativeInvoice -= (e.debit ?: 0.0)
+                e.invoiceDue = cumulativeInvoice.max(0.0G)
+            } else if (e.description == 'Advance Adjusted') {
+                // Advance adjustment reduces invoice due and advance balance
+                cumulativeInvoice -= (e.credit ?: 0.0)
+                e.invoiceDue = cumulativeInvoice.max(0.0G)
+                currentAdvance -= (e.credit ?: 0.0)
+            } else {
+                // Transactions (sales, purchases) increase invoice due
+                cumulativeInvoice += (e.credit ?: 0.0)
+                e.invoiceDue = cumulativeInvoice.max(0.0G)
+            }
+
+            e.advance = currentAdvance.max(0.0G)
         }
 
         // Closing balance = final running balance (opening + all transactions)
