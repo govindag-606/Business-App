@@ -239,7 +239,7 @@ class PartyBalanceService {
                 cumulativeInvoice -= advanceAmount
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
                 currentAdvance -= advanceAmount
-            } else if (desc?.contains('Payment') || desc?.contains('Cash') || desc?.contains('Paid') || desc?.contains('Received')) {
+            } else if (desc?.toLowerCase().contains('payment') || desc?.toLowerCase().contains('cash') || desc?.toLowerCase().contains('paid') || desc?.toLowerCase().contains('received')) {
                 // Cash/cheque/online payments reduce invoice due
                 BigDecimal paymentAmount = (e.actualAmount ?: e.debit ?: 0.0)
                 cumulativeInvoice -= paymentAmount
