@@ -228,11 +228,12 @@ class PartyBalanceService {
 
         entries.each { e ->
             // Invoice Due: accumulate from transactions and payments
-            if (e.isOpening) {
-                // Opening doesn't affect invoice due
+            if (e.isOpening || e.description == 'Opening Advance') {
+                // Opening balance is shown separately; does NOT contribute to outstanding invoice
                 e.invoiceDue = 0.0
-            } else if (e.description == 'Advance Adjusted') {
+            } else if (e.description?.trim() == 'Advance Adjusted') {
                 // Advance adjustment reduces both invoice due and advance balance (check FIRST before 'Paid' keyword)
+                // Trim whitespace to handle any formatting issues
                 BigDecimal advanceAmount = (e.actualAmount ?: 0.0)
                 cumulativeInvoice -= advanceAmount
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
