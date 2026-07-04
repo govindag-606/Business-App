@@ -85,7 +85,7 @@
                 <div class="mt-4 pt-3 border-top">
                     <div class="row">
                         <div class="col-md-6">
-                            <h6>Outstanding Invoice: <span class="text-danger" th:text="${ledger.entries.isEmpty() ? 'Nil' : (ledger.entries[ledger.entries.size() - 1].invoiceDue == 0 ? 'Nil' : '₹' + @inr.fmt(ledger.entries[ledger.entries.size() - 1].invoiceDue))}"></span></h6>
+                            <h6>Outstanding Balance: <span class="text-danger" th:text="${ledger.entries.isEmpty() ? 'Nil' : (ledger.entries[ledger.entries.size() - 1].invoiceDue == 0 ? 'Nil' : '₹' + @inr.fmt(ledger.entries[ledger.entries.size() - 1].invoiceDue))}"></span></h6>
                         </div>
                         <div class="col-md-6 text-end">
                             <h6>Unused Advance: <span class="text-success" th:text="${ledger.entries.isEmpty() ? 'Nil' : (ledger.entries[ledger.entries.size() - 1].advance == 0 ? 'Nil' : '₹' + @inr.fmt(ledger.entries[ledger.entries.size() - 1].advance))}"></span></h6>

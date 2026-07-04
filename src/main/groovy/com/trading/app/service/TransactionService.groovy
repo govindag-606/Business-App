@@ -109,6 +109,7 @@ class TransactionService {
         // Apply advance if provided at creation time
         if (advanceAmount && advanceAmount > 0) {
             advanceService.applyAdvanceToTransaction(saved, advanceAmount)
+            transactionRepository.save(saved)  // Persist advance PaymentHistory that was added to the collection
         }
 
         // Only recalculate inventory for STOCK transactions
