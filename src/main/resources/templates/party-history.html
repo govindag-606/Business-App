@@ -60,11 +60,13 @@
                         <td th:text="${entry.description}"></td>
 
                         <td class="text-end"
-                            th:text="${entry.description == 'Advance Adjusted' ? '-' : (entry.debit > 0 ? '₹' + @inr.fmt(entry.debit) : '-')}">
+                            th:classappend="${entry.description == 'Advance Adjusted' ? 'text-info' : ''}"
+                            th:text="${entry.debit > 0 ? '₹' + @inr.fmt(entry.debit) : '-'}">
                         </td>
 
                         <td class="text-end"
-                            th:text="${entry.description == 'Advance Adjusted' ? ('Advance: ₹' + @inr.fmt(entry.actualAmount ?: 0)) : (entry.credit > 0 ? '₹' + @inr.fmt(entry.credit) : '-')}">
+                            th:classappend="${entry.description == 'Advance Adjusted' ? 'text-info' : ''}"
+                            th:text="${entry.credit > 0 ? '₹' + @inr.fmt(entry.credit) : '-'}">
                         </td>
 
                         <td class="text-end fw-bold"

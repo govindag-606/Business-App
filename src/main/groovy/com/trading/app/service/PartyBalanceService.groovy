@@ -163,10 +163,11 @@ class PartyBalanceService {
                 String pDescription = p.remarks ?: "Payment"
                 if (isAdvance) {
                     pDescription = "Advance Adjusted"
-                    // Advance is informational only - shows consumption of prior credit (already in opening balance)
-                    // Does NOT affect running balance (already counted). Set to 0 so balance calc skips it.
-                    pDebit  = 0.0
-                    pCredit = 0.0
+                    // Advance adjustment: show in Dr/Cr based on transaction type
+                    // SALE: advance reduces payable → show in Dr
+                    // PURCHASE: advance reduces receivable → show in Cr
+                    if (txn.type == TransactionType.SALE) pDebit  = p.amount
+                    else                                  pCredit = p.amount
                 } else {
                     // Regular payment: SALE → Credit (payment received), PURCHASE → Debit (payment made)
                     if (txn.type == TransactionType.PURCHASE) pDebit  = p.amount
