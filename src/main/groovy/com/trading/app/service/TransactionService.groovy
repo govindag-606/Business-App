@@ -21,6 +21,9 @@ import java.time.LocalDateTime
 @Service
 class TransactionService {
 
+    // Key used on PaymentHistory.remarks to identify the tx's initial (create-time) payment.
+    static final String INITIAL_PAYMENT_REMARK = "Initial payment"
+
     @PackageScope final TransactionRepository transactionRepository
     @PackageScope final PartyRepository partyRepository
     @PackageScope final ProductService productService
@@ -97,7 +100,7 @@ class TransactionService {
             if (initialPaymentAccountId == null)
                 throw new ValidationException("Initial payment requires an account selection.")
             def acct = accountService.getById(initialPaymentAccountId)
-            paymentService.addPaymentRecord(transaction, initialPayment, LocalDate.now(), "CASH", null, "Initial payment", acct)
+            paymentService.addPaymentRecord(transaction, initialPayment, LocalDate.now(), "CASH", null, INITIAL_PAYMENT_REMARK, acct)
             transaction.initialPayment = 0.0G  // materialized into PaymentHistory; drop the carrier
         }
 
@@ -203,21 +206,21 @@ class TransactionService {
     }
 
     private void reconcileInitialPayment(Transaction transaction, BigDecimal newInitialAmount, Long initialPaymentAccountId) {
-        BigDecimal oldInitial = transaction.paymentHistory?.find { it.remarks == "Initial payment" }?.amount ?: 0.0
+        BigDecimal oldInitial = transaction.paymentHistory?.find { it.remarks == INITIAL_PAYMENT_REMARK }?.amount ?: 0.0
         BigDecimal finalInitial = newInitialAmount != null ? newInitialAmount : oldInitial
-        BigDecimal otherPaymentsTotal = transaction.paymentHistory?.findAll { it.remarks != "Initial payment" }?.sum { it.amount } ?: 0.0
+        BigDecimal otherPaymentsTotal = transaction.paymentHistory?.findAll { it.remarks != INITIAL_PAYMENT_REMARK }?.sum { it.amount } ?: 0.0
         BigDecimal maxInitialAllowed = transaction.amount - otherPaymentsTotal
 
         if (finalInitial > maxInitialAllowed)
             throw new ValidationException("Initial payment (₹${finalInitial}) exceeds remaining transaction amount (₹${maxInitialAllowed})")
 
         if (finalInitial != oldInitial) {
-            def existingInitialAccount = transaction.paymentHistory?.find { it.remarks == "Initial payment" }?.account
-            transaction.paymentHistory.removeIf { it.remarks == "Initial payment" }
+            def existingInitialAccount = transaction.paymentHistory?.find { it.remarks == INITIAL_PAYMENT_REMARK }?.account
+            transaction.paymentHistory.removeIf { it.remarks == INITIAL_PAYMENT_REMARK }
             if (finalInitial > 0) {
                 def acct = initialPaymentAccountId ? accountService.getById(initialPaymentAccountId) : existingInitialAccount
                 if (acct == null) throw new ValidationException("Initial payment requires an account selection.")
-                paymentService.addPaymentRecord(transaction, finalInitial, LocalDate.now(), "CASH", null, "Initial payment", acct)
+                paymentService.addPaymentRecord(transaction, finalInitial, LocalDate.now(), "CASH", null, INITIAL_PAYMENT_REMARK, acct)
             }
         }
     }

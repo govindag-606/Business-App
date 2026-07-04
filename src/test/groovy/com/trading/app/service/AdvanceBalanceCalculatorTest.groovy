@@ -71,6 +71,20 @@ class AdvanceBalanceCalculatorTest {
     }
 
     @Test
+    void consumeForSale_rejectsOverdraw() {
+        Party p = party(100.0G, 0.0G)
+        assertThrows(ValidationException.class, { calc.consumeForTransaction(p, "SALE", 500.0G) })
+        assertEquals(0, 100.0G.compareTo(p.advanceReceived), "balance untouched on overdraw")
+    }
+
+    @Test
+    void consumeForPurchase_rejectsOverdraw() {
+        Party p = party(0.0G, 100.0G)
+        assertThrows(ValidationException.class, { calc.consumeForTransaction(p, "PURCHASE", 500.0G) })
+        assertEquals(0, 100.0G.compareTo(p.advanceGiven), "balance untouched on overdraw")
+    }
+
+    @Test
     void reverseConsumption_addsBack() {
         Party p = party(50.0G, 50.0G)
         calc.reverseConsumption(p, "SALE", 30.0G)

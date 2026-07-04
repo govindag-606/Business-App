@@ -1,24 +1,21 @@
 package com.trading.app.service
-import groovy.transform.PackageScope
-import com.trading.app.exception.InvalidPartyException
 
-import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.dto.PartyDTO
 import com.trading.app.entity.ledger.PaymentMode
 import com.trading.app.entity.ledger.PaymentType
-import com.trading.app.entity.party.Party
 import com.trading.app.entity.ledger.TransactionType
-import com.trading.app.dto.PartyDTO
+import com.trading.app.entity.party.Party
+import com.trading.app.exception.InvalidPartyException
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
-import com.trading.app.service.AdvanceBalanceCalculator
-import com.trading.app.service.BalanceCalculator
+import groovy.transform.PackageScope
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-
 /**
  * Party balance calculations: recalculation, summaries, ledger, limit status.
  * Separated from PartyService (CRUD) for single responsibility.
@@ -121,10 +118,9 @@ class PartyBalanceService {
         def entries = []
 
         cashPayments.each { p ->
-            boolean isOpening = (p.paymentMode == PaymentMode.OPENING)
-            String label = isOpening ? "Opening Balance"
-                         : p.type.toString() == 'PAID' ? 'Cash Paid'
-                         : 'Cash Received'
+            // Skip opening balance from ledger table — show it as separate header
+            if (p.paymentMode == PaymentMode.OPENING) return
+            String label = p.type.toString() == 'PAID' ? 'Cash Paid' : 'Cash Received'
             def displayMoment = p.createdAt ?: p.paymentDate
             entries << [
                 date       : p.paymentDate,
@@ -132,7 +128,7 @@ class PartyBalanceService {
                 description: label,
                 debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
                 credit     : p.type.toString() == "RECEIVED" ? p.amount : 0.0,
-                isOpening  : isOpening
+                isOpening  : false
             ]
         }
 
@@ -151,19 +147,24 @@ class PartyBalanceService {
                 BigDecimal pDebit  = 0.0
                 BigDecimal pCredit = 0.0
 
+                String pDescription = p.remarks ?: "Payment"
                 if (isAdvance) {
-                    if (txn.type == TransactionType.PURCHASE) pCredit = p.amount
-                    else                        pDebit  = p.amount
+                    pDescription = "Advance Adjusted"
+                    // Advance is informational only - shows consumption of prior credit (already in opening balance)
+                    // Does NOT affect running balance (already counted). Set to 0 so balance calc skips it.
+                    pDebit  = 0.0
+                    pCredit = 0.0
                 } else {
+                    // Regular payment: SALE → Credit (payment received), PURCHASE → Debit (payment made)
                     if (txn.type == TransactionType.PURCHASE) pDebit  = p.amount
-                    else                        pCredit = p.amount
+                    else                                      pCredit = p.amount
                 }
 
                 def pDisplayMoment = p.createdAt ?: p.paymentDate
                 entries << [
                     date       : p.paymentDate,
                     dateDisplay: formatLedgerDate(pDisplayMoment),
-                    description: p.remarks ?: "Payment",
+                    description: pDescription,
                     debit      : pDebit,
                     credit     : pCredit,
                     isOpening  : false
@@ -173,14 +174,37 @@ class PartyBalanceService {
 
         entries = entries.sort { it.date instanceof java.time.LocalDateTime ? it.date.toLocalDate() : it.date }
 
-        BigDecimal balance = 0.0
+        // Standard accounting summary: opening balance, current total, closing balance
+        BigDecimal openingBalanceAmount = (cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type == PaymentType.RECEIVED
+            ? -(cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.amount ?: 0.0G)
+            : (cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.amount ?: 0.0G))
+
+        // Running balance starts from opening and accumulates through transactions
+        BigDecimal balance = openingBalanceAmount
         entries.each { e ->
             balance += (e.debit  ?: 0.0)
             balance -= (e.credit ?: 0.0)
             e.balance = balance
         }
 
-        return [entries: entries]
+        // Closing balance = final running balance (opening + all transactions)
+        BigDecimal closingBalance = balance
+
+        // Calculate advance used (from transaction payment history)
+        BigDecimal advanceUsed = ((transactions.sum { t ->
+            t.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE }?.sum { it.amount } ?: 0.0G
+        } ?: 0.0G) as BigDecimal)
+        BigDecimal advanceRemaining = (openingBalanceAmount.abs() - advanceUsed).max(0.0G)
+
+        return [
+            entries: entries,
+            summary: [
+                openingBalance   : openingBalanceAmount,
+                advanceUsed      : advanceUsed,
+                advanceRemaining : advanceRemaining,
+                closingBalance   : closingBalance
+            ]
+        ]
     }
 
     boolean hasOpeningBalance(Long partyId) {

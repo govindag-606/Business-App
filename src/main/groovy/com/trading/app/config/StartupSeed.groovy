@@ -32,7 +32,7 @@ class StartupSeed implements CommandLineRunner {
     @Autowired PasswordEncoder          passwordEncoder
 
     @Value('${app.admin.username:admin}')  String adminUsername
-    @Value('${app.admin.password:admin123}') String adminPassword
+    @Value('${app.admin.password:}')       String adminPassword
 
     @Override
     void run(String... args) {
@@ -45,13 +45,29 @@ class StartupSeed implements CommandLineRunner {
     private void seedAdminIfMissing() {
         boolean hasAdmin = userRepository.findAll().any { it.role == "ADMIN" }
         if (!hasAdmin) {
+            String password = adminPassword
+            boolean generated = false
+            if (!password) {
+                // No app.admin.password set → generate a one-time random password and log it.
+                password = UUID.randomUUID().toString().replace("-", "").substring(0, 16)
+                generated = true
+            }
             userRepository.save(new User(
                 username     : adminUsername,
-                passwordHash : passwordEncoder.encode(adminPassword),
+                passwordHash : passwordEncoder.encode(password),
                 role         : "ADMIN",
                 active       : true
             ))
-            log.info("Seeded ADMIN user '{}' (change password after first login)", adminUsername)
+            if (generated) {
+                log.warn("============================================================")
+                log.warn(" No app.admin.password configured. Generated one-time password:")
+                log.warn("   username: {}", adminUsername)
+                log.warn("   password: {}", password)
+                log.warn(" Change immediately after first login.")
+                log.warn("============================================================")
+            } else {
+                log.info("Seeded ADMIN user '{}' (change password after first login)", adminUsername)
+            }
         }
     }
 

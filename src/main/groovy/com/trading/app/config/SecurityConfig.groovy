@@ -19,8 +19,10 @@ class SecurityConfig {
                     .requestMatchers("/static/**", "/css/**", "/js/**",
                                      "/images/**", "/webjars/**", "/favicon.ico").permitAll()
                     .requestMatchers("/login", "/login?**").permitAll()
-                    // H2 console kept open — app is bound to 127.0.0.1, dev-only tool.
-                    .requestMatchers(AntPathRequestMatcher.antMatcher("/h2-console/**")).permitAll()
+                    // H2 console: gated by ADMIN role. RUNSCRIPT there is effectively RCE,
+                    // so anonymous access is unsafe even on 127.0.0.1 (any local user or XSS
+                    // pivot could reach it). Console is still bound to /h2-console/**.
+                    .requestMatchers(AntPathRequestMatcher.antMatcher("/h2-console/**")).hasRole("ADMIN")
                     .requestMatchers("/admin/**").hasRole("ADMIN")
                     .anyRequest().authenticated()
             }

@@ -45,9 +45,15 @@ class AdvanceBalanceCalculator {
     void consumeForTransaction(Party party, String transactionType, BigDecimal amount) {
         if (!amount || amount <= 0) return
         if (transactionType == "SALE") {
-            party.advanceReceived = (party.advanceReceived ?: 0.0G) - amount
+            BigDecimal current = party.advanceReceived ?: 0.0G
+            if (amount > current) throw new ValidationException(
+                "Advance amount (₹${amount}) exceeds ${party.name}'s available advance received of ₹${current}.")
+            party.advanceReceived = current - amount
         } else if (transactionType == "PURCHASE") {
-            party.advanceGiven = (party.advanceGiven ?: 0.0G) - amount
+            BigDecimal current = party.advanceGiven ?: 0.0G
+            if (amount > current) throw new ValidationException(
+                "Advance amount (₹${amount}) exceeds ${party.name}'s available advance given of ₹${current}.")
+            party.advanceGiven = current - amount
         }
         party.lastUpdated = new Date()
     }
@@ -66,7 +72,10 @@ class AdvanceBalanceCalculator {
     /** Refund part of received-advance (cash flowing back to party). */
     void refundReceived(Party party, BigDecimal amount) {
         if (!amount || amount <= 0) return
-        party.advanceReceived = (party.advanceReceived ?: 0.0G) - amount
+        BigDecimal current = party.advanceReceived ?: 0.0G
+        if (amount > current) throw new ValidationException(
+            "Refund amount (₹${amount}) exceeds ${party.name}'s advance received of ₹${current}.")
+        party.advanceReceived = current - amount
         party.lastUpdated = new Date()
     }
 

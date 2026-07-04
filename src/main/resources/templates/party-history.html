@@ -36,6 +36,11 @@
         </div>
     </div>
 
+    <!-- OPENING BALANCE -->
+    <div class="mb-3" th:if="${ledger.summary != null and ledger.summary.openingBalance != 0}">
+        <h6 class="text-muted" th:text="|Opening Balance: ${ledger.summary.openingBalance > 0 ? 'Dr' : 'Cr'} ₹${@inr.fmt(ledger.summary.openingBalance.abs())}|"></h6>
+    </div>
+
     <!-- LEDGER TABLE -->
     <div class="card">
         <div class="card-body">
@@ -68,7 +73,8 @@
                         </td>
 
                         <td class="text-end fw-bold"
-                            th:text="|₹${@inr.fmt(entry.balance)}|">
+                            th:classappend="${entry.balance > 0 ? 'text-success' : entry.balance < 0 ? 'text-danger' : ''}"
+                            th:text="${entry.balance == 0 ? 'Nil' : (entry.balance > 0 ? 'Dr ₹' + @inr.fmt(entry.balance) : 'Cr ₹' + @inr.fmt(entry.balance.abs()))}">
                         </td>
                     </tr>
 
@@ -80,6 +86,19 @@
 
                     </tbody>
                 </table>
+
+                <div class="mt-3 d-flex justify-content-between fw-bold" th:if="${ledger.summary != null}">
+                    <div>
+                        Closing Balance: <span
+                            th:classappend="${ledger.summary.closingBalance > 0 ? 'text-success' : ledger.summary.closingBalance < 0 ? 'text-danger' : ''}"
+                            th:text="${ledger.summary.closingBalance == 0 ? 'Nil' : (ledger.summary.closingBalance > 0 ? 'Dr ₹' + @inr.fmt(ledger.summary.closingBalance) : 'Cr ₹' + @inr.fmt(ledger.summary.closingBalance.abs()))}"></span>
+                    </div>
+                    <div>
+                        Total Balance: <span
+                            th:classappend="${ledger.summary.closingBalance > 0 ? 'text-success' : ledger.summary.closingBalance < 0 ? 'text-danger' : ''}"
+                            th:text="${ledger.summary.closingBalance == 0 ? 'Nil' : (ledger.summary.closingBalance > 0 ? 'Dr ₹' + @inr.fmt(ledger.summary.closingBalance) : 'Cr ₹' + @inr.fmt(ledger.summary.closingBalance.abs()))}"></span>
+                    </div>
+                </div>
             </div>
 
         </div>

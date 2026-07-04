@@ -100,6 +100,20 @@
                             </div>
                         </div>
                     </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="initialAccountId" class="form-label">Payment Account</label>
+                                <select class="form-control" id="initialAccountId" th:field="*{initialAccountId}">
+                                    <option value="">— Default Cash in Hand —</option>
+                                    <option th:each="acct : ${accounts}"
+                                            th:value="${acct.id}"
+                                            th:text="${acct.name + ' (' + acct.type + ')'}"></option>
+                                </select>
+                                <small class="text-muted">Cash/Bank account where the initial payment lands.</small>
+                            </div>
+                        </div>
+                    </div>
 
 
 <!-- Amount Summary (Display Only) -->

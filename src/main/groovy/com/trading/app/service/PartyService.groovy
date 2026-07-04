@@ -172,7 +172,7 @@ class PartyService {
     Map getPartyLedger(Long partyId) {
         def ledger = balanceService.getPartyLedger(partyId)
         def party = getById(partyId)
-        return [party: party, entries: ledger.entries]
+        return [party: party, entries: ledger.entries, summary: ledger.summary]
     }
 
     boolean hasOpeningBalance(Long partyId) {

@@ -159,6 +159,7 @@ class TransactionController {
         form.rate = transaction.rate
         form.transactionDate = transaction.transactionDate
         form.initialAmount = initialAmount
+        form.initialAccountId = initialAccountId
         form.advanceAmountEdit = existingAdvance
         form.useAdvanceEdit = existingAdvance > 0
         form.invoiceNumber = transaction.invoiceNumber
@@ -194,12 +195,16 @@ class TransactionController {
         inputValidator.validateId(form.partyId, "party")
         inputValidator.validateId(form.productId, "product")
 
+        // Date isn't editable from the form — reuse the existing transaction's date.
+        def existing = transactionService.findById(id)
+        if (existing == null) throw new InvalidTransactionException("Transaction not found: $id")
+
         // Build transaction entity from form DTO
         def transactionDetails = new Transaction()
         transactionDetails.type = TransactionType.valueOf(form.type)
         transactionDetails.quantity = form.quantity
         transactionDetails.rate = form.rate
-        transactionDetails.transactionDate = form.transactionDate
+        transactionDetails.transactionDate = form.transactionDate ?: existing.transactionDate
         transactionDetails.party = partyService.getEntityById(form.partyId)
         transactionDetails.product = productService.getById(form.productId)
         transactionDetails.invoiceNumber = form.invoiceNumber
@@ -219,7 +224,8 @@ class TransactionController {
         }
 
         Long initialAccountId = (form.initialAmount != null && form.initialAmount > 0)
-            ? accountService.getDefaultCashAccount().id : null
+            ? (form.initialAccountId ?: accountService.getDefaultCashAccount().id)
+            : null
         transactionService.updateTransaction(
             id, transactionDetails, form.partyId, form.productId,
             form.initialAmount, form.useAdvanceEdit, form.advanceAmountEdit, initialAccountId

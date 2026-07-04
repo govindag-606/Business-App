@@ -450,6 +450,9 @@ class DataPortabilityService {
      */
     byte[] exportFirmCsvBundle(Long ownerUserId) {
         if (ownerUserId == null) throw new ValidationException("ownerUserId is required")
+        // Coerce to primitive so ${safeOwnerId} below is guaranteed numeric.
+        // H2 CSVWRITE takes SQL as a string literal — no `?` binding available.
+        long safeOwnerId = ownerUserId.longValue()
         LOCK.lock()
         try {
             File tmpDir = File.createTempDir("trading-firm-csv-")
@@ -460,7 +463,7 @@ class DataPortabilityService {
                         File csv = new File(tmpDir, "${t}.csv")
                         // Filter each dump by owner. H2's CSVWRITE returns a numeric count; we ignore it.
                         s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', " +
-                                  "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE OWNER_USER_ID = ${ownerUserId}')")
+                                  "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE OWNER_USER_ID = ${safeOwnerId}')")
                     }
                 }
                 writeFirmManifest(tmpDir, tables, ownerUserId)
@@ -586,9 +589,11 @@ class DataPortabilityService {
 
     /** Delete existing rows for targetOwnerUserId across all tenant tables, children first. */
     private void purgeFirm(java.sql.Connection conn, Long targetOwnerUserId) {
-        conn.createStatement().withCloseable { s ->
-            TENANT_TABLES.reverse().each { t ->
-                s.executeUpdate("DELETE FROM \"PUBLIC\".\"${t.name}\" WHERE OWNER_USER_ID = ${targetOwnerUserId}")
+        // Table name is a constant from TENANT_TABLES; owner id is bound via `?`.
+        TENANT_TABLES.reverse().each { t ->
+            conn.prepareStatement("DELETE FROM \"PUBLIC\".\"${t.name}\" WHERE OWNER_USER_ID = ?").withCloseable { ps ->
+                ps.setLong(1, targetOwnerUserId)
+                ps.executeUpdate()
             }
         }
     }

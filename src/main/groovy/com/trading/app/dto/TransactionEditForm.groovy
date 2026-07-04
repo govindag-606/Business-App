@@ -1,6 +1,7 @@
 package com.trading.app.dto
 
 import jakarta.validation.constraints.*
+import org.springframework.format.annotation.DateTimeFormat
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -28,14 +29,19 @@ class TransactionEditForm {
     @DecimalMin(value = "0.01", message = "Rate must be > 0")
     BigDecimal rate
 
-    @NotNull(message = "Transaction date is required")
+    // Not editable from the form (no date picker); populated from the existing
+    // transaction on POST. Kept nullable so a missing hidden field doesn't fail validation.
     @PastOrPresent(message = "Transaction date cannot be in the future")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     LocalDateTime transactionDate
 
     // Optional payment fields
     @DecimalMin(value = "0", message = "Initial amount cannot be negative")
     @DecimalMax(value = "999999999999", message = "Initial amount is too large")
     BigDecimal initialAmount
+
+    // Cash/bank account for the initial payment; null → default cash account.
+    Long initialAccountId
 
     Boolean useAdvanceEdit = false
 
