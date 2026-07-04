@@ -146,6 +146,7 @@ class PartyBalanceService {
                 boolean isAdvance = p.paymentMode == PaymentMode.ADVANCE
                 BigDecimal pDebit  = 0.0
                 BigDecimal pCredit = 0.0
+                BigDecimal actualAmount = p.amount  // Track actual amount for calculations
 
                 String pDescription = p.remarks ?: "Payment"
                 if (isAdvance) {
@@ -167,6 +168,7 @@ class PartyBalanceService {
                     description: pDescription,
                     debit      : pDebit,
                     credit     : pCredit,
+                    actualAmount: actualAmount,  // Store actual amount for invoice/advance calculations
                     isOpening  : false
                 ]
             }
@@ -198,22 +200,25 @@ class PartyBalanceService {
         BigDecimal currentAdvance = openingBalanceAmount.abs()
 
         entries.each { e ->
-            // Invoice Due: accumulate from transactions (credit = amount owed by party)
+            // Invoice Due: accumulate from transactions and payments
             if (e.isOpening) {
                 // Opening doesn't affect invoice due
                 e.invoiceDue = 0.0
-            } else if (e.description?.contains('Payment') || e.description?.contains('Cash') || e.description?.contains('Paid')) {
-                // Payments reduce invoice due
-                cumulativeInvoice -= (e.debit ?: 0.0)
+            } else if (e.description?.contains('Payment') || e.description?.contains('Cash') || e.description?.contains('Paid') || e.description?.contains('Received')) {
+                // Cash payments reduce invoice due - use actualAmount for advance entries (which have 0 debit/credit)
+                BigDecimal paymentAmount = (e.actualAmount ?: e.debit ?: 0.0)
+                cumulativeInvoice -= paymentAmount
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
             } else if (e.description == 'Advance Adjusted') {
-                // Advance adjustment reduces invoice due and advance balance
-                cumulativeInvoice -= (e.credit ?: 0.0)
+                // Advance adjustment reduces both invoice due and advance balance
+                BigDecimal advanceAmount = (e.actualAmount ?: 0.0)
+                cumulativeInvoice -= advanceAmount
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
-                currentAdvance -= (e.credit ?: 0.0)
+                currentAdvance -= advanceAmount
             } else {
-                // Transactions (sales, purchases) increase invoice due
-                cumulativeInvoice += (e.credit ?: 0.0)
+                // Transactions (sales, purchases) increase invoice due - use credit amount
+                BigDecimal transactionAmount = (e.credit ?: 0.0)
+                cumulativeInvoice += transactionAmount
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
             }
 
