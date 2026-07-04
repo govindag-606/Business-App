@@ -129,6 +129,7 @@ class PartyBalanceService {
             def displayMoment = p.createdAt ?: p.paymentDate
             entries << [
                 date       : p.paymentDate,
+                sortDate   : p.createdAt ?: p.paymentDate,  // Use createdAt for sorting (has full timestamp)
                 dateDisplay: formatLedgerDate(displayMoment),
                 description: label,
                 debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
@@ -141,6 +142,7 @@ class PartyBalanceService {
         transactions.each { txn ->
             entries << [
                 date       : txn.transactionDate,
+                sortDate   : txn.transactionDate,  // For consistent sorting
                 dateDisplay: formatLedgerDate(txn.transactionDate),
                 description: "${txn.type} – ${txn.product.name}",
                 debit      : txn.type == TransactionType.SALE     ? txn.amount : 0.0,
@@ -171,6 +173,7 @@ class PartyBalanceService {
                 def pDisplayMoment = p.createdAt ?: txn.transactionDate
                 entries << [
                     date       : txn.transactionDate,  // Use txn timestamp, not payment date
+                    sortDate   : p.createdAt ?: txn.transactionDate,  // Use createdAt for full timestamp ordering
                     dateDisplay: formatLedgerDate(pDisplayMoment),
                     description: pDescription,
                     debit      : pDebit,
@@ -181,16 +184,17 @@ class PartyBalanceService {
             }
         }
 
-        // Sort by full datetime, converting LocalDate to LocalDateTime for consistent ordering
+        // Sort by full datetime, using sortDate when available (includes full timestamps for CashPayments)
         entries = entries.sort { entry ->
-            if (entry.date == null) {
+            def dateToSort = entry.sortDate ?: entry.date
+            if (dateToSort == null) {
                 // Opening balance goes first
                 java.time.LocalDateTime.of(java.time.LocalDate.of(1900, 1, 1), java.time.LocalTime.MIDNIGHT)
-            } else if (entry.date instanceof java.time.LocalDateTime) {
-                entry.date
+            } else if (dateToSort instanceof java.time.LocalDateTime) {
+                dateToSort
             } else {
                 // LocalDate: convert to LocalDateTime at start of day
-                ((java.time.LocalDate) entry.date).atStartOfDay()
+                ((java.time.LocalDate) dateToSort).atStartOfDay()
             }
         }
 
@@ -203,6 +207,7 @@ class PartyBalanceService {
         if (openingBalanceAmount != 0.0) {
             entries.add(0, [
                 date       : null,
+                sortDate   : java.time.LocalDateTime.of(java.time.LocalDate.of(1900, 1, 1), java.time.LocalTime.MIDNIGHT),
                 dateDisplay: 'Opening',
                 description: 'Opening Advance',
                 debit      : openingBalanceAmount > 0 ? openingBalanceAmount : 0.0,
@@ -234,8 +239,9 @@ class PartyBalanceService {
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
                 currentAdvance -= advanceAmount
             } else {
-                // Transactions (sales, purchases) increase invoice due - use credit amount
-                BigDecimal transactionAmount = (e.credit ?: 0.0)
+                // Transactions (sales, purchases) increase invoice due
+                // SALE: debit=amount, credit=0; PURCHASE: debit=0, credit=amount
+                BigDecimal transactionAmount = (e.debit > 0 ? e.debit : e.credit) ?: 0.0
                 cumulativeInvoice += transactionAmount
                 e.invoiceDue = cumulativeInvoice.max(0.0G)
             }
