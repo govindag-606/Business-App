@@ -220,9 +220,6 @@ class PartyBalanceService {
             e.advance = currentAdvance.max(0.0G)
         }
 
-        // Closing balance = final running balance (opening + all transactions)
-        BigDecimal closingBalance = balance
-
         // Calculate advance used (from transaction payment history)
         BigDecimal advanceUsed = ((transactions.sum { t ->
             t.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE }?.sum { it.amount } ?: 0.0G
@@ -234,8 +231,7 @@ class PartyBalanceService {
             summary: [
                 openingBalance   : openingBalanceAmount,
                 advanceUsed      : advanceUsed,
-                advanceRemaining : advanceRemaining,
-                closingBalance   : closingBalance
+                advanceRemaining : advanceRemaining
             ]
         ]
     }
