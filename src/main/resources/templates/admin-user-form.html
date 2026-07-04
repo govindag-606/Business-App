@@ -17,7 +17,7 @@
         <div class="card-body">
             <form th:object="${form}" th:action="@{/admin/users}" method="post">
                 <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger alert-dismissible fade show">
-                    <div th:each="err : ${#fields.allErrors()}" th:text="${err.defaultMessage}"></div>
+                    <div th:each="err : ${#fields.allErrors()}" th:text="${err}"></div>
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
 
