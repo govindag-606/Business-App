@@ -184,6 +184,7 @@ class PartyBalanceService {
                     debit      : pDebit,
                     credit     : pCredit,
                     actualAmount: actualAmount,  // Store actual amount for invoice/advance calculations
+                    advancePaymentType: isAdvance ? p.type : null,  // Track PAID vs RECEIVED for color coding
                     isOpening  : false
                 ]
             }
