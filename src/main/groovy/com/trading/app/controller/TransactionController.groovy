@@ -277,8 +277,10 @@ class TransactionController {
             def party = partyService.getById(transaction.partyId)
             def product = productService.getById(transaction.productId)
 
-            def taxAmount = transaction.amount * product.gstRate / 100
-            def totalAmount = transaction.amount + taxAmount
+            // Precompute values with null-safety
+            def gstRate = product?.gstRate ?: 18.0G
+            def taxAmount = (transaction.amount ?: 0.0G) * gstRate / 100
+            def totalAmount = (transaction.amount ?: 0.0G) + taxAmount
 
             String htmlContent = """<!DOCTYPE html>
 <html>
@@ -298,17 +300,17 @@ table.items .text-right { text-align: right; }
 <div class="header">TAX INVOICE</div>
 <table class="info">
 <tr><td width="50%"><strong>Invoice #:</strong> ${transaction.id}</td><td width="50%"><strong>Date:</strong> ${transaction.transactionDate}</td></tr>
-<tr><td colspan="2"><strong>Bill To:</strong> ${party.name} | <strong>Address:</strong> ${party.address ?: 'N/A'}</td></tr>
+<tr><td colspan="2"><strong>Bill To:</strong> ${party?.name ?: 'N/A'} | <strong>Address:</strong> ${party?.address ?: 'N/A'}</td></tr>
 </table>
 <table class="items">
 <thead><tr><th width="5%">#</th><th width="35%">Item</th><th width="15%">Qty</th><th width="15%" class="text-right">Rate</th><th width="20%" class="text-right">Amount</th></tr></thead>
 <tbody>
-<tr><td>1</td><td>${product.name} (${product.grade})</td><td>${transaction.quantity} ${product.unit}</td><td class="text-right">₹${String.format("%.2f", transaction.unitPrice)}</td><td class="text-right">₹${String.format("%.2f", transaction.amount)}</td></tr>
+<tr><td>1</td><td>${product?.name ?: 'N/A'} (${product?.grade ?: ''})</td><td>${String.format("%.0f", transaction.quantity ?: 0)} ${product?.unit ?: ''}</td><td class="text-right">₹${String.format("%.2f", transaction.rate ?: 0)}</td><td class="text-right">₹${String.format("%.2f", transaction.amount ?: 0)}</td></tr>
 </tbody>
 </table>
 <div class="summary">
-<div class="summary-row"><span>Taxable Amount</span><span>₹${String.format("%.2f", transaction.amount)}</span></div>
-<div class="summary-row"><span>Tax (${product.gstRate}%)</span><span>₹${String.format("%.2f", taxAmount)}</span></div>
+<div class="summary-row"><span>Taxable Amount</span><span>₹${String.format("%.2f", transaction.amount ?: 0)}</span></div>
+<div class="summary-row"><span>Tax (${String.format("%.1f", gstRate)}%)</span><span>₹${String.format("%.2f", taxAmount)}</span></div>
 <div class="summary-row total"><span>Total</span><span>₹${String.format("%.2f", totalAmount)}</span></div>
 </div>
 </body>
