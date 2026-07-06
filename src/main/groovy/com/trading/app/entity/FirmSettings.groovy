@@ -2,6 +2,7 @@ package com.trading.app.entity
 
 import com.trading.app.entity.account.Account
 import jakarta.persistence.*
+import jakarta.validation.constraints.*
 import org.hibernate.annotations.TenantId
 import org.springframework.format.annotation.DateTimeFormat
 import java.time.LocalDate
@@ -38,6 +39,10 @@ class FirmSettings {
 
     // Directory to write backups into. Created if missing. Default: ./backups
     String backupDirectory = "./backups"
+
+    @DecimalMin(value = "0", message = "GST rate cannot be negative")
+    @DecimalMax(value = "100", message = "GST rate cannot exceed 100")
+    BigDecimal gstRate                     // Optional: firm's default GST rate for invoices (if GST-registered); null if not applicable
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

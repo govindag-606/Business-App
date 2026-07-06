@@ -241,7 +241,8 @@ class TransactionController {
         def product = productService.getById(transaction.productId)
 
         // Precompute all formatted values to avoid complex Thymeleaf expressions
-        def gstRate = product.gstRate ?: 18.0G
+        // GST fallback chain: product GST → party GST → firm GST → default 18%
+        def gstRate = product.gstRate ?: (party.gstRate ?: 18.0G)
         def taxAmount = transaction.amount * gstRate / 100
         def totalAmount = transaction.amount + taxAmount
 

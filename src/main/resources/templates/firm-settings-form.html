@@ -55,6 +55,14 @@
                             <div class="form-text">Typically 1 April for Indian businesses.</div>
                         </div>
                     </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="gstRate" class="form-label">Default GST Rate (%)</label>
+                            <input type="number" step="0.1" min="0" max="100" class="form-control" id="gstRate" name="gstRate"
+                                   th:value="${settings.gstRate}">
+                            <div class="form-text">Leave blank if not GST-registered.</div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="alert alert-info">

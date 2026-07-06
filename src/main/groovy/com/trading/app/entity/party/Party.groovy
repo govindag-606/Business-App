@@ -84,6 +84,10 @@ class Party {
     @DecimalMin(value = "0", message = "Credit limit must be non-negative")
     BigDecimal creditLimit = 0.0           // Max we'll allow them to owe us (0 = unlimited)
 
+    @DecimalMin(value = "0", message = "GST rate cannot be negative")
+    @DecimalMax(value = "100", message = "GST rate cannot exceed 100")
+    BigDecimal gstRate                     // Optional: party's GST rate (if GST-registered); null if not applicable
+
     @Version Long version = 0L
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)
