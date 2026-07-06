@@ -251,7 +251,7 @@ class TransactionController {
         model.addAttribute("party", party)
         model.addAttribute("product", product)
         model.addAttribute("invoice", [
-            unitPriceFormatted: String.format("%.2f", transaction.unitPrice),
+            unitPriceFormatted: String.format("%.2f", transaction.rate),
             quantityFormatted: String.format("%.0f", transaction.quantity),
             amountFormatted: String.format("%.2f", transaction.amount),
             gstRate: gstRate,
