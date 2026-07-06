@@ -18,8 +18,6 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import org.springframework.transaction.annotation.Transactional
 import jakarta.validation.Valid
-import org.xhtmlrenderer.pdf.ITextRenderer
-import jakarta.servlet.http.HttpServletResponse
 
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -268,65 +266,6 @@ class TransactionController {
             sgstAmountFormatted: String.format("%.2f", transaction.amount * gstRate / 200)
         ])
         return "invoice"
-    }
-
-    @GetMapping("/{id}/invoice/pdf")
-    void downloadInvoicePdf(@PathVariable("id") Long id, HttpServletResponse response) {
-        try {
-            def transaction = transactionService.getById(id)
-            def party = partyService.getById(transaction.partyId)
-            def product = productService.getById(transaction.productId)
-
-            // Precompute values with null-safety
-            def gstRate = product?.gstRate ?: 18.0G
-            def taxAmount = (transaction.amount ?: 0.0G) * gstRate / 100
-            def totalAmount = (transaction.amount ?: 0.0G) + taxAmount
-
-            String htmlContent = """<!DOCTYPE html>
-<html>
-<head><meta charset="UTF-8"><style>
-body { font-family: Arial, sans-serif; font-size: 11px; margin: 20px; }
-.header { text-align: center; font-size: 16px; font-weight: bold; margin-bottom: 20px; }
-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
-table.info tr td { padding: 4px; border: 1px solid #ccc; }
-table.items thead tr { background-color: #f0f0f0; }
-table.items th, table.items td { border: 1px solid #000; padding: 6px; text-align: left; }
-table.items .text-right { text-align: right; }
-.summary { margin-left: 50%; margin-top: 15px; }
-.summary-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #ddd; }
-.summary-row.total { font-weight: bold; border-top: 2px solid #000; border-bottom: 2px solid #000; }
-</style></head>
-<body>
-<div class="header">TAX INVOICE</div>
-<table class="info">
-<tr><td width="50%"><strong>Invoice #:</strong> ${transaction.id}</td><td width="50%"><strong>Date:</strong> ${transaction.transactionDate}</td></tr>
-<tr><td colspan="2"><strong>Bill To:</strong> ${party?.name ?: 'N/A'} | <strong>Address:</strong> ${party?.address ?: 'N/A'}</td></tr>
-</table>
-<table class="items">
-<thead><tr><th width="5%">#</th><th width="35%">Item</th><th width="15%">Qty</th><th width="15%" class="text-right">Rate</th><th width="20%" class="text-right">Amount</th></tr></thead>
-<tbody>
-<tr><td>1</td><td>${product?.name ?: 'N/A'} (${product?.grade ?: ''})</td><td>${String.format("%.0f", transaction.quantity ?: 0)} ${product?.unit ?: ''}</td><td class="text-right">₹${String.format("%.2f", transaction.rate ?: 0)}</td><td class="text-right">₹${String.format("%.2f", transaction.amount ?: 0)}</td></tr>
-</tbody>
-</table>
-<div class="summary">
-<div class="summary-row"><span>Taxable Amount</span><span>₹${String.format("%.2f", transaction.amount ?: 0)}</span></div>
-<div class="summary-row"><span>Tax (${String.format("%.1f", gstRate)}%)</span><span>₹${String.format("%.2f", taxAmount)}</span></div>
-<div class="summary-row total"><span>Total</span><span>₹${String.format("%.2f", totalAmount)}</span></div>
-</div>
-</body>
-</html>"""
-
-            response.setContentType("application/pdf")
-            response.setHeader("Content-Disposition", "attachment; filename=invoice-${transaction.id}.pdf")
-
-            ITextRenderer renderer = new ITextRenderer()
-            renderer.setDocumentFromString(htmlContent)
-            renderer.layout()
-            renderer.createPDF(response.getOutputStream())
-        } catch (Exception e) {
-            log.error("Error generating PDF invoice", e)
-            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error generating PDF")
-        }
     }
 
 }

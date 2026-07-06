@@ -76,9 +76,9 @@
     <div class="d-flex justify-content-between align-items-center mb-3 no-print">
         <h3>Invoice</h3>
         <div>
-            <a th:href="@{/transactions/{id}/invoice/pdf(id=${transaction.id})}" class="btn btn-success btn-sm">
-                <i class="bi bi-download"></i> Download PDF
-            </a>
+            <button class="btn btn-success btn-sm" onclick="window.print()" title="Print or Save as PDF">
+                <i class="bi bi-download"></i> Save as PDF
+            </button>
             <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
                 <i class="bi bi-printer"></i> Print
             </button>
