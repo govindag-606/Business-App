@@ -210,22 +210,7 @@ class PartyBalanceService {
             ? -(cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.amount ?: 0.0G)
             : (cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.amount ?: 0.0G))
 
-        // Add opening balance as first ledger entry if it exists
-        if (openingBalanceAmount != 0.0) {
-            def openingPaymentType = cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type
-            entries.add(0, [
-                date       : null,
-                sortDate   : java.time.LocalDateTime.of(java.time.LocalDate.of(1900, 1, 1), java.time.LocalTime.MIDNIGHT),
-                dateDisplay: 'Opening',
-                description: 'Opening Advance',
-                debit      : openingBalanceAmount > 0 ? openingBalanceAmount : 0.0,
-                credit     : openingBalanceAmount < 0 ? openingBalanceAmount.abs() : 0.0,
-                isOpening  : true,
-                invoiceDue : 0.0,
-                advance    : openingBalanceAmount.abs(),
-                advancePaymentType: openingPaymentType  // Color code opening advance by type
-            ])
-        }
+        // Opening balance shown separately in template, not in ledger table
 
         // Calculate invoice due and advance remaining at each step
         BigDecimal cumulativeInvoice = 0.0
