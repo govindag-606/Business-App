@@ -251,6 +251,15 @@ class PartyBalanceService {
             // Propagate opening advance type to all subsequent entries
             if (e.advancePaymentType == null && advanceType != null) e.advancePaymentType = advanceType
             e.advance = currentAdvance.max(0.0G)
+
+            // Compute row CSS class (avoids complex expressions in template)
+            if (e.isOpening) {
+                e.rowClass = 'table-light fw-bold border-top border-bottom'
+            } else if (openingBalanceAmount < 0) {
+                e.rowClass = 'table-danger'
+            } else {
+                e.rowClass = 'table-success'
+            }
         }
 
         // Calculate advance used (from transaction payment history)
@@ -263,8 +272,10 @@ class PartyBalanceService {
             entries: entries,
             summary: [
                 openingBalance   : openingBalanceAmount,
+                openingBalanceClass: openingBalanceAmount < 0 ? 'text-danger' : 'text-success',
                 advanceUsed      : advanceUsed,
-                advanceRemaining : advanceRemaining
+                advanceRemaining : advanceRemaining,
+                advanceBalanceClass: openingBalanceAmount < 0 ? 'text-danger' : 'text-success'
             ]
         ]
     }

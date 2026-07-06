@@ -47,7 +47,7 @@
                     <div class="col-md-6">
                         <span th:if="${ledger.entries.isEmpty()}">No opening balance</span>
                         <span th:if="${!ledger.entries.isEmpty()}">
-                            <span th:classappend="${ledger.summary.openingBalance &lt; 0 ? 'text-danger' : 'text-success'}">
+                            <span th:classappend="${ledger.summary.openingBalanceClass}">
                                 <th:block th:if="${ledger.summary.openingBalance == 0}">Nil</th:block>
                                 <th:block th:if="${ledger.summary.openingBalance != 0}">₹<th:block th:text="${@inr.fmt(ledger.summary.openingBalance.abs())}"></th:block></th:block>
                             </span>
@@ -70,7 +70,7 @@
 
                     <tbody>
                     <tr th:each="entry : ${ledger.entries}"
-                        th:classappend="${entry.isOpening} ? 'table-light fw-bold border-top border-bottom' : (ledger.summary.openingBalance &lt; 0 ? 'table-danger' : 'table-success')">
+                        th:classappend="${entry['rowClass']}">
                         <td th:text="${entry.isOpening ? 'Opening' : entry.dateDisplay}"></td>
                         <td th:text="${entry.description}"></td>
                         <td class="text-end" th:text="${entry.debit &gt; 0 ? '₹' + @inr.fmt(entry.debit) : '-'}"></td>
@@ -90,7 +90,7 @@
                     <div class="row">
                         <div class="col-md-12 text-end">
                             <h6>Outstanding Balance: <span class="text-danger" th:text="${ledger.entries.isEmpty() ? 'Nil' : (ledger.entries[ledger.entries.size() - 1]['invoiceDue'] == 0 ? 'Nil' : '₹' + @inr.fmt(ledger.entries[ledger.entries.size() - 1]['invoiceDue']))}"></span></h6>
-                            <h6>Advance Balance: <span th:classappend="${ledger.summary.openingBalance &lt; 0 ? 'text-danger' : 'text-success'}" th:text="${ledger.summary.advanceRemaining == 0 ? 'Nil' : '₹' + @inr.fmt(ledger.summary.advanceRemaining)}"></span></h6>
+                            <h6>Advance Balance: <span th:classappend="${ledger.summary.advanceBalanceClass}" th:text="${ledger.summary.advanceRemaining == 0 ? 'Nil' : '₹' + @inr.fmt(ledger.summary.advanceRemaining)}"></span></h6>
                         </div>
                     </div>
                 </div>
