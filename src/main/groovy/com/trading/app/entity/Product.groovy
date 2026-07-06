@@ -43,6 +43,10 @@ class Product {
     @DecimalMin(value = "0", message = "Opening stock rate cannot be negative")
     BigDecimal openingStockRate = 0.0   // Avg purchase price of that opening stock
 
+    @DecimalMin(value = "0", message = "GST rate cannot be negative")
+    @DecimalMax(value = "100", message = "GST rate cannot exceed 100")
+    BigDecimal gstRate = 18.0G  // GST percentage (0, 5, 12, 18, 28)
+
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()

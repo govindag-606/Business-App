@@ -234,4 +234,15 @@ class TransactionController {
         return "redirect:/transactions"
     }
 
+    @GetMapping("/{id}/invoice")
+    String viewInvoice(@PathVariable("id") Long id, Model model) {
+        def transaction = transactionService.getById(id)
+        def party = partyService.getById(transaction.partyId)
+        def product = productService.getById(transaction.productId)
+        model.addAttribute("transaction", transaction)
+        model.addAttribute("party", party)
+        model.addAttribute("product", product)
+        return "invoice"
+    }
+
 }

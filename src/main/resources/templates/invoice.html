@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{layout :: html(title='Invoice', content=~{::.content})}">
+<head>
+    <style>
+        @media print {
+            .navbar, .sidebar, nav.nav, .no-print, .btn-group { display: none !important; }
+            .container-fluid { width: 100% !important; }
+            body { font-size: 11px; }
+            .card { box-shadow: none !important; border: 1px solid #000 !important; }
+        }
+        .invoice-container {
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        .invoice-header {
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .invoice-title {
+            font-size: 18px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .company-info {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            border: 1px solid #000;
+            padding: 6px;
+            text-align: left;
+        }
+        th {
+            background-color: #f5f5f5;
+            font-weight: bold;
+        }
+        .text-right {
+            text-align: right;
+        }
+        .text-center {
+            text-align: center;
+        }
+        .summary-section {
+            margin-top: 15px;
+            width: 50%;
+            margin-left: 50%;
+        }
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            border-bottom: 1px solid #ddd;
+        }
+        .summary-row.total {
+            font-weight: bold;
+            border-bottom: 2px solid #000;
+            border-top: 2px solid #000;
+        }
+        .notes-section {
+            margin-top: 20px;
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <h3>Invoice</h3>
+        <div>
+            <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="bi bi-printer"></i> Print / PDF
+            </button>
+            <a href="/transactions" class="btn btn-secondary btn-sm">Back</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body invoice-container">
+            <!-- HEADER -->
+            <div class="invoice-header">
+                <div class="invoice-title">TAX INVOICE</div>
+                <div style="display: flex; justify-content: space-between;">
+                    <div>
+                        <div class="company-info">M/S [COMPANY NAME]</div>
+                        <div>GSTIN: [GSTIN]</div>
+                        <div>Address: [ADDRESS]</div>
+                        <div>Contact: [PHONE]</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div><strong>Invoice #:</strong> <span th:text="${transaction.id}"></span></div>
+                        <div><strong>Invoice Date:</strong> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></div>
+                        <div><strong>Place of Supply:</strong> [STATE]</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PARTY DETAILS -->
+            <div style="margin-bottom: 15px;">
+                <div style="display: flex; justify-content: space-between;">
+                    <div>
+                        <strong>Bill To:</strong><br/>
+                        <span th:text="${party.name}"></span><br/>
+                        <span th:text="${party.address}"></span>
+                    </div>
+                    <div>
+                        <strong>Shipping Address:</strong><br/>
+                        <span th:text="${party.name}"></span><br/>
+                        <span th:text="${party.address}"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ITEMS TABLE -->
+            <table style="margin-bottom: 15px;">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Item</th>
+                        <th>HSN/SAC</th>
+                        <th class="text-right">Rate/Item</th>
+                        <th class="text-right">Qty</th>
+                        <th class="text-right">Taxable Value</th>
+                        <th class="text-right">Tax %</th>
+                        <th class="text-right">Tax Amount</th>
+                        <th class="text-right">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="text-center">1</td>
+                        <td>
+                            <span th:text="${product.name}"></span><br/>
+                            <small th:text="${product.grade}"></small>
+                        </td>
+                        <td class="text-center">-</td>
+                        <td class="text-right">
+                            <span th:text="${#numbers.formatDecimal(transaction.unitPrice, 1, 2)}"></span>
+                        </td>
+                        <td class="text-right">
+                            <span th:text="${#numbers.formatDecimal(transaction.quantity, 1, 0)}"></span>
+                            <span th:text="${product.unit}"></span>
+                        </td>
+                        <td class="text-right">
+                            <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 1, 2)}"></span>
+                        </td>
+                        <td class="text-right">
+                            <span th:text="${#numbers.formatDecimal(product.gstRate, 1, 1) + '%'}"></span>
+                        </td>
+                        <td class="text-right">
+                            <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * product.gstRate / 100, 1, 2)}"></span>
+                        </td>
+                        <td class="text-right">
+                            <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * (1 + product.gstRate / 100), 1, 2)}"></span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- SUMMARY -->
+            <div class="summary-section">
+                <div class="summary-row">
+                    <span>Taxable Amount</span>
+                    <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 1, 2)}"></span>
+                </div>
+                <div class="summary-row">
+                    <span th:text="${'CGST ' + (#numbers.formatDecimal(product.gstRate / 2, 1, 1) + '%')}"></span>
+                    <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * product.gstRate / 200, 1, 2)}"></span>
+                </div>
+                <div class="summary-row">
+                    <span th:text="${'SGST ' + (#numbers.formatDecimal(product.gstRate / 2, 1, 1) + '%')}"></span>
+                    <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * product.gstRate / 200, 1, 2)}"></span>
+                </div>
+                <div class="summary-row total">
+                    <span>Total</span>
+                    <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * (1 + product.gstRate / 100), 1, 2)}"></span>
+                </div>
+            </div>
+
+            <!-- FOOTER -->
+            <div class="notes-section">
+                <div style="margin-top: 20px; display: flex; justify-content: space-between;">
+                    <div>
+                        <strong>Notes:</strong><br/>
+                        Terms as agreed
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="margin-top: 40px;">Authorized Signatory</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
