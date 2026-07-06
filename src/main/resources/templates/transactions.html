@@ -195,6 +195,11 @@
            title="Add Payment">
             <i class="bi bi-cash"></i>
         </a>
+                                        <a th:href="@{/transactions/{id}/invoice(id=${transaction.id})}"
+                                           class="btn btn-outline-info"
+                                           title="View Invoice">
+                                            <i class="bi bi-file-text"></i>
+                                        </a>
                                     </div>
                                 </td>
                             </tr>
