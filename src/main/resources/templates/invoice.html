@@ -146,23 +146,22 @@
                         </td>
                         <td class="text-center">-</td>
                         <td class="text-right">
-                            <span th:text="${#numbers.formatDecimal(transaction.unitPrice, 1, 2)}"></span>
+                            <span th:text="${'₹' + @inr.fmt(transaction.unitPrice)}"></span>
                         </td>
                         <td class="text-right">
-                            <span th:text="${#numbers.formatDecimal(transaction.quantity, 1, 0)}"></span>
-                            <span th:text="${product.unit}"></span>
+                            <span th:text="${@inr.fmt(transaction.quantity) + ' ' + product.unit}"></span>
                         </td>
                         <td class="text-right">
-                            <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 1, 2)}"></span>
+                            <span th:text="${'₹' + @inr.fmt(transaction.amount)}"></span>
                         </td>
                         <td class="text-right">
-                            <span th:text="${#numbers.formatDecimal(product.gstRate, 1, 1) + '%'}"></span>
+                            <span th:text="${product.gstRate + '%'}"></span>
                         </td>
                         <td class="text-right">
-                            <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * product.gstRate / 100, 1, 2)}"></span>
+                            <span th:text="${'₹' + @inr.fmt(transaction.amount * product.gstRate / 100)}"></span>
                         </td>
                         <td class="text-right">
-                            <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * (1 + product.gstRate / 100), 1, 2)}"></span>
+                            <span th:text="${'₹' + @inr.fmt(transaction.amount * (1 + product.gstRate / 100))}"></span>
                         </td>
                     </tr>
                 </tbody>
@@ -172,19 +171,19 @@
             <div class="summary-section">
                 <div class="summary-row">
                     <span>Taxable Amount</span>
-                    <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount, 1, 2)}"></span>
+                    <span th:text="${'₹' + @inr.fmt(transaction.amount)}"></span>
                 </div>
                 <div class="summary-row">
-                    <span th:text="${'CGST ' + (#numbers.formatDecimal(product.gstRate / 2, 1, 1) + '%')}"></span>
-                    <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * product.gstRate / 200, 1, 2)}"></span>
+                    <span th:text="${'CGST ' + (product.gstRate / 2 + '%')}"></span>
+                    <span th:text="${'₹' + @inr.fmt(transaction.amount * product.gstRate / 200)}"></span>
                 </div>
                 <div class="summary-row">
-                    <span th:text="${'SGST ' + (#numbers.formatDecimal(product.gstRate / 2, 1, 1) + '%')}"></span>
-                    <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * product.gstRate / 200, 1, 2)}"></span>
+                    <span th:text="${'SGST ' + (product.gstRate / 2 + '%')}"></span>
+                    <span th:text="${'₹' + @inr.fmt(transaction.amount * product.gstRate / 200)}"></span>
                 </div>
                 <div class="summary-row total">
                     <span>Total</span>
-                    <span th:text="${'₹' + #numbers.formatDecimal(transaction.amount * (1 + product.gstRate / 100), 1, 2)}"></span>
+                    <span th:text="${'₹' + @inr.fmt(transaction.amount * (1 + product.gstRate / 100))}"></span>
                 </div>
             </div>
 
