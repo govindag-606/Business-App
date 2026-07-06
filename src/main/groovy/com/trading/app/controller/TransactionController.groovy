@@ -241,9 +241,32 @@ class TransactionController {
         def transaction = transactionService.getById(id)
         def party = partyService.getById(transaction.partyId)
         def product = productService.getById(transaction.productId)
+
+        // Precompute all formatted values to avoid complex Thymeleaf expressions
+        def gstRate = product.gstRate ?: 18.0G
+        def taxAmount = transaction.amount * gstRate / 100
+        def totalAmount = transaction.amount + taxAmount
+
         model.addAttribute("transaction", transaction)
         model.addAttribute("party", party)
         model.addAttribute("product", product)
+        model.addAttribute("invoice", [
+            unitPriceFormatted: String.format("%.2f", transaction.unitPrice),
+            quantityFormatted: String.format("%.0f", transaction.quantity),
+            amountFormatted: String.format("%.2f", transaction.amount),
+            gstRate: gstRate,
+            gstRateFormatted: String.format("%.1f", gstRate),
+            taxAmount: taxAmount,
+            taxAmountFormatted: String.format("%.2f", taxAmount),
+            totalAmount: totalAmount,
+            totalAmountFormatted: String.format("%.2f", totalAmount),
+            cgstRate: gstRate / 2,
+            cgstRateFormatted: String.format("%.1f", gstRate / 2),
+            cgstAmount: transaction.amount * gstRate / 200,
+            cgstAmountFormatted: String.format("%.2f", transaction.amount * gstRate / 200),
+            sgstAmount: transaction.amount * gstRate / 200,
+            sgstAmountFormatted: String.format("%.2f", transaction.amount * gstRate / 200)
+        ])
         return "invoice"
     }
 
