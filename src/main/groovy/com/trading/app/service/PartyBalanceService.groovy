@@ -164,11 +164,12 @@ class PartyBalanceService {
                 String pDescription = p.remarks ?: "Payment"
                 if (isAdvance) {
                     pDescription = "Advance Adjusted"
-                    // Advance adjustment: show in Dr/Cr based on transaction type
-                    // SALE: advance reduces payable → show in Dr
-                    // PURCHASE: advance reduces receivable → show in Cr
-                    if (txn.type == TransactionType.SALE) pDebit  = p.amount
-                    else                                  pCredit = p.amount
+                    // Advance adjustment goes on same side as opening balance
+                    // RECEIVED (Cr side) → adjustment in Cr
+                    // PAID (Dr side) → adjustment in Dr
+                    def openingType = cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type
+                    if (openingType == PaymentType.RECEIVED) pCredit = p.amount
+                    else                                      pDebit = p.amount
                 } else {
                     // Regular payment: SALE → Credit (payment received), PURCHASE → Debit (payment made)
                     if (txn.type == TransactionType.PURCHASE) pDebit  = p.amount
