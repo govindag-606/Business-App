@@ -2,6 +2,7 @@ package com.trading.app.util
 
 import com.trading.app.entity.party.Party
 import com.trading.app.entity.ledger.Transaction
+import com.trading.app.entity.ledger.TransactionCategory
 import com.trading.app.exception.ValidationException
 import org.springframework.stereotype.Component
 import java.time.LocalDate
@@ -115,7 +116,10 @@ class InputValidator {
             throw new ValidationException("Party must be selected")
         }
 
-        // Product nullable for CASH_ONLY transactions; no product validation here
+        // Product required unless CASH_ONLY transaction (no product/stock involved)
+        if (!transaction.product && transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
+            throw new ValidationException("Product must be selected for product-based transactions")
+        }
 
         // Transaction.type is now an enum (TransactionType), not a string
         if (!transaction.type) {
