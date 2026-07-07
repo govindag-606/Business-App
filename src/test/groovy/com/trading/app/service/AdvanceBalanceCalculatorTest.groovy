@@ -150,4 +150,29 @@ class AdvanceBalanceCalculatorTest {
         Party p = party(50.0G, 0.0G, 100.0G)
         calc.validateAdvanceAmount(20.0G, 200.0G, 200.0G, p)
     }
+
+    // ─── refunds (advance repayments) ───────────────────────────────────────
+
+    @Test
+    void refundReceived_reducesAdvanceReceived() {
+        Party p = party(200.0G, 0.0G)
+        calc.refundReceived(p, 50.0G)
+        assertEquals(0, 150.0G.compareTo(p.advanceReceived))
+    }
+
+    @Test
+    void refundReceived_rejectsOverRefund() {
+        Party p = party(100.0G, 0.0G)
+        assertThrows(ValidationException.class, { calc.refundReceived(p, 150.0G) })
+        assertEquals(0, 100.0G.compareTo(p.advanceReceived), "balance untouched on over-refund")
+    }
+
+    @Test
+    void refundReceived_fullRepayment() {
+        // Scenario: guddu receives 20k opening advance, then pays 20k cash to settle it
+        Party p = party(20000.0G, 0.0G)  // advance received = 20k
+        calc.refundReceived(p, 20000.0G)
+        assertEquals(0, 0.0G.compareTo(p.advanceReceived))
+        assertEquals(0, 0.0G.compareTo(p.advanceGiven))
+    }
 }

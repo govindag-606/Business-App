@@ -82,17 +82,17 @@ class IntensiveBusinessLogicTest {
 
             supplier = partyService.createParty(new Party(
                 name: "Supplier ${ts}", type: PartyType.SUPPLIER,
-                advanceLimit: 50000.0, creditLimit: 100000.0
+                advanceLimit: 50000.0
             ))
 
             buyer = partyService.createParty(new Party(
                 name: "Buyer ${ts}", type: PartyType.BUYER,
-                advanceLimit: 50000.0, creditLimit: 100000.0
+                advanceLimit: 50000.0
             ))
 
             both = partyService.createParty(new Party(
                 name: "Both ${ts}", type: PartyType.BOTH,
-                advanceLimit: 75000.0, creditLimit: 150000.0
+                advanceLimit: 75000.0
             ))
             null
         }

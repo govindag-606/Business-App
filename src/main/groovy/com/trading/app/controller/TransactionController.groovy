@@ -36,8 +36,10 @@ class TransactionController {
     private final com.trading.app.service.TransactionValidator transactionValidator
     private final DocumentService documentService
     private final TransactionFilterService filterService
+    private final FirmSettingsService firmSettingsService
+    private final com.trading.app.repository.SavedAddressRepository savedAddressRepository
 
-    TransactionController(PartyService partyService, ProductService productService, TransactionService transactionService, AccountService accountService, InputValidator inputValidator, com.trading.app.service.TransactionValidator transactionValidator, DocumentService documentService, TransactionFilterService filterService) {
+    TransactionController(PartyService partyService, ProductService productService, TransactionService transactionService, AccountService accountService, InputValidator inputValidator, com.trading.app.service.TransactionValidator transactionValidator, DocumentService documentService, TransactionFilterService filterService, FirmSettingsService firmSettingsService, com.trading.app.repository.SavedAddressRepository savedAddressRepository) {
         this.partyService = partyService
         this.productService = productService
         this.transactionService = transactionService
@@ -46,6 +48,8 @@ class TransactionController {
         this.transactionValidator = transactionValidator
         this.documentService = documentService
         this.filterService = filterService
+        this.firmSettingsService = firmSettingsService
+        this.savedAddressRepository = savedAddressRepository
     }
 
     @GetMapping
@@ -76,6 +80,7 @@ class TransactionController {
         model.addAttribute("products",       products)
         model.addAttribute("accounts",       accountService.getAllAccounts())
         model.addAttribute("selectedPartyId", partyId)
+        model.addAttribute("savedAddresses", savedAddressRepository.findAllByOrderByLabelAsc())
 
         if (partyId) {
             def party = partyService.getById(partyId)
@@ -98,6 +103,8 @@ class TransactionController {
                              @RequestParam(name = "invoiceNumber", required = false) String invoiceNumber,
                              @RequestParam(name = "vehicleNumber", required = false) String vehicleNumber,
                              @RequestParam(name = "remarks", required = false) String remarks,
+                             @RequestParam(name = "shippingAddress", required = false) String shippingAddress,
+                             @RequestParam(name = "dispatchFrom", required = false) String dispatchFrom,
                              RedirectAttributes redirectAttributes) {
         inputValidator.validateId(partyId, "party")
         inputValidator.validateId(productId, "product")
@@ -118,8 +125,13 @@ class TransactionController {
             type            : transactionType,
             invoiceNumber   : invoiceNumber,
             vehicleNumber   : vehicleNumber,
-            remarks         : remarks
+            remarks         : remarks,
+            shippingAddress : shippingAddress?.trim() ?: null,
+            dispatchFrom    : dispatchFrom?.trim() ?: null
         )
+
+        autoSaveAddress(shippingAddress)
+        autoSaveAddress(dispatchFrom)
 
         inputValidator.validateTransaction(transaction)
         transactionValidator.validateInitialPayment(paidAmount, 0.0)
@@ -241,15 +253,22 @@ class TransactionController {
         def product = productService.getById(transaction.productId)
 
         // Precompute all formatted values to avoid complex Thymeleaf expressions
-        // GST fallback chain: product GST → party GST → firm GST → default 18%
-        def gstRate = product.gstRate ?: (party.gstRate ?: 18.0G)
+        // GST rate is a product attribute (HSN-based); 0/unset = no GST on this invoice
+        def gstRate = product.gstRate ?: 0.0G
         def taxAmount = transaction.amount * gstRate / 100
         def totalAmount = transaction.amount + taxAmount
 
+        def firm = firmSettingsService.getSettings()
         model.addAttribute("transaction", transaction)
         model.addAttribute("party", party)
         model.addAttribute("product", product)
+        model.addAttribute("firm", firm)
         model.addAttribute("invoice", [
+            // e.g. 2026-27/126 — financial-year label + transaction serial
+            invoiceNumber: "${fyLabel(transaction.transactionDate)}/${transaction.id}",
+            // ponytail: intra-state assumed (CGST/SGST split); place of supply = firm's state
+            placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,
+            amountInWords: amountInWords(totalAmount),
             unitPriceFormatted: String.format("%.2f", transaction.rate),
             quantityFormatted: String.format("%.0f", transaction.quantity),
             amountFormatted: String.format("%.2f", transaction.amount),
@@ -267,6 +286,53 @@ class TransactionController {
             sgstAmountFormatted: String.format("%.2f", transaction.amount * gstRate / 200)
         ])
         return "invoice"
+    }
+
+    // Silently add a new address to the book so it appears in the pick-list next time.
+    // Label = first line of the address; exact duplicates are skipped.
+    private void autoSaveAddress(String address) {
+        def text = address?.trim()
+        if (!text || savedAddressRepository.existsByAddress(text)) return
+        String label = text.readLines()[0].take(100)
+        savedAddressRepository.save(new SavedAddress(
+            ownerUserId: com.trading.app.security.TenantContext.getUserId(),
+            label      : label,
+            address    : text
+        ))
+    }
+
+    // Indian financial-year label, e.g. 2026-27 for dates Apr 2026 – Mar 2027
+    private static String fyLabel(LocalDate date) {
+        int startYear = date.monthValue >= 4 ? date.year : date.year - 1
+        return "${startYear}-${String.format('%02d', (startYear + 1) % 100)}"
+    }
+
+    private static final String[] ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven",
+        "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+        "Seventeen", "Eighteen", "Nineteen"]
+    private static final String[] TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty",
+        "Seventy", "Eighty", "Ninety"]
+
+    // Indian numbering: crore / lakh / thousand / hundred
+    private static String numberInWords(long n) {
+        if (n == 0) return ""
+        if (n >= 10000000) return "${numberInWords((long)(n / 10000000))} Crore ${numberInWords(n % 10000000)}".trim()
+        if (n >= 100000)   return "${numberInWords((long)(n / 100000))} Lakh ${numberInWords(n % 100000)}".trim()
+        if (n >= 1000)     return "${numberInWords((long)(n / 1000))} Thousand ${numberInWords(n % 1000)}".trim()
+        if (n >= 100)      return "${numberInWords((long)(n / 100))} Hundred ${numberInWords(n % 100)}".trim()
+        if (n >= 20)       return "${TENS[(int)(n / 10)]} ${ONES[(int)(n % 10)]}".trim()
+        return ONES[(int) n]
+    }
+
+    static String amountInWords(BigDecimal amount) {
+        def rounded = amount.setScale(2, java.math.RoundingMode.HALF_UP)
+        long rupees = rounded.longValue()
+        int paise = rounded.remainder(BigDecimal.ONE).movePointRight(2).intValue()
+        if (rupees == 0 && paise == 0) return "INR Zero Rupees Only."
+        def words = new StringBuilder("INR ")
+        if (rupees > 0) words << numberInWords(rupees) << " Rupees"
+        if (paise > 0) words << (rupees > 0 ? " and " : "") << numberInWords(paise) << " Paise"
+        return words.append(" Only.").toString()
     }
 
 }

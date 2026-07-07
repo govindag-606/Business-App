@@ -67,11 +67,11 @@ class BusinessLogicVerificationTest {
 
         supplier = partyService.createParty(new Party(
             name: "Supplier ${ts}", type: PartyType.SUPPLIER,
-            advanceLimit: 100000.0, creditLimit: 200000.0))
+            advanceLimit: 100000.0))
 
         buyer = partyService.createParty(new Party(
             name: "Buyer ${ts}", type: PartyType.BUYER,
-            advanceLimit: 100000.0, creditLimit: 200000.0))
+            advanceLimit: 100000.0))
     }
 
     @AfterEach

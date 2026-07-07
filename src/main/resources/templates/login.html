@@ -13,16 +13,18 @@
             margin: 10vh auto 0;
             box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.08);
         }
+        .login-card .card-header {
+            background-color: var(--bs-primary);
+        }
     </style>
 </head>
 <body>
 <div class="container">
     <div class="card login-card">
+        <div class="card-header text-white text-center py-3">
+            <h5 class="mb-0"><i class="bi bi-graph-up"></i> Trading Business App</h5>
+        </div>
         <div class="card-body p-4">
-            <h4 class="mb-3 text-center">
-                <i class="bi bi-graph-up text-primary"></i> Trading App
-            </h4>
-
             <div th:if="${loginMessage}" class="alert alert-info py-2" th:text="${loginMessage}"></div>
             <div th:if="${loginError}" class="alert alert-danger py-2" th:text="${loginError}"></div>
 

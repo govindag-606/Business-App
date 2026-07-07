@@ -72,6 +72,8 @@ class ProductService {
         product.unit             = details.unit
         product.openingStock     = details.openingStock     ?: 0.0
         product.openingStockRate = details.openingStockRate ?: 0.0
+        product.gstRate          = details.gstRate          ?: 0.0
+        product.hsnCode          = details.hsnCode?.trim()  ?: null
         def saved = productRepository.save(product)
         inventoryService.recalculate(saved)
         return saved

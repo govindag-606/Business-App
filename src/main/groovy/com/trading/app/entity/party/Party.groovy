@@ -41,7 +41,6 @@ class Party {
     @Enumerated(EnumType.STRING)
     PartyType type
 
-    // REMOVED: creditLimit
     @DecimalMin(value = "0", message = "Opening balance cannot be negative")
     BigDecimal openingBalance = 0.0  // IMMUTABLE after creation. Positive = they owe us, Negative = we owe them (from before app usage)
                                      // Stored as CashPayment(paymentMode=OPENING) for audit trail
@@ -81,12 +80,8 @@ class Party {
     @DecimalMin(value = "0", message = "Advance limit must be non-negative")
     BigDecimal advanceLimit = 0.0         // Max advance we'll accept from this party (0 = unlimited)
 
-    @DecimalMin(value = "0", message = "Credit limit must be non-negative")
-    BigDecimal creditLimit = 0.0           // Max we'll allow them to owe us (0 = unlimited)
-
-    @DecimalMin(value = "0", message = "GST rate cannot be negative")
-    @DecimalMax(value = "100", message = "GST rate cannot exceed 100")
-    BigDecimal gstRate                     // Optional: party's GST rate (if GST-registered); null if not applicable
+    @Column(length = 15)
+    String gstNumber                       // Optional: party's GSTIN (15 chars); null if not GST-registered
 
     @Version Long version = 0L
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
@@ -113,25 +108,9 @@ class Party {
         return ((advanceReceived ?: 0.0G) + proposedAdvanceAmount) <= advanceLimit
     }
 
-    /** Check if credit limit will be exceeded. */
-    boolean canExtendMoreCredit(BigDecimal proposedDueAmount) {
-        if (creditLimit == 0) return true   // 0 means unlimited
-        BigDecimal currentDue = (currentBalance > 0) ? currentBalance : 0.0G
-        return (currentDue + proposedDueAmount) <= creditLimit
-    }
-
     /** How much more advance can we accept? (Against advanceReceived, since the limit caps that side.) */
     BigDecimal getAdvanceHeadroom() {
         if (advanceLimit == 0) return BigDecimal.valueOf(Long.MAX_VALUE)
         return advanceLimit - (advanceReceived ?: 0.0G)
-    }
-
-    /**
-     * Get credit headroom (how much more credit can be extended).
-     */
-    BigDecimal getCreditHeadroom() {
-        if (creditLimit == 0) return BigDecimal.valueOf(Long.MAX_VALUE)
-        BigDecimal currentDue = (currentBalance > 0) ? currentBalance : 0.0
-        return creditLimit - currentDue
     }
 }

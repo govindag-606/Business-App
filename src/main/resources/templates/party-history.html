@@ -45,13 +45,9 @@
                 <h6 class="mb-2">Opening Advance</h6>
                 <div class="row">
                     <div class="col-md-6">
-                        <span th:if="${ledger.entries.isEmpty()}">No opening balance</span>
-                        <span th:if="${!ledger.entries.isEmpty()}">
-                            <span th:classappend="${ledger.summary.openingBalanceClass}">
-                                <th:block th:if="${ledger.summary.openingBalance == 0}">Nil</th:block>
-                                <th:block th:if="${ledger.summary.openingBalance != 0}">₹<th:block th:text="${@inr.fmt(ledger.summary.openingBalance.abs())}"></th:block></th:block>
-                            </span>
-                        </span>
+                        <span th:if="${ledger.summary.openingBalance == 0}">No opening balance</span>
+                        <span th:if="${ledger.summary.openingBalance != 0}"
+                              th:classappend="${ledger.summary.openingBalanceClass}">₹<th:block th:text="${@inr.fmt(ledger.summary.openingBalance.abs())}"></th:block></span>
                     </div>
                 </div>
             </div>

@@ -86,12 +86,12 @@ class DeepBusinessLogicValidationTest {
             supplier = partyService.createParty(new Party(
                 name: "Main Supplier ${ts}", type: PartyType.SUPPLIER,
                 contactPerson: "John Supplier", phone: "9999999999",
-                advanceLimit: 500000.0, creditLimit: 1000000.0))
+                advanceLimit: 500000.0))
 
             buyer = partyService.createParty(new Party(
                 name: "Prime Buyer ${ts}", type: PartyType.BUYER,
                 contactPerson: "Jane Buyer", phone: "8888888888",
-                advanceLimit: 500000.0, creditLimit: 1000000.0))
+                advanceLimit: 500000.0))
             null
         }
     }

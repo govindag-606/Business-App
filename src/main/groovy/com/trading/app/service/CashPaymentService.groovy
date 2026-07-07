@@ -85,6 +85,9 @@ class CashPaymentService {
 
         if (payment.type == PaymentType.RECEIVED) {
             advanceBalanceCalculator.recordReceived(party, payment.amount)
+        } else if ((party.advanceReceived ?: 0.0G) > 0) {
+            // PAID payment with outstanding received advance → repayment, not new advance given
+            advanceBalanceCalculator.refundReceived(party, payment.amount)
         } else {
             advanceBalanceCalculator.recordGiven(party, payment.amount)
         }

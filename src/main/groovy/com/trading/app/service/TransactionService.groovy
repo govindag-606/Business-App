@@ -85,15 +85,6 @@ class TransactionService {
 
         BigDecimal initialPayment = transaction.initialPayment ?: 0.0G
 
-        // Validate credit limit for SALE transactions — check NET exposure (what will
-        // actually be owed), not the gross transaction amount. Initial payment and
-        // advance applied at creation reduce the outstanding receivable.
-        if (transaction.type == TransactionType.SALE) {
-            BigDecimal netExposure = transaction.amount - initialPayment - (advanceAmount ?: 0.0G)
-            if (netExposure < 0) netExposure = 0.0G
-            // Credit limit validation is done via transaction party's canExtendMoreCredit()
-        }
-
         inputValidator.validateAmount(initialPayment, true)
 
         if (initialPayment > 0) {

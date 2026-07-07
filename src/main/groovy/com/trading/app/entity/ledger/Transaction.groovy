@@ -72,6 +72,16 @@ class Transaction extends MoneyMovement {
     @Size(max = 500, message = "Remarks cannot exceed 500 characters")
     String remarks
 
+    // Address snapshots for the invoice — copied at creation so later edits to
+    // the party/firm/address book never change already-issued invoices.
+    @Size(max = 600, message = "Shipping address cannot exceed 600 characters")
+    @Column(length = 600)
+    String shippingAddress
+
+    @Size(max = 600, message = "Dispatch address cannot exceed 600 characters")
+    @Column(length = 600)
+    String dispatchFrom
+
     @Size(max = 1000, message = "Notes cannot exceed 1000 characters")
     String notes
 

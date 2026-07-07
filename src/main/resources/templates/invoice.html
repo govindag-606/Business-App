@@ -130,34 +130,43 @@
     </div>
 
     <div class="invoice-wrapper">
-        <div class="invoice-header">
+        <div class="invoice-header" style="position: relative;">
             <div class="invoice-title">TAX INVOICE</div>
+            <div style="position: absolute; top: 0; right: 0; font-size: 10px; font-weight: bold;">ORIGINAL FOR RECIPIENT</div>
         </div>
 
         <div class="header-top">
             <div class="company-info">
-                <div class="company-info-label">M/S TRADING COMPANY</div>
-                <p>GSTIN: XX XXXXXXXXX</p>
-                <p>Address: Your Address Here</p>
-                <p>Contact: +91 XXXXXXXXXX</p>
+                <div class="company-info-label" th:text="${firm.firmName}">M/S TRADING COMPANY</div>
+                <p th:if="${firm.gstNumber}">GSTIN: <span th:text="${firm.gstNumber}"></span></p>
+                <p th:if="${firm.fssaiNumber}">FSSAI NO: <span th:text="${firm.fssaiNumber}"></span></p>
+                <p th:if="${firm.address}" th:text="${firm.address}"></p>
+                <p th:if="${firm.state}" th:text="${firm.state}"></p>
+                <p th:if="${firm.phone}">Mobile: <span th:text="${firm.phone}"></span></p>
+                <p th:if="${firm.email}">Email: <span th:text="${firm.email}"></span></p>
             </div>
             <div class="invoice-meta">
-                <p><span class="invoice-meta-label">Invoice #:</span> <span th:text="${transaction.id}"></span></p>
-                <p><span class="invoice-meta-label">Date:</span> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></p>
-                <p><span class="invoice-meta-label">Place of Supply:</span> [STATE]</p>
+                <p><span class="invoice-meta-label">Invoice #:</span> <span th:text="${invoice.invoiceNumber}"></span></p>
+                <p><span class="invoice-meta-label">Invoice Date:</span> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></p>
+                <p th:if="${invoice.placeOfSupply}"><span class="invoice-meta-label">Place of Supply:</span> <span th:text="${invoice.placeOfSupply}"></span></p>
             </div>
         </div>
 
         <div class="party-section">
             <div class="party-info">
-                <h6>BILL TO:</h6>
-                <p th:text="${party.name}"></p>
+                <h6>CUSTOMER DETAILS:</h6>
+                <p style="font-weight: bold;" th:text="${party.name}"></p>
+                <p th:if="${party.gstNumber}">GSTIN: <span th:text="${party.gstNumber}"></span></p>
+                <h6 style="margin-top: 6px;">BILLING ADDRESS:</h6>
                 <p th:text="${party.address ?: 'Address not provided'}"></p>
             </div>
             <div class="party-info">
                 <h6>SHIPPING ADDRESS:</h6>
-                <p th:text="${party.name}"></p>
-                <p th:text="${party.address ?: 'Address not provided'}"></p>
+                <p style="white-space: pre-line;" th:text="${transaction.shippingAddress ?: (party.address ?: 'Address not provided')}"></p>
+                <div th:if="${transaction.dispatchFrom ?: firm.address}">
+                    <h6 style="margin-top: 6px;">DISPATCH FROM:</h6>
+                    <p style="white-space: pre-line;" th:text="${transaction.dispatchFrom ?: firm.address}"></p>
+                </div>
             </div>
         </div>
 
@@ -179,7 +188,7 @@
                 <tr>
                     <td class="text-center">1</td>
                     <td th:text="${product.name + ' (' + product.grade + ')'}"></td>
-                    <td class="text-center">-</td>
+                    <td class="text-center" th:text="${product.hsnCode ?: '-'}"></td>
                     <td class="text-right">₹<span th:text="${invoice.unitPriceFormatted}"></span></td>
                     <td class="text-right"><span th:text="${invoice.quantityFormatted}"></span> <span th:text="${product.unit}"></span></td>
                     <td class="text-right">₹<span th:text="${invoice.amountFormatted}"></span></td>
@@ -190,6 +199,10 @@
             </tbody>
         </table>
 
+        <p style="font-size: 11px; margin-bottom: 10px;">
+            Total Items / Qty: 1 / <span th:text="${invoice.quantityFormatted}"></span> <span th:text="${product.unit}"></span>
+        </p>
+
         <div class="summary-box">
             <div class="summary-left"></div>
             <div class="summary-right">
@@ -197,11 +210,11 @@
                     <span>Taxable Amount:</span>
                     <span style="font-weight: bold;">₹<span th:text="${invoice.amountFormatted}"></span></span>
                 </div>
-                <div class="summary-row">
+                <div class="summary-row" th:if="${invoice.gstRate > 0}">
                     <span>CGST (<span th:text="${invoice.cgstRateFormatted}"></span>%):</span>
                     <span style="font-weight: bold;">₹<span th:text="${invoice.cgstAmountFormatted}"></span></span>
                 </div>
-                <div class="summary-row">
+                <div class="summary-row" th:if="${invoice.gstRate > 0}">
                     <span>SGST (<span th:text="${invoice.cgstRateFormatted}"></span>%):</span>
                     <span style="font-weight: bold;">₹<span th:text="${invoice.sgstAmountFormatted}"></span></span>
                 </div>
@@ -212,14 +225,76 @@
             </div>
         </div>
 
-        <div class="notes-footer">
-            <div class="notes-left">
-                <strong>Notes:</strong><br/>
-                Terms as agreed
+        <p style="font-size: 12px; margin-bottom: 15px;">
+            <strong>Total amount (in words):</strong> <span th:text="${invoice.amountInWords}"></span>
+        </p>
+
+        <!-- HSN-wise tax summary (GST invoices only) -->
+        <table class="items-table" th:if="${invoice.gstRate > 0}">
+            <thead>
+                <tr>
+                    <th width="20%">HSN/SAC</th>
+                    <th width="20%" class="text-right">Taxable Value</th>
+                    <th width="10%" class="text-right">Central Tax Rate</th>
+                    <th width="15%" class="text-right">Central Tax Amount</th>
+                    <th width="10%" class="text-right">State/UT Tax Rate</th>
+                    <th width="15%" class="text-right">State/UT Tax Amount</th>
+                    <th width="15%" class="text-right">Total Tax Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td th:text="${product.hsnCode ?: '-'}"></td>
+                    <td class="text-right">₹<span th:text="${invoice.amountFormatted}"></span></td>
+                    <td class="text-right"><span th:text="${invoice.cgstRateFormatted}"></span>%</td>
+                    <td class="text-right">₹<span th:text="${invoice.cgstAmountFormatted}"></span></td>
+                    <td class="text-right"><span th:text="${invoice.cgstRateFormatted}"></span>%</td>
+                    <td class="text-right">₹<span th:text="${invoice.sgstAmountFormatted}"></span></td>
+                    <td class="text-right">₹<span th:text="${invoice.taxAmountFormatted}"></span></td>
+                </tr>
+                <tr style="font-weight: bold;">
+                    <td>TOTAL</td>
+                    <td class="text-right">₹<span th:text="${invoice.amountFormatted}"></span></td>
+                    <td class="text-right"></td>
+                    <td class="text-right">₹<span th:text="${invoice.cgstAmountFormatted}"></span></td>
+                    <td class="text-right"></td>
+                    <td class="text-right">₹<span th:text="${invoice.sgstAmountFormatted}"></span></td>
+                    <td class="text-right">₹<span th:text="${invoice.taxAmountFormatted}"></span></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="summary-box">
+            <div class="summary-left" style="font-size: 12px;" th:if="${firm.bankName ?: firm.bankAccountNumber}">
+                <strong>Bank Details:</strong>
+                <p th:if="${firm.bankName}" style="margin: 2px 0;">Bank: <span th:text="${firm.bankName}"></span></p>
+                <p th:if="${firm.bankAccountNumber}" style="margin: 2px 0;">Account #: <span th:text="${firm.bankAccountNumber}"></span></p>
+                <p th:if="${firm.bankIfsc}" style="margin: 2px 0;">IFSC Code: <span th:text="${firm.bankIfsc}"></span></p>
+                <p th:if="${firm.bankBranch}" style="margin: 2px 0;">Branch: <span th:text="${firm.bankBranch}"></span></p>
             </div>
-            <div class="notes-right">
+            <div class="summary-left" th:unless="${firm.bankName ?: firm.bankAccountNumber}"></div>
+            <div class="summary-right" style="font-size: 12px; text-align: right;">
+                <p style="font-weight: bold;">Amount Payable: ₹<span th:text="${invoice.totalAmountFormatted}"></span></p>
+                <p style="margin-top: 25px;">For <span th:text="${firm.firmName}"></span></p>
                 <div style="margin-top: 40px;">___________________</div>
                 <div>Authorized Signatory</div>
+            </div>
+        </div>
+
+        <div class="notes-footer">
+            <div class="notes-left">
+                <div th:if="${firm.invoiceNotes}">
+                    <strong>Notes:</strong><br/>
+                    <span style="white-space: pre-line;" th:text="${firm.invoiceNotes}"></span>
+                </div>
+                <div th:if="${firm.invoiceTerms}" style="margin-top: 8px;">
+                    <strong>Terms and Conditions:</strong><br/>
+                    <span style="white-space: pre-line;" th:text="${firm.invoiceTerms}"></span>
+                </div>
+                <div style="margin-top: 8px;">
+                    <strong>Declaration:</strong> We declare that this invoice shows the actual price of the
+                    goods described and that all the particulars are true and correct.
+                </div>
             </div>
         </div>
     </div>

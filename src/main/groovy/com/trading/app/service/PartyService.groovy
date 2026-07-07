@@ -137,6 +137,7 @@ class PartyService {
         party.phone          = details.phone
         party.address        = details.address
         party.type           = details.type
+        party.gstNumber      = details.gstNumber
         // Preserve existing opening balance (never allow modification)
         party.lastUpdated    = new Date()
 
@@ -199,10 +200,5 @@ class PartyService {
 
     Map getAdvanceSummary(Long partyId, String transactionType = null) {
         return balanceService.getAdvanceSummary(partyId, transactionType)
-    }
-
-    Map getPartyLimitStatus(Long partyId) {
-        def party = getById(partyId)
-        return balanceService.getPartyLimitStatus(partyId, party)
     }
 }

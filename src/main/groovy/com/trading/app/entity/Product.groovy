@@ -45,7 +45,10 @@ class Product {
 
     @DecimalMin(value = "0", message = "GST rate cannot be negative")
     @DecimalMax(value = "100", message = "GST rate cannot exceed 100")
-    BigDecimal gstRate = 18.0G  // GST percentage (0, 5, 12, 18, 28)
+    BigDecimal gstRate = 0.0G  // GST percentage (0, 5, 12, 18, 28); 0 = no GST on invoice
+
+    @Column(length = 8)
+    String hsnCode                      // HSN/SAC code printed on invoices (4–8 digits)
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

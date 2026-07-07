@@ -40,9 +40,39 @@ class FirmSettings {
     // Directory to write backups into. Created if missing. Default: ./backups
     String backupDirectory = "./backups"
 
-    @DecimalMin(value = "0", message = "GST rate cannot be negative")
-    @DecimalMax(value = "100", message = "GST rate cannot exceed 100")
-    BigDecimal gstRate                     // Optional: firm's default GST rate for invoices (if GST-registered); null if not applicable
+    @Column(length = 15)
+    String gstNumber                       // Optional: firm's GSTIN (15 chars) shown on invoices; null if not GST-registered
+
+    // ── Invoice identity (all optional; shown on invoice only when filled) ──
+    @Column(length = 500)
+    String address                         // Street/market address, printed under firm name
+
+    String state                           // e.g. UTTAR PRADESH — used for Place of Supply
+
+    @Column(length = 2)
+    String stateCode                       // GST state code, e.g. 09 — prefix of Place of Supply
+
+    @Column(length = 20)
+    String phone
+
+    String email
+
+    @Column(length = 14)
+    String fssaiNumber                     // FSSAI license (food businesses)
+
+    // ── Bank details block on invoice ──
+    String bankName
+    @Column(length = 30)
+    String bankAccountNumber
+    @Column(length = 11)
+    String bankIfsc
+    String bankBranch
+
+    // ── Free-text notes / terms printed at invoice footer ──
+    @Column(length = 1000)
+    String invoiceNotes                    // e.g. "Empty containers will be of customer."
+    @Column(length = 2000)
+    String invoiceTerms                    // e.g. jurisdiction, complaint window
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

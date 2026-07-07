@@ -219,6 +219,46 @@
                         <textarea class="form-control" id="remarks" name="remarks" rows="3"></textarea>
                     </div>
 
+                    <!-- Invoice addresses (optional). Blank = invoice falls back to party / firm address. -->
+                    <div class="row">
+                        <div class="col-md-6" data-address-block>
+                            <div class="mb-3">
+                                <label for="shippingAddress" class="form-label">Shipping Address</label>
+                                <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
+                                    <option value="">— Pick saved address —</option>
+                                    <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
+                                </select>
+                                <textarea class="form-control" id="shippingAddress" name="shippingAddress" rows="2"
+                                          maxlength="600" data-addr-text
+                                          placeholder="Blank = party's billing address"></textarea>
+                                <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
+                                    <span class="input-group-text">Pincode</span>
+                                    <input type="text" maxlength="6" class="form-control" data-pincode
+                                           placeholder="→ auto city/state" pattern="[0-9]{6}">
+                                </div>
+                                <div class="form-text">New addresses are saved automatically for reuse.</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6" data-address-block>
+                            <div class="mb-3">
+                                <label for="dispatchFrom" class="form-label">Dispatch From</label>
+                                <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
+                                    <option value="">— Pick saved address —</option>
+                                    <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
+                                </select>
+                                <textarea class="form-control" id="dispatchFrom" name="dispatchFrom" rows="2"
+                                          maxlength="600" data-addr-text
+                                          placeholder="Blank = firm address from Settings"></textarea>
+                                <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
+                                    <span class="input-group-text">Pincode</span>
+                                    <input type="text" maxlength="6" class="form-control" data-pincode
+                                           placeholder="→ auto city/state" pattern="[0-9]{6}">
+                                </div>
+                                <div class="form-text">New addresses are saved automatically for reuse.</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                         <button type="submit" class="btn btn-primary" id="submitBtn"><i class="bi bi-check-circle"></i> Create Transaction</button>
                         <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>

@@ -82,6 +82,23 @@ class InputValidator {
         if (!party.type) {
             throw new ValidationException("Party type must be specified")
         }
+
+        party.gstNumber = validateGstin(party.gstNumber)
+    }
+
+    private static final java.util.regex.Pattern GSTIN = ~/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
+
+    /**
+     * Normalize and validate an optional GSTIN.
+     * @return trimmed, uppercased GSTIN, or null if blank
+     * @throws ValidationException if non-blank and not a valid 15-char GSTIN
+     */
+    String validateGstin(String gstin) {
+        def normalized = gstin?.trim()?.toUpperCase() ?: null
+        if (normalized && !(normalized ==~ GSTIN)) {
+            throw new ValidationException("Invalid GSTIN '${normalized}'. Expected 15-character format like 22AAAAA0000A1Z5")
+        }
+        return normalized
     }
 
     /**

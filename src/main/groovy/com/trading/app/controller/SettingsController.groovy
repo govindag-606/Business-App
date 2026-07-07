@@ -31,10 +31,19 @@ class SettingsController {
         return "firm-settings-form"
     }
 
+    // Simple optional text fields bound from the form; validated for length only.
+    private static final Map<String, Integer> TEXT_FIELDS = [
+        address: 500, state: 255, stateCode: 2, phone: 20, email: 255,
+        fssaiNumber: 14, bankName: 255, bankAccountNumber: 30, bankIfsc: 11,
+        bankBranch: 255, invoiceNotes: 1000, invoiceTerms: 2000
+    ]
+
     @PostMapping
     String saveFirmSettings(@RequestParam("firmName") String firmName,
                             @RequestParam(name = "ownerName", required = false) String ownerName,
                             @RequestParam(name = "financialYearStart", required = false) String financialYearStart,
+                            @RequestParam(name = "gstNumber", required = false) String gstNumber,
+                            @RequestParam Map<String, String> allParams,
                             RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateRequired(firmName, "Firm name")
@@ -47,6 +56,12 @@ class SettingsController {
             settings.firmName           = firmName
             settings.ownerName          = ownerName ?: ""
             settings.financialYearStart = financialYear
+            settings.gstNumber          = inputValidator.validateGstin(gstNumber)
+            TEXT_FIELDS.each { field, maxLen ->
+                def value = allParams[field]?.trim() ?: null
+                inputValidator.validateStringLength(value, field, maxLen)
+                settings[field] = value
+            }
             firmSettingsService.saveSettings(settings)
             redirectAttributes.addFlashAttribute("success", "Settings saved successfully.")
         } catch (RuntimeException e) {

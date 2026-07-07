@@ -283,26 +283,6 @@ class PartyBalanceService {
         cashPaymentRepository.findByPartyId(partyId).any { it.paymentMode == PaymentMode.OPENING }
     }
 
-    Map getPartyLimitStatus(Long partyId, PartyDTO party) {
-        return [
-            party: party,
-            advanceStatus: [
-                current: party.advanceReceived ?: 0.0G,
-                limit: party.advanceLimit,
-                headroom: party.advanceHeadroom,
-                percentUsed: party.advanceLimit > 0 ?
-                    (party.advanceReceived ?: 0.0G).divide(party.advanceLimit, 6, BigDecimal.ROUND_HALF_UP).multiply(100G).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
-            ],
-            creditStatus: [
-                current: party.currentBalance > 0 ? party.currentBalance : 0,
-                limit: party.creditLimit,
-                headroom: party.creditHeadroom,
-                percentUsed: party.creditLimit > 0 ?
-                    party.currentBalance.divide(party.creditLimit, 6, BigDecimal.ROUND_HALF_UP).multiply(100G).setScale(1, BigDecimal.ROUND_HALF_UP) : 0
-            ]
-        ]
-    }
-
     private static final DateTimeFormatter LEDGER_DATETIME = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm:ss")
     private static final DateTimeFormatter LEDGER_DATE = DateTimeFormatter.ofPattern("dd MMM yyyy")
 

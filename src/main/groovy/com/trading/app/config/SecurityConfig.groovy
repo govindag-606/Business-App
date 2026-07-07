@@ -17,7 +17,8 @@ class SecurityConfig {
             .authorizeHttpRequests { auth ->
                 auth
                     .requestMatchers("/static/**", "/css/**", "/js/**",
-                                     "/images/**", "/webjars/**", "/favicon.ico").permitAll()
+                                     "/images/**", "/webjars/**", "/favicon.ico",
+                                     "/.well-known/**").permitAll()
                     .requestMatchers("/login", "/login?**").permitAll()
                     // H2 console: gated by ADMIN role. RUNSCRIPT there is effectively RCE,
                     // so anonymous access is unsafe even on 127.0.0.1 (any local user or XSS
