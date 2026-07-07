@@ -30,8 +30,8 @@ class Party {
     @Size(max = 100, message = "Contact person name cannot exceed 100 characters")
     String contactPerson
 
-    @Size(max = 20, message = "Phone number cannot exceed 20 characters")
-    @Pattern(regexp = '^[0-9\\-\\+\\(\\)\\s]*$', message = 'Phone number contains invalid characters')
+    @Size(max = 15, message = "Phone number cannot exceed 15 characters")
+    @Pattern(regexp = '^(\\+91[\\s\\-]?)?[6-9]\\d{9}$', message = 'Invalid phone number. Expected 10-digit Indian format: 9876543210 or +91-9876543210')
     String phone
 
     @Size(max = 500, message = "Address cannot exceed 500 characters")

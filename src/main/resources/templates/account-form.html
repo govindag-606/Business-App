@@ -63,7 +63,7 @@
                         <div class="mb-3">
                             <label for="name" class="form-label">Account Name *</label>
                             <input type="text" class="form-control" th:classappend="${#fields.hasErrors('name')} ? 'is-invalid'"
-                                   id="name" th:field="*{name}" required minlength="2"
+                                   id="name" th:field="*{name}" required minlength="2" maxlength="255"
                                    placeholder="e.g. Cash in Hand">
                             <div th:if="${#fields.hasErrors('name')}" class="invalid-feedback d-block">
                                 <span th:errors="*{name}"></span>
@@ -106,7 +106,7 @@
                             <div class="mb-3">
                                 <label for="accountNumber" class="form-label">Account Number *</label>
                                 <input type="text" class="form-control" th:classappend="${#fields.hasErrors('accountNumber')} ? 'is-invalid'"
-                                       id="accountNumber" th:field="*{accountNumber}">
+                                       id="accountNumber" th:field="*{accountNumber}" required maxlength="50">
                                 <div th:if="${#fields.hasErrors('accountNumber')}" class="invalid-feedback d-block">
                                     <span th:errors="*{accountNumber}"></span>
                                 </div>
