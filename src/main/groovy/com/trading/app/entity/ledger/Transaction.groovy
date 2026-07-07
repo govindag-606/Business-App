@@ -23,7 +23,7 @@ class Transaction extends MoneyMovement {
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "product_id")
-    Product product
+    Product product  // Nullable for CASH_ONLY transactions (no product, just payment)
 
     @NotNull(message = "Transaction date cannot be null")
     @PastOrPresent(message = "Transaction date cannot be in the future")
