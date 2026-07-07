@@ -5,6 +5,7 @@ import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.Expense
 import com.trading.app.repository.ExpenseRepository
+import com.trading.app.util.InputValidator
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -15,14 +16,17 @@ import java.time.LocalDate
 class ExpenseService {
 
     @PackageScope final ExpenseRepository expenseRepository
+    @PackageScope final InputValidator inputValidator
 
-    ExpenseService(ExpenseRepository expenseRepository) {
+    ExpenseService(ExpenseRepository expenseRepository, InputValidator inputValidator) {
         this.expenseRepository = expenseRepository
+        this.inputValidator = inputValidator
     }
 
     Expense createExpense(Expense expense) {
         if (expense.account == null)
             throw new ValidationException("Expense account is required — balances cannot reconcile without it.")
+        inputValidator.validateDescription(expense.description, "Description")
         expenseRepository.save(expense)
     }
 

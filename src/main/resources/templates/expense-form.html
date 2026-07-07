@@ -72,6 +72,7 @@
                             <label for="description" class="form-label">Description *</label>
                             <input type="text" class="form-control" th:classappend="${#fields.hasErrors('description')} ? 'is-invalid'"
                                    id="description" th:field="*{description}" required
+                                   minlength="3" maxlength="500"
                                    placeholder="e.g. Govind personal use, March transport + misc...">
                             <div th:if="${#fields.hasErrors('description')}" class="invalid-feedback d-block">
                                 <span th:errors="*{description}"></span>

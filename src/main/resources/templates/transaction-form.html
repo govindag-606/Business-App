@@ -229,7 +229,7 @@
                                     <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
                                 </select>
                                 <textarea class="form-control" id="shippingAddress" name="shippingAddress" rows="2"
-                                          maxlength="600" data-addr-text
+                                          maxlength="600" minlength="5" data-addr-text
                                           placeholder="Blank = party's billing address"></textarea>
                                 <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
                                     <span class="input-group-text">Pincode</span>
@@ -247,7 +247,7 @@
                                     <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
                                 </select>
                                 <textarea class="form-control" id="dispatchFrom" name="dispatchFrom" rows="2"
-                                          maxlength="600" data-addr-text
+                                          maxlength="600" minlength="5" data-addr-text
                                           placeholder="Blank = firm address from Settings"></textarea>
                                 <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
                                     <span class="input-group-text">Pincode</span>

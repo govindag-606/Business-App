@@ -28,7 +28,7 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="name" class="form-label">Party Name *</label>
-                                <input type="text" class="form-control" id="name" th:field="*{name}" required>
+                                <input type="text" class="form-control" id="name" th:field="*{name}" required minlength="2">
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -43,7 +43,7 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="phone" class="form-label">Phone</label>
-                                <input type="tel" class="form-control" id="phone" th:field="*{phone}">
+                                <input type="tel" class="form-control" id="phone" th:field="*{phone}" minlength="10" maxlength="15" pattern="[0-9\+\-\s]{10,}">
                             </div>
                         </div>
                         <div class="col-md-6">

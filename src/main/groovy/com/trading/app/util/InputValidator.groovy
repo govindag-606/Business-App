@@ -274,4 +274,50 @@ class InputValidator {
         def validTypes = com.trading.app.entity.ledger.PaymentType.values().collect { it.toString() }
         if (!validTypes.contains(type)) throw new ValidationException("Payment type must be one of: ${validTypes.join(', ')}")
     }
+
+    /**
+     * Validate string minimum length.
+     * @param value String to validate
+     * @param fieldName Name of the field for error message
+     * @param minLength Minimum allowed length
+     * @throws ValidationException if string is shorter than min
+     */
+    void validateStringMinLength(String value, String fieldName, int minLength) {
+        if (value && value.trim().length() < minLength) {
+            throw new ValidationException("${fieldName} must be at least ${minLength} characters")
+        }
+    }
+
+    private static final java.util.regex.Pattern PHONE = ~/^\+?[0-9\-\s]{10,}$/
+
+    /**
+     * Validate an optional phone number.
+     * @param phone Phone number to validate (can be null/blank)
+     * @return trimmed phone number or null if blank
+     * @throws ValidationException if non-blank and not valid phone format
+     */
+    String validatePhone(String phone) {
+        def trimmed = phone?.trim() ?: null
+        if (trimmed && !(trimmed ==~ PHONE)) {
+            throw new ValidationException("Invalid phone number. Expected format: +91-9876543210 or 10+ digits")
+        }
+        return trimmed
+    }
+
+    /**
+     * Validate description field (3-500 chars).
+     * @param description Description to validate
+     * @param fieldName Name of the field for error message
+     * @throws ValidationException if invalid
+     */
+    void validateDescription(String description, String fieldName = "Description") {
+        if (description) {
+            if (description.trim().length() < 3) {
+                throw new ValidationException("${fieldName} must be at least 3 characters")
+            }
+            if (description.length() > 500) {
+                throw new ValidationException("${fieldName} cannot exceed 500 characters")
+            }
+        }
+    }
 }

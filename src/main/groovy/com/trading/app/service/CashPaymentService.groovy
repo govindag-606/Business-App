@@ -55,6 +55,7 @@ class CashPaymentService {
         }
         payment.ownerUserId = currentUserId
         inputValidator.validateAmount(payment.amount)
+        inputValidator.validateDescription(payment.description, "Description")
         return cashPaymentRepository.save(payment)
     }
 
