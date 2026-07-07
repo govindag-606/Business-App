@@ -115,9 +115,7 @@ class InputValidator {
             throw new ValidationException("Party must be selected")
         }
 
-        if (!transaction.product) {
-            throw new ValidationException("Product must be selected")
-        }
+        // Product nullable for CASH_ONLY transactions; no product validation here
 
         // Transaction.type is now an enum (TransactionType), not a string
         if (!transaction.type) {
