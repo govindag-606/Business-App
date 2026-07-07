@@ -43,7 +43,7 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="phone" class="form-label">Phone</label>
-                                <input type="tel" class="form-control" id="phone" th:field="*{phone}" minlength="10" maxlength="15" pattern="[0-9\+\-\s]{10,}">
+                                <input type="tel" class="form-control" id="phone" th:field="*{phone}" minlength="10" maxlength="15" pattern="(\+91[\s\-]?)?[6-9]\d{9}">
                             </div>
                         </div>
                         <div class="col-md-6">

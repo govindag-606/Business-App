@@ -101,8 +101,8 @@
                     <div class="col-md-3">
                         <div class="mb-3">
                             <label for="phone" class="form-label">Mobile</label>
-                            <input type="tel" maxlength="20" class="form-control" id="phone" name="phone"
-                                   th:value="${settings.phone}" placeholder="+91 9000000001" minlength="10" pattern="[0-9\+\-\s]{10,}">
+                            <input type="tel" class="form-control" id="phone" name="phone"
+                                   th:value="${settings.phone}" placeholder="+91 9000000001" minlength="10" maxlength="15" pattern="(\+91[\s\-]?)?[6-9]\d{9}">
                         </div>
                     </div>
                     <div class="col-md-3">

@@ -288,18 +288,19 @@ class InputValidator {
         }
     }
 
-    private static final java.util.regex.Pattern PHONE = ~/^\+?[0-9\-\s]{10,}$/
+    private static final java.util.regex.Pattern PHONE = ~/^(\+91[\s\-]?)?[6-9]\d{9}$/
 
     /**
-     * Validate an optional phone number.
+     * Validate an optional phone number (10 digits, optionally with +91 prefix).
+     * Accepts formats: 9876543210, +919876543210, +91-9876543210, +91 9876543210
      * @param phone Phone number to validate (can be null/blank)
      * @return trimmed phone number or null if blank
-     * @throws ValidationException if non-blank and not valid phone format
+     * @throws ValidationException if non-blank and not valid 10-digit Indian phone format
      */
     String validatePhone(String phone) {
         def trimmed = phone?.trim() ?: null
         if (trimmed && !(trimmed ==~ PHONE)) {
-            throw new ValidationException("Invalid phone number. Expected format: +91-9876543210 or 10+ digits")
+            throw new ValidationException("Invalid phone number. Expected 10-digit Indian format: 9876543210 or +91-9876543210")
         }
         return trimmed
     }
