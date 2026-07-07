@@ -165,6 +165,7 @@ class PartyBalanceService {
                 String pDescription = p.remarks ?: "Payment"
                 if (isAdvance) {
                     pDescription = "Advance Adjusted"
+
                     // Advance adjustment goes on same side as opening balance
                     // RECEIVED (Cr side) → adjustment in Cr
                     // PAID (Dr side) → adjustment in Dr
@@ -262,11 +263,16 @@ class PartyBalanceService {
             }
         }
 
-        // Calculate advance used (from transaction payment history)
+        // Calculate advance consumed in transactions (for information only; already reflected in advanceGiven/advanceReceived via consumeForTransaction)
         BigDecimal advanceUsed = ((transactions.sum { t ->
             t.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE }?.sum { it.amount } ?: 0.0G
         } ?: 0.0G) as BigDecimal)
-        BigDecimal advanceRemaining = ((party?.advanceGiven ?: 0.0G) - advanceUsed).max(0.0G)
+
+        // Calculate advance balance: net advances given vs advances received back
+        // advanceGiven: total we've given to party (opening + cash payments), minus advances consumed in transactions
+        // advanceReceived: total they've paid back to us
+        // Outstanding = what's still owed by the party to us (in cash, unrelated to transactions)
+        BigDecimal advanceRemaining = ((party?.advanceGiven ?: 0.0G) - (party?.advanceReceived ?: 0.0G)).max(0.0G)
 
         return [
             entries: entries,
