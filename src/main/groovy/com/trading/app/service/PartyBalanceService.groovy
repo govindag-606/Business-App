@@ -110,6 +110,7 @@ class PartyBalanceService {
 
     @Transactional(readOnly = true)
     Map getPartyLedger(Long partyId) {
+        def party = partyRepository.findById(partyId).orElse(null)
         def transactions = transactionRepository.findByPartyId(partyId)
         // Force-load lazy paymentHistory collection to ensure all entries appear in ledger
         transactions.each { t ->
@@ -265,7 +266,7 @@ class PartyBalanceService {
         BigDecimal advanceUsed = ((transactions.sum { t ->
             t.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE }?.sum { it.amount } ?: 0.0G
         } ?: 0.0G) as BigDecimal)
-        BigDecimal advanceRemaining = (openingBalanceAmount.abs() - advanceUsed).max(0.0G)
+        BigDecimal advanceRemaining = ((party?.advanceGiven ?: 0.0G) - advanceUsed).max(0.0G)
 
         return [
             entries: entries,
