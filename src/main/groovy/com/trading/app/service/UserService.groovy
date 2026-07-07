@@ -61,7 +61,6 @@ class UserService {
         //   TRANSACTION_RECONCILIATION → TRANSACTION, PAYMENT_HISTORY
         //   DOCUMENT → PARTY, TRANSACTION
         //   PAYMENT_HISTORY → TRANSACTION, ACCOUNT
-        //   ADVANCE_REFUND → PARTY, CASH_PAYMENT
         //   EXPENSE → ACCOUNT
         //   CASH_PAYMENT → PARTY, ACCOUNT
         //   TRANSACTION → PARTY, PRODUCT
@@ -72,7 +71,7 @@ class UserService {
         log.info("Cascading delete of firm data for user {} (username: {})", userId, user.username)
 
         def tables = [
-            'TRANSACTION_RECONCILIATION', 'DOCUMENT', 'PAYMENT_HISTORY', 'ADVANCE_REFUND',
+            'TRANSACTION_RECONCILIATION', 'DOCUMENT', 'PAYMENT_HISTORY',
             'EXPENSE', 'CASH_PAYMENT', 'TRANSACTION', 'INVENTORY', 'ACCOUNT',
             'PRODUCT', 'PARTY', 'FIRM_SETTINGS'
         ]

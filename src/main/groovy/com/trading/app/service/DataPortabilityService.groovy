@@ -437,7 +437,6 @@ class DataPortabilityService {
         [name: 'TRANSACTION',                 fks: ['PARTY_ID': 'PARTY', 'PRODUCT_ID': 'PRODUCT']],
         [name: 'CASH_PAYMENT',                fks: ['PARTY_ID': 'PARTY', 'ACCOUNT_ID': 'ACCOUNT']],
         [name: 'PAYMENT_HISTORY',             fks: ['TRANSACTION_ID': 'TRANSACTION', 'ACCOUNT_ID': 'ACCOUNT', 'TARGET_TRANSACTION_ID': 'TRANSACTION']],
-        [name: 'ADVANCE_REFUND',              fks: ['PARTY_ID': 'PARTY', 'CASH_PAYMENT_ID': 'CASH_PAYMENT']],
         [name: 'EXPENSE',                     fks: ['ACCOUNT_ID': 'ACCOUNT']],
         [name: 'TRANSACTION_RECONCILIATION',  fks: ['TRANSACTION_ID': 'TRANSACTION', 'MATCHED_PAYMENT_ID': 'PAYMENT_HISTORY']],
         [name: 'DOCUMENT',                    fks: ['PARTY_ID': 'PARTY', 'TRANSACTION_ID': 'TRANSACTION']]
