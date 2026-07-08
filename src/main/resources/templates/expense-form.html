@@ -38,20 +38,15 @@
                     </div>
                     <div class="col-md-4">
                         <div class="mb-3">
-                            <label class="form-label d-block">Category *</label>
-                            <div class="btn-group flex-wrap" role="group" aria-label="Expense category">
-                                <input type="radio" class="btn-check" th:field="*{category}" value="TRANSPORT" id="cat-transport" required>
-                                <label class="btn btn-outline-primary" for="cat-transport"><i class="bi bi-truck"></i> Transport</label>
-
-                                <input type="radio" class="btn-check" th:field="*{category}" value="RENT" id="cat-rent" required>
-                                <label class="btn btn-outline-primary" for="cat-rent"><i class="bi bi-house"></i> Rent</label>
-
-                                <input type="radio" class="btn-check" th:field="*{category}" value="SALARY" id="cat-salary" required>
-                                <label class="btn btn-outline-primary" for="cat-salary"><i class="bi bi-person-workspace"></i> Salary</label>
-
-                                <input type="radio" class="btn-check" th:field="*{category}" value="MISC" id="cat-misc" required>
-                                <label class="btn btn-outline-primary" for="cat-misc"><i class="bi bi-three-dots"></i> Misc</label>
-                            </div>
+                            <label for="category" class="form-label">Category *</label>
+                            <select class="form-control" th:classappend="${#fields.hasErrors('category')} ? 'is-invalid'"
+                                    id="category" th:field="*{category}" required>
+                                <option value="" disabled selected>Choose one…</option>
+                                <option value="TRANSPORT">Transport / Freight</option>
+                                <option value="RENT">Rent</option>
+                                <option value="SALARY">Salary / Labour</option>
+                                <option value="MISC">Miscellaneous</option>
+                            </select>
                             <div th:if="${#fields.hasErrors('category')}" class="invalid-feedback d-block">
                                 <span th:errors="*{category}"></span>
                             </div>
