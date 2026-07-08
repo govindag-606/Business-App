@@ -1,6 +1,6 @@
 let pincodeDatabase = [];
 
-fetch('/pincodes.json')
+fetch('/static/pincodes.json')
   .then(response => response.json())
   .then(data => {
     pincodeDatabase = data;
