@@ -181,8 +181,89 @@
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- Pincode autocomplete -->
-    <script src="/static/js/pincode-autocomplete.js"></script>
+
+    <!-- Pincode autocomplete (inlined to avoid browser caching of a separate file) -->
+    <script>
+      (function() {
+        let pincodeDatabase = [];
+
+        function initPincodeAutocomplete() {
+          document.querySelectorAll('[data-pincode]').forEach(input => {
+            input.addEventListener('input', function() {
+              const value = this.value.trim();
+              if (value.length >= 3) {
+                const matches = pincodeDatabase.filter(p => p.pincode.startsWith(value));
+                showSuggestions(this, matches);
+              } else {
+                hideSuggestions(this);
+              }
+            });
+            input.addEventListener('blur', function() {
+              setTimeout(() => hideSuggestions(this), 200);
+            });
+          });
+        }
+
+        function showSuggestions(input, matches) {
+          let dropdown = document.getElementById('pincode-dropdown-' + input.id);
+          if (!dropdown) {
+            dropdown = document.createElement('div');
+            dropdown.id = 'pincode-dropdown-' + input.id;
+            dropdown.className = 'pincode-dropdown';
+            input.parentNode.insertBefore(dropdown, input.nextSibling);
+          }
+          if (matches.length === 0) {
+            dropdown.innerHTML = '<div class="pincode-item disabled">No pincodes found</div>';
+            dropdown.style.display = 'block';
+            return;
+          }
+          dropdown.innerHTML = matches.slice(0, 10).map(p =>
+            '<div class="pincode-item" data-pincode="' + p.pincode + '" data-city="' + p.city +
+            '" data-state="' + p.state + '" data-state-code="' + p.stateCode + '">' +
+            '<strong>' + p.pincode + '</strong> — ' + p.city + ', ' + p.state + '</div>'
+          ).join('');
+          dropdown.style.display = 'block';
+          dropdown.querySelectorAll('.pincode-item').forEach(item => {
+            item.addEventListener('mousedown', function(e) {
+              e.preventDefault();
+              selectPincode(input, this.dataset.pincode, this.dataset.city, this.dataset.state, this.dataset.stateCode);
+            });
+          });
+        }
+
+        function selectPincode(input, pincode, city, state, stateCode) {
+          input.value = pincode;
+          hideSuggestions(input);
+          const addressBlock = input.closest('[data-address-block]');
+          if (addressBlock) {
+            const addressArea = addressBlock.querySelector('[data-addr-text]');
+            if (addressArea) addressArea.value = '';
+            const stateInput = addressBlock.querySelector('[name="state"]');
+            if (stateInput) stateInput.value = state;
+            const stateCodeInput = addressBlock.querySelector('[name="stateCode"]');
+            if (stateCodeInput) stateCodeInput.value = stateCode;
+          }
+        }
+
+        function hideSuggestions(input) {
+          const dropdown = document.getElementById('pincode-dropdown-' + input.id);
+          if (dropdown) dropdown.style.display = 'none';
+        }
+
+        function loadPincodeData() {
+          fetch('/static/pincodes.json')
+            .then(r => r.json())
+            .then(data => { pincodeDatabase = data; initPincodeAutocomplete(); })
+            .catch(err => console.error('Failed to load pincode data:', err));
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', loadPincodeData);
+        } else {
+          loadPincodeData();
+        }
+      })();
+    </script>
 
     <script>
 
