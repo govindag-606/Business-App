@@ -17,7 +17,7 @@ class ExpenseForm {
     BigDecimal amount
 
     @NotBlank(message = "Expense category is required")
-    String category
+    String category = ""    // ponytail: makes Thymeleaf th:field select the "" placeholder option on initial render
 
     @NotBlank(message = "Description is required")
     @Size(min = 3, max = 500, message = "Description must be between 3 and 500 characters")
