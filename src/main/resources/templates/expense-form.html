@@ -16,14 +16,13 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 
-    <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger alert-dismissible fade show">
-        <div th:each="err : ${#fields.allErrors()}" th:text="${err.defaultMessage}"></div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-
     <div class="card">
         <div class="card-body">
             <form th:object="${form}" th:action="@{/expenses}" method="post">
+                <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger alert-dismissible fade show">
+                    <div th:each="err : ${#fields.allErrors()}" th:text="${err.defaultMessage}"></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
 
                 <div class="row">
                     <div class="col-md-4">
