@@ -41,7 +41,7 @@
                             <label for="category" class="form-label">Category *</label>
                             <select class="form-control" th:classappend="${#fields.hasErrors('category')} ? 'is-invalid'"
                                     id="category" th:field="*{category}" required>
-                                <option value="" disabled selected hidden>Choose one…</option>
+                                <option value="" disabled selected>Choose one…</option>
                                 <option value="TRANSPORT">Transport / Freight</option>
                                 <option value="RENT">Rent</option>
                                 <option value="SALARY">Salary / Labour</option>
