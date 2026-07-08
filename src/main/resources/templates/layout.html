@@ -350,7 +350,7 @@
           const form = input.closest('form') || document;
           const bankName = form.querySelector('[name="bankName"]');
           const bankBranch = form.querySelector('[name="bankBranch"]');
-          if (bankName && !bankName.value) bankName.value = data.BANK || '';
+          if (bankName) bankName.value = data.BANK || '';
           if (bankBranch) bankBranch.value = data.BRANCH || '';
         }
 
