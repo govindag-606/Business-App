@@ -321,6 +321,45 @@
           loadPincodeData();
         }
       })();
+
+      // IFSC auto-fill: on valid 11-char IFSC, hit ifsc.razorpay.com and fill bank/branch
+      (function() {
+        const ifscCache = {};
+        const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+
+        function initIfsc() {
+          document.querySelectorAll('[data-ifsc]').forEach(input => {
+            input.addEventListener('input', function() {
+              const v = this.value.trim().toUpperCase();
+              if (this.value !== v) this.value = v;   // normalize
+              if (IFSC_RE.test(v)) lookupIfsc(this, v);
+            });
+          });
+        }
+
+        function lookupIfsc(input, ifsc) {
+          if (ifscCache[ifsc] === 'notfound') return;
+          if (ifscCache[ifsc]) { apply(input, ifscCache[ifsc]); return; }
+          fetch('https://ifsc.razorpay.com/' + ifsc)
+            .then(r => r.ok ? r.json() : Promise.reject())
+            .then(data => { ifscCache[ifsc] = data; if (input.value.trim().toUpperCase() === ifsc) apply(input, data); })
+            .catch(() => { ifscCache[ifsc] = 'notfound'; });
+        }
+
+        function apply(input, data) {
+          const form = input.closest('form') || document;
+          const bankName = form.querySelector('[name="bankName"]');
+          const bankBranch = form.querySelector('[name="bankBranch"]');
+          if (bankName && !bankName.value) bankName.value = data.BANK || '';
+          if (bankBranch) bankBranch.value = data.BRANCH || '';
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', initIfsc);
+        } else {
+          initIfsc();
+        }
+      })();
     </script>
 
     <script>

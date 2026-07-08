@@ -117,10 +117,9 @@
                             <div class="mb-3">
                                 <label for="ifscCode" class="form-label">IFSC Code</label>
                                 <input type="text" class="form-control" th:classappend="${#fields.hasErrors('ifscCode')} ? 'is-invalid'"
-                                       id="ifscCode" th:field="*{ifscCode}" maxlength="11"
+                                       id="ifscCode" th:field="*{ifscCode}" maxlength="11" data-ifsc
                                        pattern="[A-Z0-9]*"
-                                       title="IFSC code must contain only uppercase letters and digits"
-                                       oninput="this.value = this.value.toUpperCase()">
+                                       title="IFSC code must contain only uppercase letters and digits">
                                 <div th:if="${#fields.hasErrors('ifscCode')}" class="invalid-feedback d-block">
                                     <span th:errors="*{ifscCode}"></span>
                                 </div>
