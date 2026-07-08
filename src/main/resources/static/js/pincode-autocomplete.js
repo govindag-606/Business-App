@@ -74,11 +74,8 @@ function selectPincode(input, pincode, city, state, stateCode) {
 
   if (addressBlock) {
     const addressArea = addressBlock.querySelector('[data-addr-text]');
-    if (addressArea && addressArea.value) {
-      const addr = addressArea.value.trim();
-      if (!addr.includes(city)) {
-        addressArea.value = addr + ', ' + city;
-      }
+    if (addressArea) {
+      addressArea.value = city;
     }
 
     const stateInput = addressBlock.querySelector('[name="state"]');
