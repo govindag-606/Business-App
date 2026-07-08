@@ -99,22 +99,28 @@
                         </div>
                     </div>
 
-                    <!-- Quantity and Rate -->
+                    <!-- Quantity, Rate, Discount -->
                     <div class="row">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="quantity" class="form-label">Quantity *</label>
-                                    <input type="number" class="form-control" id="quantity" name="quantity"
-                                           step="0.01" min="0.01" required oninput="updateAmounts()">
-                                </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="quantity" class="form-label">Quantity *</label>
+                                <input type="number" class="form-control" id="quantity" name="quantity"
+                                       step="0.01" min="0.01" required oninput="updateAmounts()">
                             </div>
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="rate" class="form-label">Rate (₹) *</label>
-                                    <input type="number" class="form-control" id="rate" name="rate"
-                                           step="0.01" min="0.01" required oninput="updateAmounts()">
-                                </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="rate" class="form-label">Rate (₹) *</label>
+                                <input type="number" class="form-control" id="rate" name="rate"
+                                       step="0.01" min="0.01" required oninput="updateAmounts()">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="discountAmount" class="form-label">Discount (₹)</label>
+                                <input type="number" class="form-control" id="discountAmount" name="discountAmount"
+                                       step="0.01" min="0" value="0" oninput="updateAmounts()">
+                                <small class="text-muted">Applied before tax. Line-level.</small>
                             </div>
                         </div>
                     </div>
@@ -395,11 +401,12 @@ function loadProductStock() {
             function updateAmounts() {
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
                 const rate = parseFloat(document.getElementById('rate').value) || 0;
+                const discount = parseFloat(document.getElementById('discountAmount')?.value) || 0;
                 const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
                 const useAdvance = document.getElementById('useAdvanceCheck').checked;
                 const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
 
-                const total = quantity * rate;
+                const total = Math.max(0, quantity * rate - discount);
                 const paid = initial + advance;
                 const due = total - paid;
 

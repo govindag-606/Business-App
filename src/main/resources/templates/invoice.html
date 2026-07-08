@@ -149,6 +149,7 @@
                 <p><span class="invoice-meta-label">Invoice #:</span> <span th:text="${invoice.invoiceNumber}"></span></p>
                 <p><span class="invoice-meta-label">Invoice Date:</span> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></p>
                 <p th:if="${invoice.placeOfSupply}"><span class="invoice-meta-label">Place of Supply:</span> <span th:text="${invoice.placeOfSupply}"></span></p>
+                <p><span class="invoice-meta-label">Type:</span> <span th:text="${invoice.buyerType}"></span></p>
             </div>
         </div>
 
@@ -206,6 +207,14 @@
         <div class="summary-box">
             <div class="summary-left"></div>
             <div class="summary-right">
+                <div class="summary-row" th:if="${invoice.hasDiscount}">
+                    <span>Subtotal:</span>
+                    <span>₹<span th:text="${invoice.grossFormatted}"></span></span>
+                </div>
+                <div class="summary-row" th:if="${invoice.hasDiscount}">
+                    <span>Discount:</span>
+                    <span>− ₹<span th:text="${invoice.discountFormatted}"></span></span>
+                </div>
                 <div class="summary-row">
                     <span>Taxable Amount:</span>
                     <span style="font-weight: bold;">₹<span th:text="${invoice.amountFormatted}"></span></span>
@@ -221,6 +230,10 @@
                 <div class="summary-row" th:if="${invoice.gstRate > 0 and invoice.isInterState}">
                     <span>IGST (<span th:text="${invoice.gstRateFormatted}"></span>%):</span>
                     <span style="font-weight: bold;">₹<span th:text="${invoice.igstAmountFormatted}"></span></span>
+                </div>
+                <div class="summary-row" th:if="${invoice.hasRoundOff}">
+                    <span>Round Off:</span>
+                    <span>₹<span th:text="${invoice.roundOffFormatted}"></span></span>
                 </div>
                 <div class="summary-row total">
                     <span>TOTAL:</span>

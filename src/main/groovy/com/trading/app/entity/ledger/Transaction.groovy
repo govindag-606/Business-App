@@ -37,6 +37,12 @@ class Transaction extends MoneyMovement {
     @DecimalMax(value = "999999999", message = "Rate cannot exceed 999,999,999")
     BigDecimal rate = 0.0
 
+    // Line-level fixed-amount discount (₹), applied before tax. Percentage discount is a
+    // UI-only convenience — the amount is what gets persisted. amount = qty*rate - discountAmount.
+    @DecimalMin(value = "0", message = "Discount cannot be negative")
+    @Column(columnDefinition = "DECIMAL(19,2) DEFAULT 0")
+    BigDecimal discountAmount = 0.0
+
     @NotNull(message = "Transaction type must be specified")
     @Enumerated(EnumType.STRING)
     TransactionType type
@@ -94,7 +100,8 @@ class Transaction extends MoneyMovement {
     // ===== AMOUNT + COMPUTED PAYMENT STATE =====
 
     def calculateAmount() {
-        this.amount = this.quantity * this.rate
+        this.amount = (this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G)
+        if (this.amount < 0) this.amount = 0.0G  // ponytail: reject-at-form is nicer, but never let a negative slip past
         return this.amount
     }
 

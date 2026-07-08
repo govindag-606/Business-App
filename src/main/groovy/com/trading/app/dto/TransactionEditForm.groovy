@@ -29,6 +29,9 @@ class TransactionEditForm {
     @DecimalMin(value = "0.01", message = "Rate must be > 0")
     BigDecimal rate
 
+    @DecimalMin(value = "0", message = "Discount cannot be negative")
+    BigDecimal discountAmount = 0.0
+
     // Not editable from the form (no date picker); populated from the existing
     // transaction on POST. Kept nullable so a missing hidden field doesn't fail validation.
     @PastOrPresent(message = "Transaction date cannot be in the future")

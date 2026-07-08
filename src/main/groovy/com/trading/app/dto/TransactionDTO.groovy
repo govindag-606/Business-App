@@ -21,6 +21,7 @@ class TransactionDTO implements Serializable {
     LocalDateTime transactionDate
     BigDecimal quantity
     BigDecimal rate
+    BigDecimal discountAmount
     BigDecimal amount
     TransactionType type
     TransactionCategory transactionCategory
@@ -48,6 +49,7 @@ class TransactionDTO implements Serializable {
         this.transactionDate = txn.transactionDate
         this.quantity = txn.quantity
         this.rate = txn.rate
+        this.discountAmount = txn.discountAmount ?: 0.0G
         this.amount = txn.amount
         this.type = txn.type
         this.transactionCategory = txn.transactionCategory

@@ -189,6 +189,7 @@ class TransactionService {
     private void updateCoreFields(Transaction transaction, Transaction details, Map context) {
         transaction.quantity = details.quantity
         transaction.rate = details.rate
+        transaction.discountAmount = details.discountAmount ?: 0.0G
         transaction.type = details.type
         transaction.invoiceNumber = details.invoiceNumber
         transaction.vehicleNumber = details.vehicleNumber

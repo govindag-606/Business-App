@@ -95,6 +95,7 @@ class TransactionController {
                              @RequestParam("productId") Long productId,
                              @RequestParam("quantity") BigDecimal quantity,
                              @RequestParam("rate") BigDecimal rate,
+                             @RequestParam(name = "discountAmount", required = false, defaultValue = "0") BigDecimal discountAmount,
                              @RequestParam(name = "type", required = false) String type,
                              @RequestParam(name = "paidAmount", required = false, defaultValue = "0") BigDecimal paidAmount,
                              @RequestParam(name = "initialAccountId", required = false) Long initialAccountId,
@@ -120,6 +121,7 @@ class TransactionController {
             product         : product,
             quantity        : quantity,
             rate            : rate,
+            discountAmount  : discountAmount ?: 0.0G,
             transactionDate : LocalDateTime.now(),
             initialPayment  : paidAmount ?: 0.0,
             type            : transactionType,
@@ -169,6 +171,7 @@ class TransactionController {
         form.type = transaction.type.toString()
         form.quantity = transaction.quantity
         form.rate = transaction.rate
+        form.discountAmount = transaction.discountAmount ?: 0.0G
         form.transactionDate = transaction.transactionDate
         form.initialAmount = initialAmount
         form.initialAccountId = initialAccountId
@@ -216,6 +219,7 @@ class TransactionController {
         transactionDetails.type = TransactionType.valueOf(form.type)
         transactionDetails.quantity = form.quantity
         transactionDetails.rate = form.rate
+        transactionDetails.discountAmount = form.discountAmount ?: 0.0G
         transactionDetails.transactionDate = form.transactionDate ?: existing.transactionDate
         transactionDetails.party = partyService.getEntityById(form.partyId)
         transactionDetails.product = productService.getById(form.productId)
@@ -261,20 +265,25 @@ class TransactionController {
         def party = partyService.getById(transaction.partyId)
         def product = productService.getById(transaction.productId)
 
-        // Precompute all formatted values to avoid complex Thymeleaf expressions
-        // GST rate is a product attribute (HSN-based); 0/unset = no GST on this invoice
-        def gstRate = product.gstRate ?: 0.0G
-        def taxAmount = transaction.amount * gstRate / 100
-        def totalAmount = transaction.amount + taxAmount
-
         def firm = firmSettingsService.getSettings()
+
+        // amount is already net of discount (calculateAmount subtracts it). Gross = qty * rate.
+        def gross = (transaction.quantity ?: 0.0G) * (transaction.rate ?: 0.0G)
+        def discount = transaction.discountAmount ?: 0.0G
+        def taxable = transaction.amount ?: 0.0G          // == gross - discount
+        def gstRate = product.gstRate ?: 0.0G             // Product-level, HSN-driven; 0 = no GST
+        def tax = taxable * gstRate / 100
+        def grandRaw = taxable + tax
+        def grandRounded = grandRaw.setScale(0, java.math.RoundingMode.HALF_UP)
+        def roundOff = grandRounded - grandRaw
 
         // Inter-state = buyer's GSTIN state code (first 2 digits) differs from firm's stateCode.
         // ponytail: no buyer GSTIN → assume intra-state (B2C default). Add a place-of-supply
         // override param when a real B2C inter-state case comes up.
         def buyerStateCode = party.gstNumber?.take(2)
         def isInterState = buyerStateCode && firm.stateCode && buyerStateCode != firm.stateCode
-        def halfTax = taxAmount / 2
+        def halfTax = tax / 2
+        def isB2B = party.gstNumber as boolean
 
         model.addAttribute("transaction", transaction)
         model.addAttribute("party", party)
@@ -285,23 +294,27 @@ class TransactionController {
             invoiceNumber: "${fyLabel(transaction.transactionDate.toLocalDate())}/${transaction.id}",
             copyLabel: COPY_LABELS[copy?.toLowerCase()] ?: COPY_LABELS.original,
             placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,
-            amountInWords: amountInWords(totalAmount),
+            buyerType: isB2B ? 'B2B' : 'B2C',
+            amountInWords: amountInWords(grandRounded),
             unitPriceFormatted: String.format("%.2f", transaction.rate),
-            quantityFormatted: String.format("%.0f", transaction.quantity),
-            amountFormatted: String.format("%.2f", transaction.amount),
+            quantityFormatted: String.format("%.2f", transaction.quantity),
+            grossFormatted: String.format("%.2f", gross),
+            hasDiscount: discount > 0,
+            discountFormatted: String.format("%.2f", discount),
+            amountFormatted: String.format("%.2f", taxable),
             gstRate: gstRate,
             gstRateFormatted: String.format("%.1f", gstRate),
-            taxAmount: taxAmount,
-            taxAmountFormatted: String.format("%.2f", taxAmount),
-            totalAmount: totalAmount,
-            totalAmountFormatted: String.format("%.2f", totalAmount),
+            taxAmountFormatted: String.format("%.2f", tax),
+            hasRoundOff: roundOff.compareTo(0.0G) != 0,
+            roundOffFormatted: String.format("%.2f", roundOff),
+            totalAmountFormatted: String.format("%.2f", grandRounded),
             isInterState: isInterState,
             // CGST/SGST populated for intra-state; IGST for inter-state. The other side is 0.
             cgstRateFormatted: String.format("%.1f", gstRate / 2),
             cgstAmountFormatted: String.format("%.2f", isInterState ? 0.0G : halfTax),
             sgstRateFormatted: String.format("%.1f", gstRate / 2),
             sgstAmountFormatted: String.format("%.2f", isInterState ? 0.0G : halfTax),
-            igstAmountFormatted: String.format("%.2f", isInterState ? taxAmount : 0.0G)
+            igstAmountFormatted: String.format("%.2f", isInterState ? tax : 0.0G)
         ])
         return "invoice"
     }

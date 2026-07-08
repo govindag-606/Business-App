@@ -93,6 +93,14 @@
                         </div>
                         <div class="col-md-3">
                             <div class="mb-3">
+                                <label for="discountAmount" class="form-label">Discount (₹)</label>
+                                <input type="number" class="form-control" id="discountAmount" th:field="*{discountAmount}"
+                                       step="0.01" min="0">
+                                <small class="text-muted">Pre-tax, line-level.</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
                                 <label for="initialAmount" class="form-label">Initial Amount (₹)</label>
                                 <input type="number" class="form-control" id="initialAmount" th:field="*{initialAmount}"
                                        step="0.01" min="0">
