@@ -28,6 +28,7 @@ class TransactionDTO implements Serializable {
     BigDecimal dueAmount
     String invoiceNumber
     String vehicleNumber
+    String shippingAddress
     String remarks
     String notes
     Date notesUpdatedAt
@@ -53,6 +54,7 @@ class TransactionDTO implements Serializable {
         this.dueAmount = txn.dueAmount
         this.invoiceNumber = txn.invoiceNumber
         this.vehicleNumber = txn.vehicleNumber
+        this.shippingAddress = txn.shippingAddress
         this.remarks = txn.remarks
         this.notes = txn.notes
         this.notesUpdatedAt = txn.notesUpdatedAt
