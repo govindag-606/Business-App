@@ -66,7 +66,7 @@ class AccountService {
      */
     @Transactional
     Account updateAccount(Long id, AccountType type, String name, String bankName,
-                          String accountNumber, String ifscCode, BigDecimal openingBalance) {
+                          String accountNumber, String ifscCode, String bankBranch, BigDecimal openingBalance) {
         // Set tenant ID from current security context
         Long currentUserId = TenantContext.getUserId()
         if (currentUserId == null || currentUserId == -1L) {
@@ -92,6 +92,7 @@ class AccountService {
         account.bankName      = bankName
         account.accountNumber = accountNumber
         account.ifscCode      = ifscCode
+        account.bankBranch    = bankBranch
         account.openingBalance = openingBalance ?: 0.0
         // DO NOT modify account.active here — use deactivateAccount() method for explicit deactivation
         normalizeBankFields(account)
@@ -108,11 +109,13 @@ class AccountService {
             account.bankName      = null
             account.accountNumber = null
             account.ifscCode      = null
+            account.bankBranch    = null
             return
         }
         account.bankName      = blankToNull(account.bankName)
         account.accountNumber = blankToNull(account.accountNumber)
         account.ifscCode      = blankToNull(account.ifscCode)
+        account.bankBranch    = blankToNull(account.bankBranch)
     }
 
     private static String blankToNull(String s) {

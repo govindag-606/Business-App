@@ -22,6 +22,9 @@ class AccountForm {
     @Pattern(regexp = "^[A-Z0-9]*\$", message = "IFSC code must contain only uppercase letters and digits")
     String ifscCode
 
+    @Size(max = 100, message = "Bank branch cannot exceed 100 characters")
+    String bankBranch
+
     @DecimalMin(value = "0", message = "Opening balance cannot be negative")
     @DecimalMax(value = "999999999999", message = "Opening balance cannot exceed 999,999,999,999")
     BigDecimal openingBalance = 0.0

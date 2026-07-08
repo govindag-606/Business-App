@@ -113,7 +113,7 @@
                                 <div class="form-text">Required for Bank accounts — each bank account number must be unique.</div>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="ifscCode" class="form-label">IFSC Code</label>
                                 <input type="text" class="form-control" th:classappend="${#fields.hasErrors('ifscCode')} ? 'is-invalid'"
@@ -125,6 +125,17 @@
                                     <span th:errors="*{ifscCode}"></span>
                                 </div>
                                 <div class="form-text">Uppercase letters and digits only (e.g. HDFC0001234)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="bankBranch" class="form-label">Branch</label>
+                                <input type="text" class="form-control" th:classappend="${#fields.hasErrors('bankBranch')} ? 'is-invalid'"
+                                       id="bankBranch" th:field="*{bankBranch}" maxlength="100"
+                                       placeholder="e.g. Kamala Nagar, Agra">
+                                <div th:if="${#fields.hasErrors('bankBranch')}" class="invalid-feedback d-block">
+                                    <span th:errors="*{bankBranch}"></span>
+                                </div>
                             </div>
                         </div>
                     </div>

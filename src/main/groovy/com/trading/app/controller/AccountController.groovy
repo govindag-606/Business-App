@@ -59,6 +59,7 @@ class AccountController {
             bankName: form.bankName,
             accountNumber: form.accountNumber,
             ifscCode: form.ifscCode,
+            bankBranch: form.bankBranch,
             openingBalance: form.openingBalance ?: 0.0
         )
         accountService.createAccount(account)
@@ -77,6 +78,7 @@ class AccountController {
             bankName: account.bankName,
             accountNumber: account.accountNumber,
             ifscCode: account.ifscCode,
+            bankBranch: account.bankBranch,
             openingBalance: account.openingBalance
         )
         model.addAttribute("form", form)
@@ -109,6 +111,7 @@ class AccountController {
             form.bankName,
             form.accountNumber,
             form.ifscCode,
+            form.bankBranch,
             form.openingBalance ?: 0.0)
         redirectAttributes.addFlashAttribute("success", "Account updated successfully.")
         return "redirect:/accounts"
