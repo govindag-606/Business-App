@@ -246,8 +246,17 @@ class TransactionController {
         return "redirect:/transactions"
     }
 
+    // GST rules require 3 copies; label is a URL param (?copy=duplicate|triplicate).
+    private static final Map<String, String> COPY_LABELS = [
+        original  : 'ORIGINAL FOR RECIPIENT',
+        duplicate : 'DUPLICATE FOR TRANSPORTER',
+        triplicate: 'TRIPLICATE FOR SUPPLIER'
+    ].asImmutable()
+
     @GetMapping("/{id}/invoice")
-    String viewInvoice(@PathVariable("id") Long id, Model model) {
+    String viewInvoice(@PathVariable("id") Long id,
+                       @RequestParam(defaultValue = "original") String copy,
+                       Model model) {
         def transaction = transactionService.getById(id)
         def party = partyService.getById(transaction.partyId)
         def product = productService.getById(transaction.productId)
@@ -259,6 +268,14 @@ class TransactionController {
         def totalAmount = transaction.amount + taxAmount
 
         def firm = firmSettingsService.getSettings()
+
+        // Inter-state = buyer's GSTIN state code (first 2 digits) differs from firm's stateCode.
+        // ponytail: no buyer GSTIN → assume intra-state (B2C default). Add a place-of-supply
+        // override param when a real B2C inter-state case comes up.
+        def buyerStateCode = party.gstNumber?.take(2)
+        def isInterState = buyerStateCode && firm.stateCode && buyerStateCode != firm.stateCode
+        def halfTax = taxAmount / 2
+
         model.addAttribute("transaction", transaction)
         model.addAttribute("party", party)
         model.addAttribute("product", product)
@@ -266,7 +283,7 @@ class TransactionController {
         model.addAttribute("invoice", [
             // e.g. 2026-27/126 — financial-year label + transaction serial
             invoiceNumber: "${fyLabel(transaction.transactionDate.toLocalDate())}/${transaction.id}",
-            // ponytail: intra-state assumed (CGST/SGST split); place of supply = firm's state
+            copyLabel: COPY_LABELS[copy?.toLowerCase()] ?: COPY_LABELS.original,
             placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,
             amountInWords: amountInWords(totalAmount),
             unitPriceFormatted: String.format("%.2f", transaction.rate),
@@ -278,12 +295,13 @@ class TransactionController {
             taxAmountFormatted: String.format("%.2f", taxAmount),
             totalAmount: totalAmount,
             totalAmountFormatted: String.format("%.2f", totalAmount),
-            cgstRate: gstRate / 2,
+            isInterState: isInterState,
+            // CGST/SGST populated for intra-state; IGST for inter-state. The other side is 0.
             cgstRateFormatted: String.format("%.1f", gstRate / 2),
-            cgstAmount: transaction.amount * gstRate / 200,
-            cgstAmountFormatted: String.format("%.2f", transaction.amount * gstRate / 200),
-            sgstAmount: transaction.amount * gstRate / 200,
-            sgstAmountFormatted: String.format("%.2f", transaction.amount * gstRate / 200)
+            cgstAmountFormatted: String.format("%.2f", isInterState ? 0.0G : halfTax),
+            sgstRateFormatted: String.format("%.1f", gstRate / 2),
+            sgstAmountFormatted: String.format("%.2f", isInterState ? 0.0G : halfTax),
+            igstAmountFormatted: String.format("%.2f", isInterState ? taxAmount : 0.0G)
         ])
         return "invoice"
     }

@@ -132,7 +132,7 @@
     <div class="invoice-wrapper">
         <div class="invoice-header" style="position: relative;">
             <div class="invoice-title">TAX INVOICE</div>
-            <div style="position: absolute; top: 0; right: 0; font-size: 10px; font-weight: bold;">ORIGINAL FOR RECIPIENT</div>
+            <div style="position: absolute; top: 0; right: 0; font-size: 10px; font-weight: bold;" th:text="${invoice.copyLabel}"></div>
         </div>
 
         <div class="header-top">
@@ -210,13 +210,17 @@
                     <span>Taxable Amount:</span>
                     <span style="font-weight: bold;">₹<span th:text="${invoice.amountFormatted}"></span></span>
                 </div>
-                <div class="summary-row" th:if="${invoice.gstRate > 0}">
+                <div class="summary-row" th:if="${invoice.gstRate > 0 and !invoice.isInterState}">
                     <span>CGST (<span th:text="${invoice.cgstRateFormatted}"></span>%):</span>
                     <span style="font-weight: bold;">₹<span th:text="${invoice.cgstAmountFormatted}"></span></span>
                 </div>
-                <div class="summary-row" th:if="${invoice.gstRate > 0}">
-                    <span>SGST (<span th:text="${invoice.cgstRateFormatted}"></span>%):</span>
+                <div class="summary-row" th:if="${invoice.gstRate > 0 and !invoice.isInterState}">
+                    <span>SGST (<span th:text="${invoice.sgstRateFormatted}"></span>%):</span>
                     <span style="font-weight: bold;">₹<span th:text="${invoice.sgstAmountFormatted}"></span></span>
+                </div>
+                <div class="summary-row" th:if="${invoice.gstRate > 0 and invoice.isInterState}">
+                    <span>IGST (<span th:text="${invoice.gstRateFormatted}"></span>%):</span>
+                    <span style="font-weight: bold;">₹<span th:text="${invoice.igstAmountFormatted}"></span></span>
                 </div>
                 <div class="summary-row total">
                     <span>TOTAL:</span>
@@ -229,8 +233,8 @@
             <strong>Total amount (in words):</strong> <span th:text="${invoice.amountInWords}"></span>
         </p>
 
-        <!-- HSN-wise tax summary (GST invoices only) -->
-        <table class="items-table" th:if="${invoice.gstRate > 0}">
+        <!-- HSN-wise tax summary — intra-state (CGST + SGST) -->
+        <table class="items-table" th:if="${invoice.gstRate > 0 and !invoice.isInterState}">
             <thead>
                 <tr>
                     <th width="20%">HSN/SAC</th>
@@ -248,7 +252,7 @@
                     <td class="text-right">₹<span th:text="${invoice.amountFormatted}"></span></td>
                     <td class="text-right"><span th:text="${invoice.cgstRateFormatted}"></span>%</td>
                     <td class="text-right">₹<span th:text="${invoice.cgstAmountFormatted}"></span></td>
-                    <td class="text-right"><span th:text="${invoice.cgstRateFormatted}"></span>%</td>
+                    <td class="text-right"><span th:text="${invoice.sgstRateFormatted}"></span>%</td>
                     <td class="text-right">₹<span th:text="${invoice.sgstAmountFormatted}"></span></td>
                     <td class="text-right">₹<span th:text="${invoice.taxAmountFormatted}"></span></td>
                 </tr>
@@ -259,6 +263,35 @@
                     <td class="text-right">₹<span th:text="${invoice.cgstAmountFormatted}"></span></td>
                     <td class="text-right"></td>
                     <td class="text-right">₹<span th:text="${invoice.sgstAmountFormatted}"></span></td>
+                    <td class="text-right">₹<span th:text="${invoice.taxAmountFormatted}"></span></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- HSN-wise tax summary — inter-state (IGST) -->
+        <table class="items-table" th:if="${invoice.gstRate > 0 and invoice.isInterState}">
+            <thead>
+                <tr>
+                    <th width="25%">HSN/SAC</th>
+                    <th width="25%" class="text-right">Taxable Value</th>
+                    <th width="15%" class="text-right">Integrated Tax Rate</th>
+                    <th width="20%" class="text-right">Integrated Tax Amount</th>
+                    <th width="15%" class="text-right">Total Tax Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td th:text="${product.hsnCode ?: '-'}"></td>
+                    <td class="text-right">₹<span th:text="${invoice.amountFormatted}"></span></td>
+                    <td class="text-right"><span th:text="${invoice.gstRateFormatted}"></span>%</td>
+                    <td class="text-right">₹<span th:text="${invoice.igstAmountFormatted}"></span></td>
+                    <td class="text-right">₹<span th:text="${invoice.taxAmountFormatted}"></span></td>
+                </tr>
+                <tr style="font-weight: bold;">
+                    <td>TOTAL</td>
+                    <td class="text-right">₹<span th:text="${invoice.amountFormatted}"></span></td>
+                    <td class="text-right"></td>
+                    <td class="text-right">₹<span th:text="${invoice.igstAmountFormatted}"></span></td>
                     <td class="text-right">₹<span th:text="${invoice.taxAmountFormatted}"></span></td>
                 </tr>
             </tbody>
