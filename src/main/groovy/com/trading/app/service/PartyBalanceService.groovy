@@ -272,7 +272,7 @@ class PartyBalanceService {
         // advanceGiven: total we've given to party (opening + cash payments), minus advances consumed in transactions
         // advanceReceived: total they've paid back to us
         // Outstanding = what's still owed by the party to us (in cash, unrelated to transactions)
-        BigDecimal advanceRemaining = ((party?.advanceGiven ?: 0.0G) - (party?.advanceReceived ?: 0.0G)).max(0.0G)
+        BigDecimal advanceRemaining = ((party?.advanceReceived ?: 0.0G) - (party?.advanceGiven ?: 0.0G)).abs()
 
         return [
             entries: entries,
