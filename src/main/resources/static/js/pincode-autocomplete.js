@@ -1,19 +1,9 @@
 let pincodeDatabase = [];
 
-fetch('/static/pincodes.json')
-  .then(response => response.json())
-  .then(data => {
-    pincodeDatabase = data;
-    initPincodeAutocomplete();
-  })
-  .catch(error => console.error('Failed to load pincode data:', error));
-
 function initPincodeAutocomplete() {
   const pincodeInputs = document.querySelectorAll('[data-pincode]');
 
   pincodeInputs.forEach(input => {
-    const inputGroup = input.closest('.input-group');
-
     input.addEventListener('input', function() {
       const value = this.value.trim();
 
@@ -70,12 +60,11 @@ function selectPincode(input, pincode, city, state, stateCode) {
   hideSuggestions(input);
 
   const addressBlock = input.closest('[data-address-block]');
-  const form = input.closest('form');
 
   if (addressBlock) {
     const addressArea = addressBlock.querySelector('[data-addr-text]');
     if (addressArea) {
-      addressArea.value = city;
+      addressArea.value = '';
     }
 
     const stateInput = addressBlock.querySelector('[name="state"]');
@@ -93,6 +82,18 @@ function hideSuggestions(input) {
   }
 }
 
+function loadPincodeData() {
+  fetch('/static/pincodes.json')
+    .then(response => response.json())
+    .then(data => {
+      pincodeDatabase = data;
+      initPincodeAutocomplete();
+    })
+    .catch(error => console.error('Failed to load pincode data:', error));
+}
+
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initPincodeAutocomplete);
+  document.addEventListener('DOMContentLoaded', loadPincodeData);
+} else {
+  loadPincodeData();
 }
