@@ -265,7 +265,7 @@ class TransactionController {
         model.addAttribute("firm", firm)
         model.addAttribute("invoice", [
             // e.g. 2026-27/126 — financial-year label + transaction serial
-            invoiceNumber: "${fyLabel(transaction.transactionDate)}/${transaction.id}",
+            invoiceNumber: "${fyLabel(transaction.transactionDate.toLocalDate())}/${transaction.id}",
             // ponytail: intra-state assumed (CGST/SGST split); place of supply = firm's state
             placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,
             amountInWords: amountInWords(totalAmount),

@@ -406,6 +406,7 @@ function loadProductStock() {
                 document.getElementById('totalAmount').textContent = formatCurrency(total);
                 document.getElementById('paidAmount').textContent = formatCurrency(paid);
                 document.getElementById('dueAmount').textContent = formatCurrency(due);
+                document.getElementById('initialAmount').max = total || '';
 
                 const paidAmountDisplay = document.getElementById('paidAmount');
                 if (paid > total) {
