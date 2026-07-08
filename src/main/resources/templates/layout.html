@@ -213,32 +213,7 @@
             });
         });
 
-        // ── Address helpers (work on any [data-address-block]) ──
-        // 1. [data-pincode]: on 6 digits, look up India Post API and append
-        //    "District, State - PIN" to the block's [data-addr-text] textarea.
-        // 2. [data-addr-pick]: dropdown of saved addresses; fills the textarea.
-        document.addEventListener('input', async function(e) {
-            if (!e.target.matches('[data-pincode]')) return;
-            const pin = e.target.value.trim();
-            if (!/^[0-9]{6}$/.test(pin)) return;
-            const block = e.target.closest('[data-address-block]');
-            const textarea = block && block.querySelector('[data-addr-text]');
-            if (!textarea) return;
-            try {
-                const res = await fetch('https://api.postalpincode.in/pincode/' + pin);
-                const data = await res.json();
-                const po = data && data[0] && data[0].PostOffice && data[0].PostOffice[0];
-                if (!po) return;
-                const suffix = po.District + ', ' + po.State + ' - ' + pin;
-                if (!textarea.value.includes(suffix)) {
-                    textarea.value = (textarea.value.trim() ? textarea.value.trim() + '\n' : '') + suffix;
-                }
-                // Fill structured state fields if the block (or page) has them
-                const stateInput = document.getElementById('state');
-                if (stateInput && !stateInput.value) stateInput.value = po.State.toUpperCase();
-            } catch (err) { /* offline or API down — user just types it manually */ }
-        });
-
+        // Address picker: [data-addr-pick] dropdown fills address textarea
         document.addEventListener('change', function(e) {
             if (!e.target.matches('[data-addr-pick]')) return;
             const block = e.target.closest('[data-address-block]');
