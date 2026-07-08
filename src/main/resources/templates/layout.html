@@ -293,10 +293,12 @@
           const addressBlock = input.closest('[data-address-block]');
           if (addressBlock) {
             const addressArea = addressBlock.querySelector('[data-addr-text]');
-            if (addressArea) addressArea.value = '';
-            const stateInput = addressBlock.querySelector('[name="state"]');
+            if (addressArea) addressArea.value = city + ', ' + state + ' - ' + pincode;
+            // state/stateCode inputs live outside data-address-block on some forms
+            const form = input.closest('form') || document;
+            const stateInput = form.querySelector('[name="state"]');
             if (stateInput) stateInput.value = state;
-            const stateCodeInput = addressBlock.querySelector('[name="stateCode"]');
+            const stateCodeInput = form.querySelector('[name="stateCode"]');
             if (stateCodeInput) stateCodeInput.value = stateCode;
           }
         }
