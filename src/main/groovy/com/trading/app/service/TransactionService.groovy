@@ -34,8 +34,9 @@ class TransactionService {
     @PackageScope final TransactionValidator transactionValidator
     @PackageScope final PaymentService paymentService
     @PackageScope final AdvanceService advanceService
+    @PackageScope final FinancialYearService financialYearService
 
-    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService) {
+    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService) {
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
         this.productService = productService
@@ -46,6 +47,7 @@ class TransactionService {
         this.transactionValidator = transactionValidator
         this.paymentService = paymentService
         this.advanceService = advanceService
+        this.financialYearService = financialYearService
     }
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
@@ -82,6 +84,11 @@ class TransactionService {
         // Party type validation is done via validatePartyType() helper and Transaction.validatePartyTypeConstraints()
 
         transaction.calculateAmount()
+
+        // Auto-calculate financial year based on transaction date
+        if (!transaction.financialYear) {
+            transaction.financialYear = financialYearService.calculateFinancialYear(transaction.transactionDate.toLocalDate())
+        }
 
         BigDecimal initialPayment = transaction.initialPayment ?: 0.0G
 
@@ -121,6 +128,23 @@ class TransactionService {
      * Complex multi-party, multi-inventory operation — delegates to specialized helpers.
      * Fully atomic via @Transactional.
      */
+    // ─── FINANCIAL YEAR CLOSING ─────────────────────────────────────────────
+
+    /**
+     * Prevent editing of closed transactions.
+     * Throw exception if attempting to modify a transaction locked by financial year closing.
+     */
+    private void validateNotClosed(Transaction transaction) {
+        if (transaction.closedAt != null) {
+            throw new InvalidTransactionException(
+                "Cannot edit transaction ${transaction.invoiceNumber}: financial year ${transaction.financialYear} is closed. " +
+                "Only adjustments are allowed."
+            )
+        }
+    }
+
+    // ─── UPDATE ──────────────────────────────────────────────────────────────
+
     @Transactional
     Transaction updateTransaction(Long transactionId,
                                   Transaction details,
@@ -132,6 +156,8 @@ class TransactionService {
                                   Long initialPaymentAccountId = null) {
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new InvalidTransactionException("Transaction not found") }
+        validateNotClosed(transaction)  // Prevent editing closed FY transactions
+
         def newParty = partyRepository.findById(partyId)
             .orElseThrow { new InvalidTransactionException("Party not found") }
 

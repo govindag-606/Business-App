@@ -47,6 +47,15 @@ class Expense {
     @JoinColumn(name = "account_id")
     Account account
 
+    // Financial year closing: marks which FY this expense belongs to (e.g. "2024-25")
+    @Size(max = 10, message = "Financial year cannot exceed 10 characters")
+    String financialYear  // e.g. "2024-25"
+
+    // Timestamp when this expense was locked (financial year was closed).
+    // Null = expense is active/editable. Non-null = locked (read-only).
+    @Temporal(TemporalType.TIMESTAMP)
+    Date closedAt
+
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)
     Date dateCreated = new Date()

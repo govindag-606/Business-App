@@ -47,7 +47,7 @@
                 </div>
 
                 <div class="row">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <div class="mb-3">
                             <label for="financialYearStart" class="form-label">Financial Year Start</label>
                             <input type="date" class="form-control" id="financialYearStart" name="financialYearStart"
@@ -55,7 +55,15 @@
                             <div class="form-text">Typically 1 April for Indian businesses.</div>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="overdueThresholdDays" class="form-label">Overdue Threshold (days)</label>
+                            <input type="number" min="1" max="365" class="form-control" id="overdueThresholdDays" name="overdueThresholdDays"
+                                   th:value="${settings.overdueThresholdDays ?: 30}">
+                            <div class="form-text">Days before payment is marked overdue (default 30).</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
                         <div class="mb-3">
                             <label for="gstNumber" class="form-label">GST Number (GSTIN)</label>
                             <input type="text" maxlength="15" class="form-control text-uppercase" id="gstNumber" name="gstNumber"

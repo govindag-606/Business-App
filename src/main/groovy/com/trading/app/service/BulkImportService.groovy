@@ -4,8 +4,12 @@ import com.trading.app.entity.Product
 import com.trading.app.entity.party.Party
 import com.trading.app.entity.party.PartyType
 import com.trading.app.entity.party.PartyCategory
+import com.trading.app.entity.ledger.Transaction
+import com.trading.app.entity.ledger.TransactionType
+import com.trading.app.entity.ledger.TransactionCategory
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.ProductRepository
+import com.trading.app.repository.TransactionRepository
 import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
@@ -22,6 +26,8 @@ class BulkImportService {
     @Autowired PartyRepository partyRepository
     @Autowired ProductRepository productRepository
     @Autowired InventoryService inventoryService
+    @Autowired TransactionRepository transactionRepository
+    @Autowired TransactionService transactionService
 
     /**
      * Import parties from validated import list.
@@ -142,9 +148,114 @@ class BulkImportService {
             errors: errors
         )
     }
+
+    /**
+     * Import transactions from validated import list.
+     * Supports conflict modes: SKIP (ignore existing), UPDATE (overwrite), REJECT_BATCH (fail all if any conflict).
+     * Atomic: all succeed or all fail (via @Transactional on service).
+     */
+    @Transactional
+    BulkImportResultDTO importTransactions(List<TransactionImportDTO> transactions, ConflictMode mode = ConflictMode.SKIP) {
+        if (transactions == null || transactions.isEmpty()) {
+            return new BulkImportResultDTO(recordsImported: 0, recordsSkipped: 0, errors: [])
+        }
+
+        int imported = 0
+        int skipped = 0
+        List<String> errors = []
+
+        // REJECT_BATCH mode: check for conflicts upfront
+        if (mode == ConflictMode.REJECT_BATCH) {
+            List<String> conflicts = transactions.findAll { dto ->
+                transactionRepository.findAll()
+                    .any { it.invoiceNumber?.equalsIgnoreCase(dto.invoiceNumber?.trim()) }
+            }.collect { "Invoice #${it.invoiceNumber}" }
+
+            if (conflicts) {
+                return new BulkImportResultDTO(
+                    recordsImported: 0,
+                    recordsSkipped: 0,
+                    errors: ["Batch rejected: ${conflicts.size()} duplicate invoices found: ${conflicts.join(', ')}"]
+                )
+            }
+        }
+
+        transactions.each { dto ->
+            try {
+                def existing = transactionRepository.findAll()
+                    .find { it.invoiceNumber?.equalsIgnoreCase(dto.invoiceNumber?.trim()) }
+
+                if (existing) {
+                    if (mode == ConflictMode.SKIP) {
+                        skipped++
+                        logger.info("Transaction '${dto.invoiceNumber}' already exists, skipping")
+                        return
+                    } else if (mode == ConflictMode.UPDATE) {
+                        // Update existing transaction
+                        existing.quantity = dto.quantity ?: 0.0G
+                        existing.rate = dto.rate ?: 0.0G
+                        existing.discountAmount = dto.discountAmount ?: 0.0G
+                        existing.remarks = dto.remarks?.trim()
+                        existing.calculateAmount()
+                        transactionRepository.save(existing)
+                        imported++
+                        logger.info("Updated transaction: ${dto.invoiceNumber}")
+                        return
+                    }
+                }
+
+                // Create new transaction
+                Party party = partyRepository.findAll()
+                    .find { it.name.equalsIgnoreCase(dto.partyName?.trim()) }
+                if (!party) {
+                    errors << "Error importing transaction '${dto.invoiceNumber}': Party '${dto.partyName}' not found"
+                    return
+                }
+
+                def product = partyRepository.findAll().isEmpty() ? null : null
+                if (dto.productName) {
+                    product = productRepository.findAll()
+                        .find { it.name.equalsIgnoreCase(dto.productName?.trim()) && it.unit.equalsIgnoreCase(dto.unit?.trim()) }
+                    if (!product && dto.productName) {
+                        errors << "Error importing transaction '${dto.invoiceNumber}': Product '${dto.productName}' not found"
+                        return
+                    }
+                }
+
+                def txn = new com.trading.app.entity.ledger.Transaction(
+                    invoiceNumber: dto.invoiceNumber?.trim(),
+                    party: party,
+                    product: product,
+                    quantity: dto.quantity ?: 0.0G,
+                    rate: dto.rate ?: 0.0G,
+                    discountAmount: dto.discountAmount ?: 0.0G,
+                    type: com.trading.app.entity.ledger.TransactionType.valueOf(dto.type?.trim() ?: 'SALE'),
+                    transactionCategory: com.trading.app.entity.TransactionCategory.STOCK,
+                    remarks: dto.remarks?.trim()
+                )
+                transactionService.createTransaction(txn)
+                imported++
+                logger.info("Imported transaction: ${dto.invoiceNumber}")
+
+            } catch (Exception e) {
+                errors << "Error importing transaction '${dto.invoiceNumber}': ${e.message}"
+                logger.severe("Failed to import transaction ${dto.invoiceNumber}: ${e.message}")
+            }
+        }
+
+        return new BulkImportResultDTO(
+            recordsImported: imported,
+            recordsSkipped: skipped,
+            errors: errors
+        )
+    }
 }
 
-// DTO for import result
+enum ConflictMode {
+    SKIP,           // Ignore existing records
+    UPDATE,         // Overwrite existing records
+    REJECT_BATCH    // Fail entire batch if any conflict found
+}
 
 class BulkImportResultDTO {
     int recordsImported

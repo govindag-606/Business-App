@@ -17,16 +17,24 @@ class ExpenseService {
 
     @PackageScope final ExpenseRepository expenseRepository
     @PackageScope final InputValidator inputValidator
+    @PackageScope final FinancialYearService financialYearService
 
-    ExpenseService(ExpenseRepository expenseRepository, InputValidator inputValidator) {
+    ExpenseService(ExpenseRepository expenseRepository, InputValidator inputValidator, FinancialYearService financialYearService) {
         this.expenseRepository = expenseRepository
         this.inputValidator = inputValidator
+        this.financialYearService = financialYearService
     }
 
     Expense createExpense(Expense expense) {
         if (expense.account == null)
             throw new ValidationException("Expense account is required — balances cannot reconcile without it.")
         inputValidator.validateDescription(expense.description, "Description")
+
+        // Auto-calculate financial year based on expense date
+        if (!expense.financialYear) {
+            expense.financialYear = financialYearService.calculateFinancialYear(expense.expenseDate)
+        }
+
         expenseRepository.save(expense)
     }
 

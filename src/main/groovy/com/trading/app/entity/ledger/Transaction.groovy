@@ -93,6 +93,16 @@ class Transaction extends MoneyMovement {
     @Temporal(TemporalType.TIMESTAMP)
     Date notesUpdatedAt
 
+    // Financial year closing: marks which FY this txn belongs to (e.g. "2024-25")
+    // Set automatically when transaction is created based on transactionDate and FirmSettings.financialYearStart
+    @Size(max = 10, message = "Financial year cannot exceed 10 characters")
+    String financialYear  // e.g. "2024-25"
+
+    // Timestamp when this transaction was locked (financial year was closed).
+    // Null = transaction is active/editable. Non-null = locked (read-only, can only add adjustments).
+    @Temporal(TemporalType.TIMESTAMP)
+    Date closedAt
+
     @OneToMany(mappedBy = "transaction", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
     List<PaymentHistory> paymentHistory = []
 
