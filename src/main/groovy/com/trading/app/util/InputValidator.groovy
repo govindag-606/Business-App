@@ -116,22 +116,9 @@ class InputValidator {
             throw new ValidationException("Party must be selected")
         }
 
-        // Product required unless CASH_ONLY transaction (no product/stock involved)
-        if (!transaction.product && transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
-            throw new ValidationException("Product must be selected for product-based transactions")
-        }
-
         // Transaction.type is now an enum (TransactionType), not a string
         if (!transaction.type) {
             throw new ValidationException("Transaction type must be specified")
-        }
-
-        if (!transaction.quantity || transaction.quantity <= 0) {
-            throw new ValidationException("Quantity must be greater than zero")
-        }
-
-        if (!transaction.rate || transaction.rate <= 0) {
-            throw new ValidationException("Rate must be greater than zero")
         }
 
         if (!transaction.transactionDate) {
@@ -140,6 +127,21 @@ class InputValidator {
 
         if (transaction.transactionDate.isAfter(LocalDateTime.now())) {
             throw new ValidationException("Transaction date cannot be in the future")
+        }
+
+        // Product/quantity/rate required unless CASH_ONLY transaction (no product/stock involved)
+        if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
+            if (!transaction.product) {
+                throw new ValidationException("Product must be selected for product-based transactions")
+            }
+
+            if (!transaction.quantity || transaction.quantity <= 0) {
+                throw new ValidationException("Quantity must be greater than zero")
+            }
+
+            if (!transaction.rate || transaction.rate <= 0) {
+                throw new ValidationException("Rate must be greater than zero")
+            }
         }
     }
 
