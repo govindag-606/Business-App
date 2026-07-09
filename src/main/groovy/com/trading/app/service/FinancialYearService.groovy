@@ -26,7 +26,7 @@ class FinancialYearService {
      * Calculate financial year (FY) from a given date.
      * FY = FirmSettings.financialYearStart month/day to next year's same month/day - 1.
      * Example: FY start = 1 April → "2024-25" for dates 1 Apr 2024 - 31 Mar 2025.
-     * @throws IllegalStateException if FirmSettings not found or date is null
+     * @throws IllegalStateException if FirmSettings not found, date is null, or FY start not configured
      */
     String calculateFinancialYear(LocalDate date) {
         if (date == null) {
@@ -39,6 +39,10 @@ class FinancialYearService {
         }
 
         LocalDate fyStart = firm.financialYearStart
+        if (fyStart == null) {
+            throw new IllegalStateException("Cannot calculate financial year: Financial Year Start not configured in firm settings. Please set it (typically 1 April).")
+        }
+
         int startMonth = fyStart.monthValue
         int startDay = fyStart.dayOfMonth
 
@@ -132,9 +136,10 @@ class FinancialYearService {
             throw new IllegalStateException("Cannot create adjustment: financial year $financialYear is not closed. Closed years: ${closedYears}")
         }
 
-        // Validate description
-        if (!description?.trim()) {
-            throw new IllegalStateException("Adjustment description required")
+        // Validate description (trim and check for empty/spaces)
+        String trimmedDesc = description?.trim() ?: ""
+        if (trimmedDesc.isEmpty()) {
+            throw new IllegalStateException("Adjustment description required (cannot be blank or whitespace-only)")
         }
 
         // Create a special CASH_ONLY adjustment transaction marked with prefix
@@ -145,7 +150,7 @@ class FinancialYearService {
             type: com.trading.app.entity.ledger.TransactionType.PURCHASE,  // Correction type: debits reduce revenue
             transactionCategory: com.trading.app.entity.TransactionCategory.CASH_ONLY,
             amount: amount,
-            remarks: "ADJUSTMENT (FY ${financialYear}): ${description.trim()}",
+            remarks: "ADJUSTMENT (FY ${financialYear}): ${trimmedDesc}",
             financialYear: financialYear,
             closedAt: new Date()  // Mark as part of closed FY
         )

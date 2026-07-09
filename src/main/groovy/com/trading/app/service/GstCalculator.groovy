@@ -104,6 +104,7 @@ class GstCalculator {
      * Determine if party and firm are in the same state.
      * Extract state code from party's GSTIN (first 2 digits).
      * Compare against firm's stateCode. Defaults to intra-state if firm/codes missing.
+     * NOTE: Unregistered parties (no GSTIN) default to intra-state (conservative for GST).
      */
     private boolean isSameStateTransaction(Party party, FirmSettings firm) {
         if (party == null || firm == null) return true  // Default to intra-state
@@ -111,8 +112,8 @@ class GstCalculator {
         String partyStateCode = extractStateCodeFromParty(party)
         String firmStateCode = firm?.stateCode
 
-        // If either code is missing, default to intra-state (safe)
-        if (partyStateCode == null || firmStateCode == null) {
+        // If either code is missing/invalid, default to intra-state (safe: avoids IGST when SGST intended)
+        if (partyStateCode == null || firmStateCode == null || partyStateCode.isEmpty() || firmStateCode.isEmpty()) {
             return true
         }
 
