@@ -94,12 +94,12 @@ class InvoiceLineItem {
 
     /** Recalculate all line-level amounts: lineAmount, and GST components. */
     void calculateLineAmounts() {
-        // Base line amount: qty * rate - discount
-        this.lineAmount = (quantity ?: 0.0G) * (rate ?: 0.0G) - (discountAmount ?: 0.0G)
+        // Base line amount: qty * rate - discount (with rounding)
+        this.lineAmount = ((quantity ?: 0.0G) * (rate ?: 0.0G) - (discountAmount ?: 0.0G)).setScale(2, RoundingMode.HALF_UP)
         if (this.lineAmount < 0.0G) this.lineAmount = 0.0G
 
         // Total GST (sum of SGST+CGST or IGST)
-        BigDecimal totalGstRate = (sgstPercent ?: 0.0G) + (cgstPercent ?: 0.0G) + (igstPercent ?: 0.0G)
+        BigDecimal totalGstRate = ((sgstPercent ?: 0.0G) + (cgstPercent ?: 0.0G) + (igstPercent ?: 0.0G)).setScale(2, RoundingMode.HALF_UP)
         this.gstAmount = (lineAmount * totalGstRate / 100).setScale(2, RoundingMode.HALF_UP)
 
         // Individual GST components
@@ -110,6 +110,6 @@ class InvoiceLineItem {
 
     /** Total amount for this line including GST: lineAmount + gstAmount */
     BigDecimal getLineTotal() {
-        return (lineAmount ?: 0.0G) + (gstAmount ?: 0.0G)
+        return ((lineAmount ?: 0.0G) + (gstAmount ?: 0.0G)).setScale(2, RoundingMode.HALF_UP)
     }
 }

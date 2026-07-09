@@ -119,11 +119,11 @@ class Transaction extends MoneyMovement {
 
     def calculateAmount() {
         if (this.lineItems?.size() > 0) {
-            // Multi-line mode: sum all line totals (line amount + GST per line)
-            this.amount = this.lineItems.sum { (it.lineAmount ?: 0.0G) + (it.gstAmount ?: 0.0G) } ?: 0.0G
+            // Multi-line mode: sum all line totals (line amount + GST per line) with proper rounding
+            this.amount = (this.lineItems.sum { (it.lineAmount ?: 0.0G) + (it.gstAmount ?: 0.0G) } ?: 0.0G).setScale(2, java.math.RoundingMode.HALF_UP)
         } else {
-            // Single-line mode: backward compat with old product/quantity/rate fields
-            this.amount = (this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G)
+            // Single-line mode: backward compat with old product/quantity/rate fields, with proper rounding
+            this.amount = ((this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G)).setScale(2, java.math.RoundingMode.HALF_UP)
         }
         if (this.amount < 0) this.amount = 0.0G
         return this.amount

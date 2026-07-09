@@ -36,11 +36,12 @@ class GstCalculator {
         FirmSettings firm = firmSettingsService?.getSettings()
         if (firm == null) {
             // Safe default: assume intra-state, B2C with GST split
+            BigDecimal halfRate = (product.gstRate / 2).setScale(2, java.math.RoundingMode.HALF_UP)
             return new GstBreakdown(
-                sgst: product.gstRate / 2,
-                cgst: product.gstRate / 2,
+                sgst: halfRate,
+                cgst: halfRate,
                 igst: 0.0G,
-                totalRate: product.gstRate
+                totalRate: product.gstRate.setScale(2, java.math.RoundingMode.HALF_UP)
             )
         }
 
@@ -52,21 +53,21 @@ class GstCalculator {
 
         if (!isB2B) {
             // B2C: always split as SGST + CGST (even inter-state in B2C context)
-            BigDecimal halfRate = product.gstRate / 2
+            BigDecimal halfRate = (product.gstRate / 2).setScale(2, java.math.RoundingMode.HALF_UP)
             return new GstBreakdown(
                 sgst: halfRate,
                 cgst: halfRate,
                 igst: 0.0G,
-                totalRate: product.gstRate
+                totalRate: product.gstRate.setScale(2, java.math.RoundingMode.HALF_UP)
             )
         } else if (isSameState) {
             // B2B Intra-state: SGST + CGST split
-            BigDecimal halfRate = product.gstRate / 2
+            BigDecimal halfRate = (product.gstRate / 2).setScale(2, java.math.RoundingMode.HALF_UP)
             return new GstBreakdown(
                 sgst: halfRate,
                 cgst: halfRate,
                 igst: 0.0G,
-                totalRate: product.gstRate
+                totalRate: product.gstRate.setScale(2, java.math.RoundingMode.HALF_UP)
             )
         } else {
             // B2B Inter-state: IGST (unified)
@@ -139,11 +140,11 @@ class GstCalculator {
      * For invoice line items (future feature), calculate total including GST.
      */
     BigDecimal calculateLineTotal(BigDecimal quantity, BigDecimal rate, BigDecimal discountAmount, GstBreakdown breakdown) {
-        BigDecimal baseAmount = (quantity ?: 0.0G) * (rate ?: 0.0G) - (discountAmount ?: 0.0G)
+        BigDecimal baseAmount = ((quantity ?: 0.0G) * (rate ?: 0.0G) - (discountAmount ?: 0.0G)).setScale(2, java.math.RoundingMode.HALF_UP)
         if (baseAmount < 0.0G) baseAmount = 0.0G
 
         BigDecimal gstAmount = calculateGstAmount(baseAmount, breakdown.totalRate)
-        return baseAmount + gstAmount
+        return (baseAmount + gstAmount).setScale(2, java.math.RoundingMode.HALF_UP)
     }
 }
 
@@ -164,7 +165,7 @@ class GstBreakdown {
     }
 
     BigDecimal total() {
-        return sgst + cgst + igst
+        return (sgst + cgst + igst).setScale(2, java.math.RoundingMode.HALF_UP)
     }
 
     @Override
