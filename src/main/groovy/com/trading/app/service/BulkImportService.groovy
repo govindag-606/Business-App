@@ -28,6 +28,7 @@ class BulkImportService {
     @Autowired InventoryService inventoryService
     @Autowired TransactionRepository transactionRepository
     @Autowired TransactionService transactionService
+    @Autowired ImportValidationService importValidationService
 
     /**
      * Import parties from validated import list.
@@ -153,6 +154,8 @@ class BulkImportService {
      * Import transactions from validated import list.
      * Supports conflict modes: SKIP (ignore existing), UPDATE (overwrite), REJECT_BATCH (fail all if any conflict).
      * Atomic: all succeed or all fail (via @Transactional on service).
+     * Performance: Pre-caches party/product lookups to avoid O(n²) queries.
+     * Validation: Calls ImportValidationService to validate party/product data before import.
      */
     @Transactional
     BulkImportResultDTO importTransactions(List<TransactionImportDTO> transactions, ConflictMode mode = ConflictMode.SKIP) {
@@ -160,15 +163,56 @@ class BulkImportService {
             return new BulkImportResultDTO(recordsImported: 0, recordsSkipped: 0, errors: [])
         }
 
+        // Pre-validate all parties and products using ImportValidationService
+        List<PartyImportDTO> partyDTOs = transactions
+            .collect { new PartyImportDTO(name: it.partyName) }
+            .unique { it.name }
+
+        def partyValidation = importValidationService.validatePartiesForImport(partyDTOs)
+        if (partyValidation.errors) {
+            return new BulkImportResultDTO(
+                recordsImported: 0,
+                recordsSkipped: 0,
+                errors: ["Transaction import validation failed: ${partyValidation.errors.join('; ')}"]
+            )
+        }
+
+        List<ProductImportDTO> productDTOs = transactions
+            .findAll { it.productName }
+            .collect { new ProductImportDTO(name: it.productName, unit: it.unit) }
+            .unique { "${it.name}|${it.unit}" }
+
+        def productValidation = importValidationService.validateProductsForImport(productDTOs)
+        if (productValidation.errors) {
+            return new BulkImportResultDTO(
+                recordsImported: 0,
+                recordsSkipped: 0,
+                errors: ["Transaction import validation failed: ${productValidation.errors.join('; ')}"]
+            )
+        }
+
         int imported = 0
         int skipped = 0
         List<String> errors = []
 
+        // Pre-cache all invoices by number to avoid O(n²) lookups
+        Set<String> existingInvoices = transactionRepository.findAll()
+            .collect { it.invoiceNumber?.toLowerCase() }
+            .findAll { it != null }
+            .toSet()
+
+        // Pre-cache all parties by name for O(1) lookup
+        Map<String, Party> partyCache = partyRepository.findAll()
+            .collectEntries { [it.name.toLowerCase(), it] }
+
+        // Pre-cache all products by (name, unit) for O(1) lookup
+        Map<String, com.trading.app.entity.Product> productCache = productRepository.findAll()
+            .collectEntries { [("${it.name.toLowerCase()}|${it.unit.toLowerCase()}" as String), it] }
+
         // REJECT_BATCH mode: check for conflicts upfront
         if (mode == ConflictMode.REJECT_BATCH) {
             List<String> conflicts = transactions.findAll { dto ->
-                transactionRepository.findAll()
-                    .any { it.invoiceNumber?.equalsIgnoreCase(dto.invoiceNumber?.trim()) }
+                existingInvoices.contains(dto.invoiceNumber?.trim()?.toLowerCase())
             }.collect { "Invoice #${it.invoiceNumber}" }
 
             if (conflicts) {
@@ -182,42 +226,45 @@ class BulkImportService {
 
         transactions.each { dto ->
             try {
-                def existing = transactionRepository.findAll()
-                    .find { it.invoiceNumber?.equalsIgnoreCase(dto.invoiceNumber?.trim()) }
+                String invoiceLower = dto.invoiceNumber?.trim()?.toLowerCase()
 
-                if (existing) {
+                if (existingInvoices.contains(invoiceLower)) {
                     if (mode == ConflictMode.SKIP) {
                         skipped++
                         logger.info("Transaction '${dto.invoiceNumber}' already exists, skipping")
                         return
                     } else if (mode == ConflictMode.UPDATE) {
-                        // Update existing transaction
-                        existing.quantity = dto.quantity ?: 0.0G
-                        existing.rate = dto.rate ?: 0.0G
-                        existing.discountAmount = dto.discountAmount ?: 0.0G
-                        existing.remarks = dto.remarks?.trim()
-                        existing.calculateAmount()
-                        transactionRepository.save(existing)
-                        imported++
-                        logger.info("Updated transaction: ${dto.invoiceNumber}")
+                        // Find and update existing transaction
+                        def existing = transactionRepository.findAll()
+                            .find { it.invoiceNumber?.equalsIgnoreCase(dto.invoiceNumber?.trim()) }
+                        if (existing) {
+                            existing.quantity = dto.quantity ?: 0.0G
+                            existing.rate = dto.rate ?: 0.0G
+                            existing.discountAmount = dto.discountAmount ?: 0.0G
+                            existing.remarks = dto.remarks?.trim()
+                            existing.calculateAmount()
+                            transactionRepository.save(existing)
+                            imported++
+                            logger.info("Updated transaction: ${dto.invoiceNumber}")
+                        }
                         return
                     }
                 }
 
-                // Create new transaction
-                Party party = partyRepository.findAll()
-                    .find { it.name.equalsIgnoreCase(dto.partyName?.trim()) }
+                // Lookup party from cache
+                Party party = partyCache[dto.partyName?.trim()?.toLowerCase()]
                 if (!party) {
                     errors << "Error importing transaction '${dto.invoiceNumber}': Party '${dto.partyName}' not found"
                     return
                 }
 
-                def product = partyRepository.findAll().isEmpty() ? null : null
-                if (dto.productName) {
-                    product = productRepository.findAll()
-                        .find { it.name.equalsIgnoreCase(dto.productName?.trim()) && it.unit.equalsIgnoreCase(dto.unit?.trim()) }
-                    if (!product && dto.productName) {
-                        errors << "Error importing transaction '${dto.invoiceNumber}': Product '${dto.productName}' not found"
+                // Lookup product from cache if specified
+                com.trading.app.entity.Product product = null
+                if (dto.productName?.trim()) {
+                    String productKey = "${dto.productName.trim().toLowerCase()}|${dto.unit?.trim()?.toLowerCase()}"
+                    product = productCache[productKey]
+                    if (!product) {
+                        errors << "Error importing transaction '${dto.invoiceNumber}': Product '${dto.productName}' (${dto.unit}) not found"
                         return
                     }
                 }
