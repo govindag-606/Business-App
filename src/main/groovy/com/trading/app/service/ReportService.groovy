@@ -59,13 +59,13 @@ class ReportService {
         def realCashPayments = cashPayments.findAll { it.paymentMode != PaymentMode.OPENING }
         BigDecimal advanceReceived = realCashPayments.findAll { it.type == PaymentType.RECEIVED }.sum { it.amount } ?: 0.0
         BigDecimal advancePaid = realCashPayments.findAll { it.type == PaymentType.PAID }.sum { it.amount } ?: 0.0
-        BigDecimal totalCashIn = cashFromSales + advanceReceived
-        BigDecimal totalCashOut = cashForPurchases + advancePaid
+        BigDecimal totalCashIn = (cashFromSales + advanceReceived).setScale(2, java.math.RoundingMode.HALF_UP)
+        BigDecimal totalCashOut = (cashForPurchases + advancePaid).setScale(2, java.math.RoundingMode.HALF_UP)
         return [
             cashFromSales: cashFromSales, cashForPurchases: cashForPurchases,
             advanceReceived: advanceReceived, advancePaid: advancePaid,
             totalCashIn: totalCashIn, totalCashOut: totalCashOut,
-            netCashFlow: totalCashIn - totalCashOut
+            netCashFlow: (totalCashIn - totalCashOut).setScale(2, java.math.RoundingMode.HALF_UP)
         ]
     }
 
@@ -128,15 +128,15 @@ class ReportService {
 
     private Map getInventorySnapshot(LocalDate date) {
         def products = productRepository.findAll()
+        def allTransactionsUntilDate = transactionRepository.findByTransactionDateBetween(
+            AppConstants.DATA_EPOCH.atStartOfDay(), date.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
+
         def snapshot = products.collect { product ->
-            // Get inventory state for the given date
-            def transactionsUntilDate = transactionRepository.findByTransactionDateBetween(
-                AppConstants.DATA_EPOCH.atStartOfDay(), date.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND) // From beginning to target date
-            ).findAll { it.product.id == product.id }
+            def transactionsForProduct = allTransactionsUntilDate.findAll { it.product.id == product.id }
 
             def opening = product.openingStock ?: 0.0
-            def purchases = transactionsUntilDate.findAll { it.type == TransactionType.PURCHASE }.sum { it.quantity } ?: 0.0
-            def sales = transactionsUntilDate.findAll { it.type == TransactionType.SALE }.sum { it.quantity } ?: 0.0
+            def purchases = transactionsForProduct.findAll { it.type == TransactionType.PURCHASE }.sum { it.quantity } ?: 0.0
+            def sales = transactionsForProduct.findAll { it.type == TransactionType.SALE }.sum { it.quantity } ?: 0.0
             def quantity = opening + purchases - sales
 
             return [
@@ -229,8 +229,12 @@ class ReportService {
 
         BigDecimal totalSalesRevenue = salesTransactions.sum { it.amount } ?: 0.0
         BigDecimal totalPurchaseCost = purchaseTransactions.sum { it.amount } ?: 0.0
+
+        def allInventory = inventoryRepository.findAll()
+        def inventoryByProductId = allInventory.collectEntries { [(it.product.id): it] }
+
         BigDecimal costOfGoodsSold = salesTransactions.sum { sale ->
-            def inv = inventoryRepository.findByProduct(sale.product)
+            def inv = inventoryByProductId[sale.product.id]
             (inv?.averagePrice ?: 0.0) * sale.quantity
         } ?: 0.0
 
@@ -256,12 +260,15 @@ class ReportService {
 
     private Map extractOutstanding(LocalDate toDate) {
         def allParties = partyRepository.findAll()
-        def debtors = []
-        def creditors = []
+        def allTransactions = transactionRepository.findAll()
         def toEndOfDay = toDate.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND)
 
+        def transactionsByPartyId = allTransactions.groupBy { it.party.id }
+        def debtors = []
+        def creditors = []
+
         allParties.each { party ->
-            def partyTransactions = transactionRepository.findByPartyId(party.id)
+            def partyTransactions = (transactionsByPartyId[party.id] ?: [])
                 .findAll { !it.transactionDate.isAfter(toEndOfDay) }
 
             BigDecimal saleDue = partyTransactions.findAll { it.type == TransactionType.SALE }.sum { it.dueAmount } ?: 0.0
@@ -291,10 +298,11 @@ class ReportService {
     private List extractStockAnalysis(List transactions) {
         def salesTransactions = transactions.findAll { it.type == TransactionType.SALE }
         def inventoryItems = inventoryRepository.findAll()
+        def salesByProductId = salesTransactions.groupBy { it.product.id }
 
         return inventoryItems.collect { inventoryItem ->
             def product = inventoryItem.product
-            def productSales = salesTransactions.findAll { it.product?.id == product?.id }
+            def productSales = salesByProductId[product.id] ?: []
             BigDecimal monthlySalesQty = productSales.sum { it.quantity } ?: 0.0
 
             [

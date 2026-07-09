@@ -35,7 +35,7 @@ class InventoryService {
         def saleTxns     = transactionRepository.findByProductIdAndType(product.id, TransactionType.SALE)
 
         BigDecimal openingQty   = product.openingStock     ?: 0.0
-        BigDecimal openingValue = openingQty * (product.openingStockRate ?: 0.0)
+        BigDecimal openingValue = (openingQty * (product.openingStockRate ?: 0.0)).setScale(2, BigDecimal.ROUND_HALF_UP)
         BigDecimal purchaseQty  = 0.0G
         BigDecimal soldQty      = 0.0G
         BigDecimal purchaseValue = 0.0G
@@ -62,7 +62,7 @@ class InventoryService {
 
         BigDecimal netQty        = [openingQty + purchaseQty - soldQty, 0.0G].max()
         BigDecimal totalForAvg   = openingQty + purchaseQty
-        BigDecimal avgPrice      = totalForAvg > 0 ? (openingValue + purchaseValue).divide(totalForAvg, 4, BigDecimal.ROUND_HALF_UP) : 0.0G
+        BigDecimal avgPrice      = totalForAvg > 0 ? (openingValue + purchaseValue).divide(totalForAvg, 2, BigDecimal.ROUND_HALF_UP) : 0.0G
 
         def inventory = inventoryRepository.findByProduct(product) ?: new Inventory(product: product)
         inventory.quantity    = netQty

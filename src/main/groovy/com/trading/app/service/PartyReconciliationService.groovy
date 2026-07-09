@@ -93,9 +93,10 @@ class PartyReconciliationService {
         }
 
         // Sort once, then accumulate running balance in chronological order
-        BigDecimal runningBalance = 0.0
+        BigDecimal runningBalance = 0.0G
         def balanceHistory = events.sort { it.date }.collect { ev ->
             runningBalance += ev.movement
+            runningBalance = runningBalance.setScale(2, BigDecimal.ROUND_HALF_UP)
             ev + [balance: runningBalance]
         }
 

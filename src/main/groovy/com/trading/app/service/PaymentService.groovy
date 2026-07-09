@@ -62,31 +62,41 @@ class PaymentService {
                                         String remarks = "",
                                         Long accountId = null) {
         // Pessimistic write lock — prevents lost updates from concurrent payment writes.
-        def transaction = transactionRepository.findByIdWithPaymentsForUpdate(transactionId)
+        // CRITICAL: Lock Party FIRST, then Transaction to prevent deadlock.
+        // (TransactionService.createTransaction() locks Party→Transaction; we must match that order.)
+        def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new InvalidTransactionException("Transaction not found") }
 
-        if (transaction.closedAt != null)
+        // Lock party first (consistent lock ordering)
+        def party = partyRepository.findByIdForUpdate(transaction.party.id)
+            .orElseThrow { new InvalidTransactionException("Party not found") }
+
+        // Now lock the transaction
+        def lockedTransaction = transactionRepository.findByIdWithPaymentsForUpdate(transactionId)
+            .orElseThrow { new InvalidTransactionException("Transaction not found") }
+
+        if (lockedTransaction.closedAt != null)
             throw new InvalidTransactionException("Cannot add payment to closed transaction. Financial year has been locked.")
 
         inputValidator.validateAmount(amount)
         if (!VALID_PAYMENT_MODES.contains(mode))
             throw new ValidationException("Invalid payment mode: ${mode}. Must be one of ${VALID_PAYMENT_MODES}")
-        if (amount > transaction.dueAmount) {
+        if (amount > lockedTransaction.dueAmount) {
             if (mode == "ADVANCE") {
                 throw new ValidationException(
-                    "Advance amount (₹${amount}) exceeds the unpaid balance of this transaction (₹${transaction.dueAmount}). " +
-                    "This transaction only needs ₹${transaction.dueAmount} more to be fully paid."
+                    "Advance amount (₹${amount}) exceeds the unpaid balance of this transaction (₹${lockedTransaction.dueAmount}). " +
+                    "This transaction only needs ₹${lockedTransaction.dueAmount} more to be fully paid."
                 )
             }
-            throw new ValidationException("Payment amount (₹${amount}) exceeds due amount (₹${transaction.dueAmount})")
+            throw new ValidationException("Payment amount (₹${amount}) exceeds due amount (₹${lockedTransaction.dueAmount})")
         }
-        if (mode == "ADVANCE" && transaction.paymentHistory?.any { it.paymentMode == PaymentMode.ADVANCE })
+        if (mode == "ADVANCE" && lockedTransaction.paymentHistory?.any { it.paymentMode == PaymentMode.ADVANCE })
             throw new ValidationException("This transaction already has an advance payment")
         if (mode == "ADVANCE") {
-            BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(transaction.party, transaction.type.toString())
+            BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(party, lockedTransaction.type.toString())
             if (amount > usableAdvance) {
                 throw new ValidationException(
-                    "Advance amount (₹${amount}) exceeds ${transaction.party.name}'s available advance of ₹${usableAdvance}. " +
+                    "Advance amount (₹${amount}) exceeds ${party.name}'s available advance of ₹${usableAdvance}. " +
                     "Reduce the advance applied, or record more advance for this party first."
                 )
             }
@@ -95,7 +105,7 @@ class PaymentService {
             throw new ValidationException("Cash/cheque/online payments require an account selection.")
 
         def payment = new PaymentHistory(
-            transaction    : transaction,
+            transaction    : lockedTransaction,
             amount         : amount,
             paymentDate    : LocalDate.now(),
             paymentMode    : mode,
@@ -109,21 +119,18 @@ class PaymentService {
         // subsequent .add() appends the same payment a second time, producing a
         // duplicate that summed in updatePaymentState pushes dueAmount negative.
         // Cascade=ALL on the @OneToMany handles the INSERT at flush time.
-        transaction.paymentHistory.add(payment)
+        lockedTransaction.paymentHistory.add(payment)
 
         if (mode == "ADVANCE") {
-            advanceBalanceCalculator.consumeForTransaction(transaction.party, transaction.type.name(), amount)
-            partyRepository.save(transaction.party)
+            advanceBalanceCalculator.consumeForTransaction(party, lockedTransaction.type.name(), amount)
+            partyRepository.save(party)
         }
 
-        transaction.updatePaymentState()
-        // Use pessimistic lock when recalculating party balance (separate write lock for the party)
-        def party = partyRepository.findByIdForUpdate(transaction.party.id)
-            .orElseThrow { new InvalidTransactionException("Party not found") }
+        lockedTransaction.updatePaymentState()
         def transactions = transactionRepository.findByPartyId(party.id)
         balanceCalculator.recalculatePartyBalance(party, transactions)
         partyRepository.save(party)
-        return transactionRepository.save(transaction)
+        return transactionRepository.save(lockedTransaction)
     }
 
     /**
@@ -137,6 +144,10 @@ class PaymentService {
         // Load all three entities explicitly — avoids lazy-collection and proxy issues
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new InvalidTransactionException("Transaction not found") }
+
+        if (transaction.closedAt != null)
+            throw new InvalidTransactionException("Cannot delete payment from closed transaction. Financial year has been locked.")
+
         def payment = paymentHistoryRepository.findById(paymentId)
             .orElseThrow { new InvalidTransactionException("Payment not found") }
         if (payment.transaction?.id != transactionId)
@@ -175,6 +186,10 @@ class PaymentService {
     PaymentClearResult clearAllPayments(Long transactionId) {
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new InvalidTransactionException("Transaction not found") }
+
+        if (transaction.closedAt != null)
+            throw new InvalidTransactionException("Cannot clear payments from closed transaction. Financial year has been locked.")
+
         def party = partyRepository.findById(transaction.party.id)
             .orElseThrow { new InvalidTransactionException("Party not found") }
 

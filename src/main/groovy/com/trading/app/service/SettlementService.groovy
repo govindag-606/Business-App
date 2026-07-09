@@ -65,13 +65,13 @@ class SettlementService {
         def account = accountRepository.findById(accountId)
             .orElseThrow { new InvalidPartyException("Account not found: $accountId") }
 
-        // Get all unsettled transactions
+        // Get all unsettled transactions (exclude closed FY transactions)
         def transactions = transactionRepository.findByPartyId(partyId)
-        def unsettledTransactions = transactions.findAll { it.dueAmount > 0 }
+        def unsettledTransactions = transactions.findAll { it.dueAmount > 0 && it.closedAt == null }
 
         if (unsettledTransactions.empty) {
             throw new BusinessRuleViolationException(
-                "No unsettled transactions found for party '${party.name}'"
+                "No unsettled transactions found for party '${party.name}' (closed FY transactions are excluded)"
             )
         }
 

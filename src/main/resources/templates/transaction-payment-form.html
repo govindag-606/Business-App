@@ -136,14 +136,6 @@
                                 <div class="form-text">Maximum: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span></div>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="paymentDate" class="form-label">Payment Date</label>
-                                <input type="date" class="form-control" id="paymentDate" name="paymentDate"
-                                       th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}"
-                                       th:attr="max=${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}">
-                            </div>
-                        </div>
                     </div>
 
                     <div class="row">
@@ -167,8 +159,8 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="accountId" class="form-label">Account</label>
-                                <select class="form-control" id="accountId" name="accountId">
+                                <label for="accountId" class="form-label">Account <span class="text-danger">*</span></label>
+                                <select class="form-control" id="accountId" name="accountId" required>
                                     <option value="">— Select account —</option>
                                     <option th:each="acc : ${accounts}"
                                             th:value="${acc.id}"
@@ -177,6 +169,7 @@
                                     </option>
                                 </select>
                                 <small class="text-muted">Account determines payment mode (Cash vs Bank). Use Reference Number for cheque no / UTR. Not used when "Use Advance Payment" is on.</small>
+                                <div class="invalid-feedback">Account is required for cash/cheque/online payments.</div>
                             </div>
                         </div>
                     </div>
@@ -222,6 +215,7 @@ function validatePaymentForm() {
     const useAdvance = document.getElementById('useAdvancePayment').checked;
     const advanceAmount = parseFloat(document.getElementById('advanceAmountPayment').value) || 0;
     const paymentAmount = parseFloat(document.getElementById('paymentAmount').value) || 0;
+    const accountId = document.getElementById('accountId').value;
 
     if (useAdvance && advanceAmount > 0) {
         const maxAdvance = parseFloat(document.getElementById('advanceAmountPayment').max) || 0;
@@ -241,6 +235,12 @@ function validatePaymentForm() {
 
     if (paymentAmount <= 0) {
         alert('Payment amount must be greater than 0');
+        return false;
+    }
+
+    // Account is required for non-advance payments
+    if (!useAdvance && !accountId) {
+        alert('Account is required for cash/cheque/online payments.');
         return false;
     }
 
@@ -315,6 +315,7 @@ function loadPartyAdvanceBalancePayment() {
 function updatePaymentAmountWithAdvance() {
     const advanceAmount = parseFloat(document.getElementById('advanceAmountPayment').value) || 0;
     const useAdvance = document.getElementById('useAdvancePayment').checked;
+    const accountField = document.getElementById('accountId');
 
     if (useAdvance) {
         // Sync payment amount with advance amount
@@ -324,10 +325,16 @@ function updatePaymentAmountWithAdvance() {
         // Set hidden fields
         document.getElementById('advanceAmountPaymentField').value = advanceAmount;
         document.getElementById('useAdvancePaymentField').value = "true";
+
+        // Account not required when using advance
+        accountField.required = false;
     } else {
         document.getElementById('paymentAmount').readOnly = false;
         document.getElementById('advanceAmountPaymentField').value = "0";
         document.getElementById('useAdvancePaymentField').value = "false";
+
+        // Account required for regular payments
+        accountField.required = true;
     }
 }
 
