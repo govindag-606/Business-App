@@ -51,8 +51,8 @@ class AdvanceService {
 
     /**
      * Apply an advance amount to a transaction. Validates against the party's usable
-     * advance and the transaction's remaining balance, debits the advance balance and
-     * records the application as a PaymentHistory entry.
+     * advance and the transaction's remaining balance, records the application as a PaymentHistory entry,
+     * then debits the advance balance. Order matters: record payment FIRST so advance debit doesn't orphan.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     void applyAdvanceToTransaction(Transaction transaction, BigDecimal advanceAmount) {
@@ -75,10 +75,12 @@ class AdvanceService {
             )
         }
 
+        // CRITICAL ORDER: Record payment FIRST (step 1), then debit advance (step 2)
+        // If step 2 fails, at least step 1 is persisted; reversing step 1 is cleaner than orphaning advance
+        paymentService.addPaymentRecord(transaction, advanceAmount, transaction.transactionDate.toLocalDate(), "ADVANCE", null, "Paid from advance balance")
+
         advanceBalanceCalculator.consumeForTransaction(party, transaction.type.name(), advanceAmount)
         partyRepository.save(party)
-
-        paymentService.addPaymentRecord(transaction, advanceAmount, transaction.transactionDate.toLocalDate(), "ADVANCE", null, "Paid from advance balance")
     }
 
     /**

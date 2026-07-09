@@ -76,6 +76,9 @@ class FirmSettings {
     String invoiceTerms                    // e.g. jurisdiction, complaint window
 
     // ── Financial reporting thresholds ──
+    @NotNull(message = "Overdue threshold must be set")
+    @Min(value = 1L, message = "Overdue threshold must be at least 1 day")
+    @Max(value = 365L, message = "Overdue threshold cannot exceed 365 days")
     Integer overdueThresholdDays = 30      // Days past invoice date before payment is "overdue" (for aging reports)
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)

@@ -17,6 +17,10 @@ class PartyRankingService {
     @Autowired TransactionRepository transactionRepository
     @Autowired FirmSettingsService firmSettingsService
 
+    // NOTE: For consistency in multi-method reports, all methods should use the same asOfDate
+    // If caller needs aging report + debtors report, pass asOfDate=LocalDate.now() explicitly to both
+    // Calling within seconds will have similar dates; calling minutes apart may show different debtors
+
     /**
      * Top N parties that owe us money (SALE transactions with due amount).
      * Uses firm's overdueThresholdDays (default 30) to determine overdue status.

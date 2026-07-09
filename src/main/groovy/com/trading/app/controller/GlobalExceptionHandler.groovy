@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.exception.ValidationException
+import com.trading.app.exception.InvalidTransactionException
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -19,6 +20,13 @@ class GlobalExceptionHandler {
     String handleValidationException(ValidationException ex, RedirectAttributes redirectAttributes, WebRequest request) {
         log.error("Validation error: {}", ex.message)
         redirectAttributes.addFlashAttribute("error", ex.message)
+        return getRedirectPath(request)
+    }
+
+    @ExceptionHandler(InvalidTransactionException)
+    String handleInvalidTransaction(InvalidTransactionException ex, RedirectAttributes redirectAttributes, WebRequest request) {
+        log.warn("Invalid transaction operation: {}", ex.message)
+        redirectAttributes.addFlashAttribute("error", "Transaction operation failed: ${ex.message}")
         return getRedirectPath(request)
     }
 

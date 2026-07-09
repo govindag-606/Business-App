@@ -35,6 +35,15 @@ class ExpenseService {
             expense.financialYear = financialYearService.calculateFinancialYear(expense.expenseDate)
         }
 
+        // Prevent creating expenses in closed financial years (same as transactions)
+        List<String> closedYears = financialYearService.getClosedFinancialYears()
+        if (closedYears.contains(expense.financialYear)) {
+            throw new ValidationException(
+                "Cannot create expense in closed financial year ${expense.financialYear}. " +
+                "To record corrections, use adjustment entries."
+            )
+        }
+
         expenseRepository.save(expense)
     }
 
