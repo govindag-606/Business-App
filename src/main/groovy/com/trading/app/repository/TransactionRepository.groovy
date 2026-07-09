@@ -4,6 +4,7 @@ import com.trading.app.entity.ledger.Transaction
 import com.trading.app.entity.ledger.TransactionType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
@@ -51,4 +52,8 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
 
     @Query("SELECT DISTINCT t FROM Transaction t JOIN FETCH t.party LEFT JOIN FETCH t.product WHERE LOWER(t.party.name) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' OR LOWER(t.invoiceNumber) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' OR LOWER(t.remarks) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' OR LOWER(t.notes) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' ORDER BY t.transactionDate DESC")
     List<Transaction> searchByQuery(@Param("query") String query)
+
+    @Modifying
+    @Query("UPDATE Transaction t SET t.closedAt = CURRENT_TIMESTAMP WHERE t.financialYear = :financialYear AND t.closedAt IS NULL")
+    int closeFinancialYear(@Param("financialYear") String financialYear)
 }

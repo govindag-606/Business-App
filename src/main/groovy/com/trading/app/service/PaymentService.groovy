@@ -65,6 +65,9 @@ class PaymentService {
         def transaction = transactionRepository.findByIdWithPaymentsForUpdate(transactionId)
             .orElseThrow { new InvalidTransactionException("Transaction not found") }
 
+        if (transaction.closedAt != null)
+            throw new InvalidTransactionException("Cannot add payment to closed transaction. Financial year has been locked.")
+
         inputValidator.validateAmount(amount)
         if (!VALID_PAYMENT_MODES.contains(mode))
             throw new ValidationException("Invalid payment mode: ${mode}. Must be one of ${VALID_PAYMENT_MODES}")
@@ -114,9 +117,12 @@ class PaymentService {
         }
 
         transaction.updatePaymentState()
-        def transactions = transactionRepository.findByPartyId(transaction.party.id)
-        balanceCalculator.recalculatePartyBalance(transaction.party, transactions)
-        partyRepository.save(transaction.party)
+        // Use pessimistic lock when recalculating party balance (separate write lock for the party)
+        def party = partyRepository.findByIdForUpdate(transaction.party.id)
+            .orElseThrow { new InvalidTransactionException("Party not found") }
+        def transactions = transactionRepository.findByPartyId(party.id)
+        balanceCalculator.recalculatePartyBalance(party, transactions)
+        partyRepository.save(party)
         return transactionRepository.save(transaction)
     }
 
@@ -149,9 +155,12 @@ class PaymentService {
         transaction.paymentHistory.removeIf { it.id == paymentId }
         transaction.updatePaymentState()
         transactionRepository.save(transaction)
-        def transactions = transactionRepository.findByPartyId(party.id)
-        balanceCalculator.recalculatePartyBalance(party, transactions)
-        partyRepository.save(party)
+        // Use pessimistic lock when recalculating party balance
+        def lockedParty = partyRepository.findByIdForUpdate(party.id)
+            .orElseThrow { new InvalidTransactionException("Party not found") }
+        def transactions = transactionRepository.findByPartyId(lockedParty.id)
+        balanceCalculator.recalculatePartyBalance(lockedParty, transactions)
+        partyRepository.save(lockedParty)
 
         return Optional.ofNullable(reversal)
     }
@@ -181,9 +190,12 @@ class PaymentService {
         transaction.updatePaymentState()  // recalculates paidAmount=0, dueAmount=amount from empty history
 
         def saved = transactionRepository.save(transaction)
-        def transactions = transactionRepository.findByPartyId(party.id)
-        balanceCalculator.recalculatePartyBalance(party, transactions)
-        partyRepository.save(party)
+        // Use pessimistic lock when recalculating party balance
+        def lockedParty = partyRepository.findByIdForUpdate(party.id)
+            .orElseThrow { new InvalidTransactionException("Party not found") }
+        def transactions = transactionRepository.findByPartyId(lockedParty.id)
+        balanceCalculator.recalculatePartyBalance(lockedParty, transactions)
+        partyRepository.save(lockedParty)
 
         return new PaymentClearResult(saved, reversals)
     }

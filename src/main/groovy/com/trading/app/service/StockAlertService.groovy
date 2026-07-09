@@ -17,12 +17,12 @@ class StockAlertService {
 
     /**
      * Get all products with stock below their minimum level.
-     * Uses pre-calculated Inventory.quantity (O(N) scan, not O(N²)).
+     * Uses pre-calculated Inventory.quantity with eager-loaded products (O(N), no N+1).
      * Returns sorted by stock deficit (highest deficit first).
      */
     List<StockAlertDTO> getLowStockAlerts() {
-        // Fetch all inventory items that have low stock
-        List<Inventory> inventories = inventoryRepository.findAll()
+        // Fetch all inventory items with products eagerly loaded (prevents N+1)
+        List<Inventory> inventories = inventoryRepository.findAllWithProducts()
             .findAll { inv ->
                 Product p = inv.product
                 p?.minStockLevel != null && p.minStockLevel > 0.0G && (inv.quantity ?: 0.0G) < p.minStockLevel

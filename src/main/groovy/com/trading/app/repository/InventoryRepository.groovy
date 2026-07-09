@@ -19,6 +19,12 @@ interface InventoryRepository extends JpaRepository<Inventory, Long> {
     List<Inventory> findAll()
 
     /**
+     * Find all inventory items with products eagerly loaded (prevents N+1).
+     */
+    @Query("SELECT DISTINCT i FROM Inventory i LEFT JOIN FETCH i.product")
+    List<Inventory> findAllWithProducts()
+
+    /**
      * Find inventory by product with pessimistic WRITE lock.
      * Prevents concurrent quantity updates across sales/purchases.
      */

@@ -3,6 +3,7 @@ package com.trading.app.repository
 import com.trading.app.entity.Expense
 import com.trading.app.entity.ExpenseCategory
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
@@ -39,4 +40,8 @@ interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
     @Query("SELECT e FROM Expense e WHERE LOWER(e.description) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' ORDER BY e.dateCreated DESC")
     List<Expense> searchByQuery(@Param("query") String query)
+
+    @Modifying
+    @Query("UPDATE Expense e SET e.closedAt = CURRENT_TIMESTAMP WHERE e.financialYear = :financialYear AND e.closedAt IS NULL")
+    int closeFinancialYear(@Param("financialYear") String financialYear)
 }

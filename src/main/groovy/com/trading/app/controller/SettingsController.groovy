@@ -43,6 +43,7 @@ class SettingsController {
                             @RequestParam(name = "ownerName", required = false) String ownerName,
                             @RequestParam(name = "financialYearStart", required = false) String financialYearStart,
                             @RequestParam(name = "gstNumber", required = false) String gstNumber,
+                            @RequestParam(name = "overdueThresholdDays", required = false) String overdueThresholdDays,
                             @RequestParam Map<String, String> allParams,
                             RedirectAttributes redirectAttributes) {
         try {
@@ -57,6 +58,19 @@ class SettingsController {
             settings.ownerName          = ownerName ?: ""
             settings.financialYearStart = financialYear
             settings.gstNumber          = inputValidator.validateGstin(gstNumber)
+
+            // Parse and validate overdueThresholdDays (1-365)
+            if (overdueThresholdDays) {
+                try {
+                    int threshold = Integer.parseInt(overdueThresholdDays)
+                    if (threshold < 1 || threshold > 365)
+                        throw new NumberFormatException("Out of range")
+                    settings.overdueThresholdDays = threshold
+                } catch (NumberFormatException e) {
+                    throw new RuntimeException("Overdue threshold must be a number between 1 and 365 days")
+                }
+            }
+
             TEXT_FIELDS.each { field, maxLen ->
                 def value = allParams[field]?.trim() ?: null
                 inputValidator.validateStringLength(value, field, maxLen)

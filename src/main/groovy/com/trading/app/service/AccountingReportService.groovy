@@ -67,34 +67,37 @@ class AccountingReportService {
      * TODO: Calculate closing inventory from Inventory table for precise COGS.
      */
     PnLDTO getProfitAndLoss(LocalDate startDate, LocalDate endDate) {
-        // Sales: sum of all SALE transaction amounts in date range
-        BigDecimal sales = 0.0G
-        transactionRepository.findAll()
-            .findAll { it.type == TransactionType.SALE && isInRange(it.transactionDate.toLocalDate(), startDate, endDate) }
-            .each { sales = sales + (it.amount ?: 0.0G) }
+        // Load all transactions once (not per-type)
+        List<Transaction> txnsInRange = transactionRepository.findAll()
+            .findAll { isInRange(it.transactionDate.toLocalDate(), startDate, endDate) }
 
-        // COGS (simplified): sum of PURCHASE transaction amounts in date range
-        // This is Period Purchases, not true COGS (which requires inventory snapshot)
-        BigDecimal purchases = 0.0G
-        transactionRepository.findAll()
-            .findAll { it.type == TransactionType.PURCHASE && isInRange(it.transactionDate.toLocalDate(), startDate, endDate) }
-            .each { purchases = purchases + (it.amount ?: 0.0G) }
+        // Sales: sum of all SALE transaction amounts
+        BigDecimal sales = txnsInRange
+            .findAll { it.type == TransactionType.SALE }
+            .sum { it.amount ?: 0.0G } ?: 0.0G
+        sales = sales.setScale(2, java.math.RoundingMode.HALF_UP)
 
-        // Operating Expenses: sum of all expenses in date range
-        BigDecimal expenses = 0.0G
-        expenseRepository.findAll()
+        // COGS (simplified): sum of PURCHASE amounts
+        BigDecimal purchases = txnsInRange
+            .findAll { it.type == TransactionType.PURCHASE }
+            .sum { it.amount ?: 0.0G } ?: 0.0G
+        purchases = purchases.setScale(2, java.math.RoundingMode.HALF_UP)
+
+        // Operating Expenses: sum of expenses in date range
+        BigDecimal expenses = expenseRepository.findAll()
             .findAll { isInRange(it.expenseDate?.toLocalDate() ?: LocalDate.now(), startDate, endDate) }
-            .each { expenses = expenses + (it.amount ?: 0.0G) }
+            .sum { it.amount ?: 0.0G } ?: 0.0G
+        expenses = expenses.setScale(2, java.math.RoundingMode.HALF_UP)
 
-        // Calculate P&L
-        BigDecimal grossProfit = sales - purchases
-        BigDecimal netProfit = grossProfit - expenses
+        // Calculate P&L with precision
+        BigDecimal grossProfit = (sales - purchases).setScale(2, java.math.RoundingMode.HALF_UP)
+        BigDecimal netProfit = (grossProfit - expenses).setScale(2, java.math.RoundingMode.HALF_UP)
 
         return new PnLDTO(
             startDate: startDate,
             endDate: endDate,
             sales: sales,
-            cogs: purchases,  // Simplified: period purchases, not true COGS
+            cogs: purchases,
             grossProfit: grossProfit,
             operatingExpenses: expenses,
             netProfit: netProfit,
@@ -114,30 +117,30 @@ class AccountingReportService {
             .findAll { isInRange(it.transactionDate.toLocalDate(), startDate, endDate) }
 
         // Cash IN: payments received on sales
-        BigDecimal cashInSales = 0.0G
-        txnsInRange.findAll { it.type == TransactionType.SALE }.each {
-            cashInSales = cashInSales + (it.paidAmount ?: 0.0G)
-        }
+        BigDecimal cashInSales = txnsInRange
+            .findAll { it.type == TransactionType.SALE }
+            .sum { it.paidAmount ?: 0.0G } ?: 0.0G
+        cashInSales = cashInSales.setScale(2, java.math.RoundingMode.HALF_UP)
 
         // Cash OUT: payments made on purchases
-        BigDecimal cashOutPurchases = 0.0G
-        txnsInRange.findAll { it.type == TransactionType.PURCHASE }.each {
-            cashOutPurchases = cashOutPurchases + (it.paidAmount ?: 0.0G)
-        }
+        BigDecimal cashOutPurchases = txnsInRange
+            .findAll { it.type == TransactionType.PURCHASE }
+            .sum { it.paidAmount ?: 0.0G } ?: 0.0G
+        cashOutPurchases = cashOutPurchases.setScale(2, java.math.RoundingMode.HALF_UP)
 
         // Expenses paid
-        BigDecimal expensesPaid = 0.0G
-        expenseRepository.findAll()
+        BigDecimal expensesPaid = expenseRepository.findAll()
             .findAll { isInRange(it.expenseDate?.toLocalDate() ?: LocalDate.now(), startDate, endDate) }
-            .each { expensesPaid = expensesPaid + (it.amount ?: 0.0G) }
+            .sum { it.amount ?: 0.0G } ?: 0.0G
+        expensesPaid = expensesPaid.setScale(2, java.math.RoundingMode.HALF_UP)
 
-        BigDecimal netCashFlow = cashInSales - cashOutPurchases - expensesPaid
+        BigDecimal netCashFlow = (cashInSales - cashOutPurchases - expensesPaid).setScale(2, java.math.RoundingMode.HALF_UP)
 
         return new CashFlowDTO(
             startDate: startDate,
             endDate: endDate,
             cashIn: cashInSales,
-            cashOut: cashOutPurchases + expensesPaid,
+            cashOut: (cashOutPurchases + expensesPaid).setScale(2, java.math.RoundingMode.HALF_UP),
             netCashFlow: netCashFlow
         )
     }

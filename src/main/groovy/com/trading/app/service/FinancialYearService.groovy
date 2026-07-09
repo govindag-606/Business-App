@@ -8,6 +8,8 @@ import com.trading.app.repository.TransactionRepository
 import com.trading.app.repository.ExpenseRepository
 import com.trading.app.repository.FirmSettingsRepository
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.cache.annotation.Cacheable
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -56,7 +58,7 @@ class FinancialYearService {
     }
 
     /**
-     * Close a financial year: mark all transactions and expenses in that FY as locked.
+     * Close a financial year: mark all transactions and expenses in that FY as locked (atomic batch update).
      * Once closed, transactions cannot be edited; only adjustment entries (marked as corrections) are allowed.
      * REQUIRES: User must be account owner (admin). Cannot close future FYs.
      * @throws IllegalArgumentException if FY format invalid or FY is in future
@@ -80,7 +82,7 @@ class FinancialYearService {
             throw new IllegalArgumentException("Cannot close future financial year $financialYear. Current date: $today")
         }
 
-        // Check if already closed
+        // Check if already closed (use cached list)
         List<String> closedYears = getClosedFinancialYears()
         if (closedYears.contains(financialYear)) {
             throw new IllegalStateException("Financial year $financialYear is already closed")
@@ -91,21 +93,14 @@ class FinancialYearService {
         // FirmSettings firm = firmSettingsService.getSettings()
         // if (firm.ownerUserId != userId) throw new SecurityException("Only firm owner can close FYs")
 
-        // Close all transactions in this FY
-        transactionRepository.findAll()
-            .findAll { it.financialYear == financialYear && it.closedAt == null }
-            .each { txn ->
-                txn.closedAt = new Date()
-                transactionRepository.save(txn)
-            }
+        // Atomic batch update: close all transactions in FY (single UPDATE statement)
+        int txnsClosed = transactionRepository.closeFinancialYear(financialYear)
 
-        // Close all expenses in this FY
-        expenseRepository.findAll()
-            .findAll { it.financialYear == financialYear && it.closedAt == null }
-            .each { exp ->
-                exp.closedAt = new Date()
-                expenseRepository.save(exp)
-            }
+        // Atomic batch update: close all expenses in FY (single UPDATE statement)
+        int expensesClosed = expenseRepository.closeFinancialYear(financialYear)
+
+        // Invalidate cache since closed years list changed
+        clearClosedYearsCache()
     }
 
     /**
@@ -160,10 +155,9 @@ class FinancialYearService {
 
     /**
      * List all closed financial years (sorted newest first).
-     * NOTE: Performance O(n) where n = total transactions + expenses.
-     * For datasets < 100K records, acceptable. For production > 1M, recommend caching or DB view.
-     * TODO: Add @Cacheable or create DB view: SELECT DISTINCT financialYear FROM transaction WHERE closedAt IS NOT NULL
+     * Cached to avoid repeated full-table scans. Invalidated when FY is closed.
      */
+    @Cacheable(value = "closedFinancialYears")
     List<String> getClosedFinancialYears() {
         Set<String> closedYears = new LinkedHashSet<>()
 
@@ -180,6 +174,11 @@ class FinancialYearService {
             .each { closedYears.add(it) }
 
         return closedYears.sort().reverse()
+    }
+
+    @CacheEvict(value = "closedFinancialYears", allEntries = true)
+    void clearClosedYearsCache() {
+        // Cache invalidation on FY close
     }
 
     /**

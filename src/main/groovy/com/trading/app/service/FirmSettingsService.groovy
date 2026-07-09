@@ -2,9 +2,11 @@ package com.trading.app.service
 import groovy.transform.PackageScope
 
 import com.trading.app.entity.FirmSettings
+import com.trading.app.exception.ValidationException
 import com.trading.app.repository.FirmSettingsRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.security.TenantContext
+import jakarta.validation.Validator
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,10 +18,12 @@ class FirmSettingsService {
 
     @PackageScope final FirmSettingsRepository firmSettingsRepository
     @PackageScope final UserRepository userRepository
+    @PackageScope final Validator validator
 
-    FirmSettingsService(FirmSettingsRepository firmSettingsRepository, UserRepository userRepository) {
+    FirmSettingsService(FirmSettingsRepository firmSettingsRepository, UserRepository userRepository, Validator validator) {
         this.firmSettingsRepository = firmSettingsRepository
         this.userRepository = userRepository
+        this.validator = validator
     }
 
     // Tenant-scoped: Hibernate @TenantId restricts findAll() to the current firm's row.
@@ -38,6 +42,13 @@ class FirmSettingsService {
     }
 
     FirmSettings saveSettings(FirmSettings settings) {
+        // Validate FirmSettings before saving (overdueThresholdDays, etc.)
+        def violations = validator.validate(settings)
+        if (!violations.isEmpty()) {
+            String messages = violations.collect { "${it.propertyPath}: ${it.message}" }.join("; ")
+            throw new ValidationException("Invalid FirmSettings: $messages")
+        }
+
         def existing = firmSettingsRepository.findAll()
         if (!existing.isEmpty()) {
             settings.id = existing.first().id

@@ -29,19 +29,20 @@ class PartyRankingService {
         List<Party> allParties = partyRepository.findAll()
         Integer overdueThresholdDays = firmSettingsService.getSettings()?.overdueThresholdDays ?: 30
 
+        // Load ALL transactions ONCE (not per party)
+        List<Transaction> allTxns = transactionRepository.findAll()
+            .findAll { it.type == TransactionType.SALE && it.dueAmount > 0.0G }
+
+        // Group by party in-memory
+        java.time.LocalDate thresholdDate = java.time.LocalDate.now().minusDays(overdueThresholdDays)
+
         return allParties
             .map { party ->
-                // Sum of all SALE transaction due amounts
-                BigDecimal totalDue = transactionRepository.findAll()
-                    .findAll { it.type == TransactionType.SALE && it.party?.id == party.id }
-                    .sum { it.dueAmount ?: 0.0G } ?: 0.0G
+                List<Transaction> partyTxns = allTxns.findAll { it.party?.id == party.id }
+                BigDecimal totalDue = partyTxns.sum { it.dueAmount ?: 0.0G } ?: 0.0G
 
                 if (totalDue > 0.0G) {
-                    // Count overdue (transactions older than firm's threshold)
-                    int overdueTxns = transactionRepository.findAll()
-                        .findAll { it.type == TransactionType.SALE && it.party?.id == party.id && it.dueAmount > 0.0G }
-                        .count { java.time.LocalDate.now().minusDays(overdueThresholdDays).isAfter(it.transactionDate.toLocalDate()) }
-
+                    int overdueTxns = partyTxns.count { thresholdDate.isAfter(it.transactionDate.toLocalDate()) }
                     new DebtorDTO(
                         partyId: party.id,
                         partyName: party.name,
@@ -54,7 +55,7 @@ class PartyRankingService {
                 }
             }
             .findAll { it != null }
-            .sort { a, b -> b.totalDue <=> a.totalDue }  // Highest debt first
+            .sort { a, b -> b.totalDue <=> a.totalDue }
             .take(limit)
     }
 
@@ -66,19 +67,20 @@ class PartyRankingService {
         List<Party> allParties = partyRepository.findAll()
         Integer overdueThresholdDays = firmSettingsService.getSettings()?.overdueThresholdDays ?: 30
 
+        // Load ALL transactions ONCE (not per party)
+        List<Transaction> allTxns = transactionRepository.findAll()
+            .findAll { it.type == TransactionType.PURCHASE && it.dueAmount > 0.0G }
+
+        // Group by party in-memory
+        java.time.LocalDate thresholdDate = java.time.LocalDate.now().minusDays(overdueThresholdDays)
+
         return allParties
             .map { party ->
-                // Sum of all PURCHASE transaction due amounts (what we owe them)
-                BigDecimal totalDue = transactionRepository.findAll()
-                    .findAll { it.type == TransactionType.PURCHASE && it.party?.id == party.id }
-                    .sum { it.dueAmount ?: 0.0G } ?: 0.0G
+                List<Transaction> partyTxns = allTxns.findAll { it.party?.id == party.id }
+                BigDecimal totalDue = partyTxns.sum { it.dueAmount ?: 0.0G } ?: 0.0G
 
                 if (totalDue > 0.0G) {
-                    // Count overdue (we're late paying)
-                    int overdueTxns = transactionRepository.findAll()
-                        .findAll { it.type == TransactionType.PURCHASE && it.party?.id == party.id && it.dueAmount > 0.0G }
-                        .count { java.time.LocalDate.now().minusDays(overdueThresholdDays).isAfter(it.transactionDate.toLocalDate()) }
-
+                    int overdueTxns = partyTxns.count { thresholdDate.isAfter(it.transactionDate.toLocalDate()) }
                     new CreditorDTO(
                         partyId: party.id,
                         partyName: party.name,
@@ -91,7 +93,7 @@ class PartyRankingService {
                 }
             }
             .findAll { it != null }
-            .sort { a, b -> b.totalDue <=> a.totalDue }  // Highest liability first
+            .sort { a, b -> b.totalDue <=> a.totalDue }
             .take(limit)
     }
 
@@ -101,29 +103,29 @@ class PartyRankingService {
     List<CustomerSalesDTO> getTopSalesCustomers(int limit = 10) {
         List<Party> allParties = partyRepository.findAll()
 
+        // Load ALL SALE transactions ONCE (not per party)
+        List<Transaction> allSales = transactionRepository.findAll()
+            .findAll { it.type == TransactionType.SALE }
+
         return allParties
             .map { party ->
-                BigDecimal totalSales = transactionRepository.findAll()
-                    .findAll { it.type == TransactionType.SALE && it.party?.id == party.id }
-                    .sum { it.amount ?: 0.0G } ?: 0.0G
+                List<Transaction> partySales = allSales.findAll { it.party?.id == party.id }
+                BigDecimal totalSales = partySales.sum { it.amount ?: 0.0G } ?: 0.0G
 
                 if (totalSales > 0.0G) {
                     new CustomerSalesDTO(
                         partyId: party.id,
                         partyName: party.name,
                         totalSales: totalSales,
-                        totalPaid: transactionRepository.findAll()
-                            .findAll { it.type == TransactionType.SALE && it.party?.id == party.id }
-                            .sum { it.paidAmount ?: 0.0G } ?: 0.0G,
-                        txnCount: transactionRepository.findAll()
-                            .count { it.type == TransactionType.SALE && it.party?.id == party.id }
+                        totalPaid: partySales.sum { it.paidAmount ?: 0.0G } ?: 0.0G,
+                        txnCount: partySales.size()
                     )
                 } else {
                     null
                 }
             }
             .findAll { it != null }
-            .sort { a, b -> b.totalSales <=> a.totalSales }  // Highest sales first
+            .sort { a, b -> b.totalSales <=> a.totalSales }
             .take(limit)
     }
 
@@ -136,59 +138,56 @@ class PartyRankingService {
     AgingReportDTO getReceivablesAgingReport(java.time.LocalDate asOfDate = null) {
         if (asOfDate == null) asOfDate = java.time.LocalDate.now()
 
-        List<Party> allParties = partyRepository.findAll()
         Integer threshold = firmSettingsService.getSettings()?.overdueThresholdDays ?: 30
+
+        // Load ALL SALE transactions ONCE with due amount > 0
+        List<Transaction> saleTxns = transactionRepository.findAll()
+            .findAll { it.type == TransactionType.SALE && it.dueAmount > 0.0G }
 
         BigDecimal current = 0.0G           // 0-N days
         BigDecimal agedMid = 0.0G           // N+1 to 2N days
         BigDecimal agedPlus = 0.0G          // 2N+ days
 
-        allParties.each { party ->
-            transactionRepository.findAll()
-                .findAll { it.type == TransactionType.SALE && it.party?.id == party.id && it.dueAmount > 0.0G }
-                .each { txn ->
-                    java.time.LocalDate txnDate = txn.transactionDate.toLocalDate()
-                    int daysOverdue = java.time.temporal.ChronoUnit.DAYS.between(txnDate, asOfDate)
-                    BigDecimal due = txn.dueAmount ?: 0.0G
+        saleTxns.each { txn ->
+            java.time.LocalDate txnDate = txn.transactionDate.toLocalDate()
+            int daysOverdue = java.time.temporal.ChronoUnit.DAYS.between(txnDate, asOfDate)
+            BigDecimal due = txn.dueAmount ?: 0.0G
 
-                    if (daysOverdue <= threshold) {
-                        current += due
-                    } else if (daysOverdue <= (threshold * 2)) {
-                        agedMid += due
-                    } else {
-                        agedPlus += due
-                    }
-                }
+            if (daysOverdue <= threshold) {
+                current = (current + due).setScale(2, java.math.RoundingMode.HALF_UP)
+            } else if (daysOverdue <= (threshold * 2)) {
+                agedMid = (agedMid + due).setScale(2, java.math.RoundingMode.HALF_UP)
+            } else {
+                agedPlus = (agedPlus + due).setScale(2, java.math.RoundingMode.HALF_UP)
+            }
         }
 
         return new AgingReportDTO(
             currentDue: current,
             agedMidDays: agedMid,
             agedPlusDays: agedPlus,
-            totalOverdue: current + agedMid + agedPlus,
+            totalOverdue: (current + agedMid + agedPlus).setScale(2, java.math.RoundingMode.HALF_UP),
             bucketLabel: "0-${threshold}d / ${threshold+1}-${threshold*2}d / ${threshold*2}+d"
         )
     }
 
     /**
      * Parties with largest advances (money paid upfront by them).
+     * No N+1 issue here since Party is already loaded with all fields.
      */
     List<AdvanceDTO> getPartyAdvances(int limit = 10) {
-        List<Party> allParties = partyRepository.findAll()
+        partyRepository.findAll()
             .findAll { (it.advanceReceived ?: 0.0G) > 0.0G || (it.advanceGiven ?: 0.0G) > 0.0G }
-
-        return allParties
             .map { party ->
                 new AdvanceDTO(
                     partyId: party.id,
                     partyName: party.name,
-                    advanceReceived: party.advanceReceived ?: 0.0G,  // They prepaid us
-                    advanceGiven: party.advanceGiven ?: 0.0G,        // We prepaid them
-                    netAdvanceBalance: party.advanceBalance ?: 0.0G   // Signed: +ve if they owe, -ve if we owe
+                    advanceReceived: party.advanceReceived ?: 0.0G,
+                    advanceGiven: party.advanceGiven ?: 0.0G,
+                    netAdvanceBalance: party.advanceBalance ?: 0.0G
                 )
             }
             .sort { a, b ->
-                // Sort by absolute advance amount (either direction)
                 def aTotal = (a.advanceReceived + a.advanceGiven).abs()
                 def bTotal = (b.advanceReceived + b.advanceGiven).abs()
                 bTotal <=> aTotal

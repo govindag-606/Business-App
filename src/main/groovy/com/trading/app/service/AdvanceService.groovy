@@ -56,7 +56,9 @@ class AdvanceService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     void applyAdvanceToTransaction(Transaction transaction, BigDecimal advanceAmount) {
-        def party = transaction.party
+        // Pessimistic write lock prevents lost updates from concurrent balance modifications
+        def party = partyRepository.findByIdForUpdate(transaction.party.id)
+            .orElseThrow { new ValidationException("Party not found") }
 
         BigDecimal usableAdvance = advanceBalanceCalculator.calculateUsableAdvance(party, transaction.type.toString())
         BigDecimal alreadyPaid = transaction.realCashPaid()
@@ -90,7 +92,10 @@ class AdvanceService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     void reverseAdvanceOnTransaction(Party party, TransactionType type, BigDecimal amount) {
-        advanceBalanceCalculator.reverseConsumption(party, type.name(), amount)
-        partyRepository.save(party)
+        // Pessimistic write lock prevents lost updates from concurrent balance modifications
+        def lockedParty = partyRepository.findByIdForUpdate(party.id)
+            .orElseThrow { new ValidationException("Party not found") }
+        advanceBalanceCalculator.reverseConsumption(lockedParty, type.name(), amount)
+        partyRepository.save(lockedParty)
     }
 }
