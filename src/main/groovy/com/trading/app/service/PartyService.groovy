@@ -5,6 +5,7 @@ import com.trading.app.exception.InvalidPartyException
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.ledger.CashPayment
 import com.trading.app.entity.party.Party
+import com.trading.app.entity.party.PartyCategory
 import com.trading.app.entity.ledger.PaymentType
 import com.trading.app.entity.ledger.PaymentMode
 import com.trading.app.dto.PartyDTO
@@ -137,6 +138,7 @@ class PartyService {
         party.phone          = details.phone
         party.address        = details.address
         party.type           = details.type
+        party.category       = details.category ?: PartyCategory.INDIVIDUAL
         party.gstNumber      = details.gstNumber
         // Preserve existing opening balance (never allow modification)
         party.lastUpdated    = new Date()

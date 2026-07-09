@@ -47,11 +47,20 @@ class PartyController {
     String createParty(@Valid @ModelAttribute("party") Party party, BindingResult bindingResult,
                        @RequestParam(name = "openingType", required = false) String openingType,
                        @RequestParam(name = "openingAmount", required = false) BigDecimal openingAmount,
-                       RedirectAttributes redirectAttributes) {
+                       Model model, RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
-            redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
-            return "redirect:/parties/new"
+            model.addAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
+            model.addAttribute("party", party)
+            return "party-form"
         }
+
+        // B2B (BUSINESS) parties must have GST number
+        if (party.category?.toString() == "BUSINESS" && (!party.gstNumber || party.gstNumber.trim().isEmpty())) {
+            model.addAttribute("error", "GST Number is required for business accounts (B2B).")
+            model.addAttribute("party", party)
+            return "party-form"
+        }
+
         if (openingType && openingAmount != null && openingAmount > 0) {
             party.openingBalance = (openingType == "RECEIVED") ? openingAmount : openingAmount.negate()
         }
@@ -70,11 +79,22 @@ class PartyController {
 
     @PostMapping("/{id}")
     String updateParty(@PathVariable("id") Long id, @Valid @ModelAttribute("partyDetails") Party partyDetails, BindingResult bindingResult,
-                       RedirectAttributes redirectAttributes) {
+                       Model model, RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
-            redirectAttributes.addFlashAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
-            return "redirect:/parties/${id}/edit"
+            model.addAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
+            model.addAttribute("party", partyDetails)
+            model.addAttribute("hasOpening", partyService.hasOpeningBalance(id))
+            return "party-form"
         }
+
+        // B2B (BUSINESS) parties must have GST number
+        if (partyDetails.category?.toString() == "BUSINESS" && (!partyDetails.gstNumber || partyDetails.gstNumber.trim().isEmpty())) {
+            model.addAttribute("error", "GST Number is required for business accounts (B2B).")
+            model.addAttribute("party", partyDetails)
+            model.addAttribute("hasOpening", partyService.hasOpeningBalance(id))
+            return "party-form"
+        }
+
         inputValidator.validateId(id, "party")
         inputValidator.validateParty(partyDetails)
         partyService.updateParty(id, partyDetails)

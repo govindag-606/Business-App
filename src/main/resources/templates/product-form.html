@@ -31,23 +31,13 @@
                       th:object="${product}" method="post">
 
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-8">
                             <div class="mb-3">
                                 <label for="name" class="form-label">Product Name *</label>
                                 <input type="text" class="form-control" id="name" th:field="*{name}" required minlength="2" maxlength="255">
                             </div>
                         </div>
-                        <div class="col-md-3">
-                            <div class="mb-3">
-                                <label for="grade" class="form-label">Grade</label>
-                                <select class="form-control" id="grade" th:field="*{grade}">
-                                    <option value="STANDARD">STANDARD</option>
-                                    <option value="PREMIUM">PREMIUM</option>
-                                    <option value="COMMERCIAL">COMMERCIAL</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="unit" class="form-label">Unit *</label>
                                 <select class="form-control" id="unit" th:field="*{unit}" required>
@@ -55,6 +45,7 @@
                                     <option value="Ton">Ton</option>
                                     <option value="Quintal">Quintal</option>
                                     <option value="Tin">Tin</option>
+                                    <option value="Unit">Unit</option>
                                 </select>
                             </div>
                         </div>
@@ -66,7 +57,7 @@
                                 <label for="gstRate" class="form-label">GST Rate (%)</label>
                                 <input type="number" step="0.01" min="0" max="100" class="form-control"
                                        id="gstRate" th:field="*{gstRate}" placeholder="0">
-                                <div class="form-text">HSN-based slab (0, 5, 12, 18, 28). Leave 0 if no GST — invoice will skip tax lines.</div>
+                                <div class="form-text">During invoicing, app auto-calculates CGST+SGST (intra-state) or IGST (inter-state).</div>
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -91,19 +82,19 @@
                         </div>
                         <div class="col-md-4">
                             <div class="mb-3">
+                                <label for="openingStockRate" class="form-label">Avg Rate (₹/unit)</label>
+                                <input type="number" step="0.01" min="0" class="form-control"
+                                       id="openingStockRate" th:field="*{openingStockRate}"
+                                       placeholder="0.00" oninput="recalcOpening('rate')">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
                                 <label for="openingStockTotal" class="form-label">Opening Stock Total Amount (₹)</label>
                                 <input type="number" step="0.01" min="0" class="form-control"
                                        id="openingStockTotal" placeholder="0.00"
                                        th:value="${product.openingStock != null and product.openingStockRate != null and product.openingStock > 0} ? ${T(java.lang.String).format('%.2f', product.openingStock * product.openingStockRate)} : ''"
                                        oninput="recalcOpening('total')">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="openingStockRate" class="form-label">Avg Rate (₹/unit)</label>
-                                <input type="number" step="0.01" min="0" class="form-control"
-                                       id="openingStockRate" th:field="*{openingStockRate}"
-                                       placeholder="0.00" oninput="recalcOpening('rate')">
                             </div>
                         </div>
                     </div>

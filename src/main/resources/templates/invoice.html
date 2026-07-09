@@ -129,10 +129,10 @@
         </a>
     </div>
 
-    <div class="invoice-wrapper">
+    <div class="invoice-wrapper" th:each="copyNum : ${copyNumbers}">
         <div class="invoice-header" style="position: relative;">
             <div class="invoice-title">TAX INVOICE</div>
-            <div style="position: absolute; top: 0; right: 0; font-size: 10px; font-weight: bold;" th:text="${invoice.copyLabel}"></div>
+            <div style="position: absolute; top: 0; right: 0; font-size: 12px; font-weight: bold;" th:text="${copyNum == 1 ? 'ORIGINAL FOR RECIPIENT' : (copyNum == 2 ? 'DUPLICATE FOR RECIPIENT' : 'TRIPLICATE FOR RECIPIENT')}"></div>
         </div>
 
         <div class="header-top">
@@ -147,9 +147,9 @@
             </div>
             <div class="invoice-meta">
                 <p><span class="invoice-meta-label">Invoice #:</span> <span th:text="${invoice.invoiceNumber}"></span></p>
+
                 <p><span class="invoice-meta-label">Invoice Date:</span> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></p>
                 <p th:if="${invoice.placeOfSupply}"><span class="invoice-meta-label">Place of Supply:</span> <span th:text="${invoice.placeOfSupply}"></span></p>
-                <p><span class="invoice-meta-label">Type:</span> <span th:text="${invoice.buyerType}"></span></p>
             </div>
         </div>
 
@@ -188,7 +188,7 @@
             <tbody>
                 <tr>
                     <td class="text-center">1</td>
-                    <td th:text="${product.name + ' (' + product.grade + ')'}"></td>
+                    <td th:text="${product.name}"></td>
                     <td class="text-center" th:text="${product.hsnCode ?: '-'}"></td>
                     <td class="text-right">₹<span th:text="${invoice.unitPriceFormatted}"></span></td>
                     <td class="text-right"><span th:text="${invoice.quantityFormatted}"></span> <span th:text="${product.unit}"></span></td>
@@ -314,7 +314,8 @@
             <div class="summary-left" style="font-size: 12px;" th:if="${firm.bankName ?: firm.bankAccountNumber}">
                 <strong>Bank Details:</strong>
                 <p th:if="${firm.bankName}" style="margin: 2px 0;">Bank: <span th:text="${firm.bankName}"></span></p>
-                <p th:if="${firm.bankAccountNumber}" style="margin: 2px 0;">Account #: <span th:text="${firm.bankAccountNumber}"></span></p>
+                <p th:if="${firm.bankAccountHolderName ?: firm.firmName}" style="margin: 2px 0;">Account Holder: <span th:text="${firm.bankAccountHolderName ?: firm.firmName}"></span></p>
+                <p th:if="${firm.bankAccountNumber}" style="margin: 2px 0;">Account Number: <span th:text="${firm.bankAccountNumber}"></span></p>
                 <p th:if="${firm.bankIfsc}" style="margin: 2px 0;">IFSC Code: <span th:text="${firm.bankIfsc}"></span></p>
                 <p th:if="${firm.bankBranch}" style="margin: 2px 0;">Branch: <span th:text="${firm.bankBranch}"></span></p>
             </div>

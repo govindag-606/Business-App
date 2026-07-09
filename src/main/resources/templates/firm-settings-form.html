@@ -102,7 +102,11 @@
                         <div class="mb-3">
                             <label for="phone" class="form-label">Mobile</label>
                             <input type="tel" class="form-control" id="phone" name="phone"
-                                   th:value="${settings.phone}" placeholder="+91 9000000001" minlength="10" maxlength="15" pattern="(\+91[\s\-]?)?[6-9]\d{9}">
+                                   th:value="${settings.phone}" minlength="10" maxlength="15" 
+                                   pattern="(\+91[\s\-]?)?[6-9]\d{9}"
+                                   title="10-digit Indian phone: 9876543210 or +91-9876543210"
+                                   placeholder="9876543210 or +91-9876543210">
+                            <div class="form-text">10-digit Indian format: 9876543210 or +91-9876543210</div>
                         </div>
                     </div>
                     <div class="col-md-3">
@@ -155,6 +159,17 @@
                             <label for="bankBranch" class="form-label">Branch</label>
                             <input type="text" class="form-control" id="bankBranch" name="bankBranch"
                                    th:value="${settings.bankBranch}" placeholder="Kamala Nagar, Agra">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="bankAccountHolderName" class="form-label">Account Holder Name</label>
+                            <input type="text" maxlength="100" class="form-control" id="bankAccountHolderName" name="bankAccountHolderName"
+                                   th:value="${settings.bankAccountHolderName}" th:placeholder="${settings.firmName ?: 'Firm Name'}">
+                            <div class="form-text">Usually firm name, but can be different if account is in personal name.</div>
                         </div>
                     </div>
                 </div>

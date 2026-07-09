@@ -101,7 +101,6 @@ class InventoryService {
             .collect { inv ->
                 [
                     productName : inv.product.name,
-                    grade       : inv.product.grade,
                     unit        : inv.product.unit,
                     quantity    : inv.quantity,
                     averagePrice: inv.averagePrice,

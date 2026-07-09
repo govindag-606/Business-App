@@ -50,7 +50,6 @@
     <thead>
         <tr>
             <th>Product</th>
-            <th>Grade</th>
             <th>Quantity</th>
             <th>Average Price</th>
             <th>Stock Value</th>
@@ -60,7 +59,6 @@
     <tbody>
         <tr th:each="item : ${inventory}">
             <td th:text="${item.productName}"></td>
-            <td th:text="${item.grade}"></td>
             <td th:text="${@inr.fmt(item.quantity) + ' ' + item.unit}"></td>
             <td th:text="${'₹' + @inr.fmt(item.averagePrice)}"></td>
             <td th:text="${'₹' + @inr.fmt(item.stockValue)}"></td>

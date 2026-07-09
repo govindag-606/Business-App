@@ -54,7 +54,6 @@ class AccountService {
             }
         }
         normalizeBankFields(account)
-        account.name = deriveName(account)
         accountRepository.save(account)
     }
 
@@ -89,14 +88,13 @@ class AccountService {
         }
 
         account.type          = type
+        account.name          = name
         account.bankName      = bankName
         account.accountNumber = accountNumber
         account.ifscCode      = ifscCode
         account.bankBranch    = bankBranch
         account.openingBalance = openingBalance ?: 0.0
         // DO NOT modify account.active here — use deactivateAccount() method for explicit deactivation
-        normalizeBankFields(account)
-        account.name          = deriveName(account)
         accountRepository.save(account)
     }
 
@@ -123,12 +121,6 @@ class AccountService {
     }
 
     // CASH → "Cash in Hand"  |  BANK → bank name (e.g. "SBI")
-    private String deriveName(Account account) {
-        if (account.type == AccountType.BANK) {
-            return account.bankName?.trim() ?: 'Bank Account'
-        }
-        return 'Cash in Hand'
-    }
 
     Account getById(Long id) {
         accountRepository.findById(id)

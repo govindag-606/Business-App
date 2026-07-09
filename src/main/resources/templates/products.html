@@ -32,7 +32,6 @@
                             <tr>
                                 <th>S.No</th>
                                 <th>Name</th>
-                                <th>Grade</th>
                                 <th>Unit</th>
                                 <th>Created Date</th>
                                 <th>Actions</th>
@@ -42,9 +41,6 @@
                             <tr th:each="product, iter : ${products}">
                                 <td th:text="${iter.count}"></td>
                                 <td th:text="${product.name}"></td>
-                                <td>
-                                    <span class="badge" th:text="${product.grade}"></span>
-                                </td>
                                 <td th:text="${product.unit}"></td>
                                 <td th:text="${#dates.format(product.dateCreated, 'dd MMM yyyy')}"></td>
                                 <td>
@@ -61,7 +57,7 @@
                                 </td>
                             </tr>
                             <tr th:if="${products.empty}">
-                                <td colspan="6" class="text-center text-muted">
+                                <td colspan="5" class="text-center text-muted">
                                     No products found. <a th:href="@{/products/new}">Add your first product</a>
                                 </td>
                             </tr>

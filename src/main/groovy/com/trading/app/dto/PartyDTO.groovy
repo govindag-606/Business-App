@@ -2,6 +2,7 @@ package com.trading.app.dto
 
 import com.trading.app.entity.party.Party
 import com.trading.app.entity.party.PartyType
+import com.trading.app.entity.party.PartyCategory
 import java.io.Serializable
 
 /**
@@ -16,6 +17,7 @@ class PartyDTO implements Serializable {
     String phone
     String address
     PartyType type
+    PartyCategory category
     BigDecimal currentBalance
     BigDecimal advanceReceived
     BigDecimal advanceGiven
@@ -32,6 +34,7 @@ class PartyDTO implements Serializable {
         this.phone = party.phone
         this.address = party.address
         this.type = party.type
+        this.category = party.category
         this.currentBalance = party.currentBalance
         this.advanceReceived = party.advanceReceived
         this.advanceGiven = party.advanceGiven
@@ -47,6 +50,11 @@ class PartyDTO implements Serializable {
         return (this.advanceReceived ?: 0.0G) - (this.advanceGiven ?: 0.0G)
     }
 
+    /** Is this party GST-registered? Determines which fields to show in UI. */
+    boolean isRegistered() {
+        return gstNumber != null && !gstNumber.trim().isEmpty()
+    }
+
     Party toEntity() {
         def entity = new Party()
         entity.id = this.id
@@ -55,6 +63,7 @@ class PartyDTO implements Serializable {
         entity.phone = this.phone
         entity.address = this.address
         entity.type = this.type
+        entity.category = this.category ?: PartyCategory.INDIVIDUAL
         entity.currentBalance = this.currentBalance
         entity.advanceReceived = this.advanceReceived ?: 0.0G
         entity.advanceGiven = this.advanceGiven ?: 0.0G

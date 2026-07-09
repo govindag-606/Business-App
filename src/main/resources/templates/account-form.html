@@ -167,10 +167,7 @@
             const isBank = (typeEl.value === 'BANK');
             bankEl.style.display = isBank ? 'block' : 'none';
 
-            // If the name field still holds the default placeholder for the OLD type
-            // (e.g. "Cash in Hand" left over from a CASH account being switched to BANK),
-            // clear it so the new placeholder becomes visible and the user isn't
-            // misled into saving "Cash in Hand" as a Bank account name.
+            // Clear placeholder-default name if switching types
             const currentName = (nameEl.value || '').trim();
             if (isBank && currentName === 'Cash in Hand') {
                 nameEl.value = '';
@@ -180,9 +177,7 @@
 
             nameEl.placeholder = isBank ? BANK_HINT : CASH_HINT;
 
-            // Bank Name and Account Number are mandatory only when Bank is selected.
-            // Toggle the required attribute so CASH submissions don't trip HTML5
-            // validation on these hidden fields.
+            // Bank fields required only for BANK type
             if (acctNumEl) acctNumEl.required = isBank;
             if (bankNameEl) bankNameEl.required = isBank;
         }

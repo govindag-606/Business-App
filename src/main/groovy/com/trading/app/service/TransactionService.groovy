@@ -354,4 +354,7 @@ class TransactionService {
 
         transactionValidator.validateStock(transaction.product, allowed, transaction.quantity)
     }
+    Long countTransactionsForUser() {
+        return transactionRepository.count() ?: 0L
+    }
 }

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
+    title='Firm Settings',
+    content=~{::.content}
+)}">
+<head><title>Firm Settings</title></head>
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-gear"></i> Firm Settings</h2>
+        <a th:href="@{/}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Dashboard</a>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Basic Information</h5>
+        </div>
+        <div class="card-body">
+            <form th:action="@{/settings}" method="post">
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="firmName" class="form-label">Firm Name *</label>
+                            <input type="text" class="form-control" id="firmName" name="firmName"
+                                   th:value="${settings.firmName}" required
+                                   placeholder="e.g. Bankey Bihari">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="ownerName" class="form-label">Owner / Proprietor Name</label>
+                            <input type="text" class="form-control" id="ownerName" name="ownerName"
+                                   th:value="${settings.ownerName}"
+                                   placeholder="e.g. Govind">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="financialYearStart" class="form-label">Financial Year Start</label>
+                            <input type="date" class="form-control" id="financialYearStart" name="financialYearStart"
+                                   th:value="${settings.financialYearStart}">
+                            <div class="form-text">Typically 1 April for Indian businesses.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="gstNumber" class="form-label">GST Number (GSTIN)</label>
+                            <input type="text" maxlength="15" class="form-control text-uppercase" id="gstNumber" name="gstNumber"
+                                   th:value="${settings.gstNumber}" placeholder="22AAAAA0000A1Z5"
+                                   pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]">
+                            <div class="form-text">Shown on invoices. Leave blank if not GST-registered.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+                <h6 class="mb-3">Address &amp; Contact <span class="text-muted small">(printed on invoices)</span></h6>
+
+                <div class="mb-3" data-address-block>
+                    <label for="address" class="form-label">Firm Address</label>
+                    <textarea class="form-control" id="address" name="address" rows="2"
+                              maxlength="500" th:text="${settings.address}" data-addr-text
+                              placeholder="1/10, Gandhi Marg, Sadar Bazar, Agra, 282001"></textarea>
+                    <div class="input-group input-group-sm mt-1" style="max-width: 260px;">
+                        <span class="input-group-text">Pincode</span>
+                        <input type="text" maxlength="6" class="form-control" id="firm-pincode" data-pincode
+                               placeholder="282001" pattern="[0-9]{6}">
+                    </div>
+                    <div class="form-text">Type 6 digits — city &amp; state get appended, State field auto-fills.</div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="state" class="form-label">State</label>
+                            <input type="text" class="form-control" id="state" name="state"
+                                   th:value="${settings.state}" placeholder="UTTAR PRADESH">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="mb-3">
+                            <label for="stateCode" class="form-label">State Code</label>
+                            <input type="text" maxlength="2" class="form-control" id="stateCode" name="stateCode"
+                                   th:value="${settings.stateCode}" placeholder="09" pattern="[0-9]{2}">
+                            <div class="form-text">GST state code.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="phone" class="form-label">Mobile</label>
+                            <input type="tel" class="form-control" id="phone" name="phone"
+                                   th:value="${settings.phone}" placeholder="+91 9000000001" minlength="10" maxlength="15" pattern="(\+91[\s\-]?)?[6-9]\d{9}">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email" name="email"
+                                   th:value="${settings.email}" placeholder="firm@example.com">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="fssaiNumber" class="form-label">FSSAI License No.</label>
+                            <input type="text" maxlength="14" class="form-control" id="fssaiNumber" name="fssaiNumber"
+                                   th:value="${settings.fssaiNumber}" placeholder="10000000000001">
+                            <div class="form-text">For food businesses. Leave blank otherwise.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+                <h6 class="mb-3">Bank Details <span class="text-muted small">(printed on invoices)</span></h6>
+
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="bankName" class="form-label">Bank</label>
+                            <input type="text" class="form-control" id="bankName" name="bankName"
+                                   th:value="${settings.bankName}" placeholder="Sample Bank">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="bankAccountNumber" class="form-label">Account #</label>
+                            <input type="text" maxlength="30" class="form-control" id="bankAccountNumber" name="bankAccountNumber"
+                                   th:value="${settings.bankAccountNumber}" placeholder="100000000001">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="bankIfsc" class="form-label">IFSC Code</label>
+                            <input type="text" maxlength="11" class="form-control text-uppercase" id="bankIfsc" name="bankIfsc"
+                                   th:value="${settings.bankIfsc}" placeholder="ABCD0000001" data-ifsc>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="bankBranch" class="form-label">Branch</label>
+                            <input type="text" class="form-control" id="bankBranch" name="bankBranch"
+                                   th:value="${settings.bankBranch}" placeholder="Kamala Nagar, Agra">
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+                <h6 class="mb-3">Invoice Footer</h6>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="invoiceNotes" class="form-label">Notes</label>
+                            <textarea class="form-control" id="invoiceNotes" name="invoiceNotes" rows="2"
+                                      maxlength="1000" th:text="${settings.invoiceNotes}"
+                                      placeholder="Empty containers will be of customer."></textarea>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="invoiceTerms" class="form-label">Terms &amp; Conditions</label>
+                            <textarea class="form-control" id="invoiceTerms" name="invoiceTerms" rows="2"
+                                      maxlength="2000" th:text="${settings.invoiceTerms}"
+                                      placeholder="1. All disputes are subject to Agra jurisdiction only.&#10;2. Any complaint regarding this invoice to be made within 7 days."></textarea>
+                            <div class="form-text">One condition per line.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>Opening Cash Balance</strong> — Go to
+                    <a th:href="@{/accounts}">Accounts</a> and add a
+                    "Cash in Hand" account with your opening cash amount.
+                    Each cash / bank account has its own opening balance.
+                </div>
+
+                <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> Save Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>

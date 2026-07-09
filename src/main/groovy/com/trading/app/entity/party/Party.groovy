@@ -31,7 +31,6 @@ class Party {
     String contactPerson
 
     @Size(max = 15, message = "Phone number cannot exceed 15 characters")
-    @Pattern(regexp = '^(\\+91[\\s\\-]?)?[6-9]\\d{9}$', message = 'Invalid phone number. Expected 10-digit Indian format: 9876543210 or +91-9876543210')
     String phone
 
     @Size(max = 500, message = "Address cannot exceed 500 characters")
@@ -40,6 +39,10 @@ class Party {
     @NotNull(message = "Party type must be specified")
     @Enumerated(EnumType.STRING)
     PartyType type
+
+    @NotNull(message = "Party category must be specified")
+    @Enumerated(EnumType.STRING)
+    PartyCategory category = PartyCategory.INDIVIDUAL
 
     @DecimalMin(value = "0", message = "Opening balance cannot be negative")
     BigDecimal openingBalance = 0.0  // IMMUTABLE after creation. Positive = they owe us, Negative = we owe them (from before app usage)
@@ -91,18 +94,28 @@ class Party {
     @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
+    private static String blankToNull(String s) {
+        return (s == null || s.trim().isEmpty()) ? null : s.trim()
+    }
+
     @PrePersist
     void onPersist() {
         this.dateCreated = this.dateCreated ?: new Date()
         this.lastUpdated = new Date()
+        this.phone = blankToNull(this.phone)
     }
 
     @PreUpdate
     void onUpdate() {
         this.lastUpdated = new Date()
+        this.phone = blankToNull(this.phone)
     }
 
     /** Can we accept more advance receipts from this party? Limit applies to advanceReceived only. */
+    boolean isRegistered() {
+        return gstNumber?.trim() ? true : false
+    }
+
     boolean canAcceptMoreAdvance(BigDecimal proposedAdvanceAmount) {
         if (advanceLimit == 0) return true  // 0 means unlimited
         return ((advanceReceived ?: 0.0G) + proposedAdvanceAmount) <= advanceLimit

@@ -15,6 +15,7 @@ class TransactionDTO implements Serializable {
     Long id
     Long partyId
     String partyName
+    Boolean partyIsRegistered = false
     Long productId
     String productName
     String productUnit
@@ -43,6 +44,7 @@ class TransactionDTO implements Serializable {
         this.id = txn.id
         this.partyId = txn.party?.id
         this.partyName = txn.party?.name
+        this.partyIsRegistered = txn.party?.isRegistered() ?: false
         this.productId = txn.product?.id
         this.productName = txn.product?.name
         this.productUnit = txn.product?.unit
@@ -66,5 +68,18 @@ class TransactionDTO implements Serializable {
         this.lastUpdated = txn.lastUpdated
         this.paymentCount = paymentCount
         this.paymentHistory = (txn.paymentHistory ?: []).collect { new PaymentHistoryDTO(it) }
+    }
+
+    boolean isB2B() {
+        return partyIsRegistered
+    }
+
+    boolean isEInvoiceEligible() {
+        return isB2B() && (amount ?: 0.0G) >= 50000.0G
+    }
+
+    boolean isEWayBillEligible(String firmStateCode, String buyerStateCode) {
+        if (!firmStateCode?.trim() || !buyerStateCode?.trim()) return false
+        return (amount ?: 0.0G) >= 50000.0G && firmStateCode != buyerStateCode
     }
 }

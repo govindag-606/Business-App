@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.account.AccountType
+import com.trading.app.repository.PartyRepository
 import com.trading.app.service.AccountService
 import com.trading.app.service.TransactionService
 import com.trading.app.util.InputValidator
@@ -19,11 +20,13 @@ class TransactionPaymentController {
 
     private final TransactionService transactionService
     private final AccountService accountService
+    private final PartyRepository partyRepository
     private final InputValidator inputValidator
 
-    TransactionPaymentController(TransactionService transactionService, AccountService accountService, InputValidator inputValidator) {
+    TransactionPaymentController(TransactionService transactionService, AccountService accountService, PartyRepository partyRepository, InputValidator inputValidator) {
         this.transactionService = transactionService
         this.accountService = accountService
+        this.partyRepository = partyRepository
         this.inputValidator = inputValidator
     }
 
@@ -53,10 +56,20 @@ class TransactionPaymentController {
                       RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "transaction")
 
+        def transaction = transactionService.getById(id)
         String derivedMode = "CASH"
         if (!useAdvancePayment && accountId != null) {
             def acct = accountService.getById(accountId)
             derivedMode = (acct.type == AccountType.CASH) ? "CASH" : "BANK_TRANSFER"
+        }
+
+        // B2B transactions (party GST-registered) must use bank/cheque/online payments, never cash
+        if (!useAdvancePayment && derivedMode == "CASH") {
+            def party = partyRepository.findById(transaction.partyId).orElse(null)
+            if (party?.isRegistered()) {
+                redirectAttributes.addFlashAttribute("error", "Business transactions with GST-registered parties require payment via bank transfer, cheque, or online payment. Cash payment cannot be recorded for tax compliance.")
+                return "redirect:/transactions/${id}/add-payment"
+            }
         }
 
         BigDecimal finalAmount = useAdvancePayment ? advanceAmountPayment : paymentAmount

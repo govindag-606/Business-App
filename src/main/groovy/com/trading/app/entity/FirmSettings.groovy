@@ -67,6 +67,7 @@ class FirmSettings {
     @Column(length = 11)
     String bankIfsc
     String bankBranch
+    String bankAccountHolderName              // Account holder name (usually firm name, but can be different)
 
     // ── Free-text notes / terms printed at invoice footer ──
     @Column(length = 1000)
@@ -81,4 +82,10 @@ class FirmSettings {
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
+
+    /** Is this firm GST-registered? Determines which fields to show in UI. */
+    @Transient
+    boolean isRegistered() {
+        return gstNumber != null && !gstNumber.trim().isEmpty()
+    }
 }

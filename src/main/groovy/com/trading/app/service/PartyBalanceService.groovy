@@ -166,7 +166,7 @@ class PartyBalanceService {
                 if (isAdvance) {
                     pDescription = "Advance Adjusted"
 
-                      // Advance adjustment goes on same side as opening balance
+                   key   // Advance adjustment goes on same side as opening balance
                     // RECEIVED (Cr side) → adjustment in Cr
                     // PAID (Dr side) → adjustment in Dr
                     def openingType = cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type

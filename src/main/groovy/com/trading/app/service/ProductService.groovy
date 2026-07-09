@@ -68,7 +68,6 @@ class ProductService {
         product.ownerUserId = currentUserId
 
         product.name             = details.name
-        product.grade            = details.grade
         product.unit             = details.unit
         product.openingStock     = details.openingStock     ?: 0.0
         product.openingStockRate = details.openingStockRate ?: 0.0

@@ -9,7 +9,7 @@ import org.springframework.format.annotation.DateTimeFormat
 @Entity
 @ToString(includeNames = true)
 @Table(name = "product", uniqueConstraints = @UniqueConstraint(
-    columnNames = ["owner_user_id", "name", "grade", "unit"],
+    columnNames = ["owner_user_id", "name", "unit"],
     name = "uk_product_key"
 ))
 class Product {
@@ -29,10 +29,6 @@ class Product {
     @Size(min = 2, max = 255, message = "Product name must be between 2 and 255 characters")
     String name
 
-    @NotBlank(message = "Product grade cannot be blank")
-    @Size(max = 100, message = "Product grade cannot exceed 100 characters")
-    String grade = "STANDARD"
-
     @NotBlank(message = "Product unit cannot be blank")
     @Size(max = 50, message = "Product unit cannot exceed 50 characters")
     String unit = "KG"
@@ -49,6 +45,9 @@ class Product {
 
     @Column(length = 8)
     String hsnCode                      // HSN/SAC code printed on invoices (4–8 digits)
+
+    @DecimalMin(value = "0", message = "Minimum stock cannot be negative")
+    BigDecimal minStockLevel = 0.0G     // Alert threshold: current stock < minStockLevel triggers low-stock warning
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

@@ -4,6 +4,7 @@ import com.trading.app.entity.*
 import com.trading.app.entity.party.*
 import com.trading.app.entity.ledger.*
 import com.trading.app.exception.InvalidTransactionException
+import com.trading.app.exception.ValidationException
 import com.trading.app.service.*
 import com.trading.app.util.InputValidator
 import com.trading.app.dto.TransactionFilterCriteria
@@ -264,6 +265,11 @@ class TransactionController {
         def transaction = transactionService.getById(id)
         def party = partyService.getById(transaction.partyId)
         def product = productService.getById(transaction.productId)
+        
+        // Block regular invoices for B2B ≥50k (requires e-Invoice)
+        if (party.isRegistered() && (transaction.amount ?: 0.0G) >= 50000.0G) {
+            throw new ValidationException("B2B transactions ≥50k require e-Invoice, not regular invoice.")
+        }
 
         def firm = firmSettingsService.getSettings()
 
@@ -289,9 +295,12 @@ class TransactionController {
         model.addAttribute("party", party)
         model.addAttribute("product", product)
         model.addAttribute("firm", firm)
+        model.addAttribute("copyNumbers", [1, 2, 3])
+                // Count transactions for sequential invoice number
+        def invoiceSequence = transactionService.countTransactionsForUser()
         model.addAttribute("invoice", [
-            // e.g. 2026-27/126 — financial-year label + transaction serial
-            invoiceNumber: "${fyLabel(transaction.transactionDate.toLocalDate())}/${transaction.id}",
+            // Sequential invoice number: FY-label/count (e.g. 2026-27/1)
+            invoiceNumber: "${fyLabel(transaction.transactionDate.toLocalDate())}/${invoiceSequence}",
             copyLabel: COPY_LABELS[copy?.toLowerCase()] ?: COPY_LABELS.original,
             placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,
             buyerType: isB2B ? 'B2B' : 'B2C',
