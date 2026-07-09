@@ -1,58 +1,59 @@
 package com.trading.app.service
 
 import com.trading.app.entity.Product
+import com.trading.app.entity.Inventory
 import com.trading.app.repository.ProductRepository
-import com.trading.app.repository.TransactionRepository
-import com.trading.app.entity.ledger.TransactionType
+import com.trading.app.repository.InventoryRepository
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.LocalDate
 
 @Service
 @Transactional(readOnly = true)
 class StockAlertService {
 
     @Autowired ProductRepository productRepository
-    @Autowired TransactionRepository transactionRepository
+    @Autowired InventoryRepository inventoryRepository
 
     /**
      * Get all products with stock below their minimum level.
+     * Uses pre-calculated Inventory.quantity (O(N) scan, not O(N²)).
      * Returns sorted by stock deficit (highest deficit first).
      */
     List<StockAlertDTO> getLowStockAlerts() {
-        List<Product> allProducts = productRepository.findAll()
-            .findAll { it.minStockLevel != null && it.minStockLevel > 0.0G }
-
-        return allProducts
-            .map { product ->
-                BigDecimal currentStock = calculateCurrentStock(product)
-                if (currentStock < product.minStockLevel) {
-                    new StockAlertDTO(
-                        productId: product.id,
-                        productName: product.name,
-                        unit: product.unit,
-                        currentStock: currentStock,
-                        minStockLevel: product.minStockLevel,
-                        deficit: product.minStockLevel - currentStock,
-                        severity: calculateSeverity(currentStock, product.minStockLevel)
-                    )
-                } else {
-                    null
-                }
+        // Fetch all inventory items that have low stock
+        List<Inventory> inventories = inventoryRepository.findAll()
+            .findAll { inv ->
+                Product p = inv.product
+                p?.minStockLevel != null && p.minStockLevel > 0.0G && (inv.quantity ?: 0.0G) < p.minStockLevel
             }
-            .findAll { it != null }
+
+        return inventories
+            .map { inv ->
+                Product p = inv.product
+                new StockAlertDTO(
+                    productId: p.id,
+                    productName: p.name,
+                    unit: p.unit,
+                    currentStock: inv.quantity ?: 0.0G,
+                    minStockLevel: p.minStockLevel,
+                    deficit: p.minStockLevel - (inv.quantity ?: 0.0G),
+                    severity: calculateSeverity(inv.quantity ?: 0.0G, p.minStockLevel)
+                )
+            }
             .sort { a, b -> b.deficit <=> a.deficit }  // High deficit first
     }
 
     /**
-     * Get a single product's stock status.
+     * Get a single product's stock status using pre-calculated Inventory.quantity.
      */
     StockStatusDTO getProductStockStatus(Long productId) {
         Product product = productRepository.findById(productId).orElse(null)
         if (product == null) return null
 
-        BigDecimal currentStock = calculateCurrentStock(product)
+        // Use pre-calculated inventory quantity (O(1) lookup)
+        Inventory inventory = inventoryRepository.findByProduct(product)
+        BigDecimal currentStock = inventory?.quantity ?: 0.0G
         boolean isLowStock = product.minStockLevel != null && currentStock < product.minStockLevel
 
         return new StockStatusDTO(
@@ -67,38 +68,8 @@ class StockAlertService {
         )
     }
 
-    /**
-     * Calculate current stock for a product.
-     * = opening stock + purchases (single-line + multi-line) - sales (single-line + multi-line)
-     */
-    BigDecimal calculateCurrentStock(Product product) {
-        BigDecimal opening = product.openingStock ?: 0.0G
-        BigDecimal purchases = 0.0G
-        BigDecimal sales = 0.0G
-
-        transactionRepository.findAll().each { txn ->
-            // Single-line mode: use old product field
-            if (txn.type == TransactionType.PURCHASE && txn.product?.id == product.id) {
-                purchases += txn.quantity ?: 0.0G
-            }
-            if (txn.type == TransactionType.SALE && txn.product?.id == product.id) {
-                sales += txn.quantity ?: 0.0G
-            }
-
-            // Multi-line mode: iterate lineItems
-            txn.lineItems?.each { line ->
-                if (line.product?.id == product.id) {
-                    if (txn.type == TransactionType.PURCHASE) {
-                        purchases += line.quantity ?: 0.0G
-                    } else if (txn.type == TransactionType.SALE) {
-                        sales += line.quantity ?: 0.0G
-                    }
-                }
-            }
-        }
-
-        return opening + purchases - sales
-    }
+    // NOTE: calculateCurrentStock() removed - now using pre-calculated Inventory.quantity
+    // This avoids O(N²) recalculation and leverages InventoryService's accurate tracking
 
     /**
      * Determine alert severity: CRITICAL (< 25% of min), WARNING (25-75%), OK (> 75%)

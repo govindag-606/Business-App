@@ -216,6 +216,24 @@ def validateAllSemanticConstraints() {
     validateCashOnlyConstraints()
     validatePartyTypeConstraints()
     validateStatusConstraints()
+    validateLineItemsXorProductFields()
+}
+
+/**
+ * Enforce: Either lineItems are populated OR old product fields, never both.
+ * Prevents ambiguous invoices with multiple sources of truth.
+ */
+def validateLineItemsXorProductFields() {
+    boolean hasLineItems = this.lineItems?.size() > 0
+    boolean hasProductFields = this.product != null || (this.quantity ?: 0.0G) > 0.0G
+
+    if (hasLineItems && hasProductFields) {
+        throw new IllegalStateException(
+            "Invoice cannot have both lineItems and product fields. " +
+            "Use lineItems for multi-line invoices, or product+quantity+rate for single-line. " +
+            "Transaction ID: ${this.id}"
+        )
+    }
 }
 
 // ===== PAYMENT HISTORY ENCAPSULATION (Hide Demeter chains) =====

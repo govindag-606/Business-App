@@ -10,13 +10,14 @@ import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.util.logging.Logger
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 
 @Service
 @Transactional
 class BulkImportService {
 
-    private static final Logger logger = Logger.getLogger(BulkImportService.class.getName())
+    private static final Logger logger = LoggerFactory.getLogger(BulkImportService.class)
 
     @Autowired PartyRepository partyRepository
     @Autowired ProductRepository productRepository
@@ -24,9 +25,11 @@ class BulkImportService {
 
     /**
      * Import parties from validated import list.
+     * Atomic: all succeed or all fail (via @Transactional on service).
      * Only imports new parties (skips existing by name).
      * Returns summary of what was imported.
      */
+    @Transactional  // Atomic: no partial imports
     BulkImportResultDTO importParties(List<PartyImportDTO> parties) {
         if (parties == null || parties.isEmpty()) {
             return new BulkImportResultDTO(recordsImported: 0, recordsSkipped: 0, errors: [])
@@ -78,9 +81,11 @@ class BulkImportService {
 
     /**
      * Import products from validated import list.
+     * Atomic: all succeed or all fail (via @Transactional on service).
      * Only imports new products (skips existing by name+unit).
      * Initializes inventory for each imported product.
      */
+    @Transactional  // Atomic: no partial imports
     BulkImportResultDTO importProducts(List<ProductImportDTO> products) {
         if (products == null || products.isEmpty()) {
             return new BulkImportResultDTO(recordsImported: 0, recordsSkipped: 0, errors: [])

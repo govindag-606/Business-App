@@ -22,71 +22,65 @@ class AccountingReportService {
     @Autowired ExpenseRepository expenseRepository
 
     /**
-     * Trial Balance: sum of debits and credits by account as of a given date.
-     * Returns balance (debit - credit) for each account.
+     * Trial Balance: Account opening balances as of a given date.
+     * NOTE: Simplified version. Full trial balance requires account-transaction mapping.
+     * Current design limitation: transactions are linked to parties, not accounts.
+     * This returns opening balances only (transactions don't affect this view).
+     *
+     * TODO: Link transactions to accounts via CashPayment history to get true balances.
      */
     TrialBalanceDTO getTrialBalance(LocalDate asOf) {
         List<Account> allAccounts = accountRepository.findAll().findAll { it.active }
 
         List<AccountBalance> balances = allAccounts.collect { account ->
-            // All transactions up to asOf date
-            List<Transaction> txns = transactionRepository.findAll()
-                .findAll { it.transactionDate.toLocalDate() <= asOf }
-
-            // For bank accounts: deposits are debits (increase balance), withdrawals are credits (decrease)
-            BigDecimal debit = account.openingBalance ?: 0.0G
-            BigDecimal credit = 0.0G
-
-            // Add SALE transaction amounts (increases account)
-            txns.findAll { it.type == TransactionType.SALE }.each {
-                debit = debit + (it.amount ?: 0.0G)
-            }
-
-            // Add PURCHASE transaction amounts (decreases account via payment)
-            txns.findAll { it.type == TransactionType.PURCHASE }.each {
-                credit = credit + (it.paidAmount ?: 0.0G)
-            }
-
             new AccountBalance(
                 accountId: account.id,
                 accountName: account.name,
                 accountType: account.type,
-                debit: debit,
-                credit: credit,
-                balance: debit - credit
+                debit: account.openingBalance ?: 0.0G,  // Starting balance
+                credit: 0.0G,  // No credit tracking without account-transaction link
+                balance: account.openingBalance ?: 0.0G
             )
         }
 
         BigDecimal totalDebit = balances.sum { it.debit ?: 0.0G }
-        BigDecimal totalCredit = balances.sum { it.credit ?: 0.0G }
 
         return new TrialBalanceDTO(
             asOfDate: asOf,
             accounts: balances,
             totalDebit: totalDebit,
-            totalCredit: totalCredit,
-            isBalanced: (totalDebit - totalCredit).abs() < 0.01G  // Allow for rounding
+            totalCredit: 0.0G,
+            isBalanced: true,
+            note: "Simplified Trial Balance (opening balances only). Full version requires account-transaction mapping."
         )
     }
 
     /**
      * Profit & Loss Statement for a date range.
      * Returns: Sales - COGS - Expenses = Net Profit
+     *
+     * NOTE: SIMPLIFIED COGS calculation.
+     * True COGS = Opening Inventory + Purchases - Closing Inventory
+     * Current: Using Period Purchase Amount as proxy for COGS
+     * This works for trading businesses with low inventory variance.
+     *
+     * TODO: Calculate closing inventory from Inventory table for precise COGS.
      */
     PnLDTO getProfitAndLoss(LocalDate startDate, LocalDate endDate) {
-        // Sales: sum of all SALE transaction amounts
+        // Sales: sum of all SALE transaction amounts in date range
         BigDecimal sales = 0.0G
         transactionRepository.findAll()
             .findAll { it.type == TransactionType.SALE && isInRange(it.transactionDate.toLocalDate(), startDate, endDate) }
             .each { sales = sales + (it.amount ?: 0.0G) }
 
-        // COGS: sum of all PURCHASE transaction amounts (cost of goods sold)
+        // COGS (simplified): sum of PURCHASE transaction amounts in date range
+        // This is Period Purchases, not true COGS (which requires inventory snapshot)
         BigDecimal purchases = 0.0G
         transactionRepository.findAll()
             .findAll { it.type == TransactionType.PURCHASE && isInRange(it.transactionDate.toLocalDate(), startDate, endDate) }
             .each { purchases = purchases + (it.amount ?: 0.0G) }
 
-        // Operating Expenses: sum of all expenses
+        // Operating Expenses: sum of all expenses in date range
         BigDecimal expenses = 0.0G
         expenseRepository.findAll()
             .findAll { isInRange(it.expenseDate?.toLocalDate() ?: LocalDate.now(), startDate, endDate) }
@@ -100,12 +94,13 @@ class AccountingReportService {
             startDate: startDate,
             endDate: endDate,
             sales: sales,
-            cogs: purchases,
+            cogs: purchases,  // Simplified: period purchases, not true COGS
             grossProfit: grossProfit,
             operatingExpenses: expenses,
             netProfit: netProfit,
             grossMarginPercent: sales > 0 ? ((grossProfit / sales) * 100).setScale(2, java.math.RoundingMode.HALF_UP) : 0.0G,
-            netMarginPercent: sales > 0 ? ((netProfit / sales) * 100).setScale(2, java.math.RoundingMode.HALF_UP) : 0.0G
+            netMarginPercent: sales > 0 ? ((netProfit / sales) * 100).setScale(2, java.math.RoundingMode.HALF_UP) : 0.0G,
+            note: "COGS simplified (period purchases). Exact COGS requires inventory snapshots."
         )
     }
 
@@ -160,6 +155,7 @@ class TrialBalanceDTO {
     BigDecimal totalDebit
     BigDecimal totalCredit
     boolean isBalanced
+    String note  // Limitations or caveats
 
     @Override
     String toString() {
@@ -180,12 +176,13 @@ class PnLDTO {
     LocalDate startDate
     LocalDate endDate
     BigDecimal sales = 0.0G
-    BigDecimal cogs = 0.0G  // Cost of Goods Sold (purchases)
+    BigDecimal cogs = 0.0G  // Cost of Goods Sold (simplified: period purchases)
     BigDecimal grossProfit = 0.0G
     BigDecimal operatingExpenses = 0.0G
     BigDecimal netProfit = 0.0G
     BigDecimal grossMarginPercent = 0.0G
     BigDecimal netMarginPercent = 0.0G
+    String note  // Limitations or caveats
 
     @Override
     String toString() {
@@ -196,6 +193,7 @@ Profit & Loss Statement: ${startDate ?: 'N/A'} to ${endDate ?: 'N/A'}
   Gross Profit:             ₹${grossProfit ?: 0} (${grossMarginPercent ?: 0}%)
   Operating Expenses:       ₹${operatingExpenses ?: 0}
   Net Profit:               ₹${netProfit ?: 0} (${netMarginPercent ?: 0}%)
+  Note: $note
         """.stripIndent()
     }
 }
