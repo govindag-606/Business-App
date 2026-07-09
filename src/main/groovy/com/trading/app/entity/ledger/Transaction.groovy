@@ -104,8 +104,14 @@ class Transaction extends MoneyMovement {
     // ===== AMOUNT + COMPUTED PAYMENT STATE =====
 
     def calculateAmount() {
-        this.amount = (this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G)
-        if (this.amount < 0) this.amount = 0.0G  // ponytail: reject-at-form is nicer, but never let a negative slip past
+        if (this.lineItems?.size() > 0) {
+            // Multi-line mode: sum all line totals (line amount + GST per line)
+            this.amount = this.lineItems.sum { (it.lineAmount ?: 0.0G) + (it.gstAmount ?: 0.0G) } ?: 0.0G
+        } else {
+            // Single-line mode: backward compat with old product/quantity/rate fields
+            this.amount = (this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G)
+        }
+        if (this.amount < 0) this.amount = 0.0G
         return this.amount
     }
 

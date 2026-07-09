@@ -33,7 +33,16 @@ class GstCalculator {
             return GstBreakdown.EXEMPT
         }
 
-        FirmSettings firm = firmSettingsService.getSettings()
+        FirmSettings firm = firmSettingsService?.getSettings()
+        if (firm == null) {
+            // Safe default: assume intra-state, B2C with GST split
+            return new GstBreakdown(
+                sgst: product.gstRate / 2,
+                cgst: product.gstRate / 2,
+                igst: 0.0G,
+                totalRate: product.gstRate
+            )
+        }
 
         // Determine B2B vs B2C
         boolean isB2B = isB2BTransaction(party)
@@ -93,17 +102,18 @@ class GstCalculator {
 
     /**
      * Determine if party and firm are in the same state.
-     * Extract state code from party's GSTIN (first 2 digits) or use party's default state.
-     * Compare against firm's stateCode.
+     * Extract state code from party's GSTIN (first 2 digits).
+     * Compare against firm's stateCode. Defaults to intra-state if firm/codes missing.
      */
     private boolean isSameStateTransaction(Party party, FirmSettings firm) {
         if (party == null || firm == null) return true  // Default to intra-state
 
         String partyStateCode = extractStateCodeFromParty(party)
-        String firmStateCode = firm.stateCode
+        String firmStateCode = firm?.stateCode
 
+        // If either code is missing, default to intra-state (safe)
         if (partyStateCode == null || firmStateCode == null) {
-            return true  // Unknown states default to intra-state (conservative)
+            return true
         }
 
         return partyStateCode.equalsIgnoreCase(firmStateCode)

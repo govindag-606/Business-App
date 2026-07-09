@@ -69,18 +69,33 @@ class StockAlertService {
 
     /**
      * Calculate current stock for a product.
-     * = opening stock + purchases - sales
+     * = opening stock + purchases (single-line + multi-line) - sales (single-line + multi-line)
      */
     BigDecimal calculateCurrentStock(Product product) {
         BigDecimal opening = product.openingStock ?: 0.0G
+        BigDecimal purchases = 0.0G
+        BigDecimal sales = 0.0G
 
-        BigDecimal purchases = transactionRepository.findAll()
-            .findAll { it.type == TransactionType.PURCHASE && it.product?.id == product.id }
-            .sum { it.quantity ?: 0.0G } ?: 0.0G
+        transactionRepository.findAll().each { txn ->
+            // Single-line mode: use old product field
+            if (txn.type == TransactionType.PURCHASE && txn.product?.id == product.id) {
+                purchases += txn.quantity ?: 0.0G
+            }
+            if (txn.type == TransactionType.SALE && txn.product?.id == product.id) {
+                sales += txn.quantity ?: 0.0G
+            }
 
-        BigDecimal sales = transactionRepository.findAll()
-            .findAll { it.type == TransactionType.SALE && it.product?.id == product.id }
-            .sum { it.quantity ?: 0.0G } ?: 0.0G
+            // Multi-line mode: iterate lineItems
+            txn.lineItems?.each { line ->
+                if (line.product?.id == product.id) {
+                    if (txn.type == TransactionType.PURCHASE) {
+                        purchases += line.quantity ?: 0.0G
+                    } else if (txn.type == TransactionType.SALE) {
+                        sales += line.quantity ?: 0.0G
+                    }
+                }
+            }
+        }
 
         return opening + purchases - sales
     }

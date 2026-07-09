@@ -31,18 +31,38 @@ class InventoryService {
     void recalculate(Product product) {
         if (product == null) return
 
-        def purchases = transactionRepository.findByProductIdAndType(product.id, TransactionType.PURCHASE)
-        def sales     = transactionRepository.findByProductIdAndType(product.id, TransactionType.SALE)
+        def purchaseTxns = transactionRepository.findByProductIdAndType(product.id, TransactionType.PURCHASE)
+        def saleTxns     = transactionRepository.findByProductIdAndType(product.id, TransactionType.SALE)
 
         BigDecimal openingQty   = product.openingStock     ?: 0.0
         BigDecimal openingValue = openingQty * (product.openingStockRate ?: 0.0)
-        BigDecimal purchaseQty  = purchases.sum { it.quantity } ?: 0.0
-        BigDecimal soldQty      = sales.sum     { it.quantity } ?: 0.0
+        BigDecimal purchaseQty  = 0.0G
+        BigDecimal soldQty      = 0.0G
+        BigDecimal purchaseValue = 0.0G
 
-        BigDecimal netQty        = [openingQty + purchaseQty - soldQty, 0.0].max()
-        BigDecimal purchaseValue = purchases.sum { it.quantity * it.rate } ?: 0.0
+        // Sum quantities from single-line mode (old product field)
+        purchaseQty += purchaseTxns.sum { it.quantity ?: 0.0G } ?: 0.0G
+        soldQty += saleTxns.sum { it.quantity ?: 0.0G } ?: 0.0G
+        purchaseValue += purchaseTxns.sum { (it.quantity ?: 0.0G) * (it.rate ?: 0.0G) } ?: 0.0G
+
+        // Sum quantities from multi-line mode (lineItems)
+        def allTxns = transactionRepository.findAll()
+        allTxns.each { txn ->
+            txn.lineItems?.each { line ->
+                if (line.product?.id == product.id) {
+                    if (txn.type == TransactionType.PURCHASE) {
+                        purchaseQty += line.quantity ?: 0.0G
+                        purchaseValue += (line.quantity ?: 0.0G) * (line.rate ?: 0.0G)
+                    } else if (txn.type == TransactionType.SALE) {
+                        soldQty += line.quantity ?: 0.0G
+                    }
+                }
+            }
+        }
+
+        BigDecimal netQty        = [openingQty + purchaseQty - soldQty, 0.0G].max()
         BigDecimal totalForAvg   = openingQty + purchaseQty
-        BigDecimal avgPrice      = totalForAvg > 0 ? (openingValue + purchaseValue).divide(totalForAvg, 4, BigDecimal.ROUND_HALF_UP) : 0.0
+        BigDecimal avgPrice      = totalForAvg > 0 ? (openingValue + purchaseValue).divide(totalForAvg, 4, BigDecimal.ROUND_HALF_UP) : 0.0G
 
         def inventory = inventoryRepository.findByProduct(product) ?: new Inventory(product: product)
         inventory.quantity    = netQty
