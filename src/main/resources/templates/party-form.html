@@ -158,12 +158,12 @@
             </div>
         </div>
 
-        <script th:inline="none">
             function toggleBusinessFields() {
                 const categoryEl = document.getElementById('category');
                 if (!categoryEl) return;
 
                 const isBusiness = categoryEl.value === 'BUSINESS';
+                const gstField = document.getElementById('gstNumber');
 
                 // Toggle conditional blocks
                 const businessDetailsBlock = document.getElementById('businessDetailsBlock');
@@ -173,15 +173,17 @@
                 if (gstBlock) gstBlock.style.display = isBusiness ? 'block' : 'none';
                 if (addressBlock) addressBlock.style.display = isBusiness ? 'block' : 'none';
 
+                // Clear GST field when switching to B2C (consistency: no GST for individuals)
+                if (!isBusiness && gstField) {
+                    gstField.value = '';
+                }
+
                 // Update GST hint text only (no required attribute to avoid Bootstrap red styling)
                 const gstHint = document.getElementById('gstHint');
                 if (gstHint) gstHint.textContent = isBusiness
                     ? 'Required for business accounts (B2B invoicing).'
                     : 'Optional. Leave blank if not GST-registered.';
             }
-
-            // Initialize on page load
-            document.addEventListener('DOMContentLoaded', function() {
                 toggleBusinessFields();
                 const categoryEl = document.getElementById('category');
                 if (categoryEl) categoryEl.addEventListener('change', toggleBusinessFields);
