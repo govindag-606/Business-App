@@ -87,13 +87,13 @@
                         <div class="form-text">Type 6 digits — city &amp; state get appended automatically.</div>
                     </div>
 
-                    <div class="row">
+                    <div class="row" id="gstBlock" style="display: none;">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="gstNumber" class="form-label">GST Number (GSTIN) <small class="text-muted">(optional for individuals)</small></label>
+                                <label for="gstNumber" class="form-label">GST Number (GSTIN) <small class="text-muted">(B2B only)</small></label>
                                 <input type="text" maxlength="15" class="form-control text-uppercase" id="gstNumber" th:field="*{gstNumber}"
                                        placeholder="22AAAAA0000A1Z5" pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]">
-                                <div class="form-text" id="gstHint">Optional. Leave blank if not GST-registered.</div>
+                                <div class="form-text" id="gstHint">Required for GST-registered businesses. Leave blank if not registered.</div>
                             </div>
                         </div>
                     </div>
@@ -169,6 +169,8 @@
                 const businessDetailsBlock = document.getElementById('businessDetailsBlock');
                 const addressBlock = document.getElementById('addressBlock');
                 if (businessDetailsBlock) businessDetailsBlock.style.display = isBusiness ? 'block' : 'none';
+                const gstBlock = document.getElementById('gstBlock');
+                if (gstBlock) gstBlock.style.display = isBusiness ? 'block' : 'none';
                 if (addressBlock) addressBlock.style.display = isBusiness ? 'block' : 'none';
 
                 // Update GST hint text only (no required attribute to avoid Bootstrap red styling)
