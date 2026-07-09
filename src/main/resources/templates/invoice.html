@@ -114,6 +114,34 @@
 
         .notes-left { flex: 1; }
         .notes-right { text-align: right; }
+
+        .eligibility-badges {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .badge-einvoice {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .badge-ewaybill {
+            background: #cce5ff;
+            color: #004085;
+            border: 1px solid #b8daff;
+        }
     </style>
 </head>
 <body>
@@ -150,6 +178,10 @@
 
                 <p><span class="invoice-meta-label">Invoice Date:</span> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></p>
                 <p th:if="${invoice.placeOfSupply}"><span class="invoice-meta-label">Place of Supply:</span> <span th:text="${invoice.placeOfSupply}"></span></p>
+                <div class="eligibility-badges">
+                    <span th:if="${transaction.isEInvoiceEligible()}" class="badge badge-einvoice">✓ e-Invoice Eligible</span>
+                    <span th:if="${transaction.isEWayBillEligible(firm.stateCode, party.gstNumber?.substring(0, 2))}" class="badge badge-ewaybill">✓ e-Way Bill Eligible</span>
+                </div>
             </div>
         </div>
 

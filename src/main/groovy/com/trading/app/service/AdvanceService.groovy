@@ -14,9 +14,24 @@ import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Encapsulates the advance-ledger side of transactions:
- *  - applying an advance to a transaction (consume usable advance, record a PaymentHistory entry)
- *  - reversing an advance previously applied to a transaction (restore the party's advance balance)
+ * Encapsulates the advance-ledger side of transactions.
+ *
+ * ADVANCE SEMANTICS (FIFO Auto-Settlement):
+ *   1. Party deposits advance (e.g., ₹10k customer prepayment). Stored in party.advanceReceived.
+ *   2. Party creates invoice (e.g., ₹8k sale). TransactionService checks for usable advance.
+ *   3. AdvanceService calculates usable advance: advanceReceived - advanceGiven (for that party/type).
+ *   4. If advance exists, it can be applied to the invoice at creation or payment time.
+ *   5. Once applied, advance is debited from advanceReceived and recorded as PaymentHistory (ADVANCE mode).
+ *   6. Settlement rules:
+ *      - For SALE txns: party's advanceReceived (they prepaid us) offsets our sale amounts.
+ *      - For PURCHASE txns: party's advanceGiven (we prepaid them) offsets their purchase amounts.
+ *      - Party.advanceBalance = advanceReceived - advanceGiven (signed: +ve = they owe us advance, -ve = we owe them).
+ *   7. ADVANCE payments do NOT count as "real cash" for cash-flow reports — they're credit transfers.
+ *      Use transaction.realCashPaid() to exclude advance payments.
+ *
+ * Methods:
+ *  - applyAdvanceToTransaction(): FIFO consume usable advance, validate, record as PaymentHistory
+ *  - reverseAdvanceOnTransaction(): Undo an advance application, restore balance
  *
  * @Transactional(MANDATORY) enforces that callers (TransactionService / PaymentService)
  * already opened a transaction — fails fast instead of silently auto-committing.

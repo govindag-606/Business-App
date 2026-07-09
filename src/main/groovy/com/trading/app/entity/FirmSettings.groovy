@@ -75,6 +75,9 @@ class FirmSettings {
     @Column(length = 2000)
     String invoiceTerms                    // e.g. jurisdiction, complaint window
 
+    // ── Financial reporting thresholds ──
+    Integer overdueThresholdDays = 30      // Days past invoice date before payment is "overdue" (for aging reports)
+
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)
     Date lastAutoBackupAt
