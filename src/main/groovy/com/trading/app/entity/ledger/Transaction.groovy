@@ -40,7 +40,6 @@ class Transaction extends MoneyMovement {
     // Line-level fixed-amount discount (₹), applied before tax. Percentage discount is a
     // UI-only convenience — the amount is what gets persisted. amount = qty*rate - discountAmount.
     @DecimalMin(value = "0", message = "Discount cannot be negative")
-    @Column(columnDefinition = "DECIMAL(19,2) DEFAULT 0")
     BigDecimal discountAmount = 0.0
 
     @NotNull(message = "Transaction type must be specified")
@@ -96,6 +95,11 @@ class Transaction extends MoneyMovement {
 
     @OneToMany(mappedBy = "transaction", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
     List<PaymentHistory> paymentHistory = []
+
+    // Multi-line invoice support (future-proof). Empty = single-line mode (use product/quantity/rate).
+    // When populated, represents multiple product lines on one invoice.
+    @OneToMany(mappedBy = "transaction", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
+    List<InvoiceLineItem> lineItems = []
 
     // ===== AMOUNT + COMPUTED PAYMENT STATE =====
 
@@ -228,6 +232,25 @@ Account getInitialPaymentAccount() {
     def initialPayments = this.paymentHistory?.findAll { it.paymentMode == PaymentMode.CASH &&
                                                            it.remarks?.contains("Initial") } ?: []
     initialPayments.size() > 0 ? initialPayments[0].account : null
+}
+
+/** Is this a B2B transaction? (Party is GST-registered.) */
+@Transient
+boolean isB2B() {
+    return party?.isRegistered() ?: false
+}
+
+/** Is this e-Invoice eligible? (B2B && >= 50k) */
+@Transient
+boolean isEInvoiceEligible() {
+    return isB2B() && (amount ?: 0.0G) >= 50000.0G
+}
+
+/** Is this e-Way Bill eligible? (>= 50k and inter-state). Requires firmStateCode passed at rendering time. */
+@Transient
+boolean isEWayBillEligible(String firmStateCode, String buyerStateCode) {
+    if (!firmStateCode?.trim() || !buyerStateCode?.trim()) return false
+    return (amount ?: 0.0G) >= 50000.0G && firmStateCode != buyerStateCode
 }
 
 }
