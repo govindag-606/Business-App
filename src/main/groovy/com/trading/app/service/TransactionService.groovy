@@ -332,6 +332,8 @@ class TransactionService {
 
     @Transactional(readOnly = true)
     List<TransactionDTO> getAllTransactions() {
+        def firm = firmSettingsService.getSettings()
+        def firmTurnover = firm?.annualTurnover ?: 0.0G
         def transactions = transactionRepository.findAllByOrderByTransactionDateDesc()
         transactions.each { t ->
             t.paymentHistory?.size() // force-load lazy collection
@@ -340,7 +342,7 @@ class TransactionService {
             t.paymentHistory?.each { p -> p.account?.name }
             t.updatePaymentState()
         }
-        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
+        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0, firmTurnover) }
     }
 
     @Transactional(readOnly = true)
@@ -350,6 +352,8 @@ class TransactionService {
 
     @Transactional(readOnly = true)
     TransactionDTO getById(Long id) {
+        def firm = firmSettingsService.getSettings()
+        def firmTurnover = firm?.annualTurnover ?: 0.0G
         def t = transactionRepository.findById(id)
             .orElseThrow { new InvalidTransactionException("Transaction not found: $id") }
         t.paymentHistory?.size()
@@ -357,7 +361,7 @@ class TransactionService {
         // reads initialPayment.account.id outside the tx boundary.
         t.paymentHistory?.each { p -> p.account?.name }
         t.updatePaymentState()
-        return new TransactionDTO(t, t.paymentHistory?.size() ?: 0)
+        return new TransactionDTO(t, t.paymentHistory?.size() ?: 0, firmTurnover)
     }
 
     @Transactional(readOnly = true)

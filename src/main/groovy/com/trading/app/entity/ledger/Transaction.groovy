@@ -297,12 +297,6 @@ boolean isB2B() {
     return party?.isRegistered() ?: false
 }
 
-/** Is this e-Invoice eligible? (B2B && >= 50k) */
-@Transient
-boolean isEInvoiceEligible() {
-    return isB2B() && (amount ?: 0.0G) >= 50000.0G
-}
-
 /** Is this e-Way Bill eligible? (>= 50k and inter-state). Requires firmStateCode passed at rendering time. */
 @Transient
 boolean isEWayBillEligible(String firmStateCode, String buyerStateCode) {
@@ -310,10 +304,17 @@ boolean isEWayBillEligible(String firmStateCode, String buyerStateCode) {
     return (amount ?: 0.0G) >= 50000.0G && firmStateCode != buyerStateCode
 }
 
-/** Can a regular tax invoice be viewed for this transaction? (SALE && NOT B2B≥50k) */
+/** Can a regular tax invoice be viewed for this transaction?
+ * Rules: SALE transactions only, and:
+ *   - B2C: Always allowed (no e-Invoice requirement)
+ *   - B2B: Only if firm's annual turnover ≤ ₹5 crore
+ * Requires firmAnnualTurnover passed at runtime (from FirmSettings).
+ */
 @Transient
-boolean isRegularInvoiceViewable() {
-    return type == TransactionType.SALE && !isEInvoiceEligible()
+boolean isRegularInvoiceViewable(BigDecimal firmAnnualTurnover) {
+    if (type != TransactionType.SALE) return false
+    if (!isB2B()) return true  // B2C always allowed
+    return (firmAnnualTurnover ?: 0.0G) <= 50000000.0G  // B2B only if firm < ₹5cr
 }
 
 }
