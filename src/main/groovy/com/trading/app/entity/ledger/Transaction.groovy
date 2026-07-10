@@ -310,4 +310,10 @@ boolean isEWayBillEligible(String firmStateCode, String buyerStateCode) {
     return (amount ?: 0.0G) >= 50000.0G && firmStateCode != buyerStateCode
 }
 
+/** Can a regular tax invoice be viewed for this transaction? (SALE && NOT B2B≥50k) */
+@Transient
+boolean isRegularInvoiceViewable() {
+    return type == TransactionType.SALE && !isEInvoiceEligible()
+}
+
 }

@@ -195,7 +195,7 @@
            title="Add Payment">
             <i class="bi bi-cash"></i>
         </a>
-                                        <a th:if="${transaction.type == T(com.trading.app.entity.ledger.TransactionType).SALE}"
+                                        <a th:if="${transaction.isRegularInvoiceViewable()}"
                                            th:href="@{/transactions/{id}/invoice(id=${transaction.id})}"
                                            class="btn btn-outline-info"
                                            title="View Invoice">

@@ -264,17 +264,16 @@ class TransactionController {
                        Model model,
                        jakarta.servlet.http.HttpServletResponse response) {
         def transaction = transactionService.getById(id)
-        if (transaction.type != TransactionType.SALE) {
-            throw new ValidationException("Tax invoices are only for sales transactions. Purchases are tracked via vendor invoices.")
+        if (!transaction.isRegularInvoiceViewable()) {
+            if (transaction.type != TransactionType.SALE) {
+                throw new ValidationException("Tax invoices are only for sales transactions. Purchases are tracked via vendor invoices.")
+            } else {
+                throw new ValidationException("B2B transactions ≥₹50k require e-Invoice. Regular invoices not available.")
+            }
         }
         response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
         def party = partyService.getById(transaction.partyId)
         def product = productService.getById(transaction.productId)
-        
-        // Block regular invoices for B2B ≥50k (requires e-Invoice)
-        if (party.isRegistered() && (transaction.amount ?: 0.0G) >= 50000.0G) {
-            throw new ValidationException("B2B transactions ≥50k require e-Invoice, not regular invoice.")
-        }
 
         def firm = firmSettingsService.getSettings()
 
