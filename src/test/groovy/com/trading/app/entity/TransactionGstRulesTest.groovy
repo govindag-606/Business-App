@@ -27,34 +27,38 @@ class TransactionGstRulesTest {
     }
 
     @Test
-    void isEInvoiceEligibleAtBoundary50k() {
+    void isRegularInvoiceViewableB2B_FirmUnder5Cr() {
         def party = new Party(name: "ABC Corp", type: PartyType.BOTH, gstNumber: "27AAPCT0139D1Z5")
-        def t = new Transaction(party: party, quantity: 500.0G, rate: 100.0G)  // 50,000 exactly
+        def t = new Transaction(party: party, type: TransactionType.SALE, quantity: 500.0G, rate: 100.0G)
         t.calculateAmount()
-        assertTrue(t.isEInvoiceEligible())
+        // Firm turnover ₹2 crore (< ₹5 crore) → regular invoice allowed
+        assertTrue(t.isRegularInvoiceViewable(new BigDecimal("20000000")))
     }
 
     @Test
-    void isEInvoiceNotEligibleBelow50k() {
+    void isRegularInvoiceViewableB2B_FirmOver5Cr() {
         def party = new Party(name: "ABC Corp", type: PartyType.BOTH, gstNumber: "27AAPCT0139D1Z5")
-        def t = new Transaction(party: party, quantity: 499.0G, rate: 100.0G)  // 49,900
+        def t = new Transaction(party: party, type: TransactionType.SALE, quantity: 500.0G, rate: 100.0G)
         t.calculateAmount()
-        assertFalse(t.isEInvoiceEligible())
+        // Firm turnover ₹10 crore (> ₹5 crore) → regular invoice NOT allowed
+        assertFalse(t.isRegularInvoiceViewable(new BigDecimal("100000000")))
     }
 
     @Test
-    void isEInvoiceNotEligibleForB2C() {
+    void isRegularInvoiceViewableB2C_AlwaysAllowed() {
         def party = new Party(name: "Retail Store", type: PartyType.BOTH)  // B2C: no GSTIN
-        def t = new Transaction(party: party, quantity: 500.0G, rate: 100.0G)  // 50,000
+        def t = new Transaction(party: party, type: TransactionType.SALE, quantity: 500.0G, rate: 100.0G)
         t.calculateAmount()
-        assertFalse(t.isEInvoiceEligible())
+        // B2C is always allowed regardless of firm turnover
+        assertTrue(t.isRegularInvoiceViewable(new BigDecimal("100000000")))
     }
 
     @Test
-    void isEInvoiceHandlesNullAmount() {
+    void isRegularInvoiceViewableNotSaleType() {
         def party = new Party(name: "ABC Corp", type: PartyType.BOTH, gstNumber: "27AAPCT0139D1Z5")
-        def t = new Transaction(party: party, amount: null)
-        assertFalse(t.isEInvoiceEligible())  // amount ?: 0.0G defaults to 0, which is < 50k
+        def t = new Transaction(party: party, type: TransactionType.PURCHASE, amount: 50000.0G)
+        // PURCHASE type → regular invoice never allowed
+        assertFalse(t.isRegularInvoiceViewable(new BigDecimal("20000000")))
     }
 
     @Test

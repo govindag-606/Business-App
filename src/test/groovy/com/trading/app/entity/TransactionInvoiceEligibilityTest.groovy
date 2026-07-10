@@ -9,16 +9,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse
 import static org.junit.jupiter.api.Assertions.assertTrue
 
 /**
- * Verify centralized invoice eligibility logic (commit dcae927).
- * Rule: Regular tax invoices only for SALE transactions that are NOT (B2B && >= 50k).
- * Button and endpoint use Transaction.isRegularInvoiceViewable() — single source of truth.
+ * Verify centralized invoice eligibility logic (commits e319466 + df9f044).
+ * Rule: Regular tax invoices only for SALE transactions where:
+ * - B2C: Always allowed (no e-Invoice requirement)
+ * - B2B: Only if firm's annual turnover ≤ ₹5 crore
+ * Button and endpoint use Transaction.isRegularInvoiceViewable(firmAnnualTurnover) — single source of truth.
  */
 class TransactionInvoiceEligibilityTest {
 
     // ===== POSITIVE CASES: Invoice SHOULD be viewable =====
 
     @Test
-    void regularInvoiceViewableForB2CSale10k() {
+    void regularInvoiceViewableForB2CSale_Any_Amount() {
         def party = new Party(name: "Retail Store", type: PartyType.BOTH)  // B2C: no GSTIN
         def t = new Transaction(
             party: party,
@@ -28,11 +30,12 @@ class TransactionInvoiceEligibilityTest {
             discountAmount: 0.0G
         )
         t.calculateAmount()
-        assertTrue(t.isRegularInvoiceViewable(), "B2C SALE ₹10k should show invoice button")
+        // B2C always allowed regardless of amount
+        assertTrue(t.isRegularInvoiceViewable(new BigDecimal("100000000")), "B2C SALE should show invoice (any amount, any firm turnover)")
     }
 
     @Test
-    void regularInvoiceViewableForB2SaleLarge() {
+    void regularInvoiceViewableForB2C_LargeAmount() {
         def party = new Party(name: "Retail Store", type: PartyType.BOTH)  // B2C
         def t = new Transaction(
             party: party,
@@ -42,11 +45,12 @@ class TransactionInvoiceEligibilityTest {
             discountAmount: 0.0G
         )
         t.calculateAmount()
-        assertTrue(t.isRegularInvoiceViewable(), "B2C SALE any amount should show invoice button")
+        // B2C always allowed, even for ₹5M transaction
+        assertTrue(t.isRegularInvoiceViewable(new BigDecimal("100000000")), "B2C SALE any amount should show invoice button")
     }
 
     @Test
-    void regularInvoiceViewableForB2BSmallSale25k() {
+    void regularInvoiceViewableForB2B_FirmUnder5Cr() {
         def party = new Party(
             name: "ABC Corp",
             type: PartyType.BOTH,
@@ -60,11 +64,12 @@ class TransactionInvoiceEligibilityTest {
             discountAmount: 0.0G
         )
         t.calculateAmount()
-        assertTrue(t.isRegularInvoiceViewable(), "B2B SALE ₹25k should show invoice button")
+        // B2B with firm < ₹5cr → regular invoice allowed
+        assertTrue(t.isRegularInvoiceViewable(new BigDecimal("20000000")), "B2B SALE allowed when firm ₹2cr")
     }
 
     @Test
-    void regularInvoiceViewableForB2BSmallSale49_999() {
+    void regularInvoiceViewableForB2B_FirmAt5CrExactly() {
         def party = new Party(
             name: "ABC Corp",
             type: PartyType.BOTH,
@@ -73,38 +78,19 @@ class TransactionInvoiceEligibilityTest {
         def t = new Transaction(
             party: party,
             type: TransactionType.SALE,
-            quantity: 499.99G,
-            rate: 100.0G,  // 49,999 total
+            quantity: 250.0G,
+            rate: 100.0G,  // 25,000 total (amount irrelevant now)
             discountAmount: 0.0G
         )
         t.calculateAmount()
-        assertTrue(t.isRegularInvoiceViewable(), "B2B SALE ₹49,999 (just under 50k) should show invoice button")
-    }
-
-    // ===== EDGE CASE: Exactly at 50k boundary =====
-
-    @Test
-    void regularInvoiceNOTViewableForB2BExactly50k() {
-        def party = new Party(
-            name: "ABC Corp",
-            type: PartyType.BOTH,
-            gstNumber: "27AAPCT0139D1Z5"  // B2B
-        )
-        def t = new Transaction(
-            party: party,
-            type: TransactionType.SALE,
-            quantity: 500.0G,
-            rate: 100.0G,  // 50,000 exactly
-            discountAmount: 0.0G
-        )
-        t.calculateAmount()
-        assertFalse(t.isRegularInvoiceViewable(), "B2B SALE ₹50k requires e-Invoice, regular NOT available")
+        // B2B with firm = ₹5cr exactly → regular invoice allowed (≤ 5cr)
+        assertTrue(t.isRegularInvoiceViewable(new BigDecimal("50000000")), "B2B SALE allowed when firm = ₹5cr exactly")
     }
 
     // ===== NEGATIVE CASES: Invoice should NOT be viewable =====
 
     @Test
-    void regularInvoiceNOTViewableForB2BAbove50k() {
+    void regularInvoiceNOTViewableForB2B_FirmOver5Cr() {
         def party = new Party(
             name: "ABC Corp",
             type: PartyType.BOTH,
@@ -114,11 +100,12 @@ class TransactionInvoiceEligibilityTest {
             party: party,
             type: TransactionType.SALE,
             quantity: 600.0G,
-            rate: 100.0G,  // 60,000 total
+            rate: 100.0G,  // Amount doesn't matter anymore
             discountAmount: 0.0G
         )
         t.calculateAmount()
-        assertFalse(t.isRegularInvoiceViewable(), "B2B SALE ₹60k requires e-Invoice, regular NOT available")
+        // B2B with firm > ₹5cr → regular invoice NOT allowed (requires e-Invoice)
+        assertFalse(t.isRegularInvoiceViewable(new BigDecimal("100000000")), "B2B NOT allowed when firm ₹10cr (> ₹5cr)")
     }
 
     @Test
@@ -132,11 +119,11 @@ class TransactionInvoiceEligibilityTest {
             party: party,
             type: TransactionType.PURCHASE,  // Wrong type: PURCHASE not SALE
             quantity: 100.0G,
-            rate: 100.0G,  // 10,000 total
+            rate: 100.0G,
             discountAmount: 0.0G
         )
         t.calculateAmount()
-        assertFalse(t.isRegularInvoiceViewable(), "PURCHASE transactions (vendor invoices) should NOT show regular invoice button")
+        assertFalse(t.isRegularInvoiceViewable(new BigDecimal("20000000")), "PURCHASE transactions (vendor invoices) should NOT show regular invoice button")
     }
 
     @Test
@@ -150,27 +137,28 @@ class TransactionInvoiceEligibilityTest {
             discountAmount: 0.0G
         )
         t.calculateAmount()
-        assertFalse(t.isRegularInvoiceViewable(), "Even B2C PURCHASE should NOT show invoice (only SALE eligible)")
+        assertFalse(t.isRegularInvoiceViewable(new BigDecimal("20000000")), "Even B2C PURCHASE should NOT show invoice (only SALE eligible)")
     }
 
     // ===== SPECIAL CASES =====
 
     @Test
-    void regularInvoiceNOTViewableWhenNullAmount() {
+    void regularInvoiceViewableForB2B_NullFirmTurnover() {
         def party = new Party(name: "ABC Corp", type: PartyType.BOTH, gstNumber: "27AAPCT0139D1Z5")
         def t = new Transaction(
             party: party,
             type: TransactionType.SALE,
-            amount: null  // Explicitly null
+            quantity: 100.0G,
+            rate: 100.0G
         )
-        // null amount: isEInvoiceEligible() returns (amount ?: 0.0G) >= 50k → 0 >= 50k → false
-        // So isRegularInvoiceViewable() should return true (SALE && !false = true)
-        assertTrue(t.isRegularInvoiceViewable(), "B2B SALE with null amount (defaults to 0) should show invoice")
+        t.calculateAmount()
+        // Null firm turnover defaults to 0.0G → ≤ 5cr → invoice allowed
+        assertTrue(t.isRegularInvoiceViewable(null), "B2B SALE with null firm turnover should show invoice (defaults to 0)")
     }
 
     @Test
     void regularInvoiceViewableAfterDiscount() {
-        // Example: gross 60k, discount 15k → amount = 45k → NOT e-invoice eligible → regular invoice viewable
+        // Amount doesn't matter anymore; firm turnover is the determining factor
         def party = new Party(
             name: "ABC Corp",
             type: PartyType.BOTH,
@@ -183,39 +171,8 @@ class TransactionInvoiceEligibilityTest {
             rate: 100.0G,  // 60,000 gross
             discountAmount: 15000.0G  // discount → 45,000 net
         )
-        t.calculateAmount()  // computes: 60k - 15k = 45k
-        assertTrue(t.isRegularInvoiceViewable(), "B2B SALE ₹45k net (after discount) should show invoice")
-    }
-
-    // ===== VERIFY CONSISTENCY BETWEEN isEInvoiceEligible and isRegularInvoiceViewable =====
-
-    @Test
-    void eInvoiceEligibleImpliesNotRegularInvoiceViewable() {
-        def party = new Party(name: "ABC Corp", type: PartyType.BOTH, gstNumber: "27AAPCT0139D1Z5")
-        def t = new Transaction(
-            party: party,
-            type: TransactionType.SALE,
-            quantity: 500.0G,
-            rate: 100.0G,  // 50,000
-            discountAmount: 0.0G
-        )
         t.calculateAmount()
-        assertTrue(t.isEInvoiceEligible(), "Verify: ₹50k B2B SALE is e-invoice eligible")
-        assertFalse(t.isRegularInvoiceViewable(), "Verify: isRegularInvoiceViewable = type == SALE && !isEInvoiceEligible")
-    }
-
-    @Test
-    void regularInvoiceViewableForNonEInvoiceEligibleSale() {
-        def party = new Party(name: "ABC Corp", type: PartyType.BOTH, gstNumber: "27AAPCT0139D1Z5")
-        def t = new Transaction(
-            party: party,
-            type: TransactionType.SALE,
-            quantity: 250.0G,
-            rate: 100.0G,  // 25,000
-            discountAmount: 0.0G
-        )
-        t.calculateAmount()
-        assertFalse(t.isEInvoiceEligible(), "Verify: ₹25k B2B SALE is NOT e-invoice eligible")
-        assertTrue(t.isRegularInvoiceViewable(), "Verify: isRegularInvoiceViewable = type == SALE && !false = true")
+        // B2B with firm < ₹5cr → regular invoice allowed (amount is irrelevant)
+        assertTrue(t.isRegularInvoiceViewable(new BigDecimal("20000000")), "B2B SALE allowed when firm < ₹5cr (amount irrelevant now)")
     }
 }

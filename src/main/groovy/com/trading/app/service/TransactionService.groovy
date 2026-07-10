@@ -35,8 +35,9 @@ class TransactionService {
     @PackageScope final PaymentService paymentService
     @PackageScope final AdvanceService advanceService
     @PackageScope final FinancialYearService financialYearService
+    @PackageScope final FirmSettingsService firmSettingsService
 
-    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService) {
+    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService, FirmSettingsService firmSettingsService) {
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
         this.productService = productService
@@ -48,6 +49,7 @@ class TransactionService {
         this.paymentService = paymentService
         this.advanceService = advanceService
         this.financialYearService = financialYearService
+        this.firmSettingsService = firmSettingsService
     }
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
