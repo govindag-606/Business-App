@@ -263,6 +263,9 @@ class TransactionController {
                        @RequestParam(defaultValue = "original") String copy,
                        Model model) {
         def transaction = transactionService.getById(id)
+        if (transaction.type != TransactionType.SALE) {
+            throw new ValidationException("Tax invoices are only for sales transactions. Purchases are tracked via vendor invoices.")
+        }
         def party = partyService.getById(transaction.partyId)
         def product = productService.getById(transaction.productId)
         
