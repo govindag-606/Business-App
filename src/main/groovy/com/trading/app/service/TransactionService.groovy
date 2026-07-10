@@ -366,6 +366,8 @@ class TransactionService {
 
     @Transactional(readOnly = true)
     List<TransactionDTO> findByDateRange(LocalDate fromDate, LocalDate toDate) {
+        def firm = firmSettingsService.getSettings()
+        def firmTurnover = firm?.annualTurnover ?: 0.0G
         LocalDateTime startOfDay = fromDate.atStartOfDay()
         LocalDateTime endOfDay = toDate.plusDays(1).atStartOfDay()
 
@@ -373,7 +375,7 @@ class TransactionService {
         transactions.each { t ->
             t.updatePaymentState()
         }
-        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
+        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0, firmTurnover) }
     }
 
     // ─── PRIVATE HELPERS ─────────────────────────────────────────────────────
