@@ -99,7 +99,7 @@
                                    th:value="${settings.state}" placeholder="UTTAR PRADESH">
                         </div>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-2" id="stateCodeBlock">
                         <div class="mb-3">
                             <label for="stateCode" class="form-label">State Code</label>
                             <input type="text" maxlength="2" class="form-control" id="stateCode" name="stateCode"
@@ -223,5 +223,25 @@
         </div>
     </div>
 </div>
+        <script th:inline="none">
+            function toggleStateCodeVisibility() {
+                const gstField = document.getElementById('gstNumber');
+                const stateCodeBlock = document.getElementById('stateCodeBlock');
+                
+                if (!gstField || !stateCodeBlock) return;
+                
+                const hasGst = gstField.value && gstField.value.trim() !== '';
+                stateCodeBlock.style.display = hasGst ? 'block' : 'none';
+            }
+
+            document.addEventListener('DOMContentLoaded', function() {
+                toggleStateCodeVisibility();
+                const gstField = document.getElementById('gstNumber');
+                if (gstField) {
+                    gstField.addEventListener('input', toggleStateCodeVisibility);
+                    gstField.addEventListener('change', toggleStateCodeVisibility);
+                }
+            });
+        </script>
 </body>
 </html>
