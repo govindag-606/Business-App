@@ -185,6 +185,7 @@
                     ? 'Required for business accounts (B2B invoicing).'
                     : 'Optional. Leave blank if not GST-registered.';
             }
+            document.addEventListener('DOMContentLoaded', function() {
                 toggleBusinessFields();
                 const categoryEl = document.getElementById('category');
                 if (categoryEl) categoryEl.addEventListener('change', toggleBusinessFields);
