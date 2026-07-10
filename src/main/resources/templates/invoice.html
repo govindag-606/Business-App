@@ -179,7 +179,6 @@
                 <p><span class="invoice-meta-label">Invoice Date:</span> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></p>
                 <p th:if="${invoice.placeOfSupply}"><span class="invoice-meta-label">Place of Supply:</span> <span th:text="${invoice.placeOfSupply}"></span></p>
                 <div class="eligibility-badges">
-                    <span th:if="${transaction.isEInvoiceEligible()}" class="badge badge-einvoice">✓ e-Invoice Eligible</span>
                     <span th:if="${transaction.isEWayBillEligible(firm.stateCode, party.gstNumber?.substring(0, 2))}" class="badge badge-ewaybill">✓ e-Way Bill Eligible</span>
                 </div>
             </div>
