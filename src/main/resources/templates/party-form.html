@@ -76,7 +76,7 @@
                         </div>
                     </div>
 
-                    <div class="mb-3" data-address-block id="addressBlock" style="display: none;">
+                    <div class="mb-3" data-address-block id="addressBlock">
                         <label for="address" class="form-label">Address</label>
                         <textarea class="form-control" id="address" th:field="*{address}" rows="3" data-addr-text></textarea>
                         <div class="input-group input-group-sm mt-1" style="max-width: 260px;">
@@ -165,21 +165,29 @@
 
                 const isBusiness = categoryEl.value === 'BUSINESS';
                 const gstField = document.getElementById('gstNumber');
+                const contactPersonField = document.getElementById('contactPerson');
 
-                // Toggle conditional blocks
+                // Toggle conditional blocks (businessDetails only - address always shown)
                 const businessDetailsBlock = document.getElementById('businessDetailsBlock');
-                const addressBlock = document.getElementById('addressBlock');
                 if (businessDetailsBlock) businessDetailsBlock.style.display = isBusiness ? 'block' : 'none';
+                
                 const gstBlock = document.getElementById('gstBlock');
                 if (gstBlock) gstBlock.style.display = isBusiness ? 'block' : 'none';
-                if (addressBlock) addressBlock.style.display = isBusiness ? 'block' : 'none';
+
+                // Set required attributes for B2B fields
+                if (gstField) {
+                    gstField.required = isBusiness;
+                }
+                if (contactPersonField) {
+                    contactPersonField.required = isBusiness;
+                }
 
                 // Clear GST field when switching to B2C (consistency: no GST for individuals)
                 if (!isBusiness && gstField) {
                     gstField.value = '';
                 }
 
-                // Update GST hint text only (no required attribute to avoid Bootstrap red styling)
+                // Update GST hint text
                 const gstHint = document.getElementById('gstHint');
                 if (gstHint) gstHint.textContent = isBusiness
                     ? 'Required for business accounts (B2B invoicing).'
