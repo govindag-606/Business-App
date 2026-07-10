@@ -261,11 +261,13 @@ class TransactionController {
     @GetMapping("/{id}/invoice")
     String viewInvoice(@PathVariable("id") Long id,
                        @RequestParam(defaultValue = "original") String copy,
-                       Model model) {
+                       Model model,
+                       jakarta.servlet.http.HttpServletResponse response) {
         def transaction = transactionService.getById(id)
         if (transaction.type != TransactionType.SALE) {
             throw new ValidationException("Tax invoices are only for sales transactions. Purchases are tracked via vendor invoices.")
         }
+        response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
         def party = partyService.getById(transaction.partyId)
         def product = productService.getById(transaction.productId)
         

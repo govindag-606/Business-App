@@ -190,6 +190,9 @@ class TransactionService {
     }
 
     private void validateChanges(Transaction transaction, Transaction details, Map context) {
+        if (context.typeChanged) {
+            throw new ValidationException("Transaction type cannot be changed after creation. Type is ${context.originalType}; cannot change to ${details.type}")
+        }
         if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
             validateStock(details, transaction.id)
             validatePurchaseReduction(transaction, details, context.oldProduct)
