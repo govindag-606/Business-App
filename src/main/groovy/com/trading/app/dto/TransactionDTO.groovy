@@ -82,4 +82,8 @@ class TransactionDTO implements Serializable {
         if (!firmStateCode?.trim() || !buyerStateCode?.trim()) return false
         return (amount ?: 0.0G) >= 50000.0G && firmStateCode != buyerStateCode
     }
+
+    boolean isRegularInvoiceViewable() {
+        return type == TransactionType.SALE && !isEInvoiceEligible()
+    }
 }
