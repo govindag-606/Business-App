@@ -1,0 +1,48 @@
+package com.trading.app.dto
+
+import com.trading.app.entity.ledger.TransactionType
+import java.io.Serializable
+import java.time.LocalDate
+
+/**
+ * Parsed bill (session-cached between upload and commit).
+ * All fields nullable — extraction is best-effort, review screen fills gaps.
+ */
+class BillDraftDTO implements Serializable {
+    String draftId
+    TransactionType direction        // SALE if firm is seller, PURCHASE if firm is buyer
+    String directionReason           // human-readable why direction was picked
+
+    // Firm (our side) — extracted from bill, validated against FirmSettings
+    String firmNameExtracted         // firm name as printed on the bill
+    String firmNameValidation        // "MATCH" / "MISMATCH" / "NOT_FOUND" — shown on review UI
+    String firmNameValidationReason  // human-readable why validation passed/failed
+
+    // Party (the OTHER side of the bill, not our firm)
+    Long partyId                     // set if matched by GSTIN
+    String partyName
+    String partyGstin
+    String partyState
+
+    String invoiceNumber
+    LocalDate invoiceDate
+    BigDecimal billTotal = 0.0G
+
+    List<LineDraft> lines = []
+
+    List<String> warnings = []       // shown on review screen
+    String rawText                   // raw PDF text (for the collapsed transparency panel)
+    Long duplicateOfTransactionId    // set if this invoice#+party already exists — commit will be blocked
+
+    static class LineDraft implements Serializable {
+        String rawName               // product name as printed on the HSN row
+        String description           // continuation text on the row below (nullable)
+        String hsn
+        Long productId               // set if matched
+        String matchedProductName    // resolved product name (from master)
+        BigDecimal quantity
+        BigDecimal rate
+        BigDecimal amount            // qty*rate net of discount
+        BigDecimal gstRate           // as printed on bill (if extractable)
+    }
+}
