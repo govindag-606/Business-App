@@ -151,18 +151,12 @@ class BillTextParser {
             // Fallback: look for company name at the top of the bill (often appears with M/S prefix)
             for (int i = 0; i < Math.min(lines.size(), 10); i++) {
                 def line = lines[i].trim()
-                if (line.toUpperCase().startsWith("M/S ") || line.toUpperCase().startsWith("MS ")) {
+                if (line.matches(/^(M\/S|MS)\s+.+/i)) {
                     name = line.replaceFirst(/^(M\/S|MS)\s+/i, "").trim()
-                    if (name && name.length() > 3 && !name.matches(/.*\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z].*/)) {
-                        break
-                    }
-                } else if (line.toUpperCase().contains("TRADERS") || line.toUpperCase().contains("LIMITED") ||
-                          line.toUpperCase().contains("PRIVATE") || line.toUpperCase().contains("COMPANY")) {
-                    // Look for company-name keywords
-                    if (line.matches(/^[A-Za-z\s.,&'-]+(?:TRADERS|LIMITED|LTD|PRIVATE|COMPANY|PVT|INC|LLC|LLP).*$/i)) {
-                        name = line
-                        break
-                    }
+                    if (name?.length() > 3) break
+                } else if (line.matches(/^[A-Za-z\s.,&'-]*(?:TRADERS|LIMITED|LTD|PRIVATE|COMPANY|PVT|INC|LLC|LLP).*$/i)) {
+                    name = line
+                    break
                 }
             }
         }
