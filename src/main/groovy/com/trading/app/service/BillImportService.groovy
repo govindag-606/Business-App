@@ -136,16 +136,16 @@ class BillImportService {
             return
         }
 
-        // Extract firm name from section containing OUR GSTIN (look 1-3 lines before GST)
+        // Extract firm name from section containing OUR GSTIN (look 1-5 lines before GST, skip headers)
         int gstLineIndex = lines.indexOf(ourGstinLine)
         String firmNameOnBill = null
 
         if (gstLineIndex > 0) {
-            // Search backwards from GSTIN line for a line that looks like a company name
+            // Search backwards from GSTIN line, skip header junk (TAX, INVOICE, FOR, etc.)
             for (int i = gstLineIndex - 1; i >= Math.max(0, gstLineIndex - 5); i--) {
                 def line = lines[i].trim()
-                // Skip empty lines, labels, addresses (contain numbers/symbols heavily)
-                if (line && line.length() > 3 && !looksLikeAddress(line) && !looksLikeLabel(line)) {
+                if (line && line.length() > 3 && !looksLikeAddress(line) && !looksLikeLabel(line)
+                    && !looksLikeHeader(line)) {
                     firmNameOnBill = line
                     break
                 }
@@ -154,9 +154,8 @@ class BillImportService {
 
         if (!firmNameOnBill?.trim()) {
             draft.firmNameValidation = "NOT_FOUND"
-            draft.firmNameValidationReason = "Firm name not found near your GST on the bill — you can edit it manually"
-            // Don't add to warnings — this is OK, user can type it in
-            return
+            draft.firmNameValidationReason = "Firm name not found near your GST — you can edit it manually"
+            return  // No warning added — user can type it in
         }
 
         // Fuzzy match: extracted name vs configured firm name
@@ -164,10 +163,10 @@ class BillImportService {
             draft.firmNameValidation = "MATCH"
             draft.firmNameValidationReason = "Firm verified ✓"
         } else {
-            // Mismatch but allow save (non-blocking warning)
+            // Mismatch but allow save (non-blocking warning, shown in card only, not in warnings list)
             draft.firmNameValidation = "MISMATCH"
-            draft.firmNameValidationReason = "Firm name on bill: '${firmNameOnBill}' | Your firm: '${firmSettings.firmName}' — please verify"
-            draft.warnings << draft.firmNameValidationReason
+            draft.firmNameValidationReason = "Bill: '${firmNameOnBill}' | Your firm: '${firmSettings.firmName}' — is this OK?"
+            // Don't add to draft.warnings — avoid duplicate display
         }
     }
 
@@ -184,6 +183,14 @@ class BillImportService {
             "gstin", "pan", "state", "phone", "email", "fssai", "cin",
             "invoice", "date", "amount", "total", "quantity", "rate"
         ]
+    }
+
+    private static boolean looksLikeHeader(String s) {
+        // Skip bill header junk: "TAX INVOICE", "ORIGINAL", "FOR RECIPIENT", etc.
+        def t = s.toUpperCase()
+        return t in ["TAX INVOICE", "ORIGINAL", "FOR RECIPIENT", "DUPLICATE", "TRIPLICATE",
+                     "TAX", "INVOICE", "ORIGINAL FOR RECIPIENT"] ||
+               t.matches(/.*\s{2,}.*/)  // Multiple spaces = probably spacing artifact
     }
 
     // ── Master matching ──────────────────────────────────────────────────────
