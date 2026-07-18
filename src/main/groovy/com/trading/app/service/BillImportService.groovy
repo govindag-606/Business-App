@@ -136,17 +136,21 @@ class BillImportService {
             return
         }
 
-        // Extract firm name from section containing OUR GSTIN (look 1-5 lines before GST, skip headers)
+        // Extract firm name from section containing OUR GSTIN (look 1-5 lines before GST)
         int gstLineIndex = lines.indexOf(ourGstinLine)
         String firmNameOnBill = null
 
         if (gstLineIndex > 0) {
-            // Search backwards from GSTIN line, skip header junk (TAX, INVOICE, FOR, etc.)
+            // Search backwards from GSTIN line for firm name
             for (int i = gstLineIndex - 1; i >= Math.max(0, gstLineIndex - 5); i--) {
                 def line = lines[i].trim()
-                if (line && line.length() > 3 && !looksLikeAddress(line) && !looksLikeLabel(line)
-                    && !looksLikeHeader(line)) {
-                    firmNameOnBill = line
+                if (!line || line.length() < 3) continue
+                if (looksLikeAddress(line)) continue
+
+                // If line contains mixed content (firm name + header keywords), extract firm name part
+                def cleanedLine = extractFirmNamePart(line)
+                if (cleanedLine && !looksLikeLabel(cleanedLine) && !looksLikeHeader(cleanedLine)) {
+                    firmNameOnBill = cleanedLine
                     break
                 }
             }
@@ -189,8 +193,23 @@ class BillImportService {
         // Skip bill header junk: "TAX INVOICE", "ORIGINAL", "FOR RECIPIENT", etc.
         def t = s.toUpperCase()
         return t in ["TAX INVOICE", "ORIGINAL", "FOR RECIPIENT", "DUPLICATE", "TRIPLICATE",
-                     "TAX", "INVOICE", "ORIGINAL FOR RECIPIENT"] ||
+                     "TAX", "ORIGINAL FOR RECIPIENT"] ||
                t.matches(/.*\s{2,}.*/)  // Multiple spaces = probably spacing artifact
+    }
+
+    private static String extractFirmNamePart(String line) {
+        // Extract firm name from mixed content like "M/S SHREE BANKEY BIHARI TRADERS Invoice #: Date:"
+        // Split at header keywords and take the first part
+        def headerKeywords = ["Invoice", "INVOICE", "Bill", "BILL", "GSTIN", "gstin"]
+        String result = line
+        for (String keyword : headerKeywords) {
+            int pos = result.indexOf(keyword)
+            if (pos > 0) {
+                result = result.substring(0, pos).trim()
+                break
+            }
+        }
+        return result.trim()
     }
 
     // ── Master matching ──────────────────────────────────────────────────────
