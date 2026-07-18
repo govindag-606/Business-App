@@ -10,9 +10,14 @@
     <div class="content">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2><i class="bi bi-arrow-left-right"></i> Transactions</h2>
-            <a th:href="@{/transactions/new}" class="btn btn-primary">
-                <i class="bi bi-plus-circle"></i> New Transaction
-            </a>
+            <div class="d-flex gap-2">
+                <a th:href="@{/transactions/import-bill}" class="btn btn-outline-primary">
+                    <i class="bi bi-upload"></i> Import Bill
+                </a>
+                <a th:href="@{/transactions/new}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> New Transaction
+                </a>
+            </div>
         </div>
 
         <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">

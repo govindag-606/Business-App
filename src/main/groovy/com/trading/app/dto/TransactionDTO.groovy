@@ -39,9 +39,8 @@ class TransactionDTO implements Serializable {
     Date lastUpdated
     Integer paymentCount
     List<PaymentHistoryDTO> paymentHistory = []
-    BigDecimal firmAnnualTurnover = 0.0G  // From FirmSettings for e-Invoice eligibility check
 
-    TransactionDTO(Transaction txn, Integer paymentCount = 0, BigDecimal firmAnnualTurnover = 0.0G) {
+    TransactionDTO(Transaction txn, Integer paymentCount = 0) {
         this.id = txn.id
         this.partyId = txn.party?.id
         this.partyName = txn.party?.name
@@ -69,7 +68,6 @@ class TransactionDTO implements Serializable {
         this.lastUpdated = txn.lastUpdated
         this.paymentCount = paymentCount
         this.paymentHistory = (txn.paymentHistory ?: []).collect { new PaymentHistoryDTO(it) }
-        this.firmAnnualTurnover = firmAnnualTurnover
     }
 
     boolean isB2B() {
@@ -82,8 +80,6 @@ class TransactionDTO implements Serializable {
     }
 
     boolean isRegularInvoiceViewable() {
-        if (type != TransactionType.SALE) return false
-        if (!isB2B()) return true  // B2C always allowed
-        return (firmAnnualTurnover ?: 0.0G) <= 50000000.0G  // B2B only if firm < ₹5cr
+        return type == TransactionType.SALE && !isB2B()
     }
 }

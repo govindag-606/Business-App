@@ -61,7 +61,6 @@ class BillTextParser {
         def gstins = findAllGstins(rawText)
         detectDirection(draft, gstins, firmGstin, rawText)
         extractParty(draft, gstins, firmGstin, lines)
-        extractFirmName(draft, lines)
         draft.invoiceNumber = findInvoiceNumber(lines)
         draft.invoiceDate = findInvoiceDate(lines)
         draft.billTotal = findGrandTotal(lines) ?: 0.0G
@@ -139,37 +138,10 @@ class BillTextParser {
         }
     }
 
-    /** Extract firm name (seller side) from the bill. Looks for company name patterns or labels like "From:", "Seller:". */
-    static void extractFirmName(BillDraftDTO draft, List<String> lines) {
-        // Try labeled extraction first (From, Seller, Bill From, etc.)
-        String name = findValueNearLabel(lines,
-            [~/(?i)^\s*(from|bill\s*from|seller)\s*[:.]?\s*$/,
-             ~/(?i)(from|bill\s*from|seller)\s*[:.]/],
-            5)
-
-        if (!name) {
-            // Fallback: look for company name at the top of the bill (often appears with M/S prefix)
-            for (int i = 0; i < Math.min(lines.size(), 10); i++) {
-                def line = lines[i].trim()
-                if (line.matches(/^(M\/S|MS)\s+.+/i)) {
-                    name = line.replaceFirst(/^(M\/S|MS)\s+/i, "").trim()
-                    if (name?.length() > 3) break
-                } else if (line.matches(/^[A-Za-z\s.,&'-]*(?:TRADERS|LIMITED|LTD|PRIVATE|COMPANY|PVT|INC|LLC|LLP).*$/i)) {
-                    name = line
-                    break
-                }
-            }
-        }
-
-        if (name) {
-            draft.firmNameExtracted = name.take(255)
-        }
-    }
-
-    /** Find value on same line as label OR on subsequent lines (skipping other labels). */
-    private static String findValueNearLabel(List<String> lines,
-                                              List<Pattern> labelPatterns,
-                                              int maxLookahead) {
+    /** Find value on same line as label OR on subsequent lines (skipping other labels). Used for section-aware extraction. */
+    static String findValueNearLabel(List<String> lines,
+                                     List<Pattern> labelPatterns,
+                                     int maxLookahead) {
         for (int i = 0; i < lines.size(); i++) {
             def line = lines[i]
             for (Pattern lp : labelPatterns) {

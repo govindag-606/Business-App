@@ -109,14 +109,7 @@ class BillTextParserTest {
         assertTrue(ex.message.contains("not found"), "Should reject if firm GSTIN missing from bill")
     }
 
-    // ─── Firm name extraction & fuzzy matching ────────────────────────────────
-
-    @Test
-    void extractsFirmNameFromBill() {
-        def text = loadFixture("invoice-b2c-single-line.txt")
-        def draft = BillTextParser.parse(text, FIRM_GSTIN)
-        assertNotNull(draft.firmNameExtracted, "Firm name should be extracted from bill")
-    }
+    // ─── Fuzzy name matching ──────────────────────────────────────────────────
 
     @Test
     void fuzzyMatchesFirmNameWithExactMatch() {

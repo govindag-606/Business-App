@@ -27,30 +27,21 @@ class TransactionGstRulesTest {
     }
 
     @Test
-    void isRegularInvoiceViewableB2B_FirmUnder5Cr() {
+    void isRegularInvoiceViewableB2B_NotAllowed() {
         def party = new Party(name: "ABC Corp", type: PartyType.BOTH, gstNumber: "27AAPCT0139D1Z5")
         def t = new Transaction(party: party, type: TransactionType.SALE, quantity: 500.0G, rate: 100.0G)
         t.calculateAmount()
-        // Firm turnover ₹2 crore (< ₹5 crore) → regular invoice allowed
-        assertTrue(t.isRegularInvoiceViewable(new BigDecimal("20000000")))
+        // B2B SALE → regular invoice NOT allowed (requires e-Invoice system)
+        assertFalse(t.isRegularInvoiceViewable())
     }
 
     @Test
-    void isRegularInvoiceViewableB2B_FirmOver5Cr() {
-        def party = new Party(name: "ABC Corp", type: PartyType.BOTH, gstNumber: "27AAPCT0139D1Z5")
-        def t = new Transaction(party: party, type: TransactionType.SALE, quantity: 500.0G, rate: 100.0G)
-        t.calculateAmount()
-        // Firm turnover ₹10 crore (> ₹5 crore) → regular invoice NOT allowed
-        assertFalse(t.isRegularInvoiceViewable(new BigDecimal("100000000")))
-    }
-
-    @Test
-    void isRegularInvoiceViewableB2C_AlwaysAllowed() {
+    void isRegularInvoiceViewableB2C_Allowed() {
         def party = new Party(name: "Retail Store", type: PartyType.BOTH)  // B2C: no GSTIN
         def t = new Transaction(party: party, type: TransactionType.SALE, quantity: 500.0G, rate: 100.0G)
         t.calculateAmount()
-        // B2C is always allowed regardless of firm turnover
-        assertTrue(t.isRegularInvoiceViewable(new BigDecimal("100000000")))
+        // B2C SALE → regular invoice always allowed (for billing)
+        assertTrue(t.isRegularInvoiceViewable())
     }
 
     @Test
@@ -58,7 +49,7 @@ class TransactionGstRulesTest {
         def party = new Party(name: "ABC Corp", type: PartyType.BOTH, gstNumber: "27AAPCT0139D1Z5")
         def t = new Transaction(party: party, type: TransactionType.PURCHASE, amount: 50000.0G)
         // PURCHASE type → regular invoice never allowed
-        assertFalse(t.isRegularInvoiceViewable(new BigDecimal("20000000")))
+        assertFalse(t.isRegularInvoiceViewable())
     }
 
     @Test

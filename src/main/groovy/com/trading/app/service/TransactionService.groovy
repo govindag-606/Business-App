@@ -35,9 +35,8 @@ class TransactionService {
     @PackageScope final PaymentService paymentService
     @PackageScope final AdvanceService advanceService
     @PackageScope final FinancialYearService financialYearService
-    @PackageScope final FirmSettingsService firmSettingsService
 
-    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService, FirmSettingsService firmSettingsService) {
+    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService) {
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
         this.productService = productService
@@ -49,7 +48,6 @@ class TransactionService {
         this.paymentService = paymentService
         this.advanceService = advanceService
         this.financialYearService = financialYearService
-        this.firmSettingsService = firmSettingsService
     }
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
@@ -334,8 +332,6 @@ class TransactionService {
 
     @Transactional(readOnly = true)
     List<TransactionDTO> getAllTransactions() {
-        def firm = firmSettingsService.getSettings()
-        def firmTurnover = firm?.annualTurnover ?: 0.0G
         def transactions = transactionRepository.findAllByOrderByTransactionDateDesc()
         transactions.each { t ->
             t.paymentHistory?.size() // force-load lazy collection
@@ -344,7 +340,7 @@ class TransactionService {
             t.paymentHistory?.each { p -> p.account?.name }
             t.updatePaymentState()
         }
-        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0, firmTurnover) }
+        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
     }
 
     @Transactional(readOnly = true)
@@ -354,8 +350,6 @@ class TransactionService {
 
     @Transactional(readOnly = true)
     TransactionDTO getById(Long id) {
-        def firm = firmSettingsService.getSettings()
-        def firmTurnover = firm?.annualTurnover ?: 0.0G
         def t = transactionRepository.findById(id)
             .orElseThrow { new InvalidTransactionException("Transaction not found: $id") }
         t.paymentHistory?.size()
@@ -363,13 +357,11 @@ class TransactionService {
         // reads initialPayment.account.id outside the tx boundary.
         t.paymentHistory?.each { p -> p.account?.name }
         t.updatePaymentState()
-        return new TransactionDTO(t, t.paymentHistory?.size() ?: 0, firmTurnover)
+        return new TransactionDTO(t, t.paymentHistory?.size() ?: 0)
     }
 
     @Transactional(readOnly = true)
     List<TransactionDTO> findByDateRange(LocalDate fromDate, LocalDate toDate) {
-        def firm = firmSettingsService.getSettings()
-        def firmTurnover = firm?.annualTurnover ?: 0.0G
         LocalDateTime startOfDay = fromDate.atStartOfDay()
         LocalDateTime endOfDay = toDate.plusDays(1).atStartOfDay()
 
@@ -377,7 +369,7 @@ class TransactionService {
         transactions.each { t ->
             t.updatePaymentState()
         }
-        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0, firmTurnover) }
+        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
     }
 
     // ─── PRIVATE HELPERS ─────────────────────────────────────────────────────

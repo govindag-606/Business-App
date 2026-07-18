@@ -33,8 +33,15 @@ class ProductController {
     }
 
     @GetMapping("/new")
-    String newProductForm(Model model) {
-        model.addAttribute("product", new Product())
+    String newProductForm(@RequestParam(name = "name", required = false) String name,
+                          @RequestParam(name = "hsnCode", required = false) String hsnCode,
+                          @RequestParam(name = "gstRate", required = false) BigDecimal gstRate,
+                          Model model) {
+        def product = new Product()
+        if (name?.trim()) product.name = name.trim().take(255)
+        if (hsnCode?.trim()) product.hsnCode = hsnCode.trim().take(8)
+        if (gstRate != null && gstRate >= 0.0G && gstRate <= 100.0G) product.gstRate = gstRate
+        model.addAttribute("product", product)
         return "product-form"
     }
 

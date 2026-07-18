@@ -1,0 +1,42 @@
+ T A X  I N V O I C E O R I G I N A L  F O R  R E C I P I E N T
+M/S SHREE BANKEY BIHARI TRADERS Invoice #: Invoice Date:
+GSTIN: 09AAAAA0000A1Z0 2026-27/126 05 Jul 2026
+FSSAI NO: 10000000000001
+1/10, GANDHI MARG, SADAR BAZAR Place of Supply:
+Agra, UTTAR PRADESH, 282001
+Mobile: +91 9000000001   09-UTTAR PRADESH
+Email: firm@example.com
+Shipping Address:
+Sadar
+Agra, UTTAR PRADESH
+Customer Details: Dispatch From:
+Ramesh Kumar 1/10
+Billing Address: GANDHI MARG, SADAR BAZAR
+Sadar Agra, UTTAR PRADESH, 282001
+Agra, UTTAR PRADESH
+# Item HSN/SAC Rate / Item Qty Taxable Value Tax Amount Amount
+1 Old Tin Container 73102110 30.00 500 TIN 15,000.00 2,700.00 (18%) 17,700.00
+Old tin
+ Total Items / Qty : 1 / 500
+Taxable Amount ₹15,000.00
+CGST 9.0% ₹1,350.00
+SGST 9.0% ₹1,350.00
+Total ₹17,700.00
+Total amount (in words): INR Seventeen Thousand, Seven Hundred Rupees Only.
+HSN/SAC Taxable Value Central Tax State/UT Tax Total Tax Amount
+Rate Amount Rate Amount
+73102110 15000.00 9% 1,350.00 9% 1,350.00 2700.00
+TOTAL 15,000.00 1,350.00 1,350.00 2700.00
+Amount Payable: ₹17,700.00
+Bank Details: For M/S SHREE BANKEY BIHARI TRADERS
+Bank: Sample Bank
+Account #: 100000000001
+IFSC Code: ABCD0000001
+Branch: MAIN BRANCH,AGRA
+Authorized Signatory
+Notes: Terms and Conditions:
+Empty Containers will be of Customer. 1. All Disputes are Subject to Agra Jurisdiction Only.
+2. Any complaint regarding this invoice to be made within 7 days.
+Declaration: we declare that this invoice shows the actual price of the goods/services desc-
+ribed and that all the particulars are true and correct.
+Page 1 / 1   •   This is a digitally signed document.

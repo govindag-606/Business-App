@@ -13,8 +13,7 @@ class BillDraftDTO implements Serializable {
     TransactionType direction        // SALE if firm is seller, PURCHASE if firm is buyer
     String directionReason           // human-readable why direction was picked
 
-    // Firm (our side) — extracted from bill, validated against FirmSettings
-    String firmNameExtracted         // firm name as printed on the bill
+    // Firm (our side) — validated against FirmSettings based on transaction direction
     String firmNameValidation        // "MATCH" / "MISMATCH" / "NOT_FOUND" — shown on review UI
     String firmNameValidationReason  // human-readable why validation passed/failed
 

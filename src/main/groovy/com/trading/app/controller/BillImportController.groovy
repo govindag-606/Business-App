@@ -1,0 +1,232 @@
+package com.trading.app.controller
+
+import com.trading.app.dto.BillDraftDTO
+import com.trading.app.entity.ledger.Transaction
+import com.trading.app.entity.ledger.TransactionType
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.party.PartyType
+import com.trading.app.exception.ValidationException
+import com.trading.app.repository.PartyRepository
+import com.trading.app.repository.TransactionRepository
+import com.trading.app.service.BillImportService
+import com.trading.app.service.PartyService
+import com.trading.app.service.ProductService
+import com.trading.app.service.TransactionService
+import jakarta.servlet.http.HttpSession
+import java.time.LocalDate
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.multipart.MultipartFile
+import org.springframework.web.servlet.mvc.support.RedirectAttributes
+
+import java.time.LocalDateTime
+
+/**
+ * Bill import: upload PDF, review extracted data, commit as transaction.
+ * Draft is session-cached — no DB persistence between steps.
+ */
+@Controller
+@RequestMapping("/transactions/import-bill")
+class BillImportController {
+
+    private static final Logger log = LoggerFactory.getLogger(BillImportController.class)
+    private static final String DRAFT_ATTR_PREFIX = "billDraft_"
+
+    private final BillImportService billImportService
+    private final TransactionService transactionService
+    private final PartyService partyService
+    private final ProductService productService
+    private final TransactionRepository transactionRepository
+    private final PartyRepository partyRepository
+
+    BillImportController(BillImportService billImportService,
+                         TransactionService transactionService,
+                         PartyService partyService,
+                         ProductService productService,
+                         TransactionRepository transactionRepository,
+                         PartyRepository partyRepository) {
+        this.billImportService = billImportService
+        this.transactionService = transactionService
+        this.partyService = partyService
+        this.productService = productService
+        this.transactionRepository = transactionRepository
+        this.partyRepository = partyRepository
+    }
+
+    @GetMapping
+    String uploadForm() {
+        return "bill-import-upload"
+    }
+
+    @PostMapping
+    String uploadBill(@RequestParam("file") MultipartFile file,
+                      HttpSession session,
+                      RedirectAttributes redirectAttributes) {
+        try {
+            def draft = billImportService.parseBill(file)
+            session.setAttribute(DRAFT_ATTR_PREFIX + draft.draftId, draft)
+            return "redirect:/transactions/import-bill/${draft.draftId}/review"
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/transactions/import-bill"
+        } catch (Exception e) {
+            log.error("Bill import failed", e)
+            redirectAttributes.addFlashAttribute("error", "Bill import failed: ${e.message}")
+            return "redirect:/transactions/import-bill"
+        }
+    }
+
+    @GetMapping("/{draftId}/review")
+    String reviewDraft(@org.springframework.web.bind.annotation.PathVariable String draftId,
+                       HttpSession session,
+                       Model model,
+                       RedirectAttributes redirectAttributes) {
+        def draft = session.getAttribute(DRAFT_ATTR_PREFIX + draftId) as BillDraftDTO
+        if (!draft) {
+            redirectAttributes.addFlashAttribute("error", "Draft expired. Please re-upload.")
+            return "redirect:/transactions/import-bill"
+        }
+        model.addAttribute("draft", draft)
+        model.addAttribute("allProducts", productService.getAllProducts())
+        return "bill-import-review"
+    }
+
+    @PostMapping("/{draftId}/commit")
+    String commitDraft(@org.springframework.web.bind.annotation.PathVariable String draftId,
+                       @RequestParam(name = "direction") String direction,
+                       @RequestParam(name = "verified", required = false, defaultValue = "false") Boolean verified,
+                       @RequestParam(name = "confirmNewParty", required = false, defaultValue = "false") Boolean confirmNewParty,
+                       @RequestParam(name = "partyName", required = false) String partyName,
+                       @RequestParam(name = "partyGstin", required = false) String partyGstin,
+                       @RequestParam(name = "openingBalance", required = false, defaultValue = "0") BigDecimal openingBalance,
+                       @RequestParam(name = "invoiceNumber", required = false) String invoiceNumber,
+                       @RequestParam(name = "invoiceDate", required = false) String invoiceDateStr,
+                       @RequestParam("productId") Long productId,
+                       @RequestParam("quantity") BigDecimal quantity,
+                       @RequestParam("rate") BigDecimal rate,
+                       @RequestParam(name = "extractedGst", required = false) BigDecimal extractedGst,
+                       @RequestParam(name = "lineDescription", required = false) String lineDescription,
+                       HttpSession session,
+                       RedirectAttributes redirectAttributes) {
+        def draft = session.getAttribute(DRAFT_ATTR_PREFIX + draftId) as BillDraftDTO
+        if (!draft) {
+            redirectAttributes.addFlashAttribute("error", "Draft expired. Please re-upload.")
+            return "redirect:/transactions/import-bill"
+        }
+        try {
+            // ── Hard gate: user must confirm they've verified ──
+            if (!verified) {
+                throw new ValidationException("Tick 'I have verified the details' before saving.")
+            }
+
+            def txnType = TransactionType.valueOf(direction)
+
+            // ── Field sanity (belt-and-braces; UI enforces but never trust browser) ──
+            if (productId == null) throw new ValidationException("Product must be selected")
+            if (quantity == null || quantity <= 0.0G) throw new ValidationException("Quantity must be greater than zero")
+            if (rate == null || rate <= 0.0G) throw new ValidationException("Rate must be greater than zero")
+
+            // ── Resolve party ──
+            Long partyId = draft.partyId
+            if (!partyId) {
+                if (!confirmNewParty) {
+                    throw new ValidationException("New party detected — tick the confirm box to create it.")
+                }
+                if (!partyName?.trim()) throw new ValidationException("Party name required")
+                if (openingBalance == null || openingBalance < 0.0G) {
+                    throw new ValidationException("Opening balance cannot be negative")
+                }
+                // Defensive: check name uniqueness BEFORE trying to insert. If a party with this
+                // name already exists (e.g. earlier bill import created it), reuse it silently.
+                def cleanName = partyName.trim().replaceAll(/\s+/, " ")
+                def existing = partyRepository.findAll().find {
+                    it.name?.trim()?.replaceAll(/\s+/, " ")?.equalsIgnoreCase(cleanName)
+                }
+                if (existing) {
+                    partyId = existing.id
+                } else {
+                    def newParty = new Party(
+                        name: cleanName,
+                        gstNumber: partyGstin?.trim(),
+                        type: (txnType == TransactionType.PURCHASE ? PartyType.SUPPLIER : PartyType.BUYER),
+                        openingBalance: openingBalance ?: 0.0G
+                    )
+                    def savedDto = partyService.createParty(newParty)
+                    partyId = savedDto.id
+                }
+            }
+
+            // ── Party-type sanity (warn only; don't block) ──
+            def partyEntity = partyService.getEntityById(partyId)
+            String typeWarning = null
+            if (partyEntity.type == PartyType.BUYER && txnType == TransactionType.PURCHASE) {
+                typeWarning = "Party '${partyEntity.name}' is a BUYER but this is a PURCHASE — verify this is correct."
+            } else if (partyEntity.type == PartyType.SUPPLIER && txnType == TransactionType.SALE) {
+                typeWarning = "Party '${partyEntity.name}' is a SUPPLIER but this is a SALE — verify this is correct."
+            }
+
+            // ── Duplicate detection ──
+            def cleanInvNo = invoiceNumber?.trim()
+            if (cleanInvNo) {
+                def dupes = transactionRepository.findByInvoiceNumberAndPartyId(cleanInvNo, partyId)
+                if (!dupes.isEmpty()) {
+                    throw new ValidationException("Duplicate: transaction #${dupes[0].id} already exists with invoice number '${cleanInvNo}' for this party.")
+                }
+            }
+
+            // ── Resolve date ──
+            def txnDate = invoiceDateStr?.trim() \
+                ? LocalDate.parse(invoiceDateStr.trim()).atStartOfDay() \
+                : (draft.invoiceDate ? draft.invoiceDate.atStartOfDay() : LocalDateTime.now())
+
+            // ── Create transaction (single line, v1) ──
+            def product = productService.getById(productId)
+
+            // ── GST-mismatch soft warning (product vs bill line) ──
+            String gstWarning = null
+            if (extractedGst != null && product.gstRate != null
+                && (extractedGst - product.gstRate).abs() > 0.01G) {
+                gstWarning = "Bill's GST rate (${extractedGst}%) differs from product '${product.name}' master (${product.gstRate}%) — transaction saved with product's rate."
+            }
+
+            def txn = new Transaction(
+                party: partyEntity,
+                product: product,
+                quantity: quantity,
+                rate: rate,
+                discountAmount: 0.0G,
+                transactionDate: txnDate,
+                type: txnType,
+                invoiceNumber: cleanInvNo,
+                initialPayment: 0.0G,
+                remarks: lineDescription?.trim()?.take(500) ?: null
+            )
+            txn.calculateAmount()
+            def saved = transactionService.createTransaction(txn, 0.0G, null)
+
+            session.removeAttribute(DRAFT_ATTR_PREFIX + draftId)
+            def extraLines = draft.lines?.size() > 1 ? " (${draft.lines.size() - 1} additional line(s) not imported — edit transaction to add)" : ""
+            def msg = "Transaction #${saved.id} created from bill${extraLines}"
+            def warns = []
+            if (typeWarning) warns << typeWarning
+            if (gstWarning) warns << gstWarning
+            if (warns) msg += " — " + warns.join(" ")
+            redirectAttributes.addFlashAttribute("success", msg)
+            return "redirect:/transactions"
+
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/transactions/import-bill/${draftId}/review"
+        } catch (Exception e) {
+            log.error("Bill commit failed", e)
+            redirectAttributes.addFlashAttribute("error", "Bill commit failed: ${e.message}")
+            return "redirect:/transactions/import-bill/${draftId}/review"
+        }
+    }
+}

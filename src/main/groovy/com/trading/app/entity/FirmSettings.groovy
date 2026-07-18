@@ -81,10 +81,6 @@ class FirmSettings {
     @Max(value = 365L, message = "Overdue threshold cannot exceed 365 days")
     Integer overdueThresholdDays = 30      // Days past invoice date before payment is "overdue" (for aging reports)
 
-    // ── e-Invoice threshold: ₹5 crore annual turnover triggers e-Invoice requirement for B2B ──
-    @DecimalMin(value = "0", message = "Annual turnover cannot be negative")
-    BigDecimal annualTurnover = 0.0G       // Annual turnover in rupees; if > ₹5 crore (50000000), e-Invoice required for B2B
-
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)
     Date lastAutoBackupAt

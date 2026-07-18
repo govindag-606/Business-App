@@ -268,7 +268,7 @@ class TransactionController {
             if (transaction.type != TransactionType.SALE) {
                 throw new ValidationException("Tax invoices are only for sales transactions. Purchases are tracked via vendor invoices.")
             } else {
-                throw new ValidationException("Your firm's annual turnover exceeds ₹5 crore. B2B transactions require e-Invoice (not regular invoices).")
+                throw new ValidationException("B2B transactions require e-Invoice system (not regular invoices).")
             }
         }
         response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")

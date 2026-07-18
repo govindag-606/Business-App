@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
+    title='Import Bill',
+    content=~{::.content}
+)}">
+<head><title>Import Bill</title></head>
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-upload"></i> Import Bill (PDF)</h2>
+        <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+    </div>
+
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form th:action="@{/transactions/import-bill}" method="post" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label for="file" class="form-label">Bill PDF *</label>
+                    <input type="file" id="file" name="file" class="form-control" accept="application/pdf,.pdf" required>
+                    <div class="form-text">
+                        Digital PDF only (text-layer). Max 5 MB, up to 10 pages.
+                        Scanned images are not supported.
+                    </div>
+                </div>
+
+                <div class="alert alert-info">
+                    <strong>How it works:</strong>
+                    <ol class="mb-0">
+                        <li>We extract text from the PDF (no AI, no upload to external services).</li>
+                        <li>Your firm's GSTIN determines whether this is a <b>Sale</b> or <b>Purchase</b>.</li>
+                        <li>We match party by GSTIN and products by HSN code.</li>
+                        <li>You review and confirm everything on the next screen before it saves.</li>
+                    </ol>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-arrow-right-circle"></i> Extract &amp; Review
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>

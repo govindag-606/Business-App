@@ -306,15 +306,12 @@ boolean isEWayBillEligible(String firmStateCode, String buyerStateCode) {
 
 /** Can a regular tax invoice be viewed for this transaction?
  * Rules: SALE transactions only, and:
- *   - B2C: Always allowed (no e-Invoice requirement)
- *   - B2B: Only if firm's annual turnover ≤ ₹5 crore
- * Requires firmAnnualTurnover passed at runtime (from FirmSettings).
+ *   - B2C: Always allowed (for billing purposes)
+ *   - B2B: Not allowed (requires e-Invoice system)
  */
 @Transient
-boolean isRegularInvoiceViewable(BigDecimal firmAnnualTurnover) {
-    if (type != TransactionType.SALE) return false
-    if (!isB2B()) return true  // B2C always allowed
-    return (firmAnnualTurnover ?: 0.0G) <= 50000000.0G  // B2B only if firm < ₹5cr
+boolean isRegularInvoiceViewable() {
+    return type == TransactionType.SALE && !isB2B()
 }
 
 }

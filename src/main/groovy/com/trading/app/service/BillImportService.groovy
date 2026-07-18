@@ -54,6 +54,7 @@ class BillImportService {
         }
 
         BillDraftDTO draft
+        def lines = text.split(/\r?\n/) as List<String>
         try {
             draft = BillTextParser.parse(text, firm.gstNumber.trim())
         } catch (IllegalArgumentException e) {
@@ -62,7 +63,7 @@ class BillImportService {
             throw new ValidationException(e.message)
         }
 
-        validateFirmName(draft, firm)
+        validateFirmName(draft, firm, lines)
         matchParty(draft)
         matchProducts(draft)
         checkDuplicateTransaction(draft)
@@ -114,27 +115,48 @@ class BillImportService {
     }
 
     // ── Firm validation ──────────────────────────────────────────────────────
+    // Business logic: For SALE → firm name must be in FROM/Seller section
+    //                For PURCHASE → firm name must be in TO/Buyer section
 
-    private void validateFirmName(BillDraftDTO draft, def firmSettings) {
-        if (!draft.firmNameExtracted) {
-            draft.firmNameValidation = "NOT_FOUND"
-            draft.firmNameValidationReason = "Firm name not detected on bill — verify bill is for this firm"
-            draft.warnings << draft.firmNameValidationReason
-            return
-        }
-
+    private void validateFirmName(BillDraftDTO draft, def firmSettings, List<String> lines) {
         if (!firmSettings.firmName?.trim()) {
             draft.firmNameValidation = "NOT_FOUND"
             draft.firmNameValidationReason = "Firm name not configured in Settings"
             return
         }
 
-        if (BillTextParser.fuzzyNameMatch(draft.firmNameExtracted, firmSettings.firmName)) {
+        String firmNameOnBill = null
+
+        // Extract firm name from the correct section based on transaction direction
+        if (draft.direction.name() == "SALE") {
+            // We are SELLER → look in FROM/Seller section (our company details)
+            firmNameOnBill = BillTextParser.findValueNearLabel(lines,
+                [~/(?i)^\s*(from|bill\s*from|seller|dispatch\s*from)\s*[:.]?\s*$/,
+                 ~/(?i)(from|bill\s*from|seller|dispatch\s*from)\s*[:.]/],
+                5)
+        } else if (draft.direction.name() == "PURCHASE") {
+            // We are BUYER → look in TO/Bill To section (our company details)
+            firmNameOnBill = BillTextParser.findValueNearLabel(lines,
+                [~/(?i)^\s*(to|bill\s*to|customer|buyer|billed\s*to|consignee)\s*[:.]?\s*$/,
+                 ~/(?i)(to|bill\s*to|customer|buyer|billed\s*to|consignee)\s*[:.]/],
+                5)
+        }
+
+        // No firm name extracted from appropriate section
+        if (!firmNameOnBill) {
+            draft.firmNameValidation = "NOT_FOUND"
+            draft.firmNameValidationReason = "Firm name not detected in ${draft.direction.name()} section — verify this bill is for your firm"
+            draft.warnings << draft.firmNameValidationReason
+            return
+        }
+
+        // Fuzzy match: extracted name vs configured firm name
+        if (BillTextParser.fuzzyNameMatch(firmNameOnBill, firmSettings.firmName)) {
             draft.firmNameValidation = "MATCH"
-            draft.firmNameValidationReason = "Firm name matches (extracted: '${draft.firmNameExtracted}')"
+            draft.firmNameValidationReason = "Firm verified ✓ (bill shows: '${firmNameOnBill}')"
         } else {
             draft.firmNameValidation = "MISMATCH"
-            draft.firmNameValidationReason = "Firm name mismatch: bill shows '${draft.firmNameExtracted}' but settings show '${firmSettings.firmName}' — verify bill is for this firm"
+            draft.firmNameValidationReason = "Firm name mismatch: bill shows '${firmNameOnBill}' in ${draft.direction.name()} section, but your firm is '${firmSettings.firmName}' — verify this bill is for your firm"
             draft.warnings << draft.firmNameValidationReason
         }
     }
