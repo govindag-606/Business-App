@@ -65,22 +65,20 @@
             <div class="card-body">
                 <div th:if="${draft.firmNameValidation == 'MATCH'}" class="alert alert-success mb-0">
                     <i class="bi bi-check-circle"></i>
-                    <b>Bill is for this firm</b>
-                    <small class="text-muted ms-2" th:text="${'(extracted: ' + draft.firmNameExtracted + ')'}"></small>
+                    <b>Firm verified ✓</b>
+                    <small class="d-block mt-1" th:text="${draft.firmNameValidationReason}"></small>
                 </div>
                 <div th:if="${draft.firmNameValidation == 'MISMATCH'}" class="alert alert-danger mb-0">
                     <i class="bi bi-exclamation-triangle"></i>
                     <b>Firm name mismatch</b>
-                    <small class="d-block mt-2">
-                        <span th:text="${'Bill shows: ' + draft.firmNameExtracted}"></span><br>
-                        <span th:text="${'Your firm: ' + '${draft.firmNameValidationReason}'.replaceAll(\".*'\", '').replaceAll(\"'.*\", '')}"></span>
-                    </small>
-                    <small class="text-muted mt-2 d-block">Verify this bill is for the correct firm before saving.</small>
+                    <small class="d-block mt-1" th:text="${draft.firmNameValidationReason}"></small>
+                    <small class="text-muted d-block mt-2">Verify this bill is for the correct firm before saving.</small>
                 </div>
                 <div th:if="${draft.firmNameValidation == 'NOT_FOUND'}" class="alert alert-warning mb-0">
                     <i class="bi bi-question-circle"></i>
-                    <b>Firm name not detected on bill</b>
-                    <small class="d-block mt-2">Verify the bill is for this firm before saving.</small>
+                    <b>Firm name not detected</b>
+                    <small class="d-block mt-1" th:text="${draft.firmNameValidationReason}"></small>
+                    <small class="text-muted d-block mt-2">Verify the bill is for this firm before saving.</small>
                 </div>
             </div>
         </div>
