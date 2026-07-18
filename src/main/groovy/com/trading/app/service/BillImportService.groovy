@@ -137,13 +137,13 @@ class BillImportService {
         } else if (draft.direction.name() == "PURCHASE") {
             // We are BUYER → look in TO/Bill To section (our company details)
             firmNameOnBill = BillTextParser.findValueNearLabel(lines,
-                [~/(?i)^\s*(to|bill\s*to|customer|buyer|billed\s*to|consignee)\s*[:.]?\s*$/,
-                 ~/(?i)(to|bill\s*to|customer|buyer|billed\s*to|consignee)\s*[:.]/],
+                [~/(?i)^\s*(to|bill\s*to|customer|buyer|billed\s*to|consignee|delivery)\s*[:.]?\s*$/,
+                 ~/(?i)(to|bill\s*to|customer|buyer|billed\s*to|consignee|delivery)\s*[:.]/],
                 5)
         }
 
         // No firm name extracted from appropriate section
-        if (!firmNameOnBill) {
+        if (!firmNameOnBill?.trim()) {
             draft.firmNameValidation = "NOT_FOUND"
             draft.firmNameValidationReason = "Firm name not detected in ${draft.direction.name()} section — verify this bill is for your firm"
             draft.warnings << draft.firmNameValidationReason

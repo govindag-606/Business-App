@@ -510,13 +510,15 @@ class BillTextParser {
         return dp[a.length()][b.length()]
     }
 
-    /** Check if two names match with fuzzy tolerance (≤2 char edits or 95%+ similarity). */
+    /** Check if two names match with fuzzy tolerance (≤2 char edits or 5% difference). */
     static boolean fuzzyNameMatch(String extracted, String expected) {
         if (!extracted || !expected) return false
         def ex = normalizeName(extracted)
         def exp = normalizeName(expected)
         if (ex == exp) return true  // exact match after normalization
         int dist = levenshteinDistance(ex, exp)
+        // ponytail: 2-char tolerance covers typos (Govind→Govind) + abbreviations handled by normalizeName.
+        // Increase if real bills differ more; e.g. "ABC TRADERS" vs "ABC TRADING" = 3-char diff.
         int maxDist = Math.max(2, Math.ceil(Math.min(ex.length(), exp.length()) * 0.05).toInteger())
         return dist <= maxDist
     }
