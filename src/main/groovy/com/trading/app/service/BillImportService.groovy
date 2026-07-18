@@ -115,50 +115,75 @@ class BillImportService {
     }
 
     // ── Firm validation ──────────────────────────────────────────────────────
-    // Business logic: For SALE → firm name must be in FROM/Seller section
-    //                For PURCHASE → firm name must be in TO/Buyer section
+    // Algorithm: Find OUR GSTIN on bill → extract firm name from that section → fuzzy match
+    // Why: Works for any bill format (SALE, PURCHASE, any layout)
 
     private void validateFirmName(BillDraftDTO draft, def firmSettings, List<String> lines) {
-        if (!firmSettings.firmName?.trim()) {
+        if (!firmSettings.firmName?.trim() || !firmSettings.gstNumber?.trim()) {
             draft.firmNameValidation = "NOT_FOUND"
-            draft.firmNameValidationReason = "Firm name not configured in Settings"
+            draft.firmNameValidationReason = "Firm name or GST not configured in Settings"
             return
         }
 
-        String firmNameOnBill = null
+        // Our GST must be on the bill (verified by detectDirection, but double-check)
+        String ourGstin = firmSettings.gstNumber.trim().toUpperCase()
+        String ourGstinLine = lines.find { it.toUpperCase().contains(ourGstin) }
 
-        // Extract firm name from the correct section based on transaction direction
-        if (draft.direction.name() == "SALE") {
-            // We are SELLER → look in FROM/Seller section (our company details)
-            firmNameOnBill = BillTextParser.findValueNearLabel(lines,
-                [~/(?i)^\s*(from|bill\s*from|seller|dispatch\s*from)\s*[:.]?\s*$/,
-                 ~/(?i)(from|bill\s*from|seller|dispatch\s*from)\s*[:.]/],
-                5)
-        } else if (draft.direction.name() == "PURCHASE") {
-            // We are BUYER → look in TO/Bill To section (our company details)
-            firmNameOnBill = BillTextParser.findValueNearLabel(lines,
-                [~/(?i)^\s*(to|bill\s*to|customer|buyer|billed\s*to|consignee|delivery)\s*[:.]?\s*$/,
-                 ~/(?i)(to|bill\s*to|customer|buyer|billed\s*to|consignee|delivery)\s*[:.]/],
-                5)
+        if (!ourGstinLine) {
+            draft.firmNameValidation = "NOT_FOUND"
+            draft.firmNameValidationReason = "Your firm's GST (${ourGstin}) not found on this bill — this bill may not belong to your firm"
+            draft.warnings << draft.firmNameValidationReason
+            return
         }
 
-        // No firm name extracted from appropriate section
+        // Extract firm name from section containing OUR GSTIN (look 1-3 lines before GST)
+        int gstLineIndex = lines.indexOf(ourGstinLine)
+        String firmNameOnBill = null
+
+        if (gstLineIndex > 0) {
+            // Search backwards from GSTIN line for a line that looks like a company name
+            for (int i = gstLineIndex - 1; i >= Math.max(0, gstLineIndex - 5); i--) {
+                def line = lines[i].trim()
+                // Skip empty lines, labels, addresses (contain numbers/symbols heavily)
+                if (line && line.length() > 3 && !looksLikeAddress(line) && !looksLikeLabel(line)) {
+                    firmNameOnBill = line
+                    break
+                }
+            }
+        }
+
         if (!firmNameOnBill?.trim()) {
             draft.firmNameValidation = "NOT_FOUND"
-            draft.firmNameValidationReason = "Firm name not detected in ${draft.direction.name()} section — verify this bill is for your firm"
-            draft.warnings << draft.firmNameValidationReason
+            draft.firmNameValidationReason = "Firm name not found near your GST on the bill — you can edit it manually"
+            // Don't add to warnings — this is OK, user can type it in
             return
         }
 
         // Fuzzy match: extracted name vs configured firm name
         if (BillTextParser.fuzzyNameMatch(firmNameOnBill, firmSettings.firmName)) {
             draft.firmNameValidation = "MATCH"
-            draft.firmNameValidationReason = "Firm verified ✓ (bill shows: '${firmNameOnBill}')"
+            draft.firmNameValidationReason = "Firm verified ✓"
         } else {
+            // Mismatch but allow save (non-blocking warning)
             draft.firmNameValidation = "MISMATCH"
-            draft.firmNameValidationReason = "Firm name mismatch: bill shows '${firmNameOnBill}' in ${draft.direction.name()} section, but your firm is '${firmSettings.firmName}' — verify this bill is for your firm"
+            draft.firmNameValidationReason = "Firm name on bill: '${firmNameOnBill}' | Your firm: '${firmSettings.firmName}' — please verify"
             draft.warnings << draft.firmNameValidationReason
         }
+    }
+
+    private static boolean looksLikeAddress(String s) {
+        // Lines with lots of numbers/punctuation are probably addresses, not company names
+        int digitCount = s.replaceAll(/[^0-9]/, '').length()
+        int totalLen = s.length()
+        return totalLen > 0 && (digitCount > totalLen * 0.3)  // >30% digits = probably address
+    }
+
+    private static boolean looksLikeLabel(String s) {
+        def t = s.toLowerCase()
+        return t.endsWith(":") || t in [
+            "gstin", "pan", "state", "phone", "email", "fssai", "cin",
+            "invoice", "date", "amount", "total", "quantity", "rate"
+        ]
     }
 
     // ── Master matching ──────────────────────────────────────────────────────

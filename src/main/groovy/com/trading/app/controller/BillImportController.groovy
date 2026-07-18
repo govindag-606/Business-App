@@ -119,6 +119,11 @@ class BillImportController {
             redirectAttributes.addFlashAttribute("error", "Draft expired. Please re-upload.")
             return "redirect:/transactions/import-bill"
         }
+        // Warnings (non-blocking)
+        String typeWarning = null
+        String dupeWarning = null
+        String gstWarning = null
+
         try {
             // ── Hard gate: user must confirm they've verified ──
             if (!verified) {
@@ -164,19 +169,18 @@ class BillImportController {
 
             // ── Party-type sanity (warn only; don't block) ──
             def partyEntity = partyService.getEntityById(partyId)
-            String typeWarning = null
             if (partyEntity.type == PartyType.BUYER && txnType == TransactionType.PURCHASE) {
                 typeWarning = "Party '${partyEntity.name}' is a BUYER but this is a PURCHASE — verify this is correct."
             } else if (partyEntity.type == PartyType.SUPPLIER && txnType == TransactionType.SALE) {
                 typeWarning = "Party '${partyEntity.name}' is a SUPPLIER but this is a SALE — verify this is correct."
             }
 
-            // ── Duplicate detection ──
+            // ── Duplicate detection (warning only; database constraint enforces uniqueness) ──
             def cleanInvNo = invoiceNumber?.trim()
             if (cleanInvNo) {
                 def dupes = transactionRepository.findByInvoiceNumberAndPartyId(cleanInvNo, partyId)
                 if (!dupes.isEmpty()) {
-                    throw new ValidationException("Duplicate: transaction #${dupes[0].id} already exists with invoice number '${cleanInvNo}' for this party.")
+                    dupeWarning = "Invoice number '${cleanInvNo}' already exists for this party (transaction #${dupes[0].id})."
                 }
             }
 
@@ -189,7 +193,6 @@ class BillImportController {
             def product = productService.getById(productId)
 
             // ── GST-mismatch soft warning (product vs bill line) ──
-            String gstWarning = null
             if (extractedGst != null && product.gstRate != null
                 && (extractedGst - product.gstRate).abs() > 0.01G) {
                 gstWarning = "Bill's GST rate (${extractedGst}%) differs from product '${product.name}' master (${product.gstRate}%) — transaction saved with product's rate."
@@ -215,8 +218,9 @@ class BillImportController {
             def msg = "Transaction #${saved.id} created from bill${extraLines}"
             def warns = []
             if (typeWarning) warns << typeWarning
+            if (dupeWarning) warns << dupeWarning
             if (gstWarning) warns << gstWarning
-            if (warns) msg += " — " + warns.join(" ")
+            if (warns) msg += " — " + warns.join(" | ")
             redirectAttributes.addFlashAttribute("success", msg)
             return "redirect:/transactions"
 
