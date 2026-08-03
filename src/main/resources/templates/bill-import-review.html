@@ -17,12 +17,16 @@
     </div>
 
     <div th:if="${draft.duplicateOfTransactionId != null}" class="alert alert-danger">
-        <strong><i class="bi bi-x-octagon"></i> Duplicate bill</strong> —
-        this invoice number is already saved as
-        <a th:href="@{'/transactions/' + ${draft.duplicateOfTransactionId} + '/edit'}"
-           th:text="'transaction #' + ${draft.duplicateOfTransactionId}"
-           target="_blank"></a>
-        for this party. Save is blocked. Re-upload with a different invoice or delete the existing transaction first.
+        <strong><i class="bi bi-x-octagon"></i> This bill is a duplicate</strong>
+        <p class="mb-2">Invoice number <strong th:text="${draft.invoiceNumber}"></strong> for <strong th:text="${draft.partyName}"></strong> already exists as:</p>
+        <p class="mb-3">
+            <a th:href="@{'/transactions/' + ${draft.duplicateOfTransactionId} + '/edit'}"
+               class="btn btn-sm btn-primary"
+               target="_blank">
+                <i class="bi bi-pencil"></i> View transaction #<span th:text="${draft.duplicateOfTransactionId}"></span>
+            </a>
+        </p>
+        <p class="text-muted mb-0">To import this bill: delete the existing transaction first, then re-upload.</p>
     </div>
 
     <div th:if="${draft.warnings != null && !draft.warnings.isEmpty()}" class="alert alert-warning">
@@ -32,6 +36,8 @@
         </ul>
     </div>
 
+    <!-- If duplicate: show error only, hide form -->
+    <div th:if="${draft.duplicateOfTransactionId == null}">
     <form th:action="@{'/transactions/import-bill/' + ${draft.draftId} + '/commit'}" method="post" id="commitForm">
         <input type="hidden" name="productNameForPrefill" id="productNameInput" value="">
 
@@ -333,6 +339,7 @@
             </button>
         </div>
     </form>
+    </div>
 </div>
 
 <script th:inline="none">

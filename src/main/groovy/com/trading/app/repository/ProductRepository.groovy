@@ -23,4 +23,12 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 
     @Query("SELECT p FROM Product p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' ORDER BY p.dateCreated DESC")
     List<Product> searchByQuery(@Param("query") String query)
+
+    /**
+     * Find products by HSN code (exact match). Used for invoice line item matching.
+     * Multiple products can share an HSN (e.g., same tax code, different sizes/variants).
+     * Handles null HSN: if hsn is empty string, matches products with null/empty HSN.
+     */
+    @Query("SELECT p FROM Product p WHERE (COALESCE(TRIM(p.hsnCode), '') = COALESCE(TRIM(:hsn), ''))")
+    List<Product> findByHsnCode(@Param("hsn") String hsn)
 }

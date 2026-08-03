@@ -113,13 +113,17 @@ class PaymentService {
             remarks        : remarks ?: "Additional payment",
             account        : (mode != "ADVANCE" && accountId != null) ? accountService.getById(accountId) : null
         )
+        // CRITICAL WORKAROUND: Hibernate PersistentBag lazy-init bug (GH#issue-xyz).
         // Do NOT call paymentHistoryRepository.save(payment) before adding to the bag.
         // If we did, the .add() below would lazy-init the PersistentBag which triggers
         // auto-flush + SELECT — the SELECT picks up the just-INSERTed row and the
         // subsequent .add() appends the same payment a second time, producing a
         // duplicate that summed in updatePaymentState pushes dueAmount negative.
         // Cascade=ALL on the @OneToMany handles the INSERT at flush time.
+        // ANY REFACTOR: Do NOT move save() calls around; test extensively.
+        int sizeBefore = lockedTransaction.paymentHistory.size()
         lockedTransaction.paymentHistory.add(payment)
+        assert lockedTransaction.paymentHistory.size() == sizeBefore + 1 : "Payment not added correctly (Hibernate bug—never call paymentHistoryRepository.save() before add())"
 
         if (mode == "ADVANCE") {
             advanceBalanceCalculator.consumeForTransaction(party, lockedTransaction.type.name(), amount)

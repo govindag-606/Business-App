@@ -39,4 +39,11 @@ interface PartyRepository extends JpaRepository<Party, Long> {
 
     @Query("SELECT p FROM Party p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' ORDER BY p.dateCreated DESC")
     List<Party> searchByQuery(@Param("query") String query)
+
+    /**
+     * Find party by GSTIN (case-insensitive). Used for B2B invoice matching.
+     * Returns at most one party per GSTIN (unique constraint).
+     */
+    @Query("SELECT p FROM Party p WHERE UPPER(p.gstNumber) = UPPER(:gstin)")
+    Optional<Party> findByGstNumber(@Param("gstin") String gstin)
 }

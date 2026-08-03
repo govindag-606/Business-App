@@ -44,8 +44,8 @@ class BillImportService {
     @Transactional(readOnly = true)
     BillDraftDTO parseBill(MultipartFile file) {
         validateFile(file)
-        def firm = firmSettingsService.getSettings()
-        if (!firm?.gstNumber?.trim()) {
+        def firmSettings = firmSettingsService.getSettings()
+        if (!firmSettings?.gstNumber?.trim()) {
             throw new ValidationException("Firm GSTIN not set. Configure it in Settings before importing bills.")
         }
         String text = extractText(file)
@@ -54,16 +54,14 @@ class BillImportService {
         }
 
         BillDraftDTO draft
-        def lines = text.split(/\r?\n/) as List<String>
         try {
-            draft = BillTextParser.parse(text, firm.gstNumber.trim())
-        } catch (IllegalArgumentException e) {
-            throw new ValidationException(e.message)
-        } catch (IllegalStateException e) {
+            draft = BillTextParser.parse(text, firmSettings.gstNumber.trim())
+        } catch (IllegalArgumentException | IllegalStateException e) {
             throw new ValidationException(e.message)
         }
 
-        validateFirmName(draft, firm, lines)
+        def lines = text.split(/\r?\n/) as List<String>
+        validateFirmName(draft, firmSettings, lines)
         matchParty(draft)
         matchProducts(draft)
         checkDuplicateTransaction(draft)
@@ -71,13 +69,25 @@ class BillImportService {
         return draft
     }
 
-    /** Detect at scan time: same invoice number for the matched party → duplicate. */
+    /** Detect at scan time: same invoice number for the matched party → duplicate. Also warn for unmapped parties. */
     private void checkDuplicateTransaction(BillDraftDTO draft) {
-        if (!draft.partyId || !draft.invoiceNumber?.trim()) return
-        def dupes = transactionRepository.findByInvoiceNumberAndPartyId(
-            draft.invoiceNumber.trim(), draft.partyId)
-        if (!dupes.isEmpty()) {
-            draft.duplicateOfTransactionId = dupes[0].id
+        if (!draft.invoiceNumber?.trim()) return
+        
+        if (draft.partyId) {
+            // Party is matched: check for exact duplicate (same invoice + same party)
+            def dupes = transactionRepository.findByInvoiceNumberAndPartyId(
+                draft.invoiceNumber.trim(), draft.partyId)
+            if (!dupes.isEmpty()) {
+                draft.duplicateOfTransactionId = dupes[0].id
+                return
+            }
+        }
+        
+        // Also warn if same invoice exists for ANY party (could be duplicate with wrong party match)
+        def allWithInvoice = transactionRepository.findByInvoiceNumber(draft.invoiceNumber.trim())
+        if (!allWithInvoice.isEmpty()) {
+            def partyName = allWithInvoice[0].party?.name ?: "unknown"
+            draft.warnings << "Invoice number '${draft.invoiceNumber}' already exists (for party: ${partyName}). Verify this is not a duplicate."
         }
     }
 
@@ -125,7 +135,6 @@ class BillImportService {
             return
         }
 
-        // Our GST must be on the bill (verified by detectDirection, but double-check)
         String ourGstin = firmSettings.gstNumber.trim().toUpperCase()
         String ourGstinLine = lines.find { it.toUpperCase().contains(ourGstin) }
 
@@ -136,12 +145,10 @@ class BillImportService {
             return
         }
 
-        // Extract firm name from section containing OUR GSTIN (look 1-5 lines before GST)
         int gstLineIndex = lines.indexOf(ourGstinLine)
         String firmNameOnBill = null
 
         if (gstLineIndex > 0) {
-            // Search backwards from GSTIN line for firm name
             for (int i = gstLineIndex - 1; i >= Math.max(0, gstLineIndex - 5); i--) {
                 def line = lines[i].trim()
                 if (!line || line.length() < 3) continue
@@ -209,25 +216,27 @@ class BillImportService {
                 break
             }
         }
-        return result.trim()
+        // Collapse PDF-artifact whitespace so downstream header check doesn't reject
+        // legitimate firm names split by column-aligned spacing.
+        return result.replaceAll(/\s+/, ' ').trim()
     }
 
     // ── Master matching ──────────────────────────────────────────────────────
 
     private void matchParty(BillDraftDTO draft) {
-        def all = partyRepository.findAll()
         // Primary: GSTIN match (B2B — deterministic).
         if (draft.partyGstin) {
-            def hit = all.find { it.gstNumber?.equalsIgnoreCase(draft.partyGstin) }
-            if (hit) {
-                draft.partyId = hit.id
-                draft.partyName = hit.name
+            def hit = partyRepository.findByGstNumber(draft.partyGstin)
+            if (hit.isPresent()) {
+                draft.partyId = hit.get().id
+                draft.partyName = hit.get().name
                 return
             }
         }
         // Fallback: name match (case-insensitive, whitespace-normalised).
         // Needed for B2C parties (no GSTIN) — name is the unique key per owner.
         if (draft.partyName) {
+            def all = partyRepository.findAll()
             def key = normaliseName(draft.partyName)
             def hit = all.find { normaliseName(it.name) == key }
             if (hit) {
@@ -235,7 +244,6 @@ class BillImportService {
                 draft.partyName = hit.name  // authoritative casing from DB
             }
         }
-        // ponytail: full-table scan; add findByGstNumber / findByNormalisedName indexes if party count > 5k
     }
 
     private static String normaliseName(String s) {
@@ -244,9 +252,8 @@ class BillImportService {
 
     private void matchProducts(BillDraftDTO draft) {
         if (!draft.lines) return
-        def all = productRepository.findAll()
         draft.lines.each { LineDraft line ->
-            def byHsn = all.findAll { it.hsnCode?.trim() == line.hsn }
+            def byHsn = productRepository.findByHsnCode(line.hsn ?: "")
             Product hit = null
             if (byHsn.size() == 1) {
                 hit = byHsn[0]
@@ -255,15 +262,19 @@ class BillImportService {
                 hit = keyword ? byHsn.find { it.name?.toLowerCase()?.contains(keyword) } : byHsn[0]
                 if (!hit) hit = byHsn[0]
             } else if (line.rawName) {
+                def all = productRepository.findAll()
                 hit = all.find { it.name?.equalsIgnoreCase(line.rawName) }
             }
             if (hit) {
                 line.productId = hit.id
                 line.matchedProductName = hit.name
                 line.gstRate = hit.gstRate
+                // ISSUE #4 FIX: Warn if matched product has no GST rate
+                if (!line.gstRate) {
+                    draft.warnings << "Product '${hit.name}' has no GST rate configured. Set the rate before finalizing."
+                }
             }
         }
-        // ponytail: full-table product scan; add HSN index if catalog > 5k
     }
 
     // ── Warnings for the review UI ──────────────────────────────────────────

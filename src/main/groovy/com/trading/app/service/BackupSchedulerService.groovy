@@ -41,7 +41,7 @@ class BackupSchedulerService {
     @PostConstruct
     void validateBackupDirectory() {
         try {
-            def settings = firmSettingsRepository.findAll().find { true }
+            def settings = firmSettingsRepository.findFirst().orElse(null)
             if (!settings) return
             File dir = new File(settings.backupDirectory ?: "./backups")
             if (!dir.exists()) {
@@ -63,7 +63,7 @@ class BackupSchedulerService {
 
     @Scheduled(cron = "0 0 * * * *")   // top of every hour
     void runIfDue() {
-        def settings = firmSettingsRepository.findAll().find { true }
+        def settings = firmSettingsRepository.findFirst().orElse(null)
         if (!settings) return
         BackupFrequency freq = settings.backupFrequency ?: BackupFrequency.NONE
         if (freq == BackupFrequency.NONE) return
@@ -81,7 +81,7 @@ class BackupSchedulerService {
 
     /** Force a backup right now regardless of schedule. Used by the "Backup Now" admin button. */
     File runNow() {
-        def settings = firmSettingsRepository.findAll().find { true }
+        def settings = firmSettingsRepository.findFirst().orElse(null)
         if (!settings) throw new ValidationException("FirmSettings not initialized — visit /settings first.")
         return doBackup(settings)
     }
@@ -141,7 +141,7 @@ class BackupSchedulerService {
     }
 
     private File autoBackupDir() {
-        def settings = firmSettingsRepository.findAll().find { true }
+        def settings = firmSettingsRepository.findFirst().orElse(null)
         return new File(settings?.backupDirectory ?: "./backups")
     }
 
