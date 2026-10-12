@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Accounts · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / accounts</span>
+</nav>
+
+<h1>Accounts <span class="badge medium">medium</span></h1>
+<p class="lede">Cash and bank containers that payments / expenses / transfers flow through. Live balance derived on read; never persisted.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>src/main/groovy/com/trading/app/service/</code>.</p>
+
+<h2>Owns</h2>
+<ul>
+  <li><a href="../data-model.html#account">Account</a></li>
+  <li><a href="../data-model.html#accounttransfer">AccountTransfer</a></li>
+</ul>
+
+<h2>Services</h2>
+<ul>
+  <li><code>AccountService.groovy</code> — CRUD + live balance + deactivation</li>
+  <li><code>AccountTransferService.groovy</code> — internal transfers between accounts</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>AccountController.groovy</code> — <code>GET /accounts</code>, <code>GET /accounts/new</code>, <code>POST /accounts</code>, <code>GET /accounts/{id}/edit</code>, <code>POST /accounts/{id}</code></li>
+  <li><code>AccountTransferController.groovy</code> — <code>GET/POST /transfers</code>, <code>POST /{id}/reconcile</code>, <code>POST /api/bulk-reconcile</code></li>
+</ul>
+
+<h2>Public operations</h2>
+
+<details>
+<summary>createAccount(account) → Account</summary>
+<div class="body">
+<p class="src"><code>AccountService.createAccount</code> → <code>AccountService.groovy:40-61</code> (<code>@Transactional</code>).</p>
+<ol>
+  <li>Stamp <code>ownerUserId</code> from <code>TenantContext</code>.</li>
+  <li>If type == CASH: reject if any active CASH account already exists (<a href="../glossary.html#inv-acc-cash-single">INV-ACC-CASH-SINGLE-01</a>).</li>
+  <li><code>normalizeBankFields</code> — nulls bank-only fields for CASH; blank-to-null the bank fields otherwise.</li>
+  <li>Save.</li>
+</ol>
+</div>
+</details>
+
+<details>
+<summary>updateAccount(id, type, holderName, bankName, accountNumber, ifsc, branch, openingBalance) → Account</summary>
+<div class="body">
+<p class="src"><code>AccountService.updateAccount</code> → <code>AccountService.groovy:69-104</code>. Mirror of create for mutable fields. Rejects switching to CASH if another active CASH exists. Does NOT touch <code>active</code> — use <code>deactivateAccount</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>computeBalance(account) → BigDecimal (not stored)</summary>
+<div class="body">
+<p class="src"><code>AccountService.computeBalance</code> → <code>AccountService.groovy:162-170</code>. Formula at <a href="../glossary.html#inv-acc-bal">INV-ACC-BAL-01</a>. Backed by SUM queries on <code>AccountRepository</code>:</p>
+<ul>
+  <li><code>sumCashReceivedByAccountId</code>, <code>sumCashPaidByAccountId</code> — <a href="../data-model.html#cashpayment">CashPayment</a>.type=RECEIVED/PAID (<code>AccountRepository.groovy:19-26</code>)</li>
+  <li><code>sumPaymentHistoryReceivedByAccountId</code>, <code>sumPaymentHistoryPaidByAccountId</code> — <a href="../data-model.html#paymenthistory">PaymentHistory</a> credited/debited based on parent txn.type (<code>AccountRepository.groovy:38-53</code>)</li>
+  <li><code>sumExpensesByAccountId</code> — <a href="../data-model.html#expense">Expense</a> (<code>AccountRepository.groovy:31-32</code>)</li>
+</ul>
+</div>
+</details>
+
+<details>
+<summary>getAllAccountsWithBalance() / getBalanceSummary()</summary>
+<div class="body">
+<p class="src"><code>AccountService.groovy:173, 242</code>. First maps each active account to <code>[account, balance]</code>. Second pre-splits into cash / bank buckets and extracts negative-balance subset (negative-filter must run in Groovy; Thymeleaf SpEL projection on Lists of Maps returns null — note at <code>AccountService.groovy:247</code>).</p>
+</div>
+</details>
+
+<details>
+<summary>findDefaultCashAccount() / getDefaultCashAccount()</summary>
+<div class="body">
+<p class="src"><code>AccountService.groovy:137, 144</code>. Picks the first active account with <code>type=CASH</code> sorted by id. Used as implicit destination for transaction initial payments (<code>TransactionController.groovy:151</code>, <code>BillImportController.groovy:226</code>, <code>CashPaymentController.groovy:57</code>, <code>TransactionPaymentController.groovy:40</code>).</p>
+</div>
+</details>
+
+<details>
+<summary>deactivateAccount(id)</summary>
+<div class="body">
+<p class="src"><code>AccountService.deactivateAccount</code> → <code>AccountService.groovy:190-236</code> (<code>@Transactional</code>).</p>
+<ol>
+  <li>Reject if any <a href="../data-model.html#cashpayment">CashPayment</a>, <a href="../data-model.html#paymenthistory">PaymentHistory</a>, or <a href="../data-model.html#expense">Expense</a> references the account — see <a href="../glossary.html#inv-acc-deactivate">INV-ACC-DEACTIVATE-01</a>.</li>
+  <li>If this account is referenced by <code>FirmSettings.defaultBankAccountId</code>, unset that FK — see <a href="../glossary.html#inv-acc-default-unlink">INV-ACC-DEFAULT-UNLINK-01</a>.</li>
+  <li>Flip <code>active = false</code> and save.</li>
+</ol>
+</div>
+</details>
+
+<details>
+<summary>createTransfer(fromId, toId, amount, description) → AccountTransfer</summary>
+<div class="body">
+<p class="src"><code>AccountTransferService.createTransfer</code> → <code>AccountTransferService.groovy:30-50</code> (<code>@Transactional</code>). Reject <code>fromId == toId</code> (<a href="../glossary.html#inv-transfer-diff">INV-TRANSFER-DIFF-01</a>). Creates row with <code>reconciliationStatus=PENDING</code> and today's date.</p>
+<p>Account balances are NOT written directly — the transfer row is scanned by downstream balance queries where applicable.</p>
+</div>
+</details>
+
+<details>
+<summary>reconcileTransfer(transferId) → AccountTransfer</summary>
+<div class="body">
+<p class="src"><code>AccountTransferService.reconcileTransfer</code> → <code>AccountTransferService.groovy:55-63</code>. Flips <code>reconciliationStatus=MATCHED</code> and stamps <code>reconciliationDate</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>getAccountTransfers(accountId) / getUnreconciledTransfers(accountId) / getRecentTransfers()</summary>
+<div class="body">
+<p class="src"><code>AccountTransferService.groovy:70, 77, 84</code>. Simple repository queries ordered by transferDate.</p>
+</div>
+</details>
+
+<h2>Deactivation flow</h2>
+<ol>
+  <li>Collect reference counts across CashPayment / PaymentHistory / Expense.</li>
+  <li>If any non-zero: reject with message listing counts.</li>
+  <li>Unlink FirmSettings.defaultBankAccountId if pointing here.</li>
+  <li>Flip <code>active=false</code>; row kept for historical ledger reads.</li>
+</ol>
+
+<h2>Depends on</h2>
+<ul>
+  <li><a href="firm-settings.html">Firm settings</a> — <code>defaultBankAccountId</code> cross-link</li>
+</ul>
+
+<h2>Depended on by</h2>
+<ul>
+  <li><a href="payments.html">Payments</a> — PaymentHistory + CashPayment reference account</li>
+  <li><a href="transactions.html">Transactions</a> — initial payment account selection</li>
+  <li><a href="expenses.html">Expenses</a> — expense debited from account</li>
+  <li><a href="reconciliation.html">Reconciliation</a> — AccountTransfer reconcile path</li>
+</ul>
+
+<footer>
+Snapshot of <code>main @ 178b631</code> · 2026-08-03
+</footer>
+</body>
+</html>

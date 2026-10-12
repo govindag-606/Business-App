@@ -31,4 +31,7 @@ interface CashPaymentRepository extends JpaRepository<CashPayment, Long> {
      * Find all cash payments using a specific account (for delete validations).
      */
     List<CashPayment> findByAccountId(Long accountId)
+
+    /** Lightweight count for account-deactivation reference check. */
+    long countByAccountId(Long accountId)
 }

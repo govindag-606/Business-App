@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flow: bill-import → ledger · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({startOnLoad:true, theme:'neutral'});</script>
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">flows / bill-import → ledger</span>
+</nav>
+
+<h1>Flow: bill-import → ledger</h1>
+<p class="lede">End-to-end trace of uploading a PDF bill and converting it to a persisted <a href="../data-model.html#transaction">Transaction</a> with optional new <a href="../data-model.html#party">Party</a> + initial <a href="../data-model.html#paymenthistory">PaymentHistory</a>. Crosses <a href="../modules/bill-import.html">bill-import</a>, <a href="../modules/parties.html">parties</a>, <a href="../modules/products.html">products</a>, <a href="../modules/transactions.html">transactions</a>, <a href="../modules/payments.html">payments</a>, <a href="../modules/inventory.html">inventory</a>, <a href="../modules/accounts.html">accounts</a>, <a href="../modules/firm-settings.html">firm-settings</a>.</p>
+
+<h2>Three phases</h2>
+
+<h3>Phase 1 — Upload (parse PDF, build session draft)</h3>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant User
+  participant Ctl as BillImportController
+  participant Svc as BillImportService
+  participant FS as FirmSettingsService
+  participant Prs as BillTextParser
+  participant PR as PartyRepository
+  participant PrR as ProductRepository
+  participant TR as TransactionRepository
+  participant Sess as HttpSession
+  User->>Ctl: POST /transactions/import-bill (MultipartFile)
+  Ctl->>Svc: parseBill(file)
+  Svc->>Svc: validateFile  (BillImportService.groovy:96)
+  Svc->>FS: getSettings()
+  Svc->>Svc: assert firm.gstNumber not blank  (INV-BILL-FIRM-GST-01)
+  Svc->>Svc: extractText(pdf, page 1 only)  (INV-BILL-PAGE1-01)
+  Svc->>Prs: parse(text, firmGstin)
+  Prs-->>Svc: BillDraftDTO (direction, invoice fields, lines, gstins)
+  Svc->>Svc: validateFirmName(draft, settings, lines)
+  Svc->>PR: findByGstNumber / findAll (name fallback)  (INV-BILL-PARTY-MATCH-01)
+  Svc->>PrR: findByHsnCode / findAll (name fallback)  (INV-BILL-PRODUCT-MATCH-01)
+  Svc->>TR: findByInvoiceNumberAndPartyId + findByInvoiceNumber  (INV-BILL-DUP-DETECT-01)
+  Svc->>Svc: addWarnings(draft) — missing fields, unmatched lines, sum≠total
+  Svc->>Svc: stash raw PDF bytes on draft (for commit-time PRIMARY_BILL persist)
+  Svc-->>Ctl: BillDraftDTO
+  Ctl->>Sess: billDraft_{draftId} = draft
+  Ctl-->>User: 302 → /{draftId}/review
+</pre>
+<p class="src">Entry: <code>BillImportController.uploadBill</code> → <code>BillImportController.groovy:71-87</code>. Core: <code>BillImportService.parseBill</code> → <code>BillImportService.groovy:44-70</code>.</p>
+
+<h3>Phase 2 — Review (user edits mappings)</h3>
+<p class="src">Entry: <code>BillImportController.reviewDraft</code> → <code>BillImportController.groovy:89-103</code>.</p>
+<ul>
+  <li>Loads <code>BillDraftDTO</code> from session.</li>
+  <li>Expired → flash error + redirect to upload.</li>
+  <li>Model: <code>draft</code>, <code>allProducts</code> (<code>ProductService.getAllProducts</code>), <code>accounts</code> (<code>AccountService.getAllAccounts</code>).</li>
+  <li>Template: <code>bill-import-review.html</code>. User can map party, map product, fix invoice fields, pick payment account, tick "I have verified the details" checkbox.</li>
+</ul>
+
+<h3>Phase 3 — Commit (persist Transaction + optional Party)</h3>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant User
+  participant Ctl as BillImportController
+  participant Sess as HttpSession
+  participant PR as PartyRepository
+  participant PS as PartyService
+  participant CPS as CashPaymentService
+  participant PrS as ProductService
+  participant AS as AccountService
+  participant TR as TransactionRepository
+  participant TS as TransactionService
+  participant PmS as PaymentService
+  participant Adv as AdvanceService
+  participant IS as InventoryService
+  participant BC as BalanceCalculator
+  participant DS as DocumentService
+  User->>Ctl: POST /{draftId}/commit (form)
+  Ctl->>Sess: getAttribute(billDraft_{draftId})
+  Ctl->>Ctl: assert verified=true  (hard gate)
+  Ctl->>Ctl: field sanity (productId, qty>0, rate>0, paid≥0)
+  alt draft.partyId null
+    Ctl->>Ctl: assert confirmNewParty=true + partyName not blank
+    Ctl->>PR: findAll().find(name eq cleanName)
+    opt no match
+      Ctl->>PS: createParty(new Party(name, gstin, type by direction, openingBalance))
+      PS->>CPS: createCashPaymentWithAdvanceUpdate(OPENING, party)  (if openingBal != 0)
+      CPS->>PR: save(party)  (advanceReceived/advanceGiven mutated)
+    end
+  end
+  Ctl->>Ctl: party-type-vs-direction warning (soft)
+  Ctl->>TR: findByInvoiceNumberAndPartyId(invNo, partyId)  (dup warning)
+  Ctl->>PrS: getById(productId)
+  Ctl->>Ctl: GST-rate mismatch warning (bill vs product master)
+  Ctl->>Ctl: build Transaction(party, product, qty, rate, type, invNo, initialPayment, remarks)
+  Ctl->>Ctl: assert paidAmount ≤ txn.amount
+  opt paidAmount > 0 AND no acct selected
+    Ctl->>AS: getDefaultCashAccount()
+  end
+  Ctl->>TS: createTransaction(txn, 0, acctId)
+  activate TS
+  TS->>PR: findByIdForUpdate(party.id)  (INV-LOCK-ORDER-01)
+  TS->>PrS: getById(product.id)
+  TS->>TS: validateQuantity + validateRate + validateStock (SALE)  (INV-STOCK-SALE-GUARD-01)
+  TS->>TS: txn.calculateAmount()
+  TS->>TS: financialYearService.calculateFinancialYear(txnDate)  (INV-FY-STAMP-01)
+  opt initialPayment > 0
+    TS->>PmS: addPaymentRecord(txn, amount, today, "CASH", null, "Initial payment", acct)
+  end
+  TS->>TR: save(txn)
+  TS->>IS: recalculate(product)  (STOCK only)  (INV-STOCK-01)
+  TS->>TR: findByPartyId(party.id)
+  TS->>BC: recalculatePartyBalance(party, txns)  (INV-PARTY-BAL-01)
+  TS->>PR: save(party)
+  deactivate TS
+  Ctl->>DS: uploadBillBytes(draft.rawPdfBytes, filename, contentType, saved.id, …)
+  Note over Ctl,DS: PRIMARY_BILL persisted — INV-DOC-BILL-SINGLE-01
+  Ctl->>Sess: removeAttribute(billDraft_{draftId})
+  Ctl-->>User: 302 → /transactions (flash success + any soft warnings)
+</pre>
+<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillImportController.groovy:105-248</code>. Core create: <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:60-122</code>.</p>
+
+<h2>Side-effects summary (per successful commit)</h2>
+<table>
+<tr><th>Table</th><th>Rows written</th><th>When</th></tr>
+<tr><td><a href="../data-model.html#party">party</a></td><td>0 or 1 INSERT</td><td>Only when new-party path taken</td></tr>
+<tr><td><a href="../data-model.html#cashpayment">cash_payment</a></td><td>0 or 1 INSERT (OPENING)</td><td>New party with non-zero opening balance</td></tr>
+<tr><td><a href="../data-model.html#transaction">transaction</a></td><td>1 INSERT</td><td>Always</td></tr>
+<tr><td><a href="../data-model.html#paymenthistory">payment_history</a></td><td>0 or 1 INSERT (initial)</td><td>initialPayment &gt; 0</td></tr>
+<tr><td><a href="../data-model.html#inventory">inventory</a></td><td>1 UPSERT</td><td>STOCK transactions only</td></tr>
+<tr><td><a href="../data-model.html#party">party</a> (UPDATE)</td><td>currentBalance (+ advance fields if opening)</td><td>Always</td></tr>
+<tr><td><a href="../data-model.html#document">document</a></td><td>1 INSERT (<code>kind=PRIMARY_BILL</code>)</td><td>Always; failure logs + flash warning but does not fail the commit</td></tr>
+</table>
+
+<p>Downstream: <code>GET /transactions/{id}/invoice</code> now redirects to <code>GET /documents/{bill.id}/view</code> (inline PDF) — the uploaded invoice IS the invoice. The app-generated template remains only as a fallback for SALE B2C transactions with no stored bill.</p>
+
+<h2>Soft warnings (non-blocking, surfaced in flash)</h2>
+<ul>
+  <li>Party type mismatch with direction (SUPPLIER + SALE, or BUYER + PURCHASE)</li>
+  <li>Invoice-number duplicate for this party</li>
+  <li>GST rate on bill differs from product master</li>
+  <li>Multi-line bill — "N additional line(s) not imported — edit transaction to add"</li>
+</ul>
+
+<h2>Hard rejections (ValidationException → review page)</h2>
+<ul>
+  <li>Verification checkbox not ticked</li>
+  <li>New party without confirmation checkbox</li>
+  <li>Missing party name, product id, non-positive qty / rate, negative paid amount, negative opening balance</li>
+  <li>Initial payment &gt; transaction amount</li>
+  <li>Any invariant failure from <a href="../modules/transactions.html">createTransaction</a> (stock, FY-closed, party-type, amount range)</li>
+</ul>
+
+<footer>Snapshot of <code>main</code> · 2026-10-11</footer>
+</body>
+</html>

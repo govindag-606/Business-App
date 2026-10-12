@@ -55,12 +55,19 @@
         </div>
     </div>
 
+    <div th:if="${error != null}"
+         class="alert alert-danger"
+         role="alert"
+         th:text="${error}">
+    </div>
+
     <!-- NO DATA -->
-    <div th:unless="${reportData.summary.hasData}" class="alert alert-warning">
+    <div th:if="${error == null and (reportData == null or reportData.summary == null or !reportData.summary.hasData)}"
+         class="alert alert-warning">
         No transactions found in this period.
     </div>
 
-    <div th:if="${reportData.summary.hasData}">
+    <div th:if="${error == null and reportData != null and reportData.summary != null and reportData.summary.hasData}">
 
         <!-- ================== TOP SUMMARY ================== -->
         <div class="row mb-4">
@@ -265,6 +272,76 @@
             </div>
         </div>
 
+    </div>
+
+    <!-- Accounting Reports (ISSUE-07 wire-up) -->
+    <div th:if="${trialBalance != null or pnl != null or cashFlow != null}" class="mt-4">
+        <h3 class="mb-3"><i class="bi bi-journal-text"></i> Accounting Reports</h3>
+
+        <div class="row">
+            <!-- Profit & Loss -->
+            <div class="col-md-6 mb-4" th:if="${pnl != null}">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="card-title mb-0">Profit &amp; Loss</h5>
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-sm mb-0">
+                            <tr><td>Sales</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.sales)}"></td></tr>
+                            <tr><td>− Cost of Goods Sold</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.cogs)}"></td></tr>
+                            <tr class="table-info fw-bold"><td>Gross Profit</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.grossProfit)}"></td></tr>
+                            <tr><td>− Operating Expenses</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.operatingExpenses)}"></td></tr>
+                            <tr class="table-success fw-bold"><td>Net Profit</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.netProfit)}"></td></tr>
+                            <tr><td class="text-muted small">Gross Margin</td><td class="text-end text-muted small" th:text="${pnl.grossMarginPercent + '%'}"></td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cash Flow -->
+            <div class="col-md-6 mb-4" th:if="${cashFlow != null}">
+                <div class="card">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="card-title mb-0">Cash Flow</h5>
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-sm mb-0">
+                            <tr><td>Cash In</td><td class="text-end text-success" th:text="${'₹' + @inr.fmt(cashFlow.cashIn)}"></td></tr>
+                            <tr><td>Cash Out</td><td class="text-end text-danger" th:text="${'₹' + @inr.fmt(cashFlow.cashOut)}"></td></tr>
+                            <tr class="table-info fw-bold"><td>Net Cash Flow</td><td class="text-end" th:text="${'₹' + @inr.fmt(cashFlow.netCashFlow)}"></td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Trial Balance -->
+        <div class="card mb-4" th:if="${trialBalance != null and trialBalance.accounts != null and !trialBalance.accounts.empty}">
+            <div class="card-header bg-dark text-white">
+                <h5 class="card-title mb-0">Trial Balance (as of <span th:text="${toDate}">today</span>)</h5>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr><th>Account</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="a : ${trialBalance.accounts}">
+                            <td th:text="${a.accountName}"></td>
+                            <td class="text-end" th:text="${a.debit != null and a.debit > 0 ? '₹' + @inr.fmt(a.debit) : '-'}"></td>
+                            <td class="text-end" th:text="${a.credit != null and a.credit > 0 ? '₹' + @inr.fmt(a.credit) : '-'}"></td>
+                        </tr>
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td>Totals</td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(trialBalance.totalDebit)}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(trialBalance.totalCredit)}"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
     </div>
 
 </div>

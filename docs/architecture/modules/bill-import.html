@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bill import · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({startOnLoad:true, theme:'neutral'});</script>
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / bill-import</span>
+</nav>
+
+<h1>Bill import <span class="badge deep">deep</span></h1>
+<p class="lede">Extract text from a digital PDF, regex-parse party / invoice / line / total, match against masters, review and commit as a <a href="transactions.html">Transaction</a>. Draft lives in HTTP session between upload and commit — no DB rows written until commit.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>src/main/groovy/com/trading/app/service/</code> (import services) + <code>src/main/groovy/com/trading/app/controller/BillImportController.groovy</code>.</p>
+
+<h2>Owns</h2>
+<ul>
+  <li><code>dto/BillDraftDTO.groovy</code> — session-scoped draft (party, lines, totals, warnings, validation flags, duplicate hint, <strong>raw PDF bytes</strong> for the commit-time bill persist)</li>
+</ul>
+
+<h2>Services</h2>
+<ul>
+  <li><code>BillImportService.groovy</code> — PDF I/O + master matching + warnings</li>
+  <li><code>BillTextParser.groovy</code> — pure, testable regex extraction (GSTIN detection, invoice number, line items, grand total, firm-name walk-back)</li>
+  <li><code>BankStatementParser.groovy</code> — CSV parser for bank statements (used by <a href="reconciliation.html">reconciliation</a>)</li>
+  <li><code>BulkImportService.groovy</code> — CSV bulk ingest of parties / products / transactions</li>
+  <li><code>ImportValidationService.groovy</code> — <code>@Transactional(readOnly=true)</code> dry-run validation on bulk payloads</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>BillImportController.groovy</code> — <code>GET/POST /transactions/import-bill</code>, <code>GET /{draftId}/review</code>, <code>POST /{draftId}/commit</code></li>
+  <li><code>ReconciliationController.groovy</code> — <code>GET/POST /reconciliation/import</code> for bank-statement CSV</li>
+</ul>
+
+<h2>Public operations</h2>
+
+<details>
+<summary>POST /transactions/import-bill → session-cached BillDraftDTO</summary>
+<div class="body">
+<p class="src">Entry: <code>BillImportController.uploadBill</code> → <code>BillImportController.groovy:71-87</code>. Service: <code>BillImportService.parseBill</code> → <code>BillImportService.groovy:44-70</code> (<code>@Transactional(readOnly=true)</code>).</p>
+<pre class="mermaid">
+sequenceDiagram
+  participant C as BillImportController
+  participant S as BillImportService
+  participant FS as FirmSettingsService
+  participant P as BillTextParser
+  participant PR as PartyRepository
+  participant PrR as ProductRepository
+  participant TR as TransactionRepository
+  participant Sess as HttpSession
+  C->>S: parseBill(MultipartFile)
+  S->>S: validateFile(ct=pdf, size≤5MB, name endsWith .pdf)
+  S->>FS: getSettings()  (requires gstNumber)
+  S->>S: extractText(PDF) — page 1 only, PDFBox sortByPosition
+  S->>P: BillTextParser.parse(text, firmGstin)
+  P-->>S: BillDraftDTO (draftId, direction, invoice fields, lines, gstins)
+  S->>S: validateFirmName(draft, settings, lines)
+  S->>PR: findByGstNumber(partyGstin)  (or name fallback)
+  S->>PrR: findByHsnCode(line.hsn)  (or name fallback)
+  S->>TR: findByInvoiceNumberAndPartyId / findByInvoiceNumber  (dup check)
+  S->>S: addWarnings(draft) — missing fields, unmatched lines, sum vs total mismatch
+  S->>S: stash raw PDF bytes on draft (filename + contentType) for commit-time persist
+  S-->>C: BillDraftDTO
+  C->>Sess: setAttribute("billDraft_" + draftId, draft)
+  C-->>C: redirect /{draftId}/review
+</pre>
+<h4>Guards</h4>
+<ul>
+  <li><a href="../glossary.html#inv-bill-firm-gst">INV-BILL-FIRM-GST-01</a> — firm GSTIN required</li>
+  <li><a href="../glossary.html#inv-bill-pdf-only">INV-BILL-PDF-ONLY-01</a> — PDF type, ≤5MB, ≤10 pages</li>
+  <li><a href="../glossary.html#inv-bill-page1">INV-BILL-PAGE1-01</a> — only page 1 parsed</li>
+  <li><a href="../glossary.html#inv-bill-party-match">INV-BILL-PARTY-MATCH-01</a> — GSTIN then name</li>
+  <li><a href="../glossary.html#inv-bill-product-match">INV-BILL-PRODUCT-MATCH-01</a> — HSN exact (single hit) → first-word narrow → name</li>
+  <li><a href="../glossary.html#inv-bill-dup-detect">INV-BILL-DUP-DETECT-01</a> — exact-dup flag + ambiguous warning</li>
+</ul>
+<p>No DB writes.</p>
+</div>
+</details>
+
+<details>
+<summary>GET /transactions/import-bill/{draftId}/review</summary>
+<div class="body">
+<p class="src">Entry: <code>BillImportController.reviewDraft</code> → <code>BillImportController.groovy:89-103</code>.</p>
+<p>Loads <code>BillDraftDTO</code> from session. Expired → flash error, redirect to upload. Otherwise renders <code>bill-import-review.html</code> with:</p>
+<ul>
+  <li><code>draft</code> — the <code>BillDraftDTO</code> with pre-matched party/products and warnings</li>
+  <li><code>allProducts</code> — <code>productService.getAllProducts()</code> for manual product mapping</li>
+  <li><code>accounts</code> — <code>accountService.getAllAccounts()</code> for initial-payment selection</li>
+</ul>
+</div>
+</details>
+
+<details>
+<summary>POST /transactions/import-bill/{draftId}/commit → redirect /transactions</summary>
+<div class="body">
+<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillImportController.groovy:105-248</code>.</p>
+<pre class="mermaid">
+sequenceDiagram
+  participant C as BillImportController
+  participant Sess as HttpSession
+  participant PR as PartyRepository
+  participant PS as PartyService
+  participant PrS as ProductService
+  participant AS as AccountService
+  participant TR as TransactionRepository
+  participant TS as TransactionService
+  participant DS as DocumentService
+  C->>Sess: getAttribute("billDraft_" + draftId)  (expired? → bail)
+  C->>C: assert verified=true  (hard gate)
+  C->>C: sanity-check productId / quantity / rate / paidAmount
+  alt draft.partyId null (new party)
+    C->>C: require confirmNewParty + partyName
+    C->>PR: findAll().find(name eq cleanName)  (reuse if exists)
+    opt no existing match
+      C->>PS: createParty(new Party(name, gstNumber, type=SUPPLIER|BUYER by direction, openingBalance))
+    end
+  end
+  C->>PS: getEntityById(partyId)
+  C->>C: type-vs-direction warning (SUPPLIER+SALE, BUYER+PURCHASE → warn only)
+  C->>TR: findByInvoiceNumberAndPartyId(invNo, partyId)  (duplicate warning)
+  C->>PrS: getById(productId)
+  C->>C: gst-mismatch warning (bill vs product master)
+  C->>C: build Transaction(party, product, qty, rate, type, invoiceNumber, initialPayment, remarks)
+  C->>C: assert paidAmount ≤ txn.amount
+  C->>AS: getDefaultCashAccount()  (if paidAmount > 0 and no acct selected)
+  C->>TS: createTransaction(txn, 0, acctId)  (advance always 0 for bill import)
+  C->>DS: uploadBillBytes(draft.rawPdfBytes, filename, contentType, saved.id, …)
+  Note over C,DS: PRIMARY_BILL persisted — View Invoice will serve this PDF
+  C->>Sess: removeAttribute("billDraft_" + draftId)
+  C-->>C: flash success (with "N additional lines not imported" if draft had multi-line)
+</pre>
+<h4>Guards (commit-only)</h4>
+<ul>
+  <li>Hard gate: <code>verified=true</code> checkbox required</li>
+  <li>Hard gate: <code>confirmNewParty=true</code> required when creating a new party</li>
+  <li>Field sanity: productId, quantity &gt; 0, rate &gt; 0, paidAmount ≥ 0</li>
+  <li>Soft warnings surfaced in flash: party-type mismatch, invoice-number duplicate for party, product GST rate differs from bill GST rate</li>
+  <li>Hard: <code>paidAmount ≤ txn.amount</code> (before <code>createTransaction</code>)</li>
+</ul>
+<h4>Side-effects</h4>
+<ul>
+  <li>INSERT 0..1 <a href="../data-model.html#party">Party</a> + opening-balance <a href="../data-model.html#cashpayment">CashPayment</a> if new</li>
+  <li>Everything in <a href="transactions.html">createTransaction</a> side-effects</li>
+  <li>INSERT 1 <a href="../data-model.html#document">Document</a> with <code>kind=PRIMARY_BILL</code> (the uploaded PDF). Failure here is non-fatal: logged, flash warning emitted, transaction stays saved.</li>
+</ul>
+<p>Multi-line bills (<code>draft.lines.size() &gt; 1</code>): only the first line commits here. Rest surfaced in the success message for manual follow-up editing.</p>
+</div>
+</details>
+
+<details>
+<summary>Bulk import — BulkImportService.importAll(partiesCsv, productsCsv, transactionsCsv)</summary>
+<div class="body">
+<p class="src">Service: <code>BulkImportService.groovy</code> (<code>@Transactional</code>). Two-phase: validate via <code>ImportValidationService</code>, then import. Result packaged as <code>BulkImportResultDTO</code>.</p>
+<p>Validation DTOs: <code>PartyImportDTO</code>, <code>ProductImportDTO</code>, <code>TransactionImportDTO</code> (all declared in <code>ImportValidationService.groovy:225-253</code>).</p>
+<p>No controller or endpoint invokes this service; the implementation is scaffolded and awaits wiring.</p>
+</div>
+</details>
+
+<details>
+<summary>BankStatementParser.parse(csvContent) → List&lt;BankStatementRecord&gt;</summary>
+<div class="body">
+<p class="src">Service: <code>BankStatementParser.groovy:30</code>. Pure parser (no I/O beyond the string). Record class at <code>BankStatementParser.groovy:55</code>. Rejection throws <code>InvalidBankStatementException</code>.</p>
+<p>Called by <code>ReconciliationController</code> on CSV upload. Rows then route into <a href="reconciliation.html">reconciliation</a> auto-match.</p>
+</div>
+</details>
+
+<h2>Draft lifecycle</h2>
+<table>
+<tr><th>Stage</th><th>Storage</th><th>TTL</th></tr>
+<tr><td>Upload parsed</td><td>HTTP session: <code>billDraft_{draftId}</code></td><td>session timeout</td></tr>
+<tr><td>Review displayed</td><td>same session attribute</td><td>same</td></tr>
+<tr><td>Commit succeeded</td><td>session attribute removed; DB rows written</td><td>—</td></tr>
+<tr><td>Commit failed (validation)</td><td>draft retained for retry</td><td>session timeout</td></tr>
+</table>
+
+<h2>Depends on</h2>
+<ul>
+  <li><a href="firm-settings.html">Firm settings</a> — firm GSTIN + name required for parsing</li>
+  <li><a href="parties.html">Parties</a> — GSTIN / name lookup; new-party creation path</li>
+  <li><a href="products.html">Products</a> — HSN / name lookup</li>
+  <li><a href="transactions.html">Transactions</a> — commit path</li>
+  <li><a href="accounts.html">Accounts</a> — default cash account fallback for initial payment</li>
+  <li><a href="documents.html">Documents</a> — PDF persisted as <code>PRIMARY_BILL</code> on commit (<a href="../glossary.html#inv-doc-bill-single">INV-DOC-BILL-SINGLE-01</a>)</li>
+</ul>
+
+<footer>
+Snapshot of <code>main</code> · 2026-10-11
+</footer>
+</body>
+</html>

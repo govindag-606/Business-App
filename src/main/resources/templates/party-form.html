@@ -98,6 +98,17 @@
                         </div>
                     </div>
 
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="maxTransactionAmount" class="form-label">Max Transaction Amount (₹) <small class="text-muted">(safety cap)</small></label>
+                                <input type="number" step="0.01" min="0" class="form-control" id="maxTransactionAmount"
+                                       th:field="*{maxTransactionAmount}" placeholder="0">
+                                <div class="form-text">Blocks any single transaction / payment / advance against this party above this amount. <strong>0 = no cap</strong>. Catches accidental ₹10 Cr instead of ₹10 L.</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Opening Balance — purely an advance position, NOT tied to any cash/bank
                          account. Immutable after creation; edit screen disables it. -->
                     <div class="row" th:if="${party.id == null}">
@@ -106,8 +117,8 @@
                                 <label for="openingType" class="form-label">Opening Advance Type</label>
                                 <select class="form-control" id="openingType" name="openingType">
                                     <option value="">— None —</option>
-                                    <option value="RECEIVED">Received (they paid us advance)</option>
-                                    <option value="PAID">Paid (we paid them advance)</option>
+                                    <option value="RECEIVED" th:selected="${defaultOpeningType == 'RECEIVED'}">Received (they paid us advance)</option>
+                                    <option value="PAID" th:selected="${defaultOpeningType == 'PAID'}">Paid (we paid them advance)</option>
                                 </select>
                             </div>
                         </div>
@@ -137,8 +148,12 @@
                     <div class="mb-3" th:unless="${party.id == null}">
                         <label class="form-label">Opening Balance</label>
                         <div class="alert alert-secondary mb-0 py-2 small" th:if="${hasOpening}">
-                            <i class="bi bi-lock"></i> Opening balance is locked after creation. See the party ledger.
-                            To correct it, post a normal cash payment in the opposite direction.
+                            <i class="bi bi-lock"></i>
+                            <strong>
+                                <span th:if="${openingBalanceAmount != null and openingBalanceAmount > 0}">We paid them ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount, 1, 2)}">0.00</span> in advance</span>
+                                <span th:if="${openingBalanceAmount != null and openingBalanceAmount < 0}">They paid us ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount.abs(), 1, 2)}">0.00</span> in advance</span>
+                            </strong>
+                            — locked after creation. To correct it, post a normal cash payment in the opposite direction.
                         </div>
                         <div class="alert alert-secondary mb-0 py-2 small" th:unless="${hasOpening}">
                             <i class="bi bi-lock"></i> No opening balance was set when this party was created.

@@ -83,7 +83,7 @@ class ComprehensiveIntegrationTest {
             // Create test data with unique values
             long timestamp = System.currentTimeMillis()
             account = new Account(
-                name: "Test Account",
+                accountHolderName: "Test Account",
                 type: AccountType.BANK,
                 bankName: "Test Bank",
                 accountNumber: "ACC${timestamp}",
@@ -93,7 +93,6 @@ class ComprehensiveIntegrationTest {
 
             product = new Product(
                 name: "Test Product ${timestamp}",
-                grade: "A",
                 unit: "KG"
             )
             product = productRepository.save(product)

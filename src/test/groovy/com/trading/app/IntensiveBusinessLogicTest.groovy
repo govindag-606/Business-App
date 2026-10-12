@@ -71,28 +71,28 @@ class IntensiveBusinessLogicTest {
             long ts = System.currentTimeMillis()
 
             account = new Account(
-                name: "Test Bank", type: AccountType.BANK,
+                accountHolderName: "Test Bank", type: AccountType.BANK,
                 bankName: "RBI Bank", accountNumber: "ACC${ts}", active: true
             )
             account = accountRepository.save(account)
 
             products = (1..3).collect { i ->
-                new Product(name: "Product ${i} ${ts}", grade: "A", unit: "KG")
+                new Product(name: "Product ${i} ${ts}", unit: "KG")
             }.collect { productRepository.save(it) }
 
             supplier = partyService.createParty(new Party(
                 name: "Supplier ${ts}", type: PartyType.SUPPLIER,
-                advanceLimit: 50000.0
+                maxTransactionAmount: 50000.0
             ))
 
             buyer = partyService.createParty(new Party(
                 name: "Buyer ${ts}", type: PartyType.BUYER,
-                advanceLimit: 50000.0
+                maxTransactionAmount: 50000.0
             ))
 
             both = partyService.createParty(new Party(
                 name: "Both ${ts}", type: PartyType.BOTH,
-                advanceLimit: 75000.0
+                maxTransactionAmount: 75000.0
             ))
             null
         }
@@ -375,7 +375,7 @@ class IntensiveBusinessLogicTest {
         txns.each { txn ->
             def payment = new PaymentHistory(transaction: txn, amount: txn.amount * 0.5,
                 paymentDate: LocalDate.now(), paymentMode: PaymentMode.CASH,
-                account: account, targetTransaction: txn)
+                account: account)
             paymentHistoryRepository.save(payment)
         }
 

@@ -1,48 +1,53 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{error.page.title}">Error</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; }
-        .error-container { background: white; border-radius: 8px; padding: 3rem; box-shadow: 0 10px 40px rgba(0,0,0,0.2); max-width: 500px; width: 100%; text-align: center; }
-        .error-code { font-size: 4rem; font-weight: bold; color: #dc3545; margin-bottom: 1rem; }
-        .error-message { font-size: 1.2rem; color: #333; margin-bottom: 1.5rem; }
-        .error-details { background: #f8f9fa; padding: 1rem; border-radius: 4px; text-align: left; margin-bottom: 1.5rem; color: #666; font-size: 0.9rem; max-height: 150px; overflow-y: auto; }
-        .btn-home { margin-top: 1rem; }
-    </style>
-</head>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
+    title='Error',
+    content=~{::.content}
+)}">
+<head><title>Error</title></head>
 <body>
-    <div class="container">
-        <div class="error-container">
-            <div class="error-code" th:text="${status}">500</div>
+<div class="content">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="alert alert-danger shadow-sm mt-4" role="alert">
+                <div class="d-flex align-items-start">
+                    <i class="bi bi-exclamation-triangle-fill fs-2 me-3 text-danger"></i>
+                    <div class="flex-grow-1">
+                        <h4 class="alert-heading mb-2">
+                            <span th:switch="${status}">
+                                <span th:case="400">Bad request</span>
+                                <span th:case="403">Access denied</span>
+                                <span th:case="404">Page not found</span>
+                                <span th:case="500">Something went wrong</span>
+                                <span th:case="*">Error</span>
+                            </span>
+                        </h4>
+                        <p class="mb-2" th:text="${error} ?: 'An unexpected error occurred.'">An error occurred</p>
+                        <p class="mb-2 small text-muted" th:if="${message != null and message != ''}" th:text="${message}"></p>
 
-            <!-- Localized error message based on HTTP status -->
-            <h2 class="error-message" th:switch="${status}">
-                <span th:case="400" th:text="#{error.400.title}">Bad Request</span>
-                <span th:case="403" th:text="#{error.403.title}">Forbidden</span>
-                <span th:case="404" th:text="#{error.404.title}">Not Found</span>
-                <span th:case="500" th:text="#{error.500.title}">Internal Server Error</span>
-                <span th:case="*" th:text="#{error.default.title}">Error</span>
-            </h2>
-
-            <!-- Fallback to error attribute if no localized message -->
-            <h2 class="error-message" th:if="${error}" th:text="${error}" style="display:none;">Error</h2>
-
-            <p th:if="${message}" class="text-muted" th:text="${message}">An error occurred</p>
-
-            <!-- Show detailed exception only in non-prod or with debug flag -->
-            <div th:if="${exception != null and #request.getParameter('debug') != null}" class="error-details">
-                <small><strong th:text="#{error.details.label}">Details:</strong></small><br>
-                <small th:text="${exception}"></small>
+                        <hr th:if="${errorRef != null or path != null}">
+                        <dl class="row small text-muted mb-0" th:if="${errorRef != null or path != null}">
+                            <dt class="col-sm-3" th:if="${errorRef != null}">Reference</dt>
+                            <dd class="col-sm-9" th:if="${errorRef != null}"><code th:text="${errorRef}">ABC12345</code></dd>
+                            <dt class="col-sm-3" th:if="${path != null}">Page</dt>
+                            <dd class="col-sm-9" th:if="${path != null}"><code th:text="${path}">/some/path</code></dd>
+                        </dl>
+                    </div>
+                </div>
+                <hr>
+                <div class="d-flex gap-2">
+                    <a href="/" class="btn btn-primary btn-sm">
+                        <i class="bi bi-house"></i> Back to Dashboard
+                    </a>
+                    <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left"></i> Go Back
+                    </a>
+                </div>
             </div>
-
-            <a href="/" class="btn btn-primary btn-home">
-                <i class="bi bi-house"></i> <span th:text="#{error.button.home}">Back to Dashboard</span>
-            </a>
+            <p class="small text-muted text-center mt-2" th:if="${errorRef != null}">
+                Share the reference ID above when reporting this error.
+            </p>
         </div>
     </div>
+</div>
 </body>
 </html>

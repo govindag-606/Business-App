@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trading App — As-built architecture</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <span class="here">index</span>
+  <a href="data-model.html">data-model</a>
+  <a href="glossary.html">glossary</a>
+</nav>
+
+<h1>Trading App — As-built architecture</h1>
+<p class="lede">Reality-based reference. Spring Boot 3 + Groovy monolith, Hibernate/JPA on H2, Thymeleaf MVC, Spring Security, Caffeine cache. Multi-tenant via <code>@TenantId</code>. One canonical place per fact; everything else links.</p>
+
+<h2>How to read this</h2>
+<ul>
+  <li><strong><a href="data-model.html">data-model</a></strong> — every entity + enum + field. Canonical.</li>
+  <li><strong><a href="glossary.html">glossary</a></strong> — every term, invariant (<code>INV-xxx</code>), formula. Canonical.</li>
+  <li><strong>Modules</strong> — grouped by domain. Depth badge reflects code complexity, not symmetry.</li>
+  <li><strong>Cross-module flows</strong> — only when 3+ modules collaborate on one operation.</li>
+</ul>
+
+<h2>Modules</h2>
+<div class="grid">
+  <div class="card"><a href="modules/transactions.html">Transactions <span class="badge deep">deep</span></a>
+    <div class="meta">Invoice header + lifecycle. The ledger hub.</div></div>
+  <div class="card"><a href="modules/bill-import.html">Bill import <span class="badge deep">deep</span></a>
+    <div class="meta">PDF → regex-parse → review → commit as Transaction.</div></div>
+  <div class="card"><a href="modules/payments.html">Payments <span class="badge deep">deep</span></a>
+    <div class="meta">PaymentHistory, CashPayment, advance ledger, settlement.</div></div>
+  <div class="card"><a href="modules/parties.html">Parties <span class="badge medium">medium</span></a>
+    <div class="meta">Counterparty CRUD + balance recompute + ledger + variance.</div></div>
+  <div class="card"><a href="modules/inventory.html">Inventory <span class="badge medium">medium</span></a>
+    <div class="meta">On-hand stock derived from transactions on every write.</div></div>
+  <div class="card"><a href="modules/accounts.html">Accounts <span class="badge medium">medium</span></a>
+    <div class="meta">Cash/bank containers + live balance + transfers.</div></div>
+  <div class="card"><a href="modules/reconciliation.html">Reconciliation <span class="badge medium">medium</span></a>
+    <div class="meta">Match payments to bank statement rows (auto / manual / override).</div></div>
+  <div class="card"><a href="modules/products.html">Products <span class="badge short">short</span></a>
+    <div class="meta">Master data: opening stock, GST rate, HSN, min level.</div></div>
+  <div class="card"><a href="modules/reports.html">Reports <span class="badge short">short</span></a>
+    <div class="meta">Dashboard, financial summary, daily ledger, accounting DTOs.</div></div>
+  <div class="card"><a href="modules/expenses.html">Expenses <span class="badge short">short</span></a>
+    <div class="meta">Business expenses debited from an Account. FY-locked.</div></div>
+  <div class="card"><a href="modules/firm-settings.html">Firm settings <span class="badge short">short</span></a>
+    <div class="meta">Tenant config: identity, GSTIN, FY start, bank defaults.</div></div>
+  <div class="card"><a href="modules/financial-year.html">Financial year <span class="badge short">short</span></a>
+    <div class="meta">FY label derivation, bulk close, adjustment entries, summary.</div></div>
+  <div class="card"><a href="modules/admin-auth.html">Admin &amp; auth <span class="badge stub">stub</span></a>
+    <div class="meta">Login, user CRUD, firm-data cascade delete.</div></div>
+  <div class="card"><a href="modules/backup.html">Backup <span class="badge stub">stub</span></a>
+    <div class="meta">Hourly scheduler + CSV bundle + retention + restore.</div></div>
+  <div class="card"><a href="modules/documents.html">Documents</a>
+    <div class="meta">PRIMARY_BILL (1 per txn) vs SUPPORTING attachments. View Invoice serves the stored PDF when present.</div></div>
+  <div class="card"><a href="modules/search-dashboard.html">Search &amp; dashboard <span class="badge stub">stub</span></a>
+    <div class="meta">Global search across master data + dashboard tiles.</div></div>
+</div>
+
+<h2>Cross-module flows</h2>
+<div class="grid">
+  <div class="card"><a href="flows/bill-import-to-ledger.html">bill-import → ledger</a>
+    <div class="meta">Upload PDF → session draft → commit as Transaction with optional new Party + initial payment.</div></div>
+</div>
+
+<h2>Canonical references</h2>
+<ul>
+  <li><a href="data-model.html">data-model.html</a> — entities, fields, enums (defined once)</li>
+  <li><a href="glossary.html">glossary.html</a> — invariants, formulas, terms (defined once)</li>
+</ul>
+
+<h2>Request → service → data map (one-liner per module)</h2>
+<table>
+<tr><th>URL prefix</th><th>Controller</th><th>Primary services</th><th>Owns</th></tr>
+<tr><td><code>/transactions</code></td><td>TransactionController, TransactionPaymentController, TransactionExportController, BillImportController</td><td><a href="modules/transactions.html">TransactionService</a>, <a href="modules/payments.html">PaymentService</a>, <a href="modules/bill-import.html">BillImportService</a></td><td><a href="data-model.html#transaction">Transaction</a>, <a href="data-model.html#invoicelineitem">InvoiceLineItem</a>, <a href="data-model.html#paymenthistory">PaymentHistory</a></td></tr>
+<tr><td><code>/parties</code></td><td>PartyController, PartyReconciliationController</td><td><a href="modules/parties.html">PartyService</a>, PartyBalanceService, PartyReconciliationService</td><td><a href="data-model.html#party">Party</a></td></tr>
+<tr><td><code>/products</code></td><td>ProductController</td><td><a href="modules/products.html">ProductService</a></td><td><a href="data-model.html#product">Product</a></td></tr>
+<tr><td><code>/inventory</code></td><td>InventoryController</td><td><a href="modules/inventory.html">InventoryService</a>, StockAlertService</td><td><a href="data-model.html#inventory">Inventory</a></td></tr>
+<tr><td><code>/accounts</code>, <code>/transfers</code></td><td>AccountController, AccountTransferController</td><td><a href="modules/accounts.html">AccountService</a>, AccountTransferService</td><td><a href="data-model.html#account">Account</a>, <a href="data-model.html#accounttransfer">AccountTransfer</a></td></tr>
+<tr><td><code>/cash-payments</code></td><td>CashPaymentController</td><td><a href="modules/payments.html">CashPaymentService</a>, CashPaymentFactory</td><td><a href="data-model.html#cashpayment">CashPayment</a></td></tr>
+<tr><td><code>/reconciliation</code></td><td>ReconciliationController</td><td><a href="modules/reconciliation.html">ReconciliationService</a>, BankStatementParser</td><td><a href="data-model.html#transactionreconciliation">TransactionReconciliation</a></td></tr>
+<tr><td><code>/expenses</code></td><td>ExpenseController</td><td><a href="modules/expenses.html">ExpenseService</a></td><td><a href="data-model.html#expense">Expense</a></td></tr>
+<tr><td><code>/reports</code>, <code>/daily-ledger</code>, <code>/</code></td><td>ReportController, DailyLedgerController, DashboardController</td><td><a href="modules/reports.html">ReportService</a>, AccountingReportService, PartyRankingService</td><td>— (read-only aggregations)</td></tr>
+<tr><td><code>/settings</code></td><td>SettingsController</td><td><a href="modules/firm-settings.html">FirmSettingsService</a></td><td><a href="data-model.html#firmsettings">FirmSettings</a></td></tr>
+<tr><td><code>/admin</code>, <code>/admin/users</code>, <code>/login</code>, <code>/backup</code></td><td>AdminController, AdminUserController, LoginController, BackupController</td><td><a href="modules/admin-auth.html">UserService</a>, <a href="modules/backup.html">BackupSchedulerService</a>, DataPortabilityService</td><td><a href="data-model.html#user">User</a></td></tr>
+<tr><td><code>/documents</code></td><td>DocumentController</td><td><a href="modules/documents.html">DocumentService</a></td><td><a href="data-model.html#document">Document</a></td></tr>
+<tr><td><code>/search</code>, <code>/api/*</code></td><td>SearchController, AjaxController, WellKnownController</td><td><a href="modules/search-dashboard.html">SearchService</a></td><td>—</td></tr>
+</table>
+
+<footer>
+Snapshot of <code>main @ 178b631</code> · 2026-08-03 · Spring Boot 3 + Groovy monolith · 27 controllers · 39 services · 15 repositories · 20+ entities · 37 templates
+</footer>
+</body>
+</html>

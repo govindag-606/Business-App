@@ -21,8 +21,7 @@ class PartyDTO implements Serializable {
     BigDecimal currentBalance
     BigDecimal advanceReceived
     BigDecimal advanceGiven
-    BigDecimal advanceLimit
-    BigDecimal advanceHeadroom
+    BigDecimal maxTransactionAmount
     String gstNumber
     Date dateCreated
     Date lastUpdated
@@ -38,8 +37,7 @@ class PartyDTO implements Serializable {
         this.currentBalance = party.currentBalance
         this.advanceReceived = party.advanceReceived
         this.advanceGiven = party.advanceGiven
-        this.advanceLimit = party.advanceLimit
-        this.advanceHeadroom = party.advanceHeadroom
+        this.maxTransactionAmount = party.maxTransactionAmount
         this.gstNumber = party.gstNumber
         this.dateCreated = party.dateCreated
         this.lastUpdated = party.lastUpdated
@@ -67,7 +65,7 @@ class PartyDTO implements Serializable {
         entity.currentBalance = this.currentBalance
         entity.advanceReceived = this.advanceReceived ?: 0.0G
         entity.advanceGiven = this.advanceGiven ?: 0.0G
-        entity.advanceLimit = this.advanceLimit
+        entity.maxTransactionAmount = this.maxTransactionAmount ?: 0.0G
         entity.gstNumber = this.gstNumber
         entity.dateCreated = this.dateCreated
         entity.lastUpdated = this.lastUpdated

@@ -133,15 +133,16 @@ class PartyService {
             )
         }
 
-        party.name           = details.name
-        party.contactPerson  = details.contactPerson
-        party.phone          = details.phone
-        party.address        = details.address
-        party.type           = details.type
-        party.category       = details.category ?: PartyCategory.INDIVIDUAL
-        party.gstNumber      = details.gstNumber
+        party.name                 = details.name
+        party.contactPerson        = details.contactPerson
+        party.phone                = details.phone
+        party.address              = details.address
+        party.type                 = details.type
+        party.category             = details.category ?: PartyCategory.INDIVIDUAL
+        party.gstNumber            = details.gstNumber
+        party.maxTransactionAmount = details.maxTransactionAmount ?: 0.0G
         // Preserve existing opening balance (never allow modification)
-        party.lastUpdated    = new Date()
+        party.lastUpdated          = new Date()
 
         partyRepository.save(party)
         recalculatePartyBalance(id)
@@ -180,6 +181,10 @@ class PartyService {
 
     boolean hasOpeningBalance(Long partyId) {
         balanceService.hasOpeningBalance(partyId)
+    }
+
+    BigDecimal getOpeningBalance(Long partyId) {
+        balanceService.getOpeningBalance(partyId)
     }
 
     // ─── HELPERS ─────────────────────────────────────────────────────────────

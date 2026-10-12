@@ -21,14 +21,18 @@ class DashboardController {
     private final ReportService reportService
     private final AccountService accountService
     private final FirmSettingsService firmSettingsService
+    private final StockAlertService stockAlertService
+    private final PartyRankingService partyRankingService
 
-    DashboardController(PartyService partyService, ProductService productService, InventoryService inventoryService, ReportService reportService, AccountService accountService, FirmSettingsService firmSettingsService) {
+    DashboardController(PartyService partyService, ProductService productService, InventoryService inventoryService, ReportService reportService, AccountService accountService, FirmSettingsService firmSettingsService, StockAlertService stockAlertService, PartyRankingService partyRankingService) {
         this.partyService = partyService
         this.productService = productService
         this.inventoryService = inventoryService
         this.reportService = reportService
         this.accountService = accountService
         this.firmSettingsService = firmSettingsService
+        this.stockAlertService = stockAlertService
+        this.partyRankingService = partyRankingService
     }
 
     @GetMapping("/")
@@ -55,6 +59,10 @@ class DashboardController {
         model.addAttribute("stockItems",        stock.stockSummary)
         model.addAttribute("accountSummary",    accountSum)
         model.addAttribute("firmSettings",      firmSettings)
+        model.addAttribute("lowStockAlerts",    stockAlertService.getLowStockAlerts())
+        model.addAttribute("topDebtors",        partyRankingService.getTopDebtors(5))
+        model.addAttribute("topCreditors",      partyRankingService.getTopCreditors(5))
+        model.addAttribute("topSalesCustomers", partyRankingService.getTopSalesCustomers(5))
         return "dashboard"
     }
 }

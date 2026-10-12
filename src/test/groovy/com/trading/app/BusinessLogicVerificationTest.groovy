@@ -59,19 +59,19 @@ class BusinessLogicVerificationTest {
         long ts = System.currentTimeMillis()
 
         account = accountRepository.save(new Account(
-            name: "Bank", type: AccountType.BANK, bankName: "RBI",
+            accountHolderName: "Bank", type: AccountType.BANK, bankName: "RBI",
             accountNumber: "ACC${ts}", active: true))
 
         product = productRepository.save(new Product(
-            name: "Product ${ts}", grade: "A", unit: "KG"))
+            name: "Product ${ts}", unit: "KG"))
 
         supplier = partyService.createParty(new Party(
             name: "Supplier ${ts}", type: PartyType.SUPPLIER,
-            advanceLimit: 100000.0))
+            maxTransactionAmount: 100000.0))
 
         buyer = partyService.createParty(new Party(
             name: "Buyer ${ts}", type: PartyType.BUYER,
-            advanceLimit: 100000.0))
+            maxTransactionAmount: 100000.0))
     }
 
     @AfterEach

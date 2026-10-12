@@ -250,8 +250,8 @@ class InputValidator {
      */
     void validateAccount(com.trading.app.entity.account.Account account) {
         if (!account) throw new ValidationException("Account object cannot be null")
-        validateRequired(account.name, "Account name")
-        validateStringLength(account.name, "Account name", 255)
+        validateRequired(account.accountHolderName, "Account holder name")
+        validateStringLength(account.accountHolderName, "Account holder name", 255)
         if (!account.type) throw new ValidationException("Account type must be specified")
         if (account.type == com.trading.app.entity.account.AccountType.BANK &&
             (!account.accountNumber || account.accountNumber.trim().isEmpty())) {

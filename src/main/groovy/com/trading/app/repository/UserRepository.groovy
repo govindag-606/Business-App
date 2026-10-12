@@ -12,7 +12,11 @@ interface UserRepository extends JpaRepository<User, Long> {
     @org.springframework.data.jpa.repository.Query("SELECT u FROM User u WHERE u.id = ?1 AND u.deletedAt IS NULL")
     Optional<User> findById(Long id)
 
-    // Find users including soft-deleted (for duplicate checking)
-    @org.springframework.data.jpa.repository.Query("SELECT u FROM User u WHERE u.username = ?1")
+    // Find users including soft-deleted (for duplicate checking).
+    // MUST be nativeQuery — @Where(deleted_at IS NULL) on User is applied to JPQL too,
+    // silently filtering out the soft-deleted rows this method is meant to find.
+    @org.springframework.data.jpa.repository.Query(
+        value = "SELECT * FROM app_user WHERE username = ?1",
+        nativeQuery = true)
     Optional<User> findByUsernameIncludingDeleted(String username)
 }

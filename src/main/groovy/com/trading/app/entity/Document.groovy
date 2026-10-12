@@ -38,7 +38,10 @@ class Document {
     @Temporal(TemporalType.TIMESTAMP)
     Date uploadedAt = new Date()
 
-    // Foreign keys (at least one should be set)
+    // All attachments are optional. In practice, every upload today comes from the
+    // transaction edit page and sets `transaction` only — `party` is reserved for
+    // a future party-document feature; UI never populates it. Either or both may
+    // be null.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "party_id")
     Party party
@@ -49,4 +52,18 @@ class Document {
 
     @Size(max = 500, message = "Notes cannot exceed 500 characters")
     String notes
+
+    /**
+     * PRIMARY_BILL: the uploaded invoice/bill (max 1 per transaction — enforced in DocumentService).
+     * SUPPORTING: everything else (transport, e-way, clearance, etc.).
+     */
+    @NotNull(message = "Document kind must be set")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", nullable = false, length = 20)
+    DocumentKind kind = DocumentKind.SUPPORTING
+
+    /** Free-text label for supporting docs ("Transport", "E-way Bill", "Clearance"…). Null for primary bills. */
+    @Size(max = 100, message = "Category cannot exceed 100 characters")
+    @Column(name = "category", length = 100)
+    String category
 }

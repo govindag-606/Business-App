@@ -22,9 +22,15 @@ class Account {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id
 
-    @NotBlank(message = "Account name cannot be blank")
-    @Size(min = 2, max = 255, message = "Account name must be between 2 and 255 characters")
-    String name                  // e.g. "Cash in Hand", "SBI Current Account"
+    // For BANK: legal name registered with the bank (KYC name) — this is also
+    // what identifies the row across the app and appears on invoices.
+    // For CASH: just a label (e.g. "Cash in Hand").
+    // DB column stays `name` for backward-compat; the old `account_holder_name`
+    // column is orphaned by ddl-auto=update (harmless).
+    @NotBlank(message = "Account holder name cannot be blank")
+    @Size(min = 2, max = 255, message = "Account holder name must be between 2 and 255 characters")
+    @Column(name = "name")
+    String accountHolderName
 
     @NotNull(message = 'Account type must be specified')
     @Enumerated(EnumType.STRING)

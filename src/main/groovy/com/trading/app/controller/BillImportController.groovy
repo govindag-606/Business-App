@@ -8,7 +8,9 @@ import com.trading.app.entity.party.PartyType
 import com.trading.app.exception.ValidationException
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
+import com.trading.app.service.AccountService
 import com.trading.app.service.BillImportService
+import com.trading.app.service.DocumentService
 import com.trading.app.service.PartyService
 import com.trading.app.service.ProductService
 import com.trading.app.service.TransactionService
@@ -42,21 +44,27 @@ class BillImportController {
     private final TransactionService transactionService
     private final PartyService partyService
     private final ProductService productService
+    private final AccountService accountService
     private final TransactionRepository transactionRepository
     private final PartyRepository partyRepository
+    private final DocumentService documentService
 
     BillImportController(BillImportService billImportService,
                          TransactionService transactionService,
                          PartyService partyService,
                          ProductService productService,
+                         AccountService accountService,
                          TransactionRepository transactionRepository,
-                         PartyRepository partyRepository) {
+                         PartyRepository partyRepository,
+                         DocumentService documentService) {
         this.billImportService = billImportService
         this.transactionService = transactionService
         this.partyService = partyService
         this.productService = productService
+        this.accountService = accountService
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
+        this.documentService = documentService
     }
 
     @GetMapping
@@ -94,6 +102,7 @@ class BillImportController {
         }
         model.addAttribute("draft", draft)
         model.addAttribute("allProducts", productService.getAllProducts())
+        model.addAttribute("accounts", accountService.getAllAccounts())
         return "bill-import-review"
     }
 
@@ -112,6 +121,8 @@ class BillImportController {
                        @RequestParam("rate") BigDecimal rate,
                        @RequestParam(name = "extractedGst", required = false) BigDecimal extractedGst,
                        @RequestParam(name = "lineDescription", required = false) String lineDescription,
+                       @RequestParam(name = "paidAmount", required = false, defaultValue = "0") BigDecimal paidAmount,
+                       @RequestParam(name = "initialAccountId", required = false) Long initialAccountId,
                        HttpSession session,
                        RedirectAttributes redirectAttributes) {
         def draft = session.getAttribute(DRAFT_ATTR_PREFIX + draftId) as BillDraftDTO
@@ -136,6 +147,8 @@ class BillImportController {
             if (productId == null) throw new ValidationException("Product must be selected")
             if (quantity == null || quantity <= 0.0G) throw new ValidationException("Quantity must be greater than zero")
             if (rate == null || rate <= 0.0G) throw new ValidationException("Rate must be greater than zero")
+            if (paidAmount == null) paidAmount = 0.0G
+            if (paidAmount < 0.0G) throw new ValidationException("Initial payment cannot be negative")
 
             // ── Resolve party ──
             Long partyId = draft.partyId
@@ -207,11 +220,33 @@ class BillImportController {
                 transactionDate: txnDate,
                 type: txnType,
                 invoiceNumber: cleanInvNo,
-                initialPayment: 0.0G,
+                initialPayment: paidAmount,
                 remarks: lineDescription?.trim()?.take(500) ?: null
             )
             txn.calculateAmount()
-            def saved = transactionService.createTransaction(txn, 0.0G, null)
+            if (paidAmount > 0.0G && paidAmount > txn.amount) {
+                throw new ValidationException("Initial payment (₹${paidAmount}) cannot exceed transaction amount (₹${txn.amount}).")
+            }
+            Long acctId = paidAmount > 0.0G ? (initialAccountId ?: accountService.getDefaultCashAccount().id) : null
+            def saved = transactionService.createTransaction(txn, 0.0G, acctId)
+
+            // Persist the uploaded PDF as the transaction's PRIMARY_BILL so View Invoice
+            // serves the real bill instead of the app-generated template.
+            String billWarning = null
+            if (draft.rawPdfBytes != null && draft.rawPdfBytes.length > 0) {
+                try {
+                    documentService.uploadBillBytes(
+                        draft.rawPdfBytes,
+                        draft.rawPdfFilename,
+                        draft.rawPdfContentType,
+                        saved.id,
+                        "Imported bill (invoice ${cleanInvNo ?: '-'})"
+                    )
+                } catch (Exception e) {
+                    log.warn("Transaction {} created but bill PDF could not be stored: {}", saved.id, e.message)
+                    billWarning = "Bill PDF could not be stored: ${e.message} — upload it manually from the edit page."
+                }
+            }
 
             session.removeAttribute(DRAFT_ATTR_PREFIX + draftId)
             def extraLines = draft.lines?.size() > 1 ? " (${draft.lines.size() - 1} additional line(s) not imported — edit transaction to add)" : ""
@@ -220,6 +255,7 @@ class BillImportController {
             if (typeWarning) warns << typeWarning
             if (dupeWarning) warns << dupeWarning
             if (gstWarning) warns << gstWarning
+            if (billWarning) warns << billWarning
             if (warns) msg += " — " + warns.join(" | ")
             redirectAttributes.addFlashAttribute("success", msg)
             return "redirect:/transactions"

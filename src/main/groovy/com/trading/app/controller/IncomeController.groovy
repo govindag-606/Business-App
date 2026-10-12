@@ -1,0 +1,80 @@
+package com.trading.app.controller
+
+import com.trading.app.entity.Income
+import com.trading.app.entity.IncomeCategory
+import com.trading.app.service.AccountService
+import com.trading.app.service.IncomeService
+import com.trading.app.util.InputValidator
+import jakarta.validation.Valid
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.validation.BindingResult
+import org.springframework.web.bind.annotation.*
+import org.springframework.web.servlet.mvc.support.RedirectAttributes
+
+import java.time.LocalDate
+
+@Controller
+class IncomeController {
+
+    private final IncomeService incomeService
+    private final AccountService accountService
+    private final InputValidator inputValidator
+
+    IncomeController(IncomeService incomeService, AccountService accountService, InputValidator inputValidator) {
+        this.incomeService = incomeService
+        this.accountService = accountService
+        this.inputValidator = inputValidator
+    }
+
+    @GetMapping("/income")
+    String income(Model model) {
+        def all = incomeService.getAllIncome()
+        model.addAttribute("entries", all)
+        model.addAttribute("total", all.sum { it.amount } ?: 0.0G)
+        return "income"
+    }
+
+    @GetMapping("/income/new")
+    String newIncomeForm(Model model) {
+        def income = new Income(incomeDate: LocalDate.now())
+        model.addAttribute("income", income)
+        model.addAttribute("accounts", accountService.getAllAccounts())
+        model.addAttribute("categories", IncomeCategory.values())
+        return "income-form"
+    }
+
+    @PostMapping("/income")
+    String createIncome(@Valid @ModelAttribute("income") Income income,
+                        BindingResult result,
+                        @RequestParam("accountId") Long accountId,
+                        @RequestParam("category") String category,
+                        Model model,
+                        RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            model.addAttribute("accounts", accountService.getAllAccounts())
+            model.addAttribute("categories", IncomeCategory.values())
+            return "income-form"
+        }
+        try {
+            income.account = accountService.getById(accountId)
+            income.category = IncomeCategory.valueOf(category)
+            incomeService.createIncome(income)
+            redirectAttributes.addFlashAttribute("success", "Income recorded successfully.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/income"
+    }
+
+    @GetMapping("/income/{id}/delete")
+    String deleteIncome(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+        try {
+            incomeService.deleteIncome(id)
+            redirectAttributes.addFlashAttribute("success", "Income deleted.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/income"
+    }
+}

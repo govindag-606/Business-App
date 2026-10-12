@@ -9,7 +9,9 @@ import java.time.LocalDate
 
 @Entity
 @ToString(includeNames = true)
-@Table(name = "inventory")
+@Table(name = "inventory",
+       uniqueConstraints = @UniqueConstraint(columnNames = ["owner_user_id", "product_id"],
+                                             name = "uk_inventory_tenant_product"))
 class Inventory {
 
     @TenantId

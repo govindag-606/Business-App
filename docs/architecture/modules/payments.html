@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payments · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({startOnLoad:true, theme:'neutral'});</script>
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / payments</span>
+</nav>
+
+<h1>Payments <span class="badge deep">deep</span></h1>
+<p class="lede">Three concerns in one module: payments allocated to a <a href="transactions.html">Transaction</a> (<a href="../data-model.html#paymenthistory">PaymentHistory</a>), standalone party payments (<a href="../data-model.html#cashpayment">CashPayment</a>), and the advance ledger (<a href="../data-model.html#party">Party</a>.advanceReceived / advanceGiven). Settlement = applying a lump-sum payment across all open invoices.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>src/main/groovy/com/trading/app/service/</code>.</p>
+
+<h2>Owns</h2>
+<ul>
+  <li><a href="../data-model.html#paymenthistory">PaymentHistory</a></li>
+  <li><a href="../data-model.html#cashpayment">CashPayment</a></li>
+</ul>
+
+<h2>Services</h2>
+<ul>
+  <li><code>PaymentService.groovy</code> — payment lifecycle against a Transaction</li>
+  <li><code>CashPaymentService.groovy</code> — standalone party payments (plus opening balance)</li>
+  <li><code>CashPaymentFactory.groovy</code> — DTO → entity builder for <code>CashPaymentForm</code></li>
+  <li><code>AdvanceService.groovy</code> — apply / reverse advance against a Transaction (<code>@Transactional(MANDATORY)</code>)</li>
+  <li><code>AdvanceBalanceCalculator.groovy</code> — pure math on <code>advanceReceived</code> / <code>advanceGiven</code> fields</li>
+  <li><code>SettlementService.groovy</code> — settle-all + settlement history / aging</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>TransactionPaymentController.groovy</code> — <code>GET/POST /transactions/{id}/add-payment</code>, <code>GET /transactions/{tid}/delete-payment/{pid}</code>, <code>POST /transactions/{id}/clear-payments</code></li>
+  <li><code>CashPaymentController.groovy</code> — <code>GET /cash-payments</code>, <code>GET/POST /cash-payments/new</code></li>
+</ul>
+
+<h2>Public operations</h2>
+
+<details>
+<summary>addPaymentToTransaction(txnId, amount, mode, ref, remarks, accountId) → Transaction</summary>
+<div class="body">
+<p class="src">Entry: <code>TransactionPaymentController.addPayment</code> → <code>TransactionPaymentController.groovy:48-86</code>. Service: <code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy:57-138</code> (<code>@Transactional</code>).</p>
+<pre class="mermaid">
+sequenceDiagram
+  participant C as Controller
+  participant P as PaymentService
+  participant TR as TransactionRepository
+  participant PR as PartyRepository
+  participant ABC as AdvanceBalanceCalculator
+  participant AS as AccountService
+  participant BC as BalanceCalculator
+  C->>P: addPaymentToTransaction(id, amt, mode, acctId, ...)
+  P->>TR: findById(id)
+  P->>PR: findByIdForUpdate(txn.party.id)  (lock party FIRST)
+  P->>TR: findByIdWithPaymentsForUpdate(id)  (lock txn SECOND)
+  P->>P: assert txn.closedAt == null
+  P->>P: assert mode ∈ {CASH, CHEQUE, ONLINE, BANK_TRANSFER, ADVANCE}
+  P->>P: assert amount ≤ dueAmount
+  alt mode == "ADVANCE"
+    P->>P: assert no existing ADVANCE payment on txn
+    P->>ABC: calculateUsableAdvance(party, txn.type)
+    P->>P: assert amount ≤ usableAdvance
+  else cash / cheque / online / bank
+    P->>P: assert accountId != null
+    P->>AS: getById(accountId)
+  end
+  P->>P: build PaymentHistory(txn, amount, today, mode, ref, remarks, account)
+  P->>P: txn.paymentHistory.add(payment)  (cascade=ALL handles INSERT)
+  alt mode == "ADVANCE"
+    P->>ABC: consumeForTransaction(party, txn.type, amount)
+    P->>PR: save(party)
+  end
+  P->>P: txn.updatePaymentState()
+  P->>BC: recalculatePartyBalance(party, allTxnsForParty)
+  P->>PR: save(party)
+  P->>TR: save(txn)
+</pre>
+<h4>Guards</h4>
+<ul>
+  <li><a href="../glossary.html#inv-tx-closedat">INV-TX-CLOSEDAT-01</a> — reject if txn FY-locked</li>
+  <li><a href="../glossary.html#inv-ph-amount">INV-PH-AMOUNT-01</a>, <a href="../glossary.html#inv-ph-due-guard">INV-PH-DUE-GUARD-01</a>, <a href="../glossary.html#inv-ph-adv-no-account">INV-PH-ADV-NO-ACCOUNT-01</a>, <a href="../glossary.html#inv-ph-b2b-cash">INV-PH-B2B-CASH-01</a></li>
+  <li><a href="../glossary.html#inv-tx-one-advance">INV-TX-ONE-ADVANCE-01</a>, <a href="../glossary.html#inv-usable-adv">INV-USABLE-ADV-01</a>, <a href="../glossary.html#inv-party-adv-apply">INV-PARTY-ADV-APPLY-01</a></li>
+  <li><a href="../glossary.html#inv-lock-order">INV-LOCK-ORDER-01</a></li>
+</ul>
+<p>Controller derives payment mode from <a href="accounts.html">account</a> type (CASH account → <code>CASH</code>, BANK account → <code>BANK_TRANSFER</code>) at <code>TransactionPaymentController.groovy:63</code>. B2B party rejects CASH mode outright at <code>TransactionPaymentController.groovy:67</code>.</p>
+<p><strong>Hibernate PersistentBag gotcha</strong> at <code>PaymentService.groovy:116-127</code>: do NOT call <code>paymentHistoryRepository.save(payment)</code> before <code>paymentHistory.add(payment)</code>. The bag's lazy-init auto-flushes a SELECT that re-reads the just-INSERTed row and the subsequent <code>.add()</code> duplicates it. Cascade=ALL on the <code>@OneToMany</code> handles the INSERT at flush time. Guarded by <code>assert</code> at <code>PaymentService.groovy:126</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>deletePayment(txnId, paymentId) → Optional&lt;AdvanceReversal&gt;</summary>
+<div class="body">
+<p class="src">Service: <code>PaymentService.deletePayment</code> → <code>PaymentService.groovy:146-181</code> (<code>@Transactional</code>). Controller: <code>TransactionPaymentController.deletePayment</code> → <code>:88</code>.</p>
+<ul>
+  <li>Reject if <code>txn.closedAt != null</code>.</li>
+  <li>Reject if payment doesn't belong to the transaction.</li>
+  <li>If payment mode == ADVANCE → return <code>AdvanceReversal(party, txn.type, amount)</code> as reversal hint (caller runs <code>AdvanceService.reverseAdvanceOnTransaction</code> in the same tx).</li>
+  <li>Explicit <code>deleteById</code> + <code>flush()</code> before removing from the in-memory collection to keep orphanRemoval consistent.</li>
+  <li>Pessimistic-lock party on balance recalc path (<code>PaymentService.groovy:174</code>).</li>
+</ul>
+<p>Called via facade <code>TransactionService.deletePayment</code> → <code>TransactionService.groovy:307</code> which executes the returned reversal.</p>
+</div>
+</details>
+
+<details>
+<summary>clearAllPayments(txnId) → PaymentClearResult(transaction, reversals)</summary>
+<div class="body">
+<p class="src">Service: <code>PaymentService.clearAllPayments</code> → <code>PaymentService.groovy:189-220</code> (<code>@Transactional</code>). Facade: <code>TransactionService.clearAllPayments</code> → <code>:320</code>.</p>
+<ul>
+  <li>Reject if <code>txn.closedAt != null</code>.</li>
+  <li>Fetch all payments, collect ADVANCE reversals before deletion.</li>
+  <li><code>deleteAll</code> + <code>flush()</code> → <code>paymentHistory.clear()</code> → <code>updatePaymentState()</code> → <code>save(txn)</code>.</li>
+  <li>Pessimistic-lock party, recompute balance, save.</li>
+  <li>Return reversals so facade applies them (<code>AdvanceService.reverseAdvanceOnTransaction</code> loop at <code>TransactionService.groovy:322</code>).</li>
+</ul>
+</div>
+</details>
+
+<details>
+<summary>addPaymentRecord(txn, amount, date, mode, ref, remarks, account) — low-level helper</summary>
+<div class="body">
+<p class="src"><code>PaymentService.addPaymentRecord</code> → <code>PaymentService.groovy:236-248</code>. No <code>@Transactional</code>; runs inside caller's tx. No flush, no balance recalc. Pure in-memory append onto <code>txn.paymentHistory</code>; cascade handles INSERT at caller's commit.</p>
+<p>Used by <code>TransactionService.createTransaction</code> (initial payment), <code>updateTransaction</code> (reconcile initial payment delta), <code>AdvanceService.applyAdvanceToTransaction</code> (advance mode), and <code>SettlementService.settleParty</code> (per-txn settlement rows).</p>
+</div>
+</details>
+
+<details>
+<summary>applyAdvanceToTransaction(txn, amount)</summary>
+<div class="body">
+<p class="src">Service: <code>AdvanceService.applyAdvanceToTransaction</code> → <code>AdvanceService.groovy:57-86</code>. <code>@Transactional(propagation=MANDATORY)</code> — caller must already have an open tx.</p>
+<pre class="mermaid">
+sequenceDiagram
+  participant A as AdvanceService
+  participant PR as PartyRepository
+  participant ABC as AdvanceBalanceCalculator
+  participant PmS as PaymentService
+  A->>PR: findByIdForUpdate(party.id)
+  A->>ABC: calculateUsableAdvance(party, txn.type)
+  A->>A: remaining = txn.amount − txn.realCashPaid()
+  A->>A: assert amount ≤ usableAdvance AND amount ≤ remaining
+  A->>PmS: addPaymentRecord(txn, amount, txnDate, "ADVANCE", null, "Paid from advance balance")
+  A->>ABC: consumeForTransaction(party, txn.type, amount)
+  A->>PR: save(party)
+</pre>
+<p>Order matters: payment row written FIRST, then advance balance debited — if the debit fails, no orphaned advance.</p>
+<p>Guards: <a href="../glossary.html#inv-party-adv-apply">INV-PARTY-ADV-APPLY-01</a>, <a href="../glossary.html#inv-usable-adv">INV-USABLE-ADV-01</a>.</p>
+</div>
+</details>
+
+<details>
+<summary>reverseAdvanceOnTransaction(party, type, amount)</summary>
+<div class="body">
+<p class="src">Service: <code>AdvanceService.reverseAdvanceOnTransaction</code> → <code>AdvanceService.groovy:93-100</code>. <code>@Transactional(MANDATORY)</code>.</p>
+<ul>
+  <li>Pessimistic-lock party.</li>
+  <li>Delegate to <code>AdvanceBalanceCalculator.reverseConsumption(party, type.name(), amount)</code>: SALE restores <code>advanceReceived</code>; PURCHASE restores <code>advanceGiven</code>.</li>
+  <li>Save party.</li>
+</ul>
+<p>Caller handles the <code>PaymentHistory</code> row deletion (so the two concerns stay separable — breaks the <code>AdvanceService ↔ PaymentService</code> cycle). See <code>PaymentService.deletePayment</code> / <code>clearAllPayments</code> return values.</p>
+</div>
+</details>
+
+<details>
+<summary>AdvanceBalanceCalculator — the arithmetic layer</summary>
+<div class="body">
+<p class="src">Component: <code>AdvanceBalanceCalculator.groovy</code>. Pure Groovy, no persistence. Methods operate on a passed-in <a href="../data-model.html#party">Party</a>; caller is responsible for saving.</p>
+<table>
+<tr><th>Method</th><th>Effect</th><th>Line</th></tr>
+<tr><td><code>recordReceived(party, amount)</code></td><td><code>advanceReceived += amount</code></td><td>:24</td></tr>
+<tr><td><code>recordGiven(party, amount)</code></td><td><code>advanceGiven += amount</code></td><td>:31</td></tr>
+<tr><td><code>consumeForTransaction(party, type, amount)</code></td><td>SALE: <code>advanceReceived −=</code>; PURCHASE: <code>advanceGiven −=</code>. Throws if over-consume.</td><td>:45</td></tr>
+<tr><td><code>reverseConsumption(party, type, amount)</code></td><td>SALE: <code>advanceReceived +=</code>; PURCHASE: <code>advanceGiven +=</code></td><td>:62</td></tr>
+<tr><td><code>refundReceived(party, amount)</code></td><td><code>advanceReceived −= amount</code>. Throws if over-refund.</td><td>:73</td></tr>
+<tr><td><code>calculateUsableAdvance(party, type, existing)</code></td><td>SALE → <code>advanceReceived</code>; PURCHASE → <code>advanceGiven</code>. See <a href="../glossary.html#inv-usable-adv">INV-USABLE-ADV-01</a>.</td><td>:87</td></tr>
+<tr><td><code>calculateAvailableAdvance(party, type, due, existing)</code></td><td>Map(availableAdvance, maxAdvance=min(usable+existing, due)).</td><td>:93</td></tr>
+<tr><td><code>validateAdvanceAmount(amount, usable, remaining, party)</code></td><td>Combined guard: &gt;0, ≤usable, ≤remaining, limit check via <a href="../glossary.html#inv-party-adv-limit">INV-PARTY-ADV-LIMIT-01</a>.</td><td>:102</td></tr>
+</table>
+</div>
+</details>
+
+<details>
+<summary>createCashPayment(payment) / createCashPaymentWithAdvanceUpdate(payment, party) → CashPayment</summary>
+<div class="body">
+<p class="src">Service: <code>CashPaymentService.groovy</code>. Both methods <code>@Transactional</code>.</p>
+<h4>createCashPayment(payment) — <code>:49</code></h4>
+<ul>
+  <li>Stamp <code>ownerUserId</code> from <code>TenantContext.getUserId()</code>; reject if unset.</li>
+  <li>Validate <code>amount</code> and <code>description</code>.</li>
+  <li>Persist only — does NOT mutate party state. Caller handles that.</li>
+</ul>
+<h4>createCashPaymentWithAdvanceUpdate(payment, party) — <code>:67</code></h4>
+<pre class="mermaid">
+sequenceDiagram
+  participant Ctl as CashPaymentController
+  participant F as CashPaymentFactory
+  participant S as CashPaymentService
+  participant ABC as AdvanceBalanceCalculator
+  participant PR as PartyRepository
+  participant R as CashPaymentRepository
+  Ctl->>F: build(form, party, account, parsedDate)
+  Ctl->>S: createCashPaymentWithAdvanceUpdate(payment, party)
+  S->>S: stamp ownerUserId from TenantContext
+  S->>S: validateAmount
+  alt type=RECEIVED AND mode != OPENING
+    S->>S: assert party.canAcceptMoreAdvance(amount)
+  end
+  alt type == RECEIVED
+    S->>ABC: recordReceived(party, amount)
+  else type == PAID AND party.advanceReceived > 0
+    S->>ABC: refundReceived(party, amount)  (repayment, not new advance)
+  else type == PAID
+    S->>ABC: recordGiven(party, amount)
+  end
+  S->>PR: save(party)
+  S->>R: save(payment)
+</pre>
+<p>Guards: <a href="../glossary.html#inv-cp-type">INV-CP-TYPE-01</a>, <a href="../glossary.html#inv-party-adv-limit">INV-PARTY-ADV-LIMIT-01</a>.</p>
+</div>
+</details>
+
+<details>
+<summary>CashPaymentFactory.build(form, party, account, parsedDate) → CashPayment</summary>
+<div class="body">
+<p class="src">Component: <code>CashPaymentFactory.groovy:17</code>. Pure DTO → entity mapping used by <code>CashPaymentController.createCashPayment</code> at <code>CashPaymentController.groovy:69</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>settleParty(partyId, settlementDate, accountId, remarks) → Map</summary>
+<div class="body">
+<p class="src">Service: <code>SettlementService.settleParty</code> → <code>SettlementService.groovy:60-115</code> (<code>@Transactional</code>).</p>
+<pre class="mermaid">
+sequenceDiagram
+  participant S as SettlementService
+  participant PR as PartyRepository
+  participant AR as AccountRepository
+  participant TR as TransactionRepository
+  participant TS as TransactionService
+  participant BC as BalanceCalculator
+  S->>PR: findByIdForUpdate(partyId)
+  S->>AR: findById(accountId)
+  S->>TR: findByPartyId(partyId)
+  S->>S: unsettled = txns.findAll { dueAmount > 0 AND closedAt == null }
+  S->>S: assert unsettled not empty
+  S->>S: assert Σ dueAmount > 0
+  loop for each unsettled txn
+    S->>TS: addPaymentRecord(txn, dueAmount, settlementDate, "CASH", null, "Settlement payment", account)
+    S->>S: txn.updatePaymentState()
+    S->>TR: save(txn)
+  end
+  S->>BC: recalculatePartyBalance(party, allTxns)
+  S->>PR: save(party)
+  S-->>Caller: {transactionsSettled, amountSettled, settlementDate, partyCurrentBalance}
+</pre>
+<p>Closed-FY txns are excluded. Advance balance is NOT touched by settlement — a settlement is explicit cash paid now, not advance consumption.</p>
+<p>No umbrella <code>CashPayment</code> row (per-txn <code>PaymentHistory</code> rows already credit the account). See <a href="../glossary.html#term-settlement">Settlement</a>.</p>
+</div>
+</details>
+
+<details>
+<summary>getSettlementHistory(partyId) / getSettlementAnalysis(partyId) — read-only</summary>
+<div class="body">
+<p class="src"><code>SettlementService.groovy:124, 159</code>.</p>
+<p><em>History</em>: partitions party transactions into settled (<code>dueAmount ≤ 0</code>) vs unsettled, counts + sums each; returns per-settled-txn payment metadata.</p>
+<p><em>Analysis</em>: buckets unsettled txns by age (current, 30+, 60+, 90+ days) with count + amount per bucket; returns oldest-unpaid date.</p>
+</div>
+</details>
+
+<details>
+<summary>calculateAvailableAdvance(partyId, dueAmount, type, txnId?) → Map (Ajax)</summary>
+<div class="body">
+<p class="src"><code>CashPaymentService.calculateAvailableAdvance</code> → <code>CashPaymentService.groovy:154-170</code> (<code>@Transactional(readOnly=true)</code>). Exposed via <code>AjaxController</code> at <code>/api/parties/{id}/available-advance</code>.</p>
+<p>Delegates to <code>AdvanceBalanceCalculator.calculateAvailableAdvance</code>, feeding <code>existingAdvance</code> from the edited transaction's current ADVANCE PaymentHistory row (prevents double-counting while the user adjusts the advance field).</p>
+</div>
+</details>
+
+<h2>Payment mode table</h2>
+<table>
+<tr><th>Mode</th><th>Where used</th><th>Account required?</th><th>Advance balance touched?</th></tr>
+<tr><td>CASH</td><td>PaymentHistory, CashPayment</td><td>yes</td><td>no</td></tr>
+<tr><td>CHEQUE</td><td>PaymentHistory, CashPayment</td><td>yes</td><td>no</td></tr>
+<tr><td>ONLINE</td><td>PaymentHistory, CashPayment</td><td>yes</td><td>no</td></tr>
+<tr><td>BANK_TRANSFER</td><td>PaymentHistory, CashPayment</td><td>yes</td><td>no</td></tr>
+<tr><td>ADVANCE</td><td>PaymentHistory only</td><td>no — null</td><td>yes (SALE→advanceReceived −, PURCHASE→advanceGiven −)</td></tr>
+<tr><td>OPENING</td><td>CashPayment only (opening balance mirror)</td><td>no</td><td>yes (direction by sign)</td></tr>
+</table>
+
+<h2>Depends on</h2>
+<ul>
+  <li><a href="transactions.html">Transactions</a> — PaymentHistory parent + closedAt gate</li>
+  <li><a href="parties.html">Parties</a> — advance ledger + currentBalance recomputation</li>
+  <li><a href="accounts.html">Accounts</a> — payment account linkage + mode derivation</li>
+</ul>
+
+<h2>Depended on by</h2>
+<ul>
+  <li><a href="transactions.html">Transactions</a> — via facade methods on <code>TransactionService</code></li>
+  <li><a href="parties.html">Parties</a> — opening balance creation delegates to <code>CashPaymentService.createCashPaymentWithAdvanceUpdate</code></li>
+  <li><a href="bill-import.html">Bill import</a> — initial payment path via <code>TransactionService.createTransaction</code></li>
+  <li><a href="reconciliation.html">Reconciliation</a> — matches against PaymentHistory rows</li>
+</ul>
+
+<footer>
+Snapshot of <code>main @ 178b631</code> · 2026-08-03
+</footer>
+</body>
+</html>

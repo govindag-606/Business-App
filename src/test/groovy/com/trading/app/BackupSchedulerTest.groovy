@@ -26,18 +26,22 @@ class BackupSchedulerTest {
             s.backupDirectory      = tmpDir.absolutePath
             s.backupRetentionCount = 2
             s.lastAutoBackupAt     = null   // force-due
-            firmSettingsRepository.saveAndFlush(s)
+            def savedSettings = firmSettingsRepository.saveAndFlush(s)
 
-            // Pre-existing fake old auto-backups — should be pruned to retention=2 after the new run
+            // Per-firm backup folder: scheduler writes to {backupDirectory}/firm-{ownerUserId}/
+            File firmDir = new File(tmpDir, "firm-${savedSettings.ownerUserId}")
+            firmDir.mkdirs()
+
+            // Pre-existing fake old auto-backups in the firm folder — should be pruned to retention=2
             (1..4).each { i ->
-                File f = new File(tmpDir, "auto-backup-2020010${i}-000000.zip")
+                File f = new File(firmDir, "auto-backup-2020010${i}-000000.zip")
                 f.text = "PK" + ("placeholder ${i}" * 10)  // ZIP magic bytes + content
                 f.setLastModified(1000L * i)   // strictly increasing ages, so age-order is deterministic
             }
 
             backupSchedulerService.runIfDue()
 
-            def remaining = tmpDir.listFiles({ f -> f.name.startsWith("auto-backup-") && f.name.endsWith(".zip") } as FileFilter)
+            def remaining = firmDir.listFiles({ f -> f.name.startsWith("auto-backup-") && f.name.endsWith(".zip") } as FileFilter)
             assertEquals(2, remaining.length,
                 "Retention=2: should keep newest 2 of {4 placeholders + 1 new CSV bundle} = drop 3 oldest")
             assertTrue(remaining.any { it.length() > 100 },
@@ -52,11 +56,15 @@ class BackupSchedulerTest {
             // Second invocation with frequency still DAILY should be a no-op (not yet due) — file count stays the same
             Set<String> before = remaining.collect { it.name } as Set
             backupSchedulerService.runIfDue()
-            Set<String> after = tmpDir.listFiles({ f -> f.name.startsWith("auto-backup-") && f.name.endsWith(".zip") } as FileFilter)
+            Set<String> after = firmDir.listFiles({ f -> f.name.startsWith("auto-backup-") && f.name.endsWith(".zip") } as FileFilter)
                                        .collect { it.name } as Set
             assertEquals(before, after, "Not-due run should not write a new file")
         } finally {
-            tmpDir.listFiles()?.each { it.delete() }
+            // Recursively clean per-firm folder + root
+            tmpDir.listFiles()?.each {
+                if (it.isDirectory()) it.listFiles()?.each { f -> f.delete() }
+                it.delete()
+            }
             tmpDir.delete()
         }
     }

@@ -22,7 +22,7 @@ class AdvanceBalanceCalculatorTest {
 
     private static Party party(BigDecimal received = 0.0G, BigDecimal given = 0.0G,
                                BigDecimal limit = 0.0G, PartyType type = PartyType.BOTH) {
-        new Party(name: "P", type: type, advanceReceived: received, advanceGiven: given, advanceLimit: limit)
+        new Party(name: "P", type: type, advanceReceived: received, advanceGiven: given, maxTransactionAmount: limit)
     }
 
     // ─── recording ─────────────────────────────────────────────────────────
@@ -137,16 +137,17 @@ class AdvanceBalanceCalculatorTest {
     }
 
     @Test
-    void validateAdvanceAmount_rejectsExceedingLimit() {
-        Party p = party(80.0G, 0.0G, 100.0G)   // limit=100, already has 80 received
+    void validateAdvanceAmount_rejectsExceedingMaxTransactionAmount() {
+        // Per-party single-transaction cap = 100; attempt 150 → rejected
+        Party p = party(0.0G, 0.0G, 100.0G)
         assertThrows(ValidationException) {
-            calc.validateAdvanceAmount(30.0G, 200.0G, 200.0G, p)
+            calc.validateAdvanceAmount(150.0G, 200.0G, 200.0G, p)
         }
     }
 
     @Test
     void validateAdvanceAmount_passesWhenWithinAllBounds() {
-        // Any thrown ValidationException fails the test.
+        // Any thrown ValidationException fails the test. Amount 20 under cap 100.
         Party p = party(50.0G, 0.0G, 100.0G)
         calc.validateAdvanceAmount(20.0G, 200.0G, 200.0G, p)
     }

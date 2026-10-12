@@ -35,8 +35,10 @@ class TransactionService {
     @PackageScope final PaymentService paymentService
     @PackageScope final AdvanceService advanceService
     @PackageScope final FinancialYearService financialYearService
+    @PackageScope final InvoiceSequenceService invoiceSequenceService
+    @PackageScope final DocumentService documentService
 
-    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService) {
+    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService, InvoiceSequenceService invoiceSequenceService, DocumentService documentService) {
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
         this.productService = productService
@@ -48,6 +50,8 @@ class TransactionService {
         this.paymentService = paymentService
         this.advanceService = advanceService
         this.financialYearService = financialYearService
+        this.invoiceSequenceService = invoiceSequenceService
+        this.documentService = documentService
     }
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
@@ -85,9 +89,22 @@ class TransactionService {
 
         transaction.calculateAmount()
 
+        // Per-party transaction amount cap (sanity check against ₹10 Cr vs ₹10 L typos). 0 = no cap.
+        if (!transaction.party.isWithinMaxTransactionAmount(transaction.amount)) {
+            throw new ValidationException(
+                "Transaction amount ₹${transaction.amount} exceeds the cap for '${transaction.party.name}' " +
+                "(₹${transaction.party.maxTransactionAmount}). Raise the cap on the party edit page if intentional."
+            )
+        }
+
         // Auto-calculate financial year based on transaction date
         if (!transaction.financialYear) {
             transaction.financialYear = financialYearService.calculateFinancialYear(transaction.transactionDate.toLocalDate())
+        }
+
+        // Allocate a monotonic per-FY sequence number. Only on first insert — edits never reassign.
+        if (transaction.fySequence == null) {
+            transaction.fySequence = invoiceSequenceService.nextForFinancialYear(transaction.financialYear)
         }
 
         BigDecimal initialPayment = transaction.initialPayment ?: 0.0G
@@ -151,8 +168,6 @@ class TransactionService {
                                   Long partyId,
                                   Long productId,
                                   BigDecimal newInitialAmount,
-                                  Boolean useAdvance,
-                                  BigDecimal newAdvanceAmount,
                                   Long initialPaymentAccountId = null) {
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new InvalidTransactionException("Transaction not found") }
@@ -165,7 +180,7 @@ class TransactionService {
         validateChanges(transaction, details, context)
         updateCoreFields(transaction, details, context)
         reconcileInitialPayment(transaction, newInitialAmount, initialPaymentAccountId)
-        reconcileAdvancePayment(transaction, context, newParty, useAdvance, newAdvanceAmount)
+        reconcileAdvancePayment(transaction, context, newParty)
         recalculateInventoriesAndBalances(transaction, newParty, context)
 
         return transactionRepository.save(transaction)
@@ -184,14 +199,16 @@ class TransactionService {
             existingAdvance: transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0,
             productChanged: details.product && details.product.id != oldProduct.id,
             partyChanged: oldParty.id != newPartyId,
-            typeChanged: oldType != details.type,
-            needsAdvanceRecalc: oldType != details.type && (transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0) > 0
+            typeChanged: oldType != details.type
         ]
     }
 
     private void validateChanges(Transaction transaction, Transaction details, Map context) {
         if (context.typeChanged) {
             throw new ValidationException("Transaction type cannot be changed after creation. Type is ${context.originalType}; cannot change to ${details.type}")
+        }
+        if (context.partyChanged) {
+            throw new ValidationException("Party cannot be changed after creation. To reassign, delete this transaction and create a new one under the correct party.")
         }
         if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
             validateStock(details, transaction.id)
@@ -220,9 +237,25 @@ class TransactionService {
         transaction.rate = details.rate
         transaction.discountAmount = details.discountAmount ?: 0.0G
         transaction.type = details.type
+        // Recompute amount so we can enforce the per-party cap before mutating further.
+        BigDecimal newAmount = (transaction.lineItems?.size() > 0)
+            ? (transaction.lineItems.sum { (it.lineAmount ?: 0.0G) + (it.gstAmount ?: 0.0G) } ?: 0.0G)
+            : ((details.quantity ?: 0.0G) * (details.rate ?: 0.0G) - (details.discountAmount ?: 0.0G))
+        if (!transaction.party.isWithinMaxTransactionAmount(newAmount.setScale(2, java.math.RoundingMode.HALF_UP))) {
+            throw new ValidationException(
+                "Updated amount ₹${newAmount} exceeds the cap for '${transaction.party.name}' " +
+                "(₹${transaction.party.maxTransactionAmount}). Raise the cap on the party edit page if intentional."
+            )
+        }
         transaction.invoiceNumber = details.invoiceNumber
         transaction.vehicleNumber = details.vehicleNumber
         transaction.remarks = details.remarks
+        transaction.shippingAddress = details.shippingAddress
+        transaction.dispatchFrom = details.dispatchFrom
+        if (details.notes != null) {
+            transaction.notes = details.notes
+            transaction.notesUpdatedAt = details.notesUpdatedAt ?: new Date()
+        }
         if (context.productChanged) transaction.product = details.product
         transaction.calculateAmount()
     }
@@ -247,12 +280,13 @@ class TransactionService {
         }
     }
 
-    private void reconcileAdvancePayment(Transaction transaction, Map context, Party newParty, Boolean useAdvance, BigDecimal newAdvanceAmount) {
-        // ponytail: advance no longer auto-applied via edit form. Any existing advance payment
-        // rows on a legacy transaction must still be reversible (e.g. when party changes), so we
-        // reverse but never re-apply from this path.
+    private void reconcileAdvancePayment(Transaction transaction, Map context, Party newParty) {
+        // ponytail: advance is never auto-applied via edit (removed from UI).
+        // Legacy ADVANCE rows must still be reversible on party-change — but party-change
+        // is itself rejected upstream today, so this branch is dormant. Kept defensive
+        // for the day the party-change guard is relaxed (e.g. admin reassignment).
         BigDecimal oldAdvance = context.existingAdvance
-        if (oldAdvance > 0 && (context.partyChanged || context.needsAdvanceRecalc)) {
+        if (oldAdvance > 0 && context.partyChanged) {
             advanceService.reverseAdvanceOnTransaction(context.oldParty, context.originalType, oldAdvance)
             transaction.clearAdvancePayments()
         }
@@ -337,10 +371,21 @@ class TransactionService {
             t.paymentHistory?.size() // force-load lazy collection
             // Templates and edit-form controller read payment.account.id/.name; with OSIV
             // off, each PaymentHistory's LAZY @ManyToOne account must be touched here.
-            t.paymentHistory?.each { p -> p.account?.name }
+            t.paymentHistory?.each { p -> p.account?.accountHolderName }
             t.updatePaymentState()
         }
-        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
+        def dtos = transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
+        decoratePrimaryBillFlag(dtos)
+        return dtos
+    }
+
+    /** One batch query → O(1) marks dtos that have a stored primary bill (avoids N+1 on list page). */
+    private void decoratePrimaryBillFlag(List<TransactionDTO> dtos) {
+        if (!dtos) return
+        def ids = dtos.collect { it.id }.findAll { it != null }
+        if (!ids) return
+        def withBill = documentService.findTxnIdsWithPrimaryBill(ids)
+        dtos.each { it.hasPrimaryBill = withBill.contains(it.id) }
     }
 
     @Transactional(readOnly = true)
@@ -355,9 +400,11 @@ class TransactionService {
         t.paymentHistory?.size()
         // Same lazy-account force-load as getAllTransactions — the edit controller
         // reads initialPayment.account.id outside the tx boundary.
-        t.paymentHistory?.each { p -> p.account?.name }
+        t.paymentHistory?.each { p -> p.account?.accountHolderName }
         t.updatePaymentState()
-        return new TransactionDTO(t, t.paymentHistory?.size() ?: 0)
+        def dto = new TransactionDTO(t, t.paymentHistory?.size() ?: 0)
+        dto.hasPrimaryBill = documentService.getPrimaryBill(id) != null
+        return dto
     }
 
     @Transactional(readOnly = true)
@@ -369,7 +416,9 @@ class TransactionService {
         transactions.each { t ->
             t.updatePaymentState()
         }
-        return transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
+        def dtos = transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
+        decoratePrimaryBillFlag(dtos)
+        return dtos
     }
 
     // ─── PRIVATE HELPERS ─────────────────────────────────────────────────────

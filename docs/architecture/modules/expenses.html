@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Expenses · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / expenses</span>
+</nav>
+
+<h1>Expenses <span class="badge short">short</span></h1>
+<p class="lede">Business expense records (owner drawings, transport, rent, salary, misc). Debit a selected <a href="../data-model.html#account">Account</a>. Participate in FY lock the same way <a href="transactions.html">Transactions</a> do.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>service/ExpenseService.groovy</code>, <code>controller/ExpenseController.groovy</code>, <code>repository/ExpenseRepository.groovy</code>.</p>
+
+<h2>Owns</h2>
+<ul>
+  <li><a href="../data-model.html#expense">Expense</a></li>
+</ul>
+
+<h2>Public operations</h2>
+<ul>
+  <li><code>createExpense(expense) → Expense</code> — <code>ExpenseService.groovy:28</code>. Stamps <code>ownerUserId</code>, validates fields, delegates FY stamp to <a href="financial-year.html">FinancialYearService.calculateFinancialYear</a> if blank.</li>
+  <li><code>deleteExpense(id)</code> — <code>ExpenseService.groovy:50</code>. Rejects deletion of FY-closed expenses.</li>
+  <li><code>getById(id) / getAllExpenses() → List</code></li>
+  <li><code>getSummary(from, to) → Map</code> — <code>ExpenseService.groovy:64</code>. Grouped by <a href="../data-model.html#expensecategory">ExpenseCategory</a>.</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>ExpenseController.groovy</code> — <code>GET /expenses</code>, <code>GET /expenses/new</code>, <code>POST /expenses</code>, <code>GET /expenses/{id}/delete</code></li>
+</ul>
+
+<h2>Repository highlights</h2>
+<ul>
+  <li><code>sumByDateRange(from, to)</code> — total expenses in a window (<code>ExpenseRepository.groovy:33</code>)</li>
+  <li><code>searchByQuery(q)</code> — used by <a href="search-dashboard.html">search</a> (<code>ExpenseRepository.groovy:41</code>)</li>
+  <li><code>closeFinancialYear(fy)</code> — bulk <code>@Modifying</code> UPDATE used by <a href="financial-year.html">financial-year close</a> (<code>ExpenseRepository.groovy:44</code>)</li>
+</ul>
+
+<h2>Depends on / depended on by</h2>
+<p>Depends on <a href="accounts.html">Accounts</a> (source of funds), <a href="firm-settings.html">Firm settings</a> (FY start). Expenses are read by <a href="reports.html">Reports</a> and <a href="financial-year.html">FY</a> close.</p>
+
+<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+</body>
+</html>

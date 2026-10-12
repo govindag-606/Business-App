@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search &amp; dashboard · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / search-dashboard</span>
+</nav>
+
+<h1>Search &amp; dashboard <span class="badge stub">stub</span></h1>
+<p class="lede">Global search across <a href="../data-model.html#party">Party</a>, <a href="../data-model.html#product">Product</a>, <a href="../data-model.html#transaction">Transaction</a>, <a href="../data-model.html#expense">Expense</a>. Dashboard tiles aggregated from <a href="reports.html">Reports</a>.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>service/SearchService.groovy</code>, <code>controller/SearchController.groovy</code>, <code>controller/DashboardController.groovy</code>.</p>
+
+<h2>Public operations</h2>
+<ul>
+  <li><code>SearchService.search(query) → List&lt;SearchResult&gt;</code> — <code>SearchService.groovy:40</code> (<code>@Transactional(readOnly=true)</code>). Uses <code>searchByQuery</code> on repositories: <code>PartyRepository.searchByQuery</code> (<code>:40</code>), <code>ProductRepository.searchByQuery</code> (<code>:24</code>), <code>TransactionRepository</code> (search LIKE on invoiceNumber / remarks / notes / party.name), <code>ExpenseRepository.searchByQuery</code> (<code>:41</code>).</li>
+  <li><code>DashboardController.index</code> — <code>GET /</code>. Composes dashboard tiles from <a href="accounts.html">AccountService.getBalanceSummary</a>, <a href="parties.html">PartyRankingService</a>, <a href="reports.html">ReportService</a>, and <a href="inventory.html">StockAlertService</a>.</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>SearchController.groovy</code> — <code>GET /search?q=...</code></li>
+  <li><code>DashboardController.groovy</code> — <code>GET /</code></li>
+  <li><code>WellKnownController.groovy</code> — <code>GET /.well-known/**</code> (static 404 pass-through for browser probes)</li>
+  <li><code>TemplateContextAdvice.groovy</code> — <code>@ControllerAdvice</code> that injects per-request model attributes (not an endpoint)</li>
+  <li><code>GlobalExceptionHandler.groovy</code> — <code>@ControllerAdvice</code> for exception → error page mapping</li>
+</ul>
+
+<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+</body>
+</html>

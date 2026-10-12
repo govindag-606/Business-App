@@ -128,10 +128,10 @@ class GstCalculatorTest {
         GstBreakdown breakdown = gstCalculator.calculateGst(txn, product, individual)
 
         assertFalse(breakdown.isExempt())
-        assertEquals(9.0G, breakdown.sgst)
-        assertEquals(9.0G, breakdown.cgst)
+        assertEquals(9.00G, breakdown.sgst)
+        assertEquals(9.00G, breakdown.cgst)
         assertEquals(0.0G, breakdown.igst)
-        assertEquals(18.0G, breakdown.totalRate)
+        assertEquals(18.00G, breakdown.totalRate)
     }
 
     @Test
@@ -146,10 +146,10 @@ class GstCalculatorTest {
         GstBreakdown breakdown = gstCalculator.calculateGst(txn, product, supplierSameState)
 
         assertFalse(breakdown.isExempt())
-        assertEquals(9.0G, breakdown.sgst)
-        assertEquals(9.0G, breakdown.cgst)
+        assertEquals(9.00G, breakdown.sgst)
+        assertEquals(9.00G, breakdown.cgst)
         assertEquals(0.0G, breakdown.igst)
-        assertEquals(18.0G, breakdown.totalRate)
+        assertEquals(18.00G, breakdown.totalRate)
     }
 
     @Test
@@ -264,8 +264,8 @@ class GstCalculatorTest {
         GstBreakdown breakdown = gstCalculator.calculateGst(txn, product, unregistered)
 
         // Should assume intra-state (safe default)
-        assertEquals(9.0G, breakdown.sgst)
-        assertEquals(9.0G, breakdown.cgst)
+        assertEquals(9.00G, breakdown.sgst)
+        assertEquals(9.00G, breakdown.cgst)
         assertEquals(0.0G, breakdown.igst)
     }
 
@@ -280,8 +280,8 @@ class GstCalculatorTest {
         Transaction txn = new Transaction(type: TransactionType.SALE)
         GstBreakdown breakdown = gstCalculator.calculateGst(txn, product, individual)
 
-        assertEquals(2.5G, breakdown.sgst)
-        assertEquals(2.5G, breakdown.cgst)
+        assertEquals(2.50G, breakdown.sgst)
+        assertEquals(2.50G, breakdown.cgst)
         assertEquals(0.0G, breakdown.igst)
     }
 
@@ -296,8 +296,8 @@ class GstCalculatorTest {
         Transaction txn = new Transaction(type: TransactionType.SALE)
         GstBreakdown breakdown = gstCalculator.calculateGst(txn, product, individual)
 
-        assertEquals(14.0G, breakdown.sgst)
-        assertEquals(14.0G, breakdown.cgst)
+        assertEquals(14.00G, breakdown.sgst)
+        assertEquals(14.00G, breakdown.cgst)
         assertEquals(0.0G, breakdown.igst)
     }
 

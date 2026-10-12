@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='Income', content=~{::.content})}">
+<body>
+<div class="content">
+<div class="container my-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Secondary Income</h1>
+    <a th:href="@{/income/new}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Record Income</a>
+  </div>
+
+  <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+    <span th:text="${success}"></span>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+    <span th:text="${error}"></span>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+
+  <div class="card">
+    <div class="card-body p-0">
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th>Date</th><th>Category</th><th>Description</th><th>From</th>
+            <th>Account</th><th class="text-end">Amount</th><th></th>
+          </tr>
+        </thead>
+        <tbody th:unless="${entries.isEmpty()}">
+          <tr th:each="e : ${entries}">
+            <td th:text="${#temporals.format(e.incomeDate, 'dd MMM yyyy')}"></td>
+            <td><span class="badge bg-secondary" th:text="${e.category}"></span></td>
+            <td th:text="${e.description}"></td>
+            <td th:text="${e.receivedFrom ?: '—'}"></td>
+            <td th:text="${e.account?.accountHolderName ?: '—'}"></td>
+            <td class="text-end fw-bold text-success" th:text="${'₹' + @inr.fmt(e.amount)}"></td>
+            <td>
+              <a th:href="@{/income/{id}/delete(id=${e.id})}" class="btn btn-sm btn-outline-danger"
+                 th:data-amount="${e.amount}"
+                 onclick="return confirm('Delete income of ₹' + this.dataset.amount + '? This cannot be undone.')">
+                <i class="bi bi-trash"></i>
+              </a>
+            </td>
+          </tr>
+        </tbody>
+        <tbody th:if="${entries.isEmpty()}">
+          <tr><td colspan="7" class="text-muted text-center py-4">No income entries yet.</td></tr>
+        </tbody>
+        <tfoot th:unless="${entries.isEmpty()}">
+          <tr class="table-success">
+            <td colspan="5" class="fw-bold">Total</td>
+            <td class="text-end fw-bold" th:text="${'₹' + @inr.fmt(total)}"></td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>

@@ -63,23 +63,37 @@ class BackupSchedulerService {
 
     @Scheduled(cron = "0 0 * * * *")   // top of every hour
     void runIfDue() {
-        def settings = firmSettingsRepository.findFirst().orElse(null)
-        if (!settings) return
-        BackupFrequency freq = settings.backupFrequency ?: BackupFrequency.NONE
-        if (freq == BackupFrequency.NONE) return
+        // Iterate every firm, independently decide if it's due. Each firm's backup runs
+        // under its own tenant context so DataPortabilityService's CSV export sees only
+        // that firm's data (and writes to the firm's own folder).
+        def allFirms = firmSettingsRepository.findAllAcrossTenants()
+        allFirms.each { settings ->
+            BackupFrequency freq = settings.backupFrequency ?: BackupFrequency.NONE
+            if (freq == BackupFrequency.NONE) return
 
-        long intervalMs = freq.interval.toMillis()
-        long lastMs = settings.lastAutoBackupAt?.time ?: 0L
-        if ((System.currentTimeMillis() - lastMs) < intervalMs) return  // not due yet
+            long intervalMs = freq.interval.toMillis()
+            long lastMs = settings.lastAutoBackupAt?.time ?: 0L
+            if ((System.currentTimeMillis() - lastMs) < intervalMs) return  // not due yet
 
-        try {
-            doBackup(settings)
-        } catch (Exception e) {
-            log.error("Scheduled auto-backup failed: {}", e.message, e)
+            Long tenantId = settings.ownerUserId
+            Long prev = com.trading.app.security.TenantContext.getUserId()
+            try {
+                com.trading.app.security.TenantContext.setUserId(tenantId)
+                doBackup(settings)
+            } catch (Exception e) {
+                log.error("Scheduled auto-backup for firm {} failed: {}", tenantId, e.message, e)
+            } finally {
+                if (prev == null) {
+                    com.trading.app.security.TenantContext.clear()
+                } else {
+                    com.trading.app.security.TenantContext.setUserId(prev)
+                }
+            }
         }
     }
 
-    /** Force a backup right now regardless of schedule. Used by the "Backup Now" admin button. */
+    /** Force a backup right now regardless of schedule. Used by the "Backup Now" admin button
+     *  under the currently-authenticated FIRM user's tenant context. */
     File runNow() {
         def settings = firmSettingsRepository.findFirst().orElse(null)
         if (!settings) throw new ValidationException("FirmSettings not initialized — visit /settings first.")
@@ -87,7 +101,10 @@ class BackupSchedulerService {
     }
 
     private File doBackup(def settings) {
-        File dir = new File(settings.backupDirectory ?: "./backups")
+        // Per-firm folder: `{backupDirectory}/firm-{ownerUserId}/` keeps every tenant's archives
+        // isolated so one firm can never overwrite another's.
+        File rootDir = new File(settings.backupDirectory ?: "./backups")
+        File dir = settings.ownerUserId != null ? new File(rootDir, "firm-${settings.ownerUserId}") : rootDir
         if (!dir.exists()) dir.mkdirs()
         String ts = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
         File out = new File(dir, "${AUTO_BACKUP_PREFIX}${ts}${AUTO_BACKUP_SUFFIX}")
@@ -96,7 +113,7 @@ class BackupSchedulerService {
 
         settings.lastAutoBackupAt = new Date()
         firmSettingsRepository.save(settings)
-        log.info("Auto-backup written (CSV bundle): {}", out.absolutePath)
+        log.info("Auto-backup written for firm {} (CSV bundle): {}", settings.ownerUserId, out.absolutePath)
 
         pruneOld(dir, settings.backupRetentionCount ?: 0)
         return out

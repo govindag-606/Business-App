@@ -119,6 +119,7 @@ class PartyBalanceService {
         def cashPayments = cashPaymentRepository.findByPartyIdAndPaymentDateBetween(
             partyId, LocalDate.of(2000, 1, 1), LocalDate.now()
         )
+        def openingCashPayment = cashPayments.find { it.paymentMode == PaymentMode.OPENING }
 
         def entries = []
 
@@ -126,162 +127,141 @@ class PartyBalanceService {
             // Skip opening balance from ledger table — show it as separate header
             if (p.paymentMode == PaymentMode.OPENING) return
 
-            // Label based on payment mode
-            String label = p.paymentMode == PaymentMode.ADVANCE ?
-                (p.type.toString() == 'PAID' ? 'Advance Paid' : 'Advance Received') :
-                (p.type.toString() == 'PAID' ? 'Cash Paid' : 'Cash Received')
+            boolean isAdvance = p.paymentMode == PaymentMode.ADVANCE
+            String label = isAdvance ?
+                (p.type == PaymentType.PAID ? 'Advance Paid' : 'Advance Received') :
+                (p.type == PaymentType.PAID ? 'Cash Paid' : 'Cash Received')
 
             def displayMoment = p.createdAt ?: p.paymentDate
             entries << [
+                entryKind  : isAdvance ? 'advance-cash' : 'cash-payment',
                 date       : p.paymentDate,
-                sortDate   : p.createdAt ?: p.paymentDate,  // Use createdAt for sorting (has full timestamp)
+                sortDate   : p.createdAt ?: p.paymentDate,
                 dateDisplay: formatLedgerDate(displayMoment),
                 description: label,
-                debit      : p.type.toString() == "PAID"     ? p.amount : 0.0,
-                credit     : p.type.toString() == "RECEIVED" ? p.amount : 0.0,
+                debit      : p.type == PaymentType.PAID     ? p.amount : 0.0G,
+                credit     : p.type == PaymentType.RECEIVED ? p.amount : 0.0G,
                 actualAmount: p.amount,
-                advancePaymentType: p.paymentMode == PaymentMode.ADVANCE ? p.type : null,  // PAID vs RECEIVED for advance entries
+                advancePaymentType: isAdvance ? p.type : null,
                 isOpening  : false
             ]
         }
 
         transactions.each { txn ->
             entries << [
+                entryKind  : 'transaction',
                 date       : txn.transactionDate,
-                sortDate   : txn.transactionDate,  // For consistent sorting
+                sortDate   : txn.transactionDate,
                 dateDisplay: formatLedgerDate(txn.transactionDate),
                 description: "${txn.type} – ${txn.product.name}",
-                debit      : txn.type == TransactionType.SALE     ? txn.amount : 0.0,
-                credit     : txn.type == TransactionType.PURCHASE ? txn.amount : 0.0,
+                debit      : txn.type == TransactionType.SALE     ? txn.amount : 0.0G,
+                credit     : txn.type == TransactionType.PURCHASE ? txn.amount : 0.0G,
                 isOpening  : false
             ]
 
             txn.paymentHistory?.each { p ->
                 boolean isAdvance = p.paymentMode == PaymentMode.ADVANCE
-                BigDecimal pDebit  = 0.0
-                BigDecimal pCredit = 0.0
-                BigDecimal actualAmount = p.amount  // Track actual amount for calculations
+                BigDecimal pDebit  = 0.0G
+                BigDecimal pCredit = 0.0G
 
                 String pDescription = p.remarks ?: "Payment"
                 if (isAdvance) {
                     pDescription = "Advance Adjusted"
-
-                   key   // Advance adjustment goes on same side as opening balance
-                    // RECEIVED (Cr side) → adjustment in Cr
-                    // PAID (Dr side) → adjustment in Dr
-                    def openingType = cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type
-                    if (openingType == PaymentType.RECEIVED) pCredit = p.amount
-                    else                                      pDebit = p.amount
+                    // Advance adjustment sits on the same side as the opening balance:
+                    // RECEIVED (Cr side) → Cr; PAID (Dr side) → Dr.
+                    if (openingCashPayment?.type == PaymentType.RECEIVED) pCredit = p.amount
+                    else                                                   pDebit  = p.amount
                 } else {
                     // Regular payment: SALE → Credit (payment received), PURCHASE → Debit (payment made)
                     if (txn.type == TransactionType.PURCHASE) pDebit  = p.amount
                     else                                      pCredit = p.amount
                 }
 
-                // Use transaction's timestamp for payment entries (ensures correct chronological order)
                 def pDisplayMoment = p.createdAt ?: txn.transactionDate
                 entries << [
-                    date       : txn.transactionDate,  // Use txn timestamp, not payment date
-                    sortDate   : p.createdAt ?: txn.transactionDate,  // Use createdAt for full timestamp ordering
+                    entryKind  : isAdvance ? 'advance-adjusted' : 'transaction-payment',
+                    date       : txn.transactionDate,
+                    sortDate   : p.createdAt ?: txn.transactionDate,
                     dateDisplay: formatLedgerDate(pDisplayMoment),
                     description: pDescription,
                     debit      : pDebit,
                     credit     : pCredit,
-                    actualAmount: actualAmount,  // Store actual amount for invoice/advance calculations
-                    advancePaymentType: null,  // PaymentHistory has no type field; only CashPayment has it
+                    actualAmount: p.amount,
+                    advancePaymentType: null,
                     isOpening  : false
                 ]
             }
         }
 
-        // Sort by full datetime, using sortDate when available (includes full timestamps for CashPayments)
         entries = entries.sort { entry ->
             def dateToSort = entry.sortDate ?: entry.date
             if (dateToSort == null) {
-                // Opening balance goes first
-                java.time.LocalDateTime.of(java.time.LocalDate.of(1900, 1, 1), java.time.LocalTime.MIDNIGHT)
-            } else if (dateToSort instanceof java.time.LocalDateTime) {
+                LocalDateTime.of(LocalDate.of(1900, 1, 1), java.time.LocalTime.MIDNIGHT)
+            } else if (dateToSort instanceof LocalDateTime) {
                 dateToSort
             } else {
-                // LocalDate: convert to LocalDateTime at start of day
-                ((java.time.LocalDate) dateToSort).atStartOfDay()
+                ((LocalDate) dateToSort).atStartOfDay()
             }
         }
 
-        // Standard accounting summary: opening balance, current total, closing balance
-        BigDecimal openingBalanceAmount = (cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type == PaymentType.RECEIVED
-            ? -(cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.amount ?: 0.0G)
-            : (cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.amount ?: 0.0G))
+        BigDecimal openingBalanceAmount = openingCashPayment?.type == PaymentType.RECEIVED
+            ? -(openingCashPayment.amount ?: 0.0G)
+            : (openingCashPayment?.amount ?: 0.0G)
 
-        // Opening balance shown separately in template, not in ledger table
-
-        // Calculate invoice due and advance remaining at each step
-        BigDecimal cumulativeInvoice = 0.0
+        BigDecimal cumulativeInvoice = 0.0G
         BigDecimal currentAdvance = openingBalanceAmount.abs()
-        // Track the type of advance (RECEIVED=red liability, PAID=green asset) for consistent color coding
-        def advanceType = cashPayments.find { it.paymentMode == PaymentMode.OPENING }?.type
-
 
         entries.each { e ->
-            // Invoice Due: accumulate from transactions and payments
-            String desc = e.description?.trim()
-
-            if (e.isOpening || desc == 'Opening Advance' || desc?.startsWith('Opening')) {
-                // Opening balance is shown separately; does NOT contribute to outstanding invoice
-                e.invoiceDue = 0.0
-            } else if (desc == 'Advance Adjusted') {
-                // Advance adjustment reduces both invoice due and advance balance
-                BigDecimal advanceAmount = (e.actualAmount ?: 0.0)
-                cumulativeInvoice -= advanceAmount
-                e.invoiceDue = cumulativeInvoice.max(0.0G)
-                currentAdvance -= advanceAmount
-            } else if (desc?.toLowerCase().contains('payment') || desc?.toLowerCase().contains('cash') || desc?.toLowerCase().contains('paid') || desc?.toLowerCase().contains('received')) {
-                // Cash/cheque/online payments reduce invoice due
-                BigDecimal paymentAmount = (e.actualAmount ?: e.debit ?: 0.0)
-                cumulativeInvoice -= paymentAmount
-                e.invoiceDue = cumulativeInvoice.max(0.0G)
-            } else if (desc?.contains('PURCHASE') || desc?.contains('SALE') || desc?.contains('–')) {
-                // Transaction entries: PURCHASE or SALE
-                BigDecimal transactionAmount = (e.debit > 0 ? e.debit : e.credit) ?: 0.0
-                cumulativeInvoice += transactionAmount
-                e.invoiceDue = cumulativeInvoice.max(0.0G)
-            } else {
-                // Unknown entry type - log for debugging
-                e.invoiceDue = cumulativeInvoice.max(0.0G)
+            // Route by structural kind, not description text — a product named "Cashew"
+            // would otherwise match .contains('cash') and land in the wrong branch.
+            switch (e.entryKind) {
+                case 'transaction':
+                    BigDecimal amt = ((e.debit > 0 ? e.debit : e.credit) ?: 0.0G) as BigDecimal
+                    cumulativeInvoice += amt
+                    break
+                case 'advance-adjusted':
+                    BigDecimal amt = (e.actualAmount ?: 0.0G) as BigDecimal
+                    cumulativeInvoice -= amt
+                    currentAdvance   -= amt
+                    break
+                case 'transaction-payment':
+                case 'cash-payment':
+                case 'advance-cash':
+                    BigDecimal amt = (e.actualAmount ?: e.debit ?: e.credit ?: 0.0G) as BigDecimal
+                    cumulativeInvoice -= amt
+                    break
+                default:
+                    break
             }
+            e.invoiceDue = cumulativeInvoice.max(0.0G)
+            e.advance    = currentAdvance.max(0.0G)
 
-            e.advance = currentAdvance.max(0.0G)
-
-            // Compute row CSS class (avoids complex expressions in template)
             if (e.isOpening) {
                 e.rowClass = 'table-light fw-bold border-top border-bottom'
             } else if (e.advancePaymentType != null) {
-                // Only color advance rows based on their type
-                e.rowClass = e.advancePaymentType.toString() == 'RECEIVED' ? 'table-danger' : 'table-success'
+                e.rowClass = e.advancePaymentType == PaymentType.RECEIVED ? 'table-danger' : 'table-success'
             } else {
                 e.rowClass = ''
             }
         }
 
-        // Calculate advance consumed in transactions (for information only; already reflected in advanceGiven/advanceReceived via consumeForTransaction)
         BigDecimal advanceUsed = ((transactions.sum { t ->
             t.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE }?.sum { it.amount } ?: 0.0G
         } ?: 0.0G) as BigDecimal)
 
-        // Calculate advance balance: net advances given vs advances received back
-        // advanceGiven: total we've given to party (opening + cash payments), minus advances consumed in transactions
-        // advanceReceived: total they've paid back to us
-        // Outstanding = what's still owed by the party to us (in cash, unrelated to transactions)
-        BigDecimal advanceRemaining = ((party?.advanceReceived ?: 0.0G) - (party?.advanceGiven ?: 0.0G)).abs()
+        // Signed net so the CSS class reflects the *current* direction, not opening's.
+        // Positive = we owe party (received > given) → red; negative → green.
+        BigDecimal advanceNet       = (party?.advanceReceived ?: 0.0G) - (party?.advanceGiven ?: 0.0G)
+        BigDecimal advanceRemaining = advanceNet.abs()
 
         return [
             entries: entries,
             summary: [
-                openingBalance   : openingBalanceAmount,
+                openingBalance     : openingBalanceAmount,
                 openingBalanceClass: openingBalanceAmount < 0 ? 'text-danger' : 'text-success',
-                advanceUsed      : advanceUsed,
-                advanceRemaining : advanceRemaining,
-                advanceBalanceClass: openingBalanceAmount < 0 ? 'text-danger' : 'text-success'
+                advanceUsed        : advanceUsed,
+                advanceRemaining   : advanceRemaining,
+                advanceBalanceClass: advanceNet > 0 ? 'text-danger' : 'text-success'
             ]
         ]
     }
@@ -295,6 +275,10 @@ class PartyBalanceService {
 
     private String formatLedgerDate(date) {
         date instanceof LocalDateTime ? LEDGER_DATETIME.format(date) : LEDGER_DATE.format(date)
+    }
+
+    BigDecimal getOpeningBalance(Long partyId) {
+        readOpeningCashPaymentAmount(partyId)
     }
 
     private BigDecimal readOpeningCashPaymentAmount(Long partyId) {

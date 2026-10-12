@@ -15,14 +15,6 @@
         <!-- Summary Cards -->
         <div class="row mb-4">
             <div class="col-md-4">
-                <div class="card text-white bg-primary">
-                    <div class="card-body">
-                        <h4 th:text="${totalQuantity + ' KG'}">0 KG</h4>
-                        <p class="mb-0">Total Stock Quantity</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
                 <div class="card text-white bg-success">
                     <div class="card-body">
                         <h4 th:text="${'₹' + @inr.fmt(totalValue)}">₹0</h4>
@@ -33,8 +25,16 @@
             <div class="col-md-4">
                 <div class="card text-white bg-info">
                     <div class="card-body">
-                        <h4 th:text="${inventory.size()}">0</h4>
+                        <h4 th:text="${productsInStock}">0</h4>
                         <p class="mb-0">Products in Stock</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-white bg-secondary">
+                    <div class="card-body">
+                        <h4 th:text="${totalProducts}">0</h4>
+                        <p class="mb-0">Products Tracked</p>
                     </div>
                 </div>
             </div>
@@ -57,15 +57,16 @@
         </tr>
     </thead>
     <tbody>
-        <tr th:each="item : ${inventory}">
+        <tr th:each="item : ${inventory}"
+            th:classappend="${item.quantity == 0 ? 'text-muted' : ''}">
             <td th:text="${item.productName}"></td>
             <td th:text="${@inr.fmt(item.quantity) + ' ' + item.unit}"></td>
             <td th:text="${'₹' + @inr.fmt(item.averagePrice)}"></td>
             <td th:text="${'₹' + @inr.fmt(item.stockValue)}"></td>
-            <td th:text="${#dates.format(item.lastUpdated, 'dd MMM yyyy HH:mm:ss')}"></td>
+            <td th:text="${item.lastUpdated != null ? #dates.format(item.lastUpdated, 'dd MMM yyyy HH:mm:ss') : '—'}"></td>
         </tr>
         <tr th:if="${inventory.empty}">
-            <td colspan="6" class="text-center text-muted">No inventory items found</td>
+            <td colspan="5" class="text-center text-muted">No inventory items found</td>
         </tr>
     </tbody>
 </table>

@@ -76,22 +76,22 @@ class DeepBusinessLogicValidationTest {
             ts = System.currentTimeMillis()
 
             account = accountRepository.save(new Account(
-                name: "Primary Account", type: AccountType.BANK,
+                accountHolderName: "Primary Account", type: AccountType.BANK,
                 bankName: "National Bank", accountNumber: "ACC${ts}", active: true))
 
             product = productRepository.save(new Product(
-                name: "Premium Product ${ts}", grade: "AAA", unit: "TONNE",
+                name: "Premium Product ${ts}", unit: "TONNE",
                 openingStock: 1000.0, openingStockRate: 50.0))
 
             supplier = partyService.createParty(new Party(
                 name: "Main Supplier ${ts}", type: PartyType.SUPPLIER,
                 contactPerson: "John Supplier", phone: "9999999999",
-                advanceLimit: 500000.0))
+                maxTransactionAmount: 500000.0))
 
             buyer = partyService.createParty(new Party(
                 name: "Prime Buyer ${ts}", type: PartyType.BUYER,
                 contactPerson: "Jane Buyer", phone: "8888888888",
-                advanceLimit: 500000.0))
+                maxTransactionAmount: 500000.0))
             null
         }
     }
@@ -305,7 +305,7 @@ class DeepBusinessLogicValidationTest {
         def payment = new PaymentHistory(
             transaction: txn, amount: 10000.0,
             paymentDate: LocalDate.now(), paymentMode: PaymentMode.CASH,
-            account: account, targetTransaction: txn)
+            account: account)
         paymentHistoryRepository.save(payment)
 
         paymentHistoryRepository.flush()
@@ -329,24 +329,25 @@ class DeepBusinessLogicValidationTest {
             party: s, product: product,
             type: TransactionType.PURCHASE, transactionCategory: TransactionCategory.STOCK,
             quantity: 0.333, rate: 0.333))
-        assertEquals(0.110889, txn1.amount, 0.000001, "Precision: 0.333×0.333=0.110889")
+        // Transaction.calculateAmount persists amount at scale 2 HALF_UP (money precision).
+        assertEquals(0.11, txn1.amount, 0.001, "Rounded: 0.333×0.333=0.110889 → 0.11 at scale 2")
 
-        // Another fractional case: 123.456 × 789.123 = 97421.969088
+        // Another fractional case: 123.456 × 789.123 = 97421.969088 → 97421.97 at scale 2
         def txn2 = transactionRepository.save(new Transaction(
             party: s, product: product,
             type: TransactionType.PURCHASE, transactionCategory: TransactionCategory.STOCK,
             quantity: 123.456, rate: 789.123))
-        assertEquals(97421.969088, txn2.amount, 0.000001, "Precision: 123.456×789.123=97421.969088")
+        assertEquals(97421.97, txn2.amount, 0.001, "Rounded: 123.456×789.123=97421.969088 → 97421.97 at scale 2")
 
-        // Very small payment
+        // Smallest allowed payment (₹1 floor per entity @DecimalMin, see issue log)
         paymentHistoryRepository.save(new PaymentHistory(
-            transaction: txn2, amount: 0.01,
+            transaction: txn2, amount: 1.0,
             paymentDate: LocalDate.now(), paymentMode: PaymentMode.CASH, account: account))
 
         paymentHistoryRepository.flush()
         em.evict(txn2)
         var txn2Updated = transactionRepository.findById(txn2.id).get()
-        assertEquals(0.01, txn2Updated.paidAmount, 0.00001, "Small payment recorded")
+        assertEquals(1.0, txn2Updated.paidAmount, 0.001, "Minimum payment recorded")
         assertTrue(txn2Updated.dueAmount > 97000.0, "Remaining due is nearly full amount")
     }
 

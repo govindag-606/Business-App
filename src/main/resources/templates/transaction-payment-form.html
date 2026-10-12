@@ -132,7 +132,7 @@
                             <div class="mb-3">
                                 <label for="paymentAmount" class="form-label">Payment Amount (₹) *</label>
                                 <input type="number" class="form-control" id="paymentAmount" name="paymentAmount"
-                                       step="0.01" min="0.01" required placeholder="Enter payment amount">
+                                       step="0.01" min="1" required placeholder="Enter payment amount">
                                 <div class="form-text">Maximum: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span></div>
                             </div>
                         </div>
@@ -165,7 +165,7 @@
                                     <option th:each="acc : ${accounts}"
                                             th:value="${acc.id}"
                                             th:selected="${acc.id == defaultAccountId}"
-                                            th:text="${acc.name + ' (' + acc.type + ')'}">
+                                            th:text="${acc.accountHolderName + ' (' + acc.type + ')'}">
                                     </option>
                                 </select>
                                 <small class="text-muted">Account determines payment mode (Cash vs Bank). Use Reference Number for cheque no / UTR. Not used when "Use Advance Payment" is on.</small>

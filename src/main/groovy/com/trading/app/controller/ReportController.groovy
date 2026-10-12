@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.exception.ValidationException
+import com.trading.app.service.AccountingReportService
 import com.trading.app.service.ReportService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -20,10 +21,12 @@ class ReportController {
     private static final Logger log = LoggerFactory.getLogger(ReportController.class)
 
     private final ReportService reportService
+    private final AccountingReportService accountingReportService
     private final InputValidator inputValidator
 
-    ReportController(ReportService reportService, InputValidator inputValidator) {
+    ReportController(ReportService reportService, AccountingReportService accountingReportService, InputValidator inputValidator) {
         this.reportService = reportService
+        this.accountingReportService = accountingReportService
         this.inputValidator = inputValidator
     }
 
@@ -54,17 +57,19 @@ class ReportController {
             model.addAttribute("period",     period)
             model.addAttribute("fromDate",   from.toString())
             model.addAttribute("toDate",     to.toString())
+            // Accounting reports (ISSUE-07 wire-up)
+            model.addAttribute("trialBalance", accountingReportService.getTrialBalance(to))
+            model.addAttribute("pnl",          accountingReportService.getProfitAndLoss(from, to))
+            model.addAttribute("cashFlow",     accountingReportService.getCashFlow(from, to))
         } catch (RuntimeException e) {
-            log.error("Error generating report: {}", e.message)
-            model.addAttribute("error", e.message)
-            model.addAttribute("period", period)
+            log.error("Error generating report", e)
+            model.addAttribute("error", e.message ?: "Unable to generate report.")
             model.addAttribute("reportData", [:])
         } catch (Exception e) {
-            log.error("Unexpected error generating report: ", e)
+            log.error("Unexpected error generating report", e)
             model.addAttribute("error", "An unexpected error occurred while generating the report.")
-            model.addAttribute("period", period)
             model.addAttribute("reportData", [:])
         }
-        return "reports"
+    return "reports"
     }
 }

@@ -37,9 +37,13 @@ class PartyController {
     @GetMapping("/new")
     String newPartyForm(Model model) {
         def party = new Party()
+        party.category = com.trading.app.entity.party.PartyCategory.BUSINESS
+        party.type = com.trading.app.entity.party.PartyType.BUYER
+        party.maxTransactionAmount = 200000.0G
         party.openingBalanceDate = LocalDate.now()
         model.addAttribute("party", party)
         model.addAttribute("hasOpening", false)
+        model.addAttribute("defaultOpeningType", "PAID")
         return "party-form"
     }
 
@@ -74,6 +78,7 @@ class PartyController {
     String editPartyForm(@PathVariable("id") Long id, Model model) {
         model.addAttribute("party", partyService.getById(id))
         model.addAttribute("hasOpening", partyService.hasOpeningBalance(id))
+        model.addAttribute("openingBalanceAmount", partyService.getOpeningBalance(id))
         return "party-form"
     }
 

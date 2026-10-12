@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Documents · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / documents</span>
+</nav>
+
+<h1>Documents</h1>
+<p class="lede">File attachments linked to a <a href="../data-model.html#party">Party</a> and/or <a href="../data-model.html#transaction">Transaction</a>. Metadata persisted in DB; bytes on the filesystem under <code>./documents/{parties|transactions}/{id}/</code>. Attachments split into two roles via <a href="../data-model.html#documentkind">DocumentKind</a>:</p>
+<ul>
+  <li><strong>PRIMARY_BILL</strong> — max 1 per transaction. The real invoice/bill. When present, "View Invoice" streams it instead of the app-generated template.</li>
+  <li><strong>SUPPORTING</strong> — 0..N per transaction. Transport, e-way, clearance, etc. Carries free-text <code>category</code>.</li>
+</ul>
+
+<p class="src"><strong>Source folder:</strong> <code>service/DocumentService.groovy</code>, <code>controller/DocumentController.groovy</code>, <code>entity/Document.groovy</code>, <code>entity/DocumentKind.groovy</code>, <code>repository/DocumentRepository.groovy</code>.</p>
+
+<h2>Owns</h2>
+<ul>
+  <li><a href="../data-model.html#document">Document</a> + <a href="../data-model.html#documentkind">DocumentKind</a> enum</li>
+</ul>
+
+<h2>Public operations</h2>
+<ul>
+  <li><code>uploadDocument(file, partyId, transactionId, notes) → Document</code> — back-compat overload; defaults <code>kind=SUPPORTING</code>, <code>category=null</code>.</li>
+  <li><code>uploadDocument(file, partyId, transactionId, notes, kind, category) → Document</code> — primary entry. For <code>kind=PRIMARY_BILL</code>, requires a transaction and <strong>replaces</strong> any existing primary bill (file + row) before saving. See <a href="../glossary.html#inv-doc-bill-single">INV-DOC-BILL-SINGLE-01</a>.</li>
+  <li><code>uploadBillBytes(bytes, filename, contentType, transactionId, notes) → Document</code> — raw-bytes variant used by <a href="bill-import.html">bill-import</a> on commit; same replace semantics.</li>
+  <li><code>downloadDocument(id) → byte[]</code> — reads from <code>storagePath</code>.</li>
+  <li><code>findById(id) → Document</code>, <code>getPrimaryBill(txnId) → Document</code>, <code>getSupportingDocs(txnId) → List&lt;Document&gt;</code>, <code>findTxnIdsWithPrimaryBill(ids) → Set&lt;Long&gt;</code> (batched; used by the transactions list to flag <code>hasPrimaryBill</code> without N+1).</li>
+  <li><code>deleteDocument(id)</code> — deletes file (best-effort) then DB row.</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>POST /documents/upload</code> — multipart. Accepts <code>file</code>, <code>partyId?</code>, <code>transactionId?</code>, <code>notes?</code>, <code>kind?</code> (<code>PRIMARY_BILL</code> | <code>SUPPORTING</code>, default <code>SUPPORTING</code>), <code>category?</code>. Redirects back to the referring page with a flash message.</li>
+  <li><code>GET /documents/{id}/download</code> — streams <code>attachment</code>; filename resolved from the row (fixes earlier bug where it was always <code>"document"</code>).</li>
+  <li><code>GET /documents/{id}/view</code> — streams <code>inline</code> with <code>Cache-Control: no-cache</code>. Target of the <code>GET /transactions/{id}/invoice</code> redirect when a primary bill is attached.</li>
+  <li><code>POST /documents/{id}/delete</code> — redirects back to transaction edit / party / list depending on carried hidden fields.</li>
+</ul>
+
+<h2>Invariants</h2>
+<ul>
+  <li><a href="../glossary.html#inv-doc-validate">INV-DOC-VALIDATE-01</a> — size ≤ 5MB, MIME whitelist, path-traversal-safe filename</li>
+  <li><a href="../glossary.html#inv-doc-bill-single">INV-DOC-BILL-SINGLE-01</a> — max 1 <code>PRIMARY_BILL</code> per transaction; upload replaces</li>
+  <li><a href="../glossary.html#inv-doc-storage">INV-DOC-STORAGE-01</a> — DB-first-then-file write with explicit rollback on disk failure</li>
+</ul>
+
+<h2>UI touchpoints</h2>
+<ul>
+  <li><code>transaction-form.html</code> — separate "Bill / Tax Invoice" slot (single file) + "Supporting Documents" slot (multi-file + category).</li>
+  <li><code>transaction-edit-form.html</code> — bill card shows current file with view/download/replace/remove; supporting table lists category + file + actions.</li>
+  <li><code>transactions.html</code> — list button icon flips to PDF when <code>hasPrimaryBill</code>; quick-attach modal has a kind selector (hides category when "Bill" chosen).</li>
+</ul>
+
+<h2>Depends on / consumed by</h2>
+<ul>
+  <li><a href="transactions.html">Transactions</a> — <code>viewInvoice</code> resolves to the stored bill when present; list view decorates DTOs with <code>hasPrimaryBill</code>.</li>
+  <li><a href="bill-import.html">Bill import</a> — persists the uploaded PDF as the transaction's <code>PRIMARY_BILL</code> on commit.</li>
+</ul>
+
+<footer>Snapshot of <code>main</code> · 2026-10-11</footer>
+</body>
+</html>

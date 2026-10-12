@@ -255,7 +255,7 @@
                                         th:selected="${draft.lines != null && !draft.lines.isEmpty() && draft.lines[0].productId == p.id}">
                                 </option>
                             </select>
-                            <button type="button" id="addProductBtn" class="btn btn-outline-primary" title="Open new-product form with the values below prefilled">
+                            <button type="button" id="addProductBtn" class="btn btn-outline-primary" title="Create product inline (no page reload)">
                                 + Add product
                             </button>
                         </div>
@@ -292,6 +292,24 @@
                         <input type="number" name="extractedGst" id="extractedGstInput" step="0.01" min="0" max="100" class="form-control"
                                th:value="${draft.lines != null && !draft.lines.isEmpty() ? draft.lines[0].gstRate : ''}">
                         <div class="form-text">Used to warn if selected product's GST differs.</div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Initial Payment (₹)</label>
+                        <input type="number" name="paidAmount" id="paidAmountInput" step="0.01" min="0" class="form-control" value="0">
+                        <div class="form-text">Cash paid at import time. Leave 0 if unpaid.</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Payment Account</label>
+                        <select name="initialAccountId" class="form-select">
+                            <option value="">— Default Cash in Hand —</option>
+                            <option th:each="acct : ${accounts}"
+                                    th:value="${acct.id}"
+                                    th:text="${acct.accountHolderName + ' (' + acct.type + ')'}"></option>
+                        </select>
+                        <div class="form-text">Cash/Bank account where this payment lands.</div>
                     </div>
                 </div>
                 <!-- Live reconciliation panel (GST-aware) -->
@@ -340,7 +358,44 @@
         </div>
     </form>
     </div>
-</div>
+
+    <!-- Inline Add-Product modal (AJAX; keeps user on this page) -->
+    <div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Product</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="apError" class="alert alert-danger py-2" style="display:none;"></div>
+                    <div class="mb-2">
+                        <label class="form-label">Name *</label>
+                        <input type="text" id="apName" class="form-control" maxlength="255" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-4 mb-2">
+                            <label class="form-label">Unit *</label>
+                            <input type="text" id="apUnit" class="form-control" maxlength="50" value="KG" required>
+                        </div>
+                        <div class="col-4 mb-2">
+                            <label class="form-label">HSN</label>
+                            <input type="text" id="apHsn" class="form-control" maxlength="8">
+                        </div>
+                        <div class="col-4 mb-2">
+                            <label class="form-label">GST %</label>
+                            <input type="number" id="apGst" class="form-control" step="0.01" min="0" max="100">
+                        </div>
+                    </div>
+                    <div class="form-text">Opening stock is 0 — edit product later to set it.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="apSubmit">Create &amp; select</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
 <script th:inline="none">
 (function () {
@@ -456,19 +511,88 @@
         });
     });
 
-    // "+ Add product" button: open /products/new with the CURRENT editable values as prefill.
-    if (addProductBtn) {
+    // "+ Add product": open modal, prefill from current form + picked line, create via AJAX.
+    const apName = document.getElementById('apName');
+    const apUnit = document.getElementById('apUnit');
+    const apHsn = document.getElementById('apHsn');
+    const apGst = document.getElementById('apGst');
+    const apError = document.getElementById('apError');
+    const apSubmit = document.getElementById('apSubmit');
+    const addProductModalEl = document.getElementById('addProductModal');
+    // ponytail: lazy-init — layout loads bootstrap.bundle.min.js after this script,
+    // so `bootstrap` is undefined at parse time. Resolve on first user click.
+    function getAddProductModal() {
+        if (!addProductModalEl || typeof bootstrap === 'undefined') return null;
+        return bootstrap.Modal.getOrCreateInstance(addProductModalEl);
+    }
+
+    function pickedHsn() {
+        const picked = document.querySelector('.line-picker:checked');
+        if (!picked) return '';
+        const cell = picked.closest('tr').querySelector('td:nth-child(4)');
+        return cell ? cell.textContent.trim() : '';
+    }
+
+    if (addProductBtn && addProductModalEl) {
         addProductBtn.addEventListener('click', function () {
-            const params = new URLSearchParams();
-            if (productNameEditable && productNameEditable.value) params.set('name', productNameEditable.value);
-            // HSN can only come from the currently-picked line's row (no editable HSN field for now)
-            const picked = document.querySelector('.line-picker:checked');
-            if (picked) {
-                const hsnCell = picked.closest('tr').querySelector('td:nth-child(4)');
-                if (hsnCell && hsnCell.textContent.trim()) params.set('hsnCode', hsnCell.textContent.trim());
+            const modal = getAddProductModal();
+            if (!modal) { alert('UI not ready yet — please retry in a moment.'); return; }
+            apError.style.display = 'none';
+            apError.textContent = '';
+            apName.value = productNameEditable ? (productNameEditable.value || '') : '';
+            apUnit.value = 'KG';
+            apHsn.value = pickedHsn();
+            apGst.value = extractedGstInput ? (extractedGstInput.value || '') : '';
+            modal.show();
+            setTimeout(function () { apName.focus(); }, 200);
+        });
+    }
+
+    if (apSubmit) {
+        apSubmit.addEventListener('click', async function () {
+            apError.style.display = 'none';
+            const name = (apName.value || '').trim();
+            const unit = (apUnit.value || '').trim();
+            if (!name) { apError.textContent = 'Name is required'; apError.style.display = ''; apName.focus(); return; }
+            if (!unit) { apError.textContent = 'Unit is required'; apError.style.display = ''; apUnit.focus(); return; }
+            apSubmit.disabled = true;
+            try {
+                const res = await fetch('/products/api', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({
+                        name: name,
+                        unit: unit,
+                        hsnCode: (apHsn.value || '').trim(),
+                        gstRate: (apGst.value || '').trim()
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) {
+                    apError.textContent = data.error || ('HTTP ' + res.status);
+                    apError.style.display = '';
+                    return;
+                }
+                // Append option to the select, mark selected, refresh recon.
+                const opt = document.createElement('option');
+                opt.value = data.id;
+                opt.setAttribute('data-gst', data.gstRate == null ? '' : data.gstRate);
+                let label = data.name + ' (' + data.unit;
+                if (data.hsnCode) label += ', HSN ' + data.hsnCode;
+                if (data.gstRate != null && data.gstRate !== '') label += ', ' + data.gstRate + '% GST';
+                label += ')';
+                opt.textContent = label;
+                productSelect.appendChild(opt);
+                productSelect.value = data.id;
+                productSelect.dispatchEvent(new Event('change'));
+                const modal = getAddProductModal();
+                if (modal) modal.hide();
+            } catch (e) {
+                apError.textContent = 'Network error: ' + e.message;
+                apError.style.display = '';
+            } finally {
+                apSubmit.disabled = false;
             }
-            if (extractedGstInput && extractedGstInput.value) params.set('gstRate', extractedGstInput.value);
-            window.open('/products/new?' + params.toString(), '_blank');
         });
     }
 
@@ -489,5 +613,6 @@
     recon();
 })();
 </script>
+</div>
 </body>
 </html>

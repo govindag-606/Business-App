@@ -16,10 +16,14 @@ class InventoryService {
 
     @PackageScope final InventoryRepository inventoryRepository
     @PackageScope final TransactionRepository transactionRepository
+    @PackageScope final com.trading.app.repository.InvoiceLineItemRepository invoiceLineItemRepository
 
-    InventoryService(InventoryRepository inventoryRepository, TransactionRepository transactionRepository) {
+    InventoryService(InventoryRepository inventoryRepository,
+                     TransactionRepository transactionRepository,
+                     com.trading.app.repository.InvoiceLineItemRepository invoiceLineItemRepository) {
         this.inventoryRepository = inventoryRepository
         this.transactionRepository = transactionRepository
+        this.invoiceLineItemRepository = invoiceLineItemRepository
     }
 
     /**
@@ -45,19 +49,14 @@ class InventoryService {
         soldQty += saleTxns.sum { it.quantity ?: 0.0G } ?: 0.0G
         purchaseValue += purchaseTxns.sum { (it.quantity ?: 0.0G) * (it.rate ?: 0.0G) } ?: 0.0G
 
-        // Sum quantities from multi-line mode (lineItems)
-        def allTxns = transactionRepository.findAll()
-        allTxns.each { txn ->
-            txn.lineItems?.each { line ->
-                if (line.product?.id == product.id) {
-                    if (txn.type == TransactionType.PURCHASE) {
-                        purchaseQty += line.quantity ?: 0.0G
-                        purchaseValue += (line.quantity ?: 0.0G) * (line.rate ?: 0.0G)
-                    } else if (txn.type == TransactionType.SALE) {
-                        soldQty += line.quantity ?: 0.0G
-                    }
-                }
-            }
+        // Multi-line mode: targeted query by (product, parent type) instead of walking all transactions.
+        // Short-circuit entirely when no line items exist anywhere (single-line is the primary mode today).
+        if (invoiceLineItemRepository.count() > 0L) {
+            def purchaseLines = invoiceLineItemRepository.findByProductIdAndTransactionType(product.id, TransactionType.PURCHASE)
+            def saleLines     = invoiceLineItemRepository.findByProductIdAndTransactionType(product.id, TransactionType.SALE)
+            purchaseQty    += purchaseLines.sum { it.quantity ?: 0.0G } ?: 0.0G
+            purchaseValue  += purchaseLines.sum { (it.quantity ?: 0.0G) * (it.rate ?: 0.0G) } ?: 0.0G
+            soldQty        += saleLines.sum { it.quantity ?: 0.0G } ?: 0.0G
         }
 
         BigDecimal netQty        = [openingQty + purchaseQty - soldQty, 0.0G].max()
@@ -116,23 +115,21 @@ class InventoryService {
     @Transactional(readOnly = true)
     Map getProductWiseSummary() {
         def items = inventoryRepository.findAll()
-        def summary = items
-            .findAll { it.quantity > 0 }
-            .collect { inv ->
-                [
-                    productName : inv.product.name,
-                    unit        : inv.product.unit,
-                    quantity    : inv.quantity,
-                    averagePrice: inv.averagePrice,
-                    stockValue  : inv.quantity * inv.averagePrice,
-                    lastUpdated : inv.lastUpdated
-                ]
-            }
+        def summary = items.collect { inv ->
+            [
+                productName : inv.product.name,
+                unit        : inv.product.unit,
+                quantity    : inv.quantity ?: 0.0G,
+                averagePrice: inv.averagePrice ?: 0.0G,
+                stockValue  : (inv.quantity ?: 0.0G) * (inv.averagePrice ?: 0.0G),
+                lastUpdated : inv.lastUpdated
+            ]
+        }.sort { it.productName?.toLowerCase() }
         return [
-            stockSummary : summary,
-            totalValue   : summary.sum { it.stockValue }  ?: 0.0,
-            totalQuantity: summary.sum { it.quantity }    ?: 0.0,
-            totalProducts: summary.size()
+            stockSummary   : summary,
+            totalValue     : summary.sum { it.stockValue } ?: 0.0G,
+            totalProducts  : summary.size(),
+            productsInStock: summary.count { it.quantity > 0 }
         ]
     }
 

@@ -70,7 +70,7 @@
                             <td th:text="${exp.description}"></td>
                             <td th:text="${exp.paidTo ?: '-'}"></td>
                             <td>
-                                <span th:if="${exp.account != null}" th:text="${exp.account.name}"></span>
+                                <span th:if="${exp.account != null}" th:text="${exp.account.accountHolderName}"></span>
                                 <span th:if="${exp.account == null}" class="text-muted">—</span>
                             </td>
                             <td class="text-end fw-bold text-danger"
@@ -78,7 +78,7 @@
                             <td>
                                 <a th:href="@{/expenses/{id}/delete(id=${exp.id})}"
                                    class="btn btn-sm btn-outline-danger"
-                                   onclick="return confirm('Delete this expense?')}">
+                                   th:onclick="|return confirm('Delete this expense of ₹' + ${exp.amount} + '? This cannot be undone.')|">
                                     <i class="bi bi-trash"></i>
                                 </a>
                             </td>

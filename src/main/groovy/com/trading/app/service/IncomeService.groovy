@@ -1,0 +1,85 @@
+package com.trading.app.service
+
+import com.trading.app.entity.Income
+import com.trading.app.exception.InvalidTransactionException
+import com.trading.app.exception.ValidationException
+import com.trading.app.repository.IncomeRepository
+import com.trading.app.util.InputValidator
+import groovy.transform.PackageScope
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
+
+/**
+ * Secondary income — mirrors ExpenseService shape. Enforces FY stamping and the same
+ * closed-FY guards (so bank-interest or owner-capital entries can't appear inside a
+ * closed year by accident).
+ */
+@Service
+@Transactional
+class IncomeService {
+
+    @PackageScope final IncomeRepository incomeRepository
+    @PackageScope final InputValidator inputValidator
+    @PackageScope final FinancialYearService financialYearService
+
+    IncomeService(IncomeRepository incomeRepository, InputValidator inputValidator, FinancialYearService financialYearService) {
+        this.incomeRepository = incomeRepository
+        this.inputValidator = inputValidator
+        this.financialYearService = financialYearService
+    }
+
+    Income createIncome(Income income) {
+        if (income.account == null)
+            throw new ValidationException("Income account is required — balances cannot reconcile without it.")
+        inputValidator.validateDescription(income.description, "Description")
+
+        if (!income.financialYear) {
+            income.financialYear = financialYearService.calculateFinancialYear(income.incomeDate)
+        }
+
+        List<String> closedYears = financialYearService.getClosedFinancialYears()
+        if (closedYears.contains(income.financialYear)) {
+            throw new ValidationException(
+                "Cannot record income in closed financial year ${income.financialYear}. " +
+                "To record corrections, use adjustment entries."
+            )
+        }
+
+        incomeRepository.save(income)
+    }
+
+    void deleteIncome(Long id) {
+        def income = incomeRepository.findById(id)
+            .orElseThrow { new InvalidTransactionException("Income not found: $id") }
+        if (income.closedAt != null) {
+            throw new ValidationException(
+                "Cannot delete income from closed financial year ${income.financialYear}. " +
+                "To record corrections, use adjustment entries."
+            )
+        }
+        incomeRepository.delete(income)
+    }
+
+    Income getById(Long id) {
+        incomeRepository.findById(id)
+            .orElseThrow { new InvalidTransactionException("Income not found: $id") }
+    }
+
+    List<Income> getAllIncome() {
+        incomeRepository.findAllByOrderByIncomeDateDesc()
+    }
+
+    Map getSummary(LocalDate from, LocalDate to) {
+        def entries = incomeRepository.findByIncomeDateBetween(from, to)
+        def byCategory = entries.groupBy { it.category }
+        def categorySums = byCategory.collectEntries { cat, list ->
+            [(cat): list.sum { it.amount } ?: 0.0]
+        }
+        return [
+            entries   : entries,
+            total     : entries.sum { it.amount } ?: 0.0,
+            byCategory: categorySums
+        ]
+    }
+}

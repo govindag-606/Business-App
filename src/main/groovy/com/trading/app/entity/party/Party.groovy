@@ -80,8 +80,10 @@ class Party {
         return (this.advanceReceived ?: 0.0G) - (this.advanceGiven ?: 0.0G)
     }
 
-    @DecimalMin(value = "0", message = "Advance limit must be non-negative")
-    BigDecimal advanceLimit = 0.0         // Max advance we'll accept from this party (0 = unlimited)
+    @DecimalMin(value = "0", message = "Max transaction amount must be non-negative")
+    BigDecimal maxTransactionAmount = 0.0  // Per-party sanity cap. 0 = no cap. Blocks accidental
+                                            // ₹10 Cr instead of ₹10 L on any transaction / cash
+                                            // payment against this party.
 
     @Column(length = 15)
     String gstNumber                       // Optional: party's GSTIN (15 chars); null if not GST-registered
@@ -111,19 +113,13 @@ class Party {
         this.phone = blankToNull(this.phone)
     }
 
-    /** Can we accept more advance receipts from this party? Limit applies to advanceReceived only. */
     boolean isRegistered() {
         return gstNumber?.trim() ? true : false
     }
 
-    boolean canAcceptMoreAdvance(BigDecimal proposedAdvanceAmount) {
-        if (advanceLimit == 0) return true  // 0 means unlimited
-        return ((advanceReceived ?: 0.0G) + proposedAdvanceAmount) <= advanceLimit
-    }
-
-    /** How much more advance can we accept? (Against advanceReceived, since the limit caps that side.) */
-    BigDecimal getAdvanceHeadroom() {
-        if (advanceLimit == 0) return BigDecimal.valueOf(Long.MAX_VALUE)
-        return advanceLimit - (advanceReceived ?: 0.0G)
+    /** Per-party single-transaction amount cap. 0 means no cap. */
+    boolean isWithinMaxTransactionAmount(BigDecimal amount) {
+        if (maxTransactionAmount == null || maxTransactionAmount == 0.0G) return true
+        return (amount ?: 0.0G) <= maxTransactionAmount
     }
 }

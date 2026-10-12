@@ -61,13 +61,11 @@ class FirmSettings {
     String fssaiNumber                     // FSSAI license (food businesses)
 
     // ── Bank details block on invoice ──
-    String bankName
-    @Column(length = 30)
-    String bankAccountNumber
-    @Column(length = 11)
-    String bankIfsc
-    String bankBranch
-    String bankAccountHolderName              // Account holder name (usually firm name, but can be different)
+    // Points to an Account (type=BANK). Details for the invoice footer are read
+    // from that Account, so bookkeeping and invoice print share one source of truth.
+    // Null = no bank block printed on invoices.
+    @Column(name = "default_bank_account_id")
+    Long defaultBankAccountId
 
     // ── Free-text notes / terms printed at invoice footer ──
     @Column(length = 1000)

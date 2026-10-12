@@ -50,10 +50,15 @@ class UserService {
             throw new IllegalArgumentException("Cannot delete admin users")
         }
 
-        // Soft-delete: mark user as deleted
+        // Soft-delete: mark user as deleted. Rename the username so the slot is reusable
+        // (the UNIQUE constraint on username applies to all rows, not just active ones).
+        // Prefix with `_del_{id}_` so the original name is still recoverable from the archive.
         user.deletedAt = new Date()
+        String originalName = user.username
+        user.username = "_del_${userId}_${originalName}".take(64)  // honor the @Size(max=64)
         userRepository.save(user)
-        log.debug("Soft-deleted user {} in {}ms", userId, System.currentTimeMillis() - startTime)
+        log.debug("Soft-deleted user {} (renamed from '{}' to '{}') in {}ms",
+                  userId, originalName, user.username, System.currentTimeMillis() - startTime)
 
         // Hard-delete firm data (no recovery needed for tenant data)
         // Delete in reverse FK dependency order to avoid constraint violations.

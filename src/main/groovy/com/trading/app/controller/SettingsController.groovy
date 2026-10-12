@@ -1,5 +1,7 @@
 package com.trading.app.controller
 
+import com.trading.app.entity.account.AccountType
+import com.trading.app.repository.AccountRepository
 import com.trading.app.service.FirmSettingsService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -19,23 +21,25 @@ class SettingsController {
 
     private final FirmSettingsService firmSettingsService
     private final InputValidator inputValidator
+    private final AccountRepository accountRepository
 
-    SettingsController(FirmSettingsService firmSettingsService, InputValidator inputValidator) {
+    SettingsController(FirmSettingsService firmSettingsService, InputValidator inputValidator, AccountRepository accountRepository) {
         this.firmSettingsService = firmSettingsService
         this.inputValidator = inputValidator
+        this.accountRepository = accountRepository
     }
 
     @GetMapping
     String firmSettings(Model model) {
         model.addAttribute("settings", firmSettingsService.getSettings())
+        model.addAttribute("bankAccounts", accountRepository.findByTypeAndActiveTrueOrderByAccountHolderNameAsc(AccountType.BANK))
         return "firm-settings-form"
     }
 
     // Simple optional text fields bound from the form; validated for length only.
     private static final Map<String, Integer> TEXT_FIELDS = [
         address: 500, state: 255, stateCode: 2, phone: 20, email: 255,
-        fssaiNumber: 14, bankName: 255, bankAccountNumber: 30, bankIfsc: 11,
-        bankBranch: 255, invoiceNotes: 1000, invoiceTerms: 2000
+        fssaiNumber: 14, invoiceNotes: 1000, invoiceTerms: 2000
     ]
 
     @PostMapping
@@ -44,6 +48,7 @@ class SettingsController {
                             @RequestParam(name = "financialYearStart", required = false) String financialYearStart,
                             @RequestParam(name = "gstNumber", required = false) String gstNumber,
                             @RequestParam(name = "overdueThresholdDays", required = false) String overdueThresholdDays,
+                            @RequestParam(name = "defaultBankAccountId", required = false) String defaultBankAccountId,
                             @RequestParam Map<String, String> allParams,
                             RedirectAttributes redirectAttributes) {
         try {
@@ -76,6 +81,23 @@ class SettingsController {
                 inputValidator.validateStringLength(value, field, maxLen)
                 settings[field] = value
             }
+
+            // Default bank account: must exist, be active, and be BANK type. Blank = clear.
+            if (defaultBankAccountId?.trim()) {
+                Long bankId
+                try { bankId = Long.parseLong(defaultBankAccountId.trim()) }
+                catch (NumberFormatException ignored) { throw new RuntimeException("Invalid bank account selection") }
+                def acc = accountRepository.findById(bankId).orElseThrow {
+                    new RuntimeException("Selected bank account no longer exists")
+                }
+                if (acc.type != AccountType.BANK || acc.active == false) {
+                    throw new RuntimeException("Selected account is not an active bank account")
+                }
+                settings.defaultBankAccountId = bankId
+            } else {
+                settings.defaultBankAccountId = null
+            }
+
             firmSettingsService.saveSettings(settings)
             redirectAttributes.addFlashAttribute("success", "Settings saved successfully.")
         } catch (RuntimeException e) {

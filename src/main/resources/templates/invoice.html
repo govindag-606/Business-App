@@ -339,15 +339,15 @@
         </table>
 
         <div class="summary-box">
-            <div class="summary-left" style="font-size: 12px;" th:if="${firm.bankName ?: firm.bankAccountNumber}">
+            <div class="summary-left" style="font-size: 12px;" th:if="${bankAccount != null}">
                 <strong>Bank Details:</strong>
-                <p th:if="${firm.bankName}" style="margin: 2px 0;">Bank: <span th:text="${firm.bankName}"></span></p>
-                <p th:if="${firm.bankAccountHolderName ?: firm.firmName}" style="margin: 2px 0;">Account Holder: <span th:text="${firm.bankAccountHolderName ?: firm.firmName}"></span></p>
-                <p th:if="${firm.bankAccountNumber}" style="margin: 2px 0;">Account Number: <span th:text="${firm.bankAccountNumber}"></span></p>
-                <p th:if="${firm.bankIfsc}" style="margin: 2px 0;">IFSC Code: <span th:text="${firm.bankIfsc}"></span></p>
-                <p th:if="${firm.bankBranch}" style="margin: 2px 0;">Branch: <span th:text="${firm.bankBranch}"></span></p>
+                <p th:if="${bankAccount.bankName}" style="margin: 2px 0;">Bank: <span th:text="${bankAccount.bankName}"></span></p>
+                <p style="margin: 2px 0;">Account Holder: <span th:text="${bankAccount.accountHolderName}"></span></p>
+                <p th:if="${bankAccount.accountNumber}" style="margin: 2px 0;">Account Number: <span th:text="${bankAccount.accountNumber}"></span></p>
+                <p th:if="${bankAccount.ifscCode}" style="margin: 2px 0;">IFSC Code: <span th:text="${bankAccount.ifscCode}"></span></p>
+                <p th:if="${bankAccount.bankBranch}" style="margin: 2px 0;">Branch: <span th:text="${bankAccount.bankBranch}"></span></p>
             </div>
-            <div class="summary-left" th:unless="${firm.bankName ?: firm.bankAccountNumber}"></div>
+            <div class="summary-left" th:if="${bankAccount == null}"></div>
             <div class="summary-right" style="font-size: 12px; text-align: right;">
                 <p style="font-weight: bold;">Amount Payable: ₹<span th:text="${invoice.totalAmountFormatted}"></span></p>
                 <p style="margin-top: 25px;">For <span th:text="${firm.firmName}"></span></p>

@@ -29,7 +29,7 @@ class StockAlertService {
             }
 
         return inventories
-            .map { inv ->
+            .collect { inv ->
                 Product p = inv.product
                 new StockAlertDTO(
                     productId: p.id,

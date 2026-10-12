@@ -74,7 +74,7 @@ class TransactionExportService {
                     p.paymentMode?.name() ?: "",
                     escapeCsv(p.referenceNumber),
                     escapeCsv(p.remarks),
-                    escapeCsv(p.account?.name)
+                    escapeCsv(p.account?.accountHolderName)
                 ].collect { it == null ? "" : it.toString() }.join(",")
             }
         }

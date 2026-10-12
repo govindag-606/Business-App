@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reconciliation · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / reconciliation</span>
+</nav>
+
+<h1>Reconciliation <span class="badge medium">medium</span></h1>
+<p class="lede">Match <a href="../data-model.html#paymenthistory">PaymentHistory</a> and <a href="../data-model.html#accounttransfer">AccountTransfer</a> rows against bank statement entries. Auto-match on exact amount within ±3 days; manual match / unmatched / override paths for the rest.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>src/main/groovy/com/trading/app/service/</code>.</p>
+
+<h2>Owns</h2>
+<ul>
+  <li><a href="../data-model.html#transactionreconciliation">TransactionReconciliation</a></li>
+</ul>
+
+<h2>Services</h2>
+<ul>
+  <li><code>ReconciliationService.groovy</code> — pending/matched/unmatched/override lifecycle + auto-match</li>
+  <li><code>BankStatementParser.groovy</code> — CSV parsing of bank statements (see <a href="bill-import.html">bill-import module</a>)</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>ReconciliationController.groovy</code> — <code>GET /reconciliation</code>, <code>GET/POST /reconciliation/import</code>, <code>POST /{id}/match</code>, <code>POST /{id}/unmatched</code>, <code>POST /{id}/override</code>, <code>POST /{id}/ambiguous</code></li>
+</ul>
+
+<h2>Public operations</h2>
+
+<details>
+<summary>createPendingReconciliation(transaction, bankAmount, bankDate) → TransactionReconciliation</summary>
+<div class="body">
+<p class="src"><code>ReconciliationService.createPendingReconciliation</code> → <code>ReconciliationService.groovy:36-46</code> (<code>@Transactional</code>). Persists a new row with <code>status=PENDING</code>, <code>createdBy="SYSTEM"</code>, <code>createdAt=now</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>autoMatchReconciliations()</summary>
+<div class="body">
+<p class="src"><code>ReconciliationService.autoMatchReconciliations</code> → <code>ReconciliationService.groovy:48-64</code> (<code>@Transactional</code>). Walks all PENDING rows; calls private <code>tryAutoMatch(rec)</code> per row:</p>
+<ul>
+  <li>Single matching payment → <code>MATCHED</code> + stamp <code>matchedPaymentHistory</code> + <code>reconciliationDate</code>.</li>
+  <li>Multiple matches → <code>AMBIGUOUS</code> + notes with count.</li>
+  <li>Zero payment matches but <code>txn.amount == bankAmount AND txn.dueAmount &gt; 0</code> → <code>MATCHED</code> on whole transaction.</li>
+</ul>
+<p>See <a href="../glossary.html#inv-recon-automatch">INV-RECON-AUTOMATCH-01</a>. Window constant <code>DATE_MATCH_WINDOW_DAYS=3</code> at <code>ReconciliationService.groovy:33</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>manualMatch(reconciliationId, paymentHistoryId)</summary>
+<div class="body">
+<p class="src"><code>ReconciliationService.manualMatch</code> → <code>ReconciliationService.groovy:66-77</code>. Links reconciliation to the chosen <a href="../data-model.html#paymenthistory">PaymentHistory</a>, sets <code>status=MATCHED</code> + <code>reconciliationDate</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>markUnmatched / markAmbiguous / manualOverride(id, reason)</summary>
+<div class="body">
+<p class="src"><code>ReconciliationService.groovy:79, 169, 90</code>. All three stamp the chosen status and store the reason in <code>notes</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>findCandidateTransactions(amount, date) → List&lt;Transaction&gt;</summary>
+<div class="body">
+<p class="src"><code>ReconciliationService.findCandidateTransactions</code> → <code>ReconciliationService.groovy:118</code>. Backed by <code>TransactionRepository.findByAmountAndDate</code> at <code>TransactionRepository.groovy:22</code> (CAST(transactionDate AS DATE) equality).</p>
+</div>
+</details>
+
+<details>
+<summary>Queries — getPending / getMatched / getUnmatched / getAmbiguous / getReconciliationStats()</summary>
+<div class="body">
+<p class="src"><code>ReconciliationService.groovy:101-129</code>. All return reconciliations sorted by <code>createdAt</code> desc for display; stats returns counts per status.</p>
+</div>
+</details>
+
+<h2>State transitions</h2>
+<p><a href="../data-model.html#reconciliationstatus">ReconciliationStatus</a> transitions driven by service methods:</p>
+<pre><code>PENDING ──(single auto-match)──────────▶ MATCHED
+PENDING ──(multiple auto-match)────────▶ AMBIGUOUS
+PENDING ──(manualMatch / manualOverride)▶ MATCHED / MANUAL_OVERRIDE
+PENDING ──(markUnmatched)──────────────▶ UNMATCHED
+AMBIGUOUS ──(manualMatch)──────────────▶ MATCHED
+UNMATCHED ──(manualOverride)───────────▶ MANUAL_OVERRIDE</code></pre>
+
+<h2>Depends on</h2>
+<ul>
+  <li><a href="transactions.html">Transactions</a> — candidate lookup by amount+date</li>
+  <li><a href="payments.html">Payments</a> — PaymentHistory match target</li>
+  <li><a href="bill-import.html">Bill import</a> — bank statement CSV ingest via <code>BankStatementParser</code></li>
+</ul>
+
+<h2>Depended on by</h2>
+<ul>
+  <li><a href="accounts.html">Accounts</a> — <code>AccountTransfer</code> uses same <code>ReconciliationStatus</code> + reconcile endpoint</li>
+  <li><a href="parties.html">Parties</a> — party-reconciliation flows via <code>PartyReconciliationService</code> (variance against external statement) are distinct</li>
+</ul>
+
+<footer>
+Snapshot of <code>main @ 178b631</code> · 2026-08-03
+</footer>
+</body>
+</html>

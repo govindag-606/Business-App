@@ -114,13 +114,11 @@ class AdvanceBalanceCalculator {
                 "Advance amount (₹${amount}) exceeds the unpaid balance of this transaction (₹${remaining}). " +
                 "This transaction only needs ₹${remaining} more to be fully paid."
             )
-        if (party && party.advanceLimit > 0) {
-            if (((party.advanceReceived ?: 0.0G) + amount) > party.advanceLimit) {
-                throw new ValidationException(
-                    "Advance limit exceeded for ${party.name}: current advance ₹${party.advanceReceived ?: 0.0G} + requested ₹${amount} " +
-                    "would exceed the limit of ₹${party.advanceLimit}."
-                )
-            }
+        if (party && !party.isWithinMaxTransactionAmount(amount)) {
+            throw new ValidationException(
+                "Advance of ₹${amount} exceeds the per-party cap for '${party.name}' " +
+                "(₹${party.maxTransactionAmount}). Raise the cap on the party edit page if intentional."
+            )
         }
     }
 

@@ -38,7 +38,12 @@ class TransactionDTO implements Serializable {
     Date dateCreated
     Date lastUpdated
     Integer paymentCount
+    String financialYear
+    Long fySequence
     List<PaymentHistoryDTO> paymentHistory = []
+
+    /** True when a PRIMARY_BILL document is attached — View Invoice will serve that PDF. */
+    boolean hasPrimaryBill = false
 
     TransactionDTO(Transaction txn, Integer paymentCount = 0) {
         this.id = txn.id
@@ -67,6 +72,8 @@ class TransactionDTO implements Serializable {
         this.dateCreated = txn.dateCreated
         this.lastUpdated = txn.lastUpdated
         this.paymentCount = paymentCount
+        this.financialYear = txn.financialYear
+        this.fySequence = txn.fySequence
         this.paymentHistory = (txn.paymentHistory ?: []).collect { new PaymentHistoryDTO(it) }
     }
 
@@ -81,5 +88,10 @@ class TransactionDTO implements Serializable {
 
     boolean isRegularInvoiceViewable() {
         return type == TransactionType.SALE && !isB2B()
+    }
+
+    /** Show the "View Invoice" button if either an uploaded bill exists OR we can render one. */
+    boolean isInvoiceViewable() {
+        return hasPrimaryBill || isRegularInvoiceViewable()
     }
 }

@@ -1,5 +1,6 @@
 package com.trading.app.controller
 
+import com.trading.app.entity.DocumentKind
 import com.trading.app.service.DocumentService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -29,10 +30,24 @@ class DocumentController {
             @RequestParam(name = "partyId", required = false) Long partyId,
             @RequestParam(name = "transactionId", required = false) Long transactionId,
             @RequestParam(name = "notes", required = false) String notes,
+            @RequestParam(name = "kind", required = false) String kindStr,
+            @RequestParam(name = "category", required = false) String category,
             RedirectAttributes redirectAttributes) {
 
-        documentService.uploadDocument(file, partyId, transactionId, notes)
-        redirectAttributes.addFlashAttribute("success", "Document uploaded successfully")
+        DocumentKind kind = DocumentKind.SUPPORTING
+        if (kindStr?.trim()) {
+            try { kind = DocumentKind.valueOf(kindStr.trim().toUpperCase()) }
+            catch (IllegalArgumentException ignored) { kind = DocumentKind.SUPPORTING }
+        }
+
+        try {
+            documentService.uploadDocument(file, partyId, transactionId, notes, kind, category)
+            def label = (kind == DocumentKind.PRIMARY_BILL) ? "Bill" : "Document"
+            redirectAttributes.addFlashAttribute("success", "${label} uploaded successfully")
+        } catch (Exception e) {
+            log.warn("Document upload failed: {}", e.message)
+            redirectAttributes.addFlashAttribute("error", "Upload failed: ${e.message}")
+        }
 
         if (partyId) {
             return "redirect:/parties/${partyId}"
@@ -45,13 +60,14 @@ class DocumentController {
 
     @GetMapping("/{id}/download")
     ResponseEntity<byte[]> downloadDocument(@PathVariable("id") Long id) {
+        def doc = documentService.findById(id)
+        if (!doc) return ResponseEntity.notFound().build()
         try {
-            def doc = documentService.getDocumentsForParty(null)  // Will fetch from DB via service
             byte[] fileData = documentService.downloadDocument(id)
-
+            def mime = doc.mimeType ?: "application/octet-stream"
             return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType("application/octet-stream"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"${doc?.fileName ?: 'document'}\"")
+                .contentType(MediaType.parseMediaType(mime))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"${doc.fileName ?: 'document'}\"")
                 .body(fileData)
         } catch (RuntimeException e) {
             log.error("Error downloading document {}: {}", id, e.message)
@@ -59,10 +75,42 @@ class DocumentController {
         }
     }
 
+    /** Inline-view: used by the View Invoice button when a primary bill is attached. */
+    @GetMapping("/{id}/view")
+    ResponseEntity<byte[]> viewDocument(@PathVariable("id") Long id) {
+        def doc = documentService.findById(id)
+        if (!doc) return ResponseEntity.notFound().build()
+        try {
+            byte[] fileData = documentService.downloadDocument(id)
+            def mime = doc.mimeType ?: "application/octet-stream"
+            return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(mime))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"${doc.fileName ?: 'document'}\"")
+                .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate")
+                .body(fileData)
+        } catch (RuntimeException e) {
+            log.error("Error viewing document {}: {}", id, e.message)
+            return ResponseEntity.notFound().build()
+        }
+    }
+
     @PostMapping("/{id}/delete")
-    String deleteDocument(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        documentService.deleteDocument(id)
-        redirectAttributes.addFlashAttribute("success", "Document deleted successfully")
+    String deleteDocument(@PathVariable("id") Long id,
+                          @RequestParam(name = "transactionId", required = false) Long transactionId,
+                          @RequestParam(name = "partyId", required = false) Long partyId,
+                          RedirectAttributes redirectAttributes) {
+        try {
+            documentService.deleteDocument(id)
+            redirectAttributes.addFlashAttribute("success", "Document deleted successfully")
+        } catch (Exception e) {
+            log.warn("Document delete failed: {}", e.message)
+            redirectAttributes.addFlashAttribute("error", "Delete failed: ${e.message}")
+        }
+        if (transactionId) {
+            return "redirect:/transactions/${transactionId}/edit"
+        } else if (partyId) {
+            return "redirect:/parties/${partyId}"
+        }
         return "redirect:/transactions"
     }
 }

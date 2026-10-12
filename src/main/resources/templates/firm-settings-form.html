@@ -139,46 +139,25 @@
                 </div>
 
                 <hr>
-                <h6 class="mb-3">Bank Details <span class="text-muted small">(printed on invoices)</span></h6>
-
-                <div class="row">
-                    <div class="col-md-3">
-                        <div class="mb-3">
-                            <label for="bankName" class="form-label">Bank</label>
-                            <input type="text" class="form-control" id="bankName" name="bankName"
-                                   th:value="${settings.bankName}" placeholder="Sample Bank">
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="mb-3">
-                            <label for="bankAccountNumber" class="form-label">Account #</label>
-                            <input type="text" maxlength="30" class="form-control" id="bankAccountNumber" name="bankAccountNumber"
-                                   th:value="${settings.bankAccountNumber}" placeholder="100000000001">
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="mb-3">
-                            <label for="bankIfsc" class="form-label">IFSC Code</label>
-                            <input type="text" maxlength="11" class="form-control text-uppercase" id="bankIfsc" name="bankIfsc"
-                                   th:value="${settings.bankIfsc}" placeholder="ABCD0000001" data-ifsc>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="mb-3">
-                            <label for="bankBranch" class="form-label">Branch</label>
-                            <input type="text" class="form-control" id="bankBranch" name="bankBranch"
-                                   th:value="${settings.bankBranch}" placeholder="Kamala Nagar, Agra">
-                        </div>
-                    </div>
-                </div>
+                <h6 class="mb-3">Default Bank for Invoices</h6>
 
                 <div class="row">
                     <div class="col-md-6">
                         <div class="mb-3">
-                            <label for="bankAccountHolderName" class="form-label">Account Holder Name</label>
-                            <input type="text" maxlength="100" class="form-control" id="bankAccountHolderName" name="bankAccountHolderName"
-                                   th:value="${settings.bankAccountHolderName}" th:placeholder="${settings.firmName ?: 'Firm Name'}">
-                            <div class="form-text">Usually firm name, but can be different if account is in personal name.</div>
+                            <label for="defaultBankAccountId" class="form-label">Bank Account</label>
+                            <select class="form-select" id="defaultBankAccountId" name="defaultBankAccountId"
+                                    th:if="${!bankAccounts.isEmpty()}">
+                                <option value="">— None (no bank block on invoices) —</option>
+                                <option th:each="acc : ${bankAccounts}"
+                                        th:value="${acc.id}"
+                                        th:selected="${settings.defaultBankAccountId != null and acc.id == settings.defaultBankAccountId}"
+                                        th:text="${#strings.isEmpty(acc.accountNumber) ? acc.accountHolderName : acc.accountHolderName + ' — A/C ' + acc.accountNumber}"></option>
+                            </select>
+                            <div th:if="${bankAccounts.isEmpty()}" class="alert alert-info py-2 small mb-0">
+                                No bank accounts yet.
+                                <a th:href="@{/accounts/new}">Create one</a> to have its details printed on invoices.
+                            </div>
+                            <div class="form-text">Bank name, A/C number, IFSC, branch and holder name are all read from the selected account.</div>
                         </div>
                     </div>
                 </div>

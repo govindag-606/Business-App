@@ -190,7 +190,7 @@
                                 </td>
                                 <td>
                                     <div class="btn-group btn-group-sm">
-                                        <a th:href="@{/transactions/{id}/edit(id=${transaction.id})}" class="btn btn-outline-secondary">
+                                        <a th:href="@{/transactions/{id}/edit(id=${transaction.id})}" class="btn btn-outline-secondary" title="Edit">
                                             <i class="bi bi-pencil"></i>
                                         </a>
         <!-- Only show cash payment button when due amount exists -->
@@ -200,12 +200,19 @@
            title="Add Payment">
             <i class="bi bi-cash"></i>
         </a>
-                                        <a th:if="${transaction.isRegularInvoiceViewable()}"
+                                        <a th:if="${transaction.isInvoiceViewable()}"
                                            th:href="@{/transactions/{id}/invoice(id=${transaction.id})}"
                                            class="btn btn-outline-info"
-                                           title="View Invoice">
-                                            <i class="bi bi-file-text"></i>
+                                           target="_blank"
+                                           th:title="${transaction.hasPrimaryBill ? 'View Uploaded Bill' : 'View Invoice'}">
+                                            <i class="bi" th:classappend="${transaction.hasPrimaryBill ? 'bi-file-earmark-pdf' : 'bi-file-text'}"></i>
                                         </a>
+                                        <button type="button"
+                                                class="btn btn-outline-secondary"
+                                                title="Attach Document"
+                                                th:attr="onclick='openUploadModal(' + ${transaction.id} + ', \'' + ${transaction.partyName} + ' – ' + ${transaction.productName} + '\')'">
+                                            <i class="bi bi-paperclip"></i>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -281,6 +288,69 @@
                 </div>
             </div>
         </div>
+
+        <!-- Upload Document Modal -->
+        <div class="modal fade" id="uploadDocModal" tabindex="-1" aria-labelledby="uploadDocModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="uploadDocModalLabel"><i class="bi bi-paperclip"></i> Attach Document</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <form id="uploadDocForm" method="post" action="/documents/upload" enctype="multipart/form-data">
+                        <div class="modal-body">
+                            <p class="text-muted small mb-3" id="uploadDocContext"></p>
+                            <input type="hidden" name="transactionId" id="uploadTransactionId">
+                            <div class="mb-3">
+                                <label class="form-label">Document type <span class="text-danger">*</span></label>
+                                <select name="kind" id="uploadDocKind" class="form-select" required>
+                                    <option value="SUPPORTING" selected>Supporting document (transport, e-way, etc.)</option>
+                                    <option value="PRIMARY_BILL">Bill / Tax Invoice (replaces any existing bill)</option>
+                                </select>
+                            </div>
+                            <div class="mb-3" id="uploadDocCategoryRow">
+                                <label class="form-label">Category</label>
+                                <input type="text" name="category" class="form-control" placeholder="Transport, E-way, Clearance…" maxlength="100">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">File <span class="text-danger">*</span></label>
+                                <input type="file" name="file" class="form-control" required
+                                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+                                <small class="text-muted">Max 5 MB • PDF, JPG, PNG, DOC, DOCX, XLS, XLSX</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Notes</label>
+                                <input type="text" name="notes" class="form-control" placeholder="Optional description" maxlength="500">
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Upload</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            function openUploadModal(transactionId, label) {
+                document.getElementById('uploadTransactionId').value = transactionId;
+                document.getElementById('uploadDocContext').textContent = label;
+                document.getElementById('uploadDocForm').reset();
+                document.getElementById('uploadTransactionId').value = transactionId;
+                syncCategoryRow();
+                new bootstrap.Modal(document.getElementById('uploadDocModal')).show();
+            }
+            function syncCategoryRow() {
+                var kind = document.getElementById('uploadDocKind').value;
+                document.getElementById('uploadDocCategoryRow').style.display =
+                    (kind === 'PRIMARY_BILL') ? 'none' : '';
+            }
+            document.addEventListener('DOMContentLoaded', function () {
+                var sel = document.getElementById('uploadDocKind');
+                if (sel) sel.addEventListener('change', syncCategoryRow);
+            });
+        </script>
     </div>
 </body>
 </html>

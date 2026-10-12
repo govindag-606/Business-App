@@ -40,11 +40,11 @@
                 </div>
 
                 <div class="mb-3">
-                    <label for="firmName" class="form-label">Firm Name</label>
+                    <label for="firmName" class="form-label">Firm Name *</label>
                     <input type="text" id="firmName" class="form-control"
                            th:classappend="${#fields.hasErrors('firmName')} ? 'is-invalid'"
-                           th:field="*{firmName}" maxlength="200">
-                    <div class="form-text">Optional display name for the firm.</div>
+                           th:field="*{firmName}" required minlength="2" maxlength="200">
+                    <div class="form-text">Displayed on bills, invoices, and settings.</div>
                 </div>
 
                 <button type="submit" class="btn btn-primary">

@@ -74,13 +74,14 @@ class CashPaymentService {
         payment.ownerUserId = currentUserId
         inputValidator.validateAmount(payment.amount)
 
-        // Check advance limits before accepting advance payment (skip for opening balance)
-        if (payment.type == PaymentType.RECEIVED && payment.paymentMode != PaymentMode.OPENING &&
-            !party.canAcceptMoreAdvance(payment.amount)) {
+        // Per-party max-transaction sanity cap (prevents ₹10 Cr / ₹10 L typos). 0 = no cap.
+        // Skip for opening balance mirror (that's a historical figure, not a new entry).
+        if (payment.paymentMode != PaymentMode.OPENING &&
+            !party.isWithinMaxTransactionAmount(payment.amount)) {
             throw new ValidationException(
-                "Cannot accept advance: Would exceed advance limit of ₹${party.advanceLimit}. " +
-                "Current advance: ₹${party.advanceBalance > 0 ? party.advanceBalance : 0}. " +
-                "Available headroom: ₹${party.advanceHeadroom}"
+                "Payment of ₹${payment.amount} exceeds the per-party cap for " +
+                "'${party.name}' (₹${party.maxTransactionAmount}). " +
+                "Raise the party's cap on the party edit page if this is intentional."
             )
         }
 
@@ -107,49 +108,17 @@ class CashPaymentService {
         // render payment.party.name; OSIV is off so post-return access would fail.
         payments.each { p ->
             p.party?.name
-            p.account?.name
+            p.account?.accountHolderName
         }
         return payments.collect { new CashPaymentDTO(it) }
     }
 
     /**
      * Calculate how much advance is available for a transaction (for the UI).
-     *
-     * ADVANCE LOGIC EXPLANATION (THE CONFUSING INVERSION):
-     * ────────────────────────────────────────────────────
-     *
-     * advanceBalance stores both opening balance AND live advances using a sign convention:
-     *
-     *   POSITIVE (+) = We received advance/credit
-     *     • Supplier gave us advance (we can use on PURCHASE)
-     *     • Opening balance where supplier owes us
-     *
-     *   NEGATIVE (-) = We gave advance/credit
-     *     • We gave supplier advance (they can use on PURCHASE)
-     *     • Opening balance where we owe supplier
-     *
-     * WHY IT'S INVERTED (KEY INSIGHT):
-     * ────────────────────────────────
-     *
-     * For PURCHASE (buying from supplier):
-     *   IF advanceBalance < 0 → We previously gave them advance
-     *     → They have credit with us
-     *     → They can use it (usable = abs(advanceBalance))
-     *   IF advanceBalance > 0 → Supplier gave us advance
-     *     → We can't use advance on purchase (wrong direction)
-     *
-     * For SALE (selling to buyer):
-     *   IF advanceBalance > 0 → We received advance from buyer
-     *     → We have credit to apply to their sale
-     *     → They can use it (usable = advanceBalance)
-     *   IF advanceBalance < 0 → We gave buyer advance
-     *     → They don't need advance on sale (wrong direction)
-     *
-     * USAGE IN UI:
-     * ───────────
-     * • New transaction: uses current party.advanceBalance
-     * • Edit transaction: includes advance already applied to this transaction
-     *   (prevents double-counting when user adjusts advance field)
+     * SALE consumes party.advanceReceived; PURCHASE consumes party.advanceGiven.
+     * See AdvanceBalanceCalculator and glossary#inv-usable-adv.
+     * The edit path passes transactionId so the already-applied ADVANCE row is excluded
+     * from the available pool (prevents double-counting while the user tweaks the field).
      */
     @Transactional(readOnly = true)
     Map calculateAvailableAdvance(Long partyId, BigDecimal dueAmount,

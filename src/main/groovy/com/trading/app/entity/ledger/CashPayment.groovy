@@ -38,7 +38,7 @@ class CashPayment {
     LocalDateTime createdAt = LocalDateTime.now()
 
     @NotNull(message = "Payment amount cannot be null")
-    @DecimalMin(value = "0.01", message = "Payment amount must be greater than zero")
+    @DecimalMin(value = "1", message = "Payment amount must be at least ₹1")
     BigDecimal amount = 0.0
 
     @NotBlank(message = "Description cannot be empty")

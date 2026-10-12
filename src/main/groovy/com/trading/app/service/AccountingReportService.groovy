@@ -1,17 +1,16 @@
 package com.trading.app.service
 
 import com.trading.app.entity.account.Account
-import com.trading.app.entity.Expense
 import com.trading.app.entity.ledger.Transaction
 import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.repository.AccountRepository
-import com.trading.app.repository.TransactionRepository
 import com.trading.app.repository.ExpenseRepository
+import com.trading.app.repository.TransactionRepository
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+
 import java.time.LocalDate
-import java.time.LocalDateTime
 
 @Service
 @Transactional(readOnly = true)
@@ -35,7 +34,7 @@ class AccountingReportService {
         List<AccountBalance> balances = allAccounts.collect { account ->
             new AccountBalance(
                 accountId: account.id,
-                accountName: account.name,
+                accountName: account.accountHolderName,
                 accountType: account.type,
                 debit: account.openingBalance ?: 0.0G,  // Starting balance
                 credit: 0.0G,  // No credit tracking without account-transaction link
@@ -85,7 +84,7 @@ class AccountingReportService {
 
         // Operating Expenses: sum of expenses in date range
         BigDecimal expenses = expenseRepository.findAll()
-            .findAll { isInRange(it.expenseDate?.toLocalDate() ?: LocalDate.now(), startDate, endDate) }
+            .findAll { isInRange(it.expenseDate ?: LocalDate.now(), startDate, endDate) }
             .sum { it.amount ?: 0.0G } ?: 0.0G
         expenses = expenses.setScale(2, java.math.RoundingMode.HALF_UP)
 
@@ -130,7 +129,7 @@ class AccountingReportService {
 
         // Expenses paid
         BigDecimal expensesPaid = expenseRepository.findAll()
-            .findAll { isInRange(it.expenseDate?.toLocalDate() ?: LocalDate.now(), startDate, endDate) }
+            .findAll { isInRange(it.expenseDate ?: LocalDate.now(), startDate, endDate) }
             .sum { it.amount ?: 0.0G } ?: 0.0G
         expensesPaid = expensesPaid.setScale(2, java.math.RoundingMode.HALF_UP)
 

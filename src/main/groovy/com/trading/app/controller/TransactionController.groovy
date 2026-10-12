@@ -38,9 +38,11 @@ class TransactionController {
     private final DocumentService documentService
     private final TransactionFilterService filterService
     private final FirmSettingsService firmSettingsService
+    private final FinancialYearService financialYearService
+    private final InvoiceSequenceService invoiceSequenceService
     private final com.trading.app.repository.SavedAddressRepository savedAddressRepository
 
-    TransactionController(PartyService partyService, ProductService productService, TransactionService transactionService, AccountService accountService, InputValidator inputValidator, com.trading.app.service.TransactionValidator transactionValidator, DocumentService documentService, TransactionFilterService filterService, FirmSettingsService firmSettingsService, com.trading.app.repository.SavedAddressRepository savedAddressRepository) {
+    TransactionController(PartyService partyService, ProductService productService, TransactionService transactionService, AccountService accountService, InputValidator inputValidator, com.trading.app.service.TransactionValidator transactionValidator, DocumentService documentService, TransactionFilterService filterService, FirmSettingsService firmSettingsService, FinancialYearService financialYearService, InvoiceSequenceService invoiceSequenceService, com.trading.app.repository.SavedAddressRepository savedAddressRepository) {
         this.partyService = partyService
         this.productService = productService
         this.transactionService = transactionService
@@ -50,6 +52,8 @@ class TransactionController {
         this.documentService = documentService
         this.filterService = filterService
         this.firmSettingsService = firmSettingsService
+        this.financialYearService = financialYearService
+        this.invoiceSequenceService = invoiceSequenceService
         this.savedAddressRepository = savedAddressRepository
     }
 
@@ -83,6 +87,11 @@ class TransactionController {
         model.addAttribute("selectedPartyId", partyId)
         model.addAttribute("savedAddresses", savedAddressRepository.findAllByOrderByLabelAsc())
 
+        // Preview the invoice number this transaction will receive (FY/seq).
+        // Note: concurrent creates may bump the actual value by 1-2; this is a hint, not a guarantee.
+        def previewFy = financialYearService.calculateFinancialYear(LocalDate.now())
+        model.addAttribute("invoiceSequencePreview", "${previewFy}/${invoiceSequenceService.peekNextForFinancialYear(previewFy)}")
+
         if (partyId) {
             def party = partyService.getById(partyId)
             if (party.type == PartyType.SUPPLIER) model.addAttribute("defaultType", "PURCHASE")
@@ -107,6 +116,11 @@ class TransactionController {
                              @RequestParam(name = "remarks", required = false) String remarks,
                              @RequestParam(name = "shippingAddress", required = false) String shippingAddress,
                              @RequestParam(name = "dispatchFrom", required = false) String dispatchFrom,
+                             @RequestParam(name = "notes", required = false) String notes,
+                             @RequestParam(name = "billFile", required = false) org.springframework.web.multipart.MultipartFile billFile,
+                             @RequestParam(name = "files", required = false) org.springframework.web.multipart.MultipartFile[] files,
+                             @RequestParam(name = "docNotes", required = false) String docNotes,
+                             @RequestParam(name = "docCategory", required = false) String docCategory,
                              RedirectAttributes redirectAttributes) {
         inputValidator.validateId(partyId, "party")
         inputValidator.validateId(productId, "product")
@@ -130,7 +144,9 @@ class TransactionController {
             vehicleNumber   : vehicleNumber,
             remarks         : remarks,
             shippingAddress : shippingAddress?.trim() ?: null,
-            dispatchFrom    : dispatchFrom?.trim() ?: null
+            dispatchFrom    : dispatchFrom?.trim() ?: null,
+            notes           : notes?.trim() ?: null,
+            notesUpdatedAt  : notes?.trim() ? new Date() : null
         )
 
         autoSaveAddress(shippingAddress)
@@ -150,8 +166,34 @@ class TransactionController {
 
         Long acctId = (paidAmount ?: 0.0G) > 0 ? (initialAccountId ?: accountService.getDefaultCashAccount().id) : null
         transactionService.createTransaction(transaction, advance, acctId)
+
+        // Primary bill (0 or 1) — becomes what View Invoice serves.
+        if (billFile && !billFile.empty) {
+            try {
+                documentService.uploadDocument(billFile, null, transaction.id, docNotes?.trim() ?: null,
+                                               com.trading.app.entity.DocumentKind.PRIMARY_BILL, null)
+            } catch (Exception e) {
+                log.warn("Failed to save bill for transaction {}: {}", transaction.id, e.message)
+                redirectAttributes.addFlashAttribute("warning", "Transaction created but bill could not be saved: ${e.message}")
+            }
+        }
+        // Supporting documents (0..N) — transport, e-way, clearance, etc.
+        if (files) {
+            files.each { file ->
+                if (file && !file.empty) {
+                    try {
+                        documentService.uploadDocument(file, null, transaction.id, docNotes?.trim() ?: null,
+                                                       com.trading.app.entity.DocumentKind.SUPPORTING, docCategory?.trim() ?: null)
+                    } catch (Exception e) {
+                        log.warn("Failed to save document '{}' for transaction {}: {}", file.originalFilename, transaction.id, e.message)
+                        redirectAttributes.addFlashAttribute("warning", "Transaction created but one or more documents could not be saved: ${e.message}")
+                    }
+                }
+            }
+        }
+
         redirectAttributes.addFlashAttribute("success", "Transaction created successfully.")
-        return "redirect:/transactions"
+        return "redirect:/transactions/${transaction.id}/edit"
     }
 
     @GetMapping("/{id}/edit")
@@ -163,7 +205,8 @@ class TransactionController {
         def initialAmount     = initialPayment?.amount ?: 0.0
         def initialAccountId  = initialPayment?.account?.id
         def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
-        def documents = documentService.getDocumentsForTransaction(id)
+        def primaryBill = documentService.getPrimaryBill(id)
+        def supportingDocs = documentService.getSupportingDocs(id)
 
         // Populate form DTO with transaction data
         def form = new TransactionEditForm()
@@ -176,11 +219,11 @@ class TransactionController {
         form.transactionDate = transaction.transactionDate
         form.initialAmount = initialAmount
         form.initialAccountId = initialAccountId
-        form.advanceAmountEdit = existingAdvance
-        form.useAdvanceEdit = existingAdvance > 0
         form.invoiceNumber = transaction.invoiceNumber
         form.vehicleNumber = transaction.vehicleNumber
         form.remarks = transaction.remarks
+        form.shippingAddress = transaction.shippingAddress
+        form.dispatchFrom = transaction.dispatchFrom
         form.notes = transaction.notes
 
         model.addAttribute("form",              form)
@@ -191,7 +234,9 @@ class TransactionController {
         model.addAttribute("initialAmount",     initialAmount)
         model.addAttribute("initialAccountId",  initialAccountId)
         model.addAttribute("existingAdvanceUsed", existingAdvance)
-        model.addAttribute("documents",         documents)
+        model.addAttribute("primaryBill",       primaryBill)
+        model.addAttribute("supportingDocs",    supportingDocs)
+        model.addAttribute("savedAddresses",    savedAddressRepository.findAllByOrderByLabelAsc())
         return "transaction-edit-form"
     }
 
@@ -227,17 +272,18 @@ class TransactionController {
         transactionDetails.invoiceNumber = form.invoiceNumber
         transactionDetails.vehicleNumber = form.vehicleNumber
         transactionDetails.remarks = form.remarks
+        transactionDetails.shippingAddress = form.shippingAddress?.trim() ?: null
+        transactionDetails.dispatchFrom = form.dispatchFrom?.trim() ?: null
         if (form.notes) {
             transactionDetails.notes = form.notes
             transactionDetails.notesUpdatedAt = new Date()
         }
+        autoSaveAddress(form.shippingAddress)
+        autoSaveAddress(form.dispatchFrom)
 
         inputValidator.validateTransaction(transactionDetails)
         if (form.initialAmount != null) {
             inputValidator.validateAmount(form.initialAmount, true)
-        }
-        if (form.useAdvanceEdit && form.advanceAmountEdit) {
-            inputValidator.validateAmount(form.advanceAmountEdit)
         }
 
         Long initialAccountId = (form.initialAmount != null && form.initialAmount > 0)
@@ -245,7 +291,7 @@ class TransactionController {
             : null
         transactionService.updateTransaction(
             id, transactionDetails, form.partyId, form.productId,
-            form.initialAmount, form.useAdvanceEdit, form.advanceAmountEdit, initialAccountId
+            form.initialAmount, initialAccountId
         )
         redirectAttributes.addFlashAttribute("success", "Transaction updated successfully!")
         return "redirect:/transactions"
@@ -259,16 +305,27 @@ class TransactionController {
     ].asImmutable()
 
     @GetMapping("/{id}/invoice")
-    String viewInvoice(@PathVariable("id") Long id,
+    Object viewInvoice(@PathVariable("id") Long id,
                        @RequestParam(defaultValue = "original") String copy,
                        Model model,
                        jakarta.servlet.http.HttpServletResponse response) {
         def transaction = transactionService.getById(id)
+
+        // If a bill PDF/image was uploaded (via import or manual attach), THAT is the invoice.
+        // Serve it directly; the app-generated template is only a fallback for SALE B2C with no bill.
+        def primaryBill = documentService.getPrimaryBill(id)
+        if (primaryBill) {
+            return org.springframework.http.ResponseEntity
+                .status(org.springframework.http.HttpStatus.FOUND)
+                .location(java.net.URI.create("/documents/${primaryBill.id}/view"))
+                .build()
+        }
+
         if (!transaction.isRegularInvoiceViewable()) {
             if (transaction.type != TransactionType.SALE) {
-                throw new ValidationException("Tax invoices are only for sales transactions. Purchases are tracked via vendor invoices.")
+                throw new ValidationException("No bill attached. Upload the vendor's invoice from the transaction edit page to view it here.")
             } else {
-                throw new ValidationException("B2B transactions require e-Invoice system (not regular invoices).")
+                throw new ValidationException("B2B transactions require e-Invoice system. Upload the signed invoice from the edit page to view it here.")
             }
         }
         response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
@@ -276,6 +333,19 @@ class TransactionController {
         def product = productService.getById(transaction.productId)
 
         def firm = firmSettingsService.getSettings()
+
+        // Bank block on invoice reads from the linked Account (single source of truth
+        // with the ledger). Null when unset, deactivated, or wrong type — template hides
+        // the block accordingly. getById throws if not found, so use try/catch.
+        def bankAccount = null
+        if (firm.defaultBankAccountId != null) {
+            try {
+                def acc = accountService.getById(firm.defaultBankAccountId)
+                if (acc.active != false && acc.type == com.trading.app.entity.account.AccountType.BANK) {
+                    bankAccount = acc
+                }
+            } catch (RuntimeException ignored) { /* account gone; render without bank block */ }
+        }
 
         // amount is already net of discount (calculateAmount subtracts it). Gross = qty * rate.
         def gross = (transaction.quantity ?: 0.0G) * (transaction.rate ?: 0.0G)
@@ -299,11 +369,13 @@ class TransactionController {
         model.addAttribute("party", party)
         model.addAttribute("product", product)
         model.addAttribute("firm", firm)
+        model.addAttribute("bankAccount", bankAccount)
         model.addAttribute("copyNumbers", [1, 2, 3])
-                // Count transactions for sequential invoice number
-        def invoiceSequence = transactionService.countTransactionsForUser()
+        // Sequential invoice number — stamped at create via InvoiceSequenceService.
+        // Legacy rows (pre-fySequence) fall back to the current total count.
+        def invoiceSequence = transaction.fySequence ?: transactionService.countTransactionsForUser()
         model.addAttribute("invoice", [
-            // Sequential invoice number: FY-label/count (e.g. 2026-27/1)
+            // Sequential invoice number: FY-label/sequence (e.g. 2026-27/1)
             invoiceNumber: "${fyLabel(transaction.transactionDate.toLocalDate())}/${invoiceSequence}",
             copyLabel: COPY_LABELS[copy?.toLowerCase()] ?: COPY_LABELS.original,
             placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,

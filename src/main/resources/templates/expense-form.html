@@ -100,7 +100,7 @@
                                 <option value="">Select Account</option>
                                 <option th:each="acc : ${accounts}"
                                         th:value="${acc.id}"
-                                        th:text="${acc.name + ' (' + acc.type + ')'}">
+                                        th:text="${acc.accountHolderName + ' (' + acc.type + ')'}">
                                 </option>
                             </select>
                             <div th:if="${#fields.hasErrors('accountId')}" class="invalid-feedback d-block">

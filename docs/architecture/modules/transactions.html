@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transactions · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({startOnLoad:true, theme:'neutral'});</script>
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / transactions</span>
+</nav>
+
+<h1>Transactions <span class="badge deep">deep</span></h1>
+<p class="lede">Hub of the ledger. Owns the invoice header, line items, and the lifecycle machinery for creating, editing, invoicing, exporting, and FY-locking transactions.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>src/main/groovy/com/trading/app/</code></p>
+
+<h2>Owns</h2>
+<ul>
+  <li><a href="../data-model.html#transaction">Transaction</a></li>
+  <li><a href="../data-model.html#invoicelineitem">InvoiceLineItem</a></li>
+  <li><a href="../data-model.html#moneymovement">MoneyMovement</a> (abstract superclass)</li>
+</ul>
+
+<h2>Services</h2>
+<ul>
+  <li><code>TransactionService.groovy</code> — write orchestrator (create / update / payment facades / queries)</li>
+  <li><code>TransactionValidator.groovy</code> — stock, type, initial-payment, advance-amount checks</li>
+  <li><code>TransactionFilterService.groovy</code> — in-memory filter by type / party / date range</li>
+  <li><code>TransactionExportService.groovy</code> — CSV export of transactions + payment details</li>
+  <li><code>TransactionExportValidator.groovy</code> — date range + format sanity</li>
+  <li><code>FinancialYearService.groovy</code> — FY derivation, bulk FY close, adjustment entries</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>TransactionController.groovy</code> — list, new, create, edit form, update, view invoice</li>
+  <li><code>TransactionExportController.groovy</code> — CSV download</li>
+  <li><code>TransactionPaymentController.groovy</code> — add/delete/clear payment (public ops live in <a href="payments.html">payments module</a>)</li>
+</ul>
+
+<h2>Public operations</h2>
+
+<details>
+<summary>createTransaction(transaction, advanceAmount, initialPaymentAccountId) → Transaction</summary>
+<div class="body">
+<p class="src">Entry: <code>TransactionController.createTransaction</code> → <code>TransactionController.groovy:94-155</code>. Service: <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:60-122</code>. Transactional boundary: <code>@Transactional</code>.</p>
+<pre class="mermaid">
+sequenceDiagram
+  participant C as TransactionController
+  participant S as TransactionService
+  participant PR as PartyRepository
+  participant PS as ProductService
+  participant IV as InputValidator
+  participant TV as TransactionValidator
+  participant FY as FinancialYearService
+  participant PmS as PaymentService
+  participant AS as AdvanceService
+  participant IS as InventoryService
+  participant BC as BalanceCalculator
+  participant TR as TransactionRepository
+  C->>S: createTransaction(txn, advance, acctId)
+  S->>PR: findByIdForUpdate(party.id)  (pessimistic lock)
+  S->>PS: getById(product.id)  (STOCK only)
+  S->>IV: validateQuantity + validateRate  (STOCK only)
+  S->>TV: validateStock(product, allowed, qty)  (SALE only)
+  S->>S: txn.calculateAmount()
+  S->>FY: calculateFinancialYear(txnDate)  (if blank)
+  S->>IV: validateAmount(initialPayment, allowZero=true)
+  alt initialPayment > 0
+    S->>PmS: addPaymentRecord(txn, amt, today, "CASH", null, "Initial payment", acct)
+  end
+  S->>TR: save(txn)
+  alt advance > 0
+    S->>AS: applyAdvanceToTransaction(saved, advance)
+    S->>TR: save(saved)  (persist advance PaymentHistory)
+  end
+  S->>IS: recalculate(product)  (STOCK only)
+  S->>TR: findByPartyId(party.id)
+  S->>BC: recalculatePartyBalance(party, txns)
+  S->>PR: save(party)
+</pre>
+<h4>Guards</h4>
+<ul>
+  <li><a href="../glossary.html#inv-lock-order">INV-LOCK-ORDER-01</a> — party lock before transaction</li>
+  <li><a href="../glossary.html#inv-tx-cashonly">INV-TX-CASHONLY-01</a> — stock validation skipped for CASH_ONLY</li>
+  <li><a href="../glossary.html#inv-stock-sale-guard">INV-STOCK-SALE-GUARD-01</a> — SALE qty ≤ available stock</li>
+  <li><a href="../glossary.html#inv-tx-amount">INV-TX-AMOUNT-01</a>, <a href="../glossary.html#inv-tx-partytype">INV-TX-PARTYTYPE-01</a>, <a href="../glossary.html#inv-tx-xor">INV-TX-XOR-01</a>, <a href="../glossary.html#inv-tx-status">INV-TX-STATUS-01</a> — entity lifecycle validators run on persist</li>
+  <li><a href="../glossary.html#inv-init-pmt-acct">INV-INIT-PMT-ACCT-01</a> — initial payment requires account</li>
+  <li><a href="../glossary.html#inv-fy-stamp">INV-FY-STAMP-01</a> — FY auto-stamped</li>
+</ul>
+<h4>Side-effects</h4>
+<ul>
+  <li>INSERT <a href="../data-model.html#transaction">Transaction</a></li>
+  <li>INSERT 0..1 <a href="../data-model.html#paymenthistory">PaymentHistory</a> (initial)</li>
+  <li>INSERT 0..1 <a href="../data-model.html#paymenthistory">PaymentHistory</a> (advance, mode ADVANCE)</li>
+  <li>UPDATE <a href="../data-model.html#inventory">Inventory</a> for product (STOCK)</li>
+  <li>UPDATE <a href="../data-model.html#party">Party</a>.currentBalance (+ advanceReceived/advanceGiven if advance applied)</li>
+  <li>INSERT 0..1 <a href="../data-model.html#document">Document</a> (<code>kind=PRIMARY_BILL</code>) when the create form carries <code>billFile</code></li>
+  <li>INSERT 0..N <a href="../data-model.html#document">Document</a> (<code>kind=SUPPORTING</code>, with optional <code>category</code>) when the create form carries <code>files[]</code></li>
+</ul>
+<p>Attachment params on the controller: <code>billFile</code> (0..1), <code>files[]</code> (0..N), <code>docCategory</code>, <code>docNotes</code>. Attachment failures are non-fatal — logged + surfaced as a flash warning; the transaction stays committed.</p>
+</div>
+</details>
+
+<details>
+<summary>updateTransaction(txnId, details, partyId, productId, newInitialAmount, useAdvance, newAdvanceAmount, initialPaymentAccountId) → Transaction</summary>
+<div class="body">
+<p class="src">Entry: <code>TransactionController.updateTransaction</code> → <code>TransactionController.groovy:198-252</code>. Service: <code>TransactionService.updateTransaction</code> → <code>TransactionService.groovy:148-172</code>.</p>
+<pre class="mermaid">
+sequenceDiagram
+  participant S as TransactionService
+  participant TR as TransactionRepository
+  participant PR as PartyRepository
+  participant AS as AdvanceService
+  participant PmS as PaymentService
+  participant IS as InventoryService
+  participant BC as BalanceCalculator
+  S->>TR: findById(txnId)
+  S->>S: validateNotClosed(txn)
+  S->>PR: findById(newPartyId)
+  S->>S: detectChanges() [productChanged / partyChanged / typeChanged / needsAdvanceRecalc]
+  S->>S: validateChanges() [type immutable, party immutable, stock, purchase-reduce]
+  S->>S: updateCoreFields() + calculateAmount
+  S->>PmS: addPaymentRecord()  (reconcile initial payment delta)
+  alt advance was applied AND party-change OR type-change
+    S->>AS: reverseAdvanceOnTransaction(oldParty, oldType, oldAdvance)
+    S->>S: txn.clearAdvancePayments()
+  end
+  S->>IS: recalculate(product) + oldProduct if changed
+  S->>BC: recalculatePartyBalance(newParty, txns)
+  S->>PR: save(newParty)
+  S->>TR: save(txn)
+</pre>
+<h4>Guards</h4>
+<ul>
+  <li><a href="../glossary.html#inv-tx-closedat">INV-TX-CLOSEDAT-01</a> — closed-FY txns reject edit</li>
+  <li><a href="../glossary.html#inv-txn-type-immutable">INV-TXN-TYPE-IMMUTABLE-01</a>, <a href="../glossary.html#inv-txn-party-immutable">INV-TXN-PARTY-IMMUTABLE-01</a></li>
+  <li><a href="../glossary.html#inv-stock-reduce-guard">INV-STOCK-REDUCE-GUARD-01</a> — purchase qty cannot drop below total sales</li>
+  <li><a href="../glossary.html#inv-tx-partytype">INV-TX-PARTYTYPE-01</a> — re-validated after edit</li>
+</ul>
+<p>Advance-on-edit path: the <code>reconcileAdvancePayment</code> helper (<code>TransactionService.groovy:253</code>) <em>reverses only</em>; no re-apply from the edit form.</p>
+</div>
+</details>
+
+<details>
+<summary>viewInvoice(id, copy) → stored PDF OR generated "invoice" template</summary>
+<div class="body">
+<p class="src">Entry: <code>TransactionController.viewInvoice</code> → <code>TransactionController.groovy:292-379</code>.</p>
+<h4>Steps</h4>
+<ol>
+  <li>Load txn via <code>TransactionService.getById</code>.</li>
+  <li><strong>Resolver branch — stored bill wins.</strong> Call <code>DocumentService.getPrimaryBill(id)</code>. If present → 302 redirect to <code>GET /documents/{bill.id}/view</code> (inline PDF). The uploaded invoice is the single source of truth; the generated template is only a fallback. See <a href="../glossary.html#inv-invoice-view">INV-INVOICE-VIEW-01</a>.</li>
+  <li>No primary bill AND <code>isRegularInvoiceViewable()</code> fails (not SALE, or B2B) → <code>ValidationException</code> with "upload bill from edit page" guidance.</li>
+  <li>Otherwise render the generated template:
+    <ul>
+      <li>Resolve bank block: read <a href="../data-model.html#firmsettings">FirmSettings</a>.<code>defaultBankAccountId</code>; load the <a href="../data-model.html#account">Account</a> only when active + <code>type=BANK</code>.</li>
+      <li>Compute amounts: <code>gross = qty·rate</code>; <code>taxable = amount</code> (already discounted); <code>tax = taxable · product.gstRate / 100</code>; <code>grandRounded = round(grand, 0 HALF_UP)</code>; <code>roundOff = grandRounded − grand</code>.</li>
+      <li>Determine inter-state: buyer GSTIN state code (first 2 digits) vs <code>firm.stateCode</code>. See <a href="../glossary.html#inv-gst-split">INV-GST-SPLIT-01</a>. B2C defaults to intra-state.</li>
+      <li>Build sequential invoice label <code>{fyLabel(txnDate)}/{fySequence or countTransactionsForUser()}</code>. See <a href="../glossary.html#inv-fy-invnum">INV-FY-INVNUM-01</a>.</li>
+      <li>Convert <code>grandRounded</code> to Indian-numbering words via local <code>amountInWords()</code>.</li>
+      <li>Render <code>invoice.html</code> template (header: original/duplicate/triplicate per <code>?copy=</code>).</li>
+    </ul>
+  </li>
+</ol>
+<p>No DB writes. List button visibility uses <code>TransactionDTO.isInvoiceViewable()</code> = <code>hasPrimaryBill || isRegularInvoiceViewable()</code>; <code>hasPrimaryBill</code> is populated via one batched <code>findTxnIdsWithPrimaryBill</code> call in <code>TransactionService.getAllTransactions</code> (no N+1).</p>
+</div>
+</details>
+
+<details>
+<summary>getAllTransactions() / findById / getById / findByDateRange — read paths</summary>
+<div class="body">
+<p class="src">Service: <code>TransactionService.getAllTransactions</code> → <code>TransactionService.groovy:337</code>, <code>getById</code> → <code>:355</code>, <code>findByDateRange</code> → <code>:367</code>.</p>
+<p>All read methods are <code>@Transactional(readOnly=true)</code> and force-load the LAZY <code>paymentHistory</code> + each payment's LAZY <code>account</code> because <code>spring.jpa.open-in-view=false</code>. Each txn then re-runs <code>updatePaymentState()</code> to refresh in-memory paid/due from the hydrated collection.</p>
+<p>Returns <code>TransactionDTO</code> (constructor at <code>dto/TransactionDTO.groovy</code>).</p>
+</div>
+</details>
+
+<details>
+<summary>Payment facades — delegate to <a href="payments.html">payments module</a></summary>
+<div class="body">
+<p><code>TransactionService</code> keeps back-compat facades for callers that still invoke payments through it:</p>
+<ul>
+  <li><code>addPaymentToTransaction</code> → <code>TransactionService.groovy:292</code> → <code>PaymentService.addPaymentToTransaction</code></li>
+  <li><code>deletePayment</code> → <code>TransactionService.groovy:307</code> → <code>PaymentService.deletePayment</code> + <code>AdvanceService.reverseAdvanceOnTransaction</code> for reversed ADVANCE rows</li>
+  <li><code>clearAllPayments</code> → <code>TransactionService.groovy:320</code> → <code>PaymentService.clearAllPayments</code> + reversal loop</li>
+  <li><code>addPaymentRecord</code> → <code>TransactionService.groovy:328</code> → <code>PaymentService.addPaymentRecord</code></li>
+</ul>
+<p>Both wrappers are <code>@Transactional</code> so advance reversal runs in the same tx as payment deletion.</p>
+</div>
+</details>
+
+<details>
+<summary>Financial Year — closeFinancialYear / createAdjustmentEntry / getClosedYearSummary</summary>
+<div class="body">
+<p class="src">Service: <code>FinancialYearService.groovy</code> (whole class <code>@Transactional</code>).</p>
+<h4>calculateFinancialYear(date) → "YYYY-YY"</h4>
+<ul>
+  <li>Reads <a href="../data-model.html#firmsettings">FirmSettings</a>.<code>financialYearStart</code> (day/month). Throws if settings or FY start missing.</li>
+  <li>Format: <code>${year}-${(year+1) % 100 zero-padded}</code>. See <a href="../glossary.html#inv-fy-fmt">INV-FY-FMT-01</a>. Source: <code>FinancialYearService.groovy:33-58</code>.</li>
+</ul>
+<h4>closeFinancialYear(fy)</h4>
+<pre class="mermaid">
+sequenceDiagram
+  participant S as FinancialYearService
+  participant TR as TransactionRepository
+  participant ER as ExpenseRepository
+  S->>S: validate FY regex \d{4}-\d{2}
+  S->>S: today &gt;= fyEndYear-03-31  (reject if before)
+  S->>S: closed-years cache lookup; reject if already closed
+  S->>TR: closeFinancialYear(fy)  (batch UPDATE: closedAt=NOW WHERE financialYear=fy)
+  S->>ER: closeFinancialYear(fy)  (batch UPDATE)
+  S->>S: @CacheEvict closedFinancialYears
+</pre>
+<ul>
+  <li><a href="../glossary.html#inv-fy-close-past">INV-FY-CLOSE-PAST-01</a>, <a href="../glossary.html#inv-fy-close-idempotent">INV-FY-CLOSE-IDEMPOTENT-01</a></li>
+  <li>Source: <code>FinancialYearService.groovy:68-104</code>. Batch update query: <code>ExpenseRepository.groovy:44</code>.</li>
+</ul>
+<h4>createAdjustmentEntry(fy, description, amount, party) → Transaction</h4>
+<ul>
+  <li>Rejects null party, non-positive amount, amount &gt; 99_999_999, blank description, non-closed FY.</li>
+  <li>Builds Transaction with <code>invoiceNumber=ADJ-{fy}-{last6digits-of-currentMs}</code>, <code>type=PURCHASE</code>, <code>transactionCategory=CASH_ONLY</code>, <code>closedAt=now</code>.</li>
+  <li><a href="../glossary.html#inv-fy-adj">INV-FY-ADJ-01</a>. Source: <code>FinancialYearService.groovy:114-154</code>.</li>
+</ul>
+<h4>getClosedFinancialYears() — cached list</h4>
+<p><code>@Cacheable("closedFinancialYears")</code> at <code>FinancialYearService.groovy:160</code>. Scans both Transaction and Expense for distinct <code>financialYear</code> where <code>closedAt != null</code>. Sorted newest first.</p>
+<h4>getClosedYearSummary(fy) → ClosedYearSummaryDTO</h4>
+<p>Aggregates total sales, purchases, expenses, gross profit, net profit for the FY. Source: <code>FinancialYearService.groovy:201-226</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Export — exportTransactionsAsCsv / exportPaymentDetailsAsCsv</summary>
+<div class="body">
+<p class="src">Service: <code>TransactionExportService.groovy</code>. Controller: <code>TransactionExportController.groovy</code> endpoint <code>GET /transactions/export</code>.</p>
+<p>Formatters delegate numeric values via local <code>formatAmount</code> and CSV escape via local <code>escapeCsv</code> (<code>TransactionExportService.groovy:85, 93</code>). Date range validated by <code>TransactionExportValidator</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Filter — filter(List, criteria) → List</summary>
+<div class="body">
+<p class="src">Service: <code>TransactionFilterService.filter</code> → <code>TransactionFilterService.groovy:20</code>. Pure in-memory predicate on type / partyId / fromDate / toDate from <code>TransactionFilterCriteria</code> (<code>dto/TransactionFilterCriteria.groovy</code>).</p>
+</div>
+</details>
+
+<h2>State transitions</h2>
+<p><a href="../data-model.html#transactionstatus">TransactionStatus</a> enum has one value (<code>ACTIVE</code>). No status transitions. Life-cycle gates live on <code>closedAt</code>:</p>
+<table>
+<tr><th>closedAt</th><th>Editable?</th><th>Can add/delete/clear payment?</th><th>Entry mode</th></tr>
+<tr><td>null</td><td>yes</td><td>yes</td><td>normal CRUD</td></tr>
+<tr><td>set</td><td>no</td><td>no</td><td>adjustment entries only (<a href="../glossary.html#term-adjustment">Adjustment Entry</a>)</td></tr>
+</table>
+
+<h2>Depends on</h2>
+<ul>
+  <li><a href="parties.html">Parties</a> — lock + balance recomputation</li>
+  <li><a href="products.html">Products</a> — product reference, stock keys</li>
+  <li><a href="inventory.html">Inventory</a> — stock recalculation on write</li>
+  <li><a href="accounts.html">Accounts</a> — initial-payment account resolution</li>
+  <li><a href="payments.html">Payments</a> — all payment lifecycle operations</li>
+  <li><a href="firm-settings.html">Firm settings</a> — FY start date, GST state code, default bank account</li>
+</ul>
+
+<h2>Depended on by</h2>
+<ul>
+  <li><a href="bill-import.html">Bill import</a> — commits parsed drafts via <code>TransactionService.createTransaction</code></li>
+  <li><a href="reports.html">Reports</a> — reads via <code>TransactionRepository</code></li>
+  <li><a href="reconciliation.html">Reconciliation</a> — matches bank statement lines to transactions</li>
+</ul>
+
+<footer>
+Snapshot of <code>main</code> · 2026-10-11
+</footer>
+</body>
+</html>

@@ -14,6 +14,7 @@ class UserForm {
     @Size(min = 6, max = 100, message = "Password must be at least 6 characters")
     String password
 
-    @Size(max = 200, message = "Firm name cannot exceed 200 characters")
+    @NotBlank(message = "Firm name is required")
+    @Size(min = 2, max = 200, message = "Firm name must be between 2 and 200 characters")
     String firmName
 }

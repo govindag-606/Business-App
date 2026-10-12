@@ -48,7 +48,15 @@ class ExpenseService {
     }
 
     void deleteExpense(Long id) {
-        expenseRepository.deleteById(id)
+        def expense = expenseRepository.findById(id)
+            .orElseThrow { new InvalidTransactionException("Expense not found: $id") }
+        if (expense.closedAt != null) {
+            throw new ValidationException(
+                "Cannot delete expense from closed financial year ${expense.financialYear}. " +
+                "To record corrections, use adjustment entries."
+            )
+        }
+        expenseRepository.delete(expense)
     }
 
     Expense getById(Long id) {

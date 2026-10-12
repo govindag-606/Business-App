@@ -19,14 +19,18 @@ class AccountController {
     private static final Logger log = LoggerFactory.getLogger(AccountController.class)
 
     private final AccountService accountService
+    private final com.trading.app.service.AccountTransferService accountTransferService
 
-    AccountController(AccountService accountService) {
+    AccountController(AccountService accountService,
+                      com.trading.app.service.AccountTransferService accountTransferService) {
         this.accountService = accountService
+        this.accountTransferService = accountTransferService
     }
 
     @GetMapping("/accounts")
     String accounts(Model model) {
         model.addAttribute("summary", accountService.getBalanceSummary())
+        model.addAttribute("recentTransfers", accountTransferService.getRecentTransfers())
         return "accounts"
     }
 
@@ -54,7 +58,7 @@ class AccountController {
         }
 
         def account = new Account(
-            name: form.name,
+            accountHolderName: form.accountHolderName,
             type: AccountType.valueOf(form.type),
             bankName: form.bankName,
             accountNumber: form.accountNumber,
@@ -73,7 +77,7 @@ class AccountController {
         def hasCashAccount = accountService.getAllAccounts().any { it.type == AccountType.CASH }
 
         def form = new AccountForm(
-            name: account.name,
+            accountHolderName: account.accountHolderName,
             type: account.type.name(),
             bankName: account.bankName,
             accountNumber: account.accountNumber,
@@ -107,13 +111,26 @@ class AccountController {
 
         accountService.updateAccount(id,
             AccountType.valueOf(form.type),
-            form.name,
+            form.accountHolderName,
             form.bankName,
             form.accountNumber,
             form.ifscCode,
             form.bankBranch,
             form.openingBalance ?: 0.0)
         redirectAttributes.addFlashAttribute("success", "Account updated successfully.")
+        return "redirect:/accounts"
+    }
+
+    @PostMapping("/accounts/{id}/deactivate")
+    String deactivateAccount(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+        try {
+            def account = accountService.getById(id)
+            accountService.deactivateAccount(id)
+            redirectAttributes.addFlashAttribute("success",
+                "Account '${account.accountHolderName}' hidden. Existing bills are untouched.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
         return "redirect:/accounts"
     }
 }

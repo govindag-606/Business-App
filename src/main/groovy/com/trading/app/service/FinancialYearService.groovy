@@ -3,13 +3,17 @@ package com.trading.app.service
 import com.trading.app.entity.ledger.Transaction
 import com.trading.app.entity.Expense
 import com.trading.app.entity.FirmSettings
+import com.trading.app.entity.User
 import com.trading.app.entity.party.Party
 import com.trading.app.repository.TransactionRepository
 import com.trading.app.repository.ExpenseRepository
 import com.trading.app.repository.FirmSettingsRepository
+import com.trading.app.repository.UserRepository
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.cache.annotation.CacheEvict
+import org.springframework.security.access.AccessDeniedException
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -23,6 +27,7 @@ class FinancialYearService {
     @Autowired ExpenseRepository expenseRepository
     @Autowired FirmSettingsRepository firmSettingsRepository
     @Autowired FirmSettingsService firmSettingsService
+    @Autowired UserRepository userRepository
 
     /**
      * Calculate financial year (FY) from a given date.
@@ -88,10 +93,7 @@ class FinancialYearService {
             throw new IllegalStateException("Financial year $financialYear is already closed")
         }
 
-        // TODO: Add permission check here. Only admin/firm owner can close FYs
-        // Long userId = TenantContext.getUserId()
-        // FirmSettings firm = firmSettingsService.getSettings()
-        // if (firm.ownerUserId != userId) throw new SecurityException("Only firm owner can close FYs")
+        requireFirmOwner()
 
         // Atomic batch update: close all transactions in FY (single UPDATE statement)
         int txnsClosed = transactionRepository.closeFinancialYear(financialYear)
@@ -179,6 +181,21 @@ class FinancialYearService {
     @CacheEvict(value = "closedFinancialYears", allEntries = true)
     void clearClosedYearsCache() {
         // Cache invalidation on FY close
+    }
+
+    /**
+     * Only FIRM users may close their own financial year. ADMIN and anonymous callers are rejected.
+     * Multi-tenant isolation already restricts the FY data; this guard restricts the operation itself.
+     */
+    private void requireFirmOwner() {
+        def auth = SecurityContextHolder.getContext().getAuthentication()
+        if (auth == null || !auth.isAuthenticated() || auth.name == null) {
+            throw new AccessDeniedException("Authentication required to close a financial year")
+        }
+        User user = userRepository.findByUsername(auth.name).orElse(null)
+        if (user == null || user.role != "FIRM") {
+            throw new AccessDeniedException("Only firm users can close their own financial year")
+        }
     }
 
     /**

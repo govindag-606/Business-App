@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reports · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / reports</span>
+</nav>
+
+<h1>Reports <span class="badge short">short</span></h1>
+<p class="lede">Read-only aggregation across transactions, payments, expenses, inventory, parties. Produces dashboard tiles, financial summaries, daily ledger, and accounting reports (Trial Balance / P&amp;L / Cash Flow).</p>
+
+<p class="src"><strong>Source folder:</strong> <code>service/ReportService.groovy</code>, <code>service/AccountingReportService.groovy</code>, <code>controller/ReportController.groovy</code>, <code>controller/DailyLedgerController.groovy</code>, <code>controller/DashboardController.groovy</code>.</p>
+
+<h2>Services</h2>
+<ul>
+  <li><code>ReportService.groovy</code> (<code>@Transactional</code>) — enhanced reports, financial summary, daily ledger, stock movement, outstanding extraction</li>
+  <li><code>AccountingReportService.groovy</code> (<code>@Transactional(readOnly=true)</code>) — produces <code>TrialBalanceDTO</code>, <code>PnLDTO</code>, <code>CashFlowDTO</code> (declared at <code>AccountingReportService.groovy:155-212</code>). Scaffolded; no production caller.</li>
+  <li><code>PartyRankingService.groovy</code> — top debtors/creditors (see <a href="parties.html">parties</a>). Scaffolded; no production caller.</li>
+  <li><code>StockAlertService.groovy</code> — low-stock alerts (see <a href="inventory.html">inventory</a>)</li>
+</ul>
+
+<h2>Public operations</h2>
+<ul>
+  <li><code>getEnhancedReports(from, to) → Map</code> — <code>ReportService.groovy:72</code></li>
+  <li><code>getFinancialSummaryData(from, to) → Map</code> — <code>ReportService.groovy:99</code>: profit, outstanding, cash received, stock snapshot/movement</li>
+  <li><code>getDailyLedger(from, to) → Map</code> — <code>ReportService.groovy:189</code></li>
+  <li>Private helpers: <code>getCashFlowForPeriod</code>, <code>getInventorySnapshot</code>, <code>calculateStockMovement</code>, <code>extractProfitData</code>, <code>extractOutstanding</code>, <code>extractStockAnalysis</code>, <code>extractCashReceivedData</code> (<code>ReportService.groovy:42-319</code>)</li>
+  <li>Cash payments with <code>paymentMode=OPENING</code> are excluded from all cash-flow aggregates via <code>excludeOpeningPayments</code> at <code>ReportService.groovy:37</code></li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>ReportController.groovy</code> — <code>GET /reports</code> (enhanced reports page)</li>
+  <li><code>DailyLedgerController.groovy</code> — <code>GET /daily-ledger</code>, <code>GET /daily-ledger/export</code></li>
+  <li><code>DashboardController.groovy</code> — <code>GET /</code> (top-level dashboard)</li>
+</ul>
+
+<h2>Depends on</h2>
+<p>Read-only across <a href="transactions.html">Transactions</a>, <a href="payments.html">Payments</a>, <a href="parties.html">Parties</a>, <a href="inventory.html">Inventory</a>, <a href="accounts.html">Accounts</a>, <a href="expenses.html">Expenses</a>, <a href="firm-settings.html">Firm settings</a>.</p>
+
+<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+</body>
+</html>

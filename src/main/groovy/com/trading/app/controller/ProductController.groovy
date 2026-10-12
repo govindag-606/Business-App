@@ -60,6 +60,34 @@ class ProductController {
         return "redirect:/products"
     }
 
+    // JSON create for inline add-product from bill-import review (no page reload).
+    // ponytail: mirrors createProduct() minus opening stock — bill import doesn't set it.
+    @PostMapping(value = "/api", consumes = "application/json", produces = "application/json")
+    @ResponseBody
+    Map createProductJson(@RequestBody Map body) {
+        try {
+            def product = new Product()
+            product.name = (body?.name as String)?.trim()
+            product.unit = ((body?.unit as String)?.trim() ?: "KG")
+            String hsn = (body?.hsnCode as String)?.trim()
+            if (hsn) product.hsnCode = hsn.take(8)
+            if (body?.gstRate != null && body.gstRate.toString().trim() != '') {
+                BigDecimal g = new BigDecimal(body.gstRate.toString())
+                if (g < 0.0G || g > 100.0G) {
+                    return [error: "GST rate must be between 0 and 100"]
+                }
+                product.gstRate = g
+            }
+            inputValidator.validateProduct(product)
+            def saved = productService.createProduct(product)
+            return [id: saved.id, name: saved.name, unit: saved.unit,
+                    gstRate: saved.gstRate, hsnCode: saved.hsnCode]
+        } catch (Exception e) {
+            log.warn("Inline product create failed: {}", e.message)
+            return [error: (e.message ?: "Failed to create product")]
+        }
+    }
+
     @GetMapping("/{id}/edit")
     String editProductForm(@PathVariable("id") Long id, Model model) {
         model.addAttribute("product", productService.getById(id))

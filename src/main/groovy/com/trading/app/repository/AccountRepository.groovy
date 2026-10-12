@@ -1,6 +1,7 @@
 package com.trading.app.repository
 
 import com.trading.app.entity.account.Account
+import com.trading.app.entity.account.AccountType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -8,6 +9,9 @@ import org.springframework.stereotype.Repository
 
 @Repository
 interface AccountRepository extends JpaRepository<Account, Long> {
+
+    // Active accounts of a given type (BANK/CASH), name-sorted — for pick-lists.
+    List<Account> findByTypeAndActiveTrueOrderByAccountHolderNameAsc(AccountType type)
 
     /**
      * Sum of all CashPayments RECEIVED into a specific account

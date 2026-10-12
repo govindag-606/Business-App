@@ -33,6 +33,12 @@ class BillDraftDTO implements Serializable {
     String rawText                   // raw PDF text (for the collapsed transparency panel)
     Long duplicateOfTransactionId    // set if this invoice#+party already exists — commit will be blocked
 
+    // Raw PDF kept in session so commit can persist it as the transaction's PRIMARY_BILL.
+    // "View Invoice" streams this instead of the app-generated template.
+    byte[] rawPdfBytes
+    String rawPdfFilename
+    String rawPdfContentType
+
     static class LineDraft implements Serializable {
         String rawName               // product name as printed on the HSN row
         String description           // continuation text on the row below (nullable)

@@ -1,0 +1,47 @@
+ISSUE-01 · Bill upload picks the wrong party on some PDFs -> either side of party is our side only, we are just fuzzy checking if 1 is ours or not.
+its just helping us. Also, from thhis we can check if its sales or purchase based on the location of name like in starting of page only we have party owner name which is created the bill (sale person ususally)
+
+ISSUE-02 · Invoice numbers reused when a transaction is deleted 
+
+Deleting a transaction shrinks the count, so the next new transaction reuses an earlier sequence number, so i think it is better to have last seq counter, as it is not right to do this. skippinh a seqence is okay, since it is for uniqueness and internal refrenecing thats all ryt?
+
+ISSUE-03 · Account Transfers blocked for regular users  (Explain more baout it, i dont know baout this feature, is it accessible from Ui? )
+
+ISSUE-04 · Opening Balance disappears on edit form high -> first of all we should and cannto edit it, in display just change to actual number thats all.
+
+
+ISSUE-05 · B2B parties can't be paid in cash (dropdown lets you pick anyway) high
+Deep down more on this... the issue was we should not create bill around it.. thats all, rest payemnt can be done in any way. read this carefully
+
+ISSUE-06 · Only ONE cash account allowed high (not an issue - intentional)
+
+ISSUE-07 · Dashboard / Reports hide features that already exist high (Do it, but before implmentation, have thorrugh hcechk of correctness)
+
+
+ISSUE-08 · "Close Financial Year" has no UI high
+
+i dont get it ? what do u mean by closing it ? we are just mentioning it ryt ? Explain me first 
+
+ISSUE-09 · Deactivating a referenced account is impossible without migration medium
+ do we even have optin to deactivate it ?
+ 
+ISSUE-10 · Backup only runs for the first-registered firm medium
+
+
+wrong wrong, whoever i confiugure for daily backup must have this timely backup. whcih is distinct from toher firm backup timelines
+
+
+ Edit Transaction cannot change party or type  -> this is expected and correct
+ 
+ 
+ 
+ISSUE-12 · Delete button on Expenses has no confirmation medium (Add it)
+
+
+
+ISSUE-14 · PaymentHistory.targetTransaction field is dead low (cleanup)
+
+ISSUE-15 · TransactionStatus has one value low (get more info to it first, its usecase and etc)
+
+
+  

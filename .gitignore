@@ -41,3 +41,9 @@ backups/
 
 # JVM attach-listener sockets left behind by IDE debug attach
 .attach_pid*
+
+# Real customer bills — keep out of git regardless of extension
+src/test/resources/bill-samples/
+
+# Agent worktree scratch
+.claude/

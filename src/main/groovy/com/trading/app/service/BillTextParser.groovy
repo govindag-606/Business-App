@@ -22,6 +22,9 @@ class BillTextParser {
     // Date formats (order matters — try longer first)
     private static final List<String> DATE_FORMATS = [
         "dd MMM yyyy", "dd MMMM yyyy", "d MMM yyyy", "d MMMM yyyy",
+        "dd MMM yy", "d MMM yy",
+        "dd-MMM-yyyy", "d-MMM-yyyy", "dd-MMM-yy", "d-MMM-yy",
+        "dd/MMM/yyyy", "d/MMM/yyyy", "dd/MMM/yy", "d/MMM/yy",
         "dd/MM/yyyy", "dd-MM-yyyy", "d/M/yyyy", "d-M-yyyy",
         "dd/MM/yy", "dd-MM-yy", "yyyy-MM-dd"
     ]
@@ -32,8 +35,10 @@ class BillTextParser {
     private static final Pattern AMOUNT =
         ~/(?:₹|Rs\.?)?\s*([\d]{1,3}(?:,\d{2,3})*\.\d{2}|\d+\.\d{2})/
     // Grand total keyword variants (case-insensitive). Multi-line safe: value can be on next line.
+    // Plain "total" is intentionally lowest-priority — many item rows also say "Total Qty" etc.
+    // Priority ranking is in `findGrandTotal`.
     private static final Pattern GRAND_TOTAL_LABEL =
-        ~/(?i)(grand\s*total|amount\s*payable|net\s*payable|net\s*amount|invoice\s*total|total\s*amount(?!\s*\(in\s*words))/
+        ~/(?i)(grand\s*total|amount\s*payable|net\s*payable|net\s*amount|invoice\s*total|total\s*amount(?!\s*\(in\s*words|\s*in\s*words)|total\s*(?:invoice)?\s*value|amount\s*chargeable(?!\s*\(in\s*words|\s*in\s*words)|\btotal\b)/
     // HSN: standalone 4/6/8 digit code
     private static final Pattern HSN = ~/\b(\d{4}|\d{6}|\d{8})\b/
     // Unit tokens after a numeric qty
@@ -126,15 +131,21 @@ class BillTextParser {
         draft.partyGstin = partyGstin
         draft.partyState = partyGstin?.substring(0, 2)
 
-        // Look for the customer-side label; take first non-noise line after it.
-        String name = findValueNearLabel(lines,
-            [~/(?i)^\s*(customer\s*details|bill\s*to|buyer|billed\s*to|consignee|to)\s*[:.]?\s*$/,
-             ~/(?i)(customer\s*details|bill\s*to|buyer|billed\s*to|consignee)\s*[:.]/],
-            5)
-        if (name) draft.partyName = name.take(255)
-        // Fallback for B2B with GSTIN: line above the party GSTIN
-        if (!draft.partyName && partyGstin) {
-            draft.partyName = findNameNearGstin(lines.join("\n"), partyGstin)?.take(255)
+        // Direction matters: for PURCHASE, party = the SELLER (top of bill, near its GSTIN).
+        // For SALE, party = the BUYER (labeled "Bill to / Buyer / Consignee / Customer").
+        // For B2B we always have partyGstin — walk back from that line and pick the closest
+        // firm-name-shaped line. Skips address, IRN, Ack, State, PAN, CIN, FSSAI noise.
+        if (partyGstin) {
+            draft.partyName = findFirmNameAboveGstin(lines, partyGstin)?.take(255)
+        }
+
+        // B2C sale (no party GSTIN) → find via label section.
+        if (!draft.partyName) {
+            String name = findValueNearLabel(lines,
+                [~/(?i)^\s*(customer\s*details|bill\s*to|buyer|billed\s*to|consignee|to)\s*(?:\([^)]*\))?\s*[:.]?\s*$/,
+                 ~/(?i)(customer\s*details|bill\s*to|buyer|billed\s*to|consignee)\s*(?:\([^)]*\))?\s*[:.]/],
+                5)
+            if (name) draft.partyName = name.take(255)
         }
     }
 
@@ -196,19 +207,71 @@ class BillTextParser {
         return out ?: t.split(/\s{2,}/)[0].trim()
     }
 
-    private static String findNameNearGstin(String text, String gstin) {
+    // Firm-shape hints. When any of these appear in a candidate line it's very likely
+    // a company name (not an address, code, or label).
+    private static final Pattern FIRM_SUFFIX = ~/(?i)\b(pvt\.?\s*ltd|private\s+limited|limited|ltd\.?|llp|inc\.?|corp(?:oration)?|company|co\.?|traders?|trading|enterprises?|industries|products|agencies?|associates?|sons|bros|brothers|foods?|oils?|mills|group|international|exports?|imports?|marketing|services)\b/
+    // Address / non-name markers. If present → skip the line as firm-name candidate.
+    private static final Pattern ADDRESS_MARKER = ~/(?i)\b(road|street|floor|marg|bazar|bazaar|nagar|colony|sector|plot|house|mohalla|lane|gali|block|building|survey\s*no|opp\.?|near|behind|next\s*to|pin|pincode|p\.?o\.?|p\.?b\.?|po\s*box|dcm|ajmer|jaipur|agra|kolkata|mumbai|chennai|delhi|hyderabad|bangalore|bengaluru|pune|ahmedabad|surat|jamnagar|kachchh|gandhidham|survey)\b/
+    // Lines whose *first token* is one of these labels — treat as noise for name detection.
+    private static final Pattern NAME_LINE_LABEL_PREFIX = ~/(?i)^\s*(state|gstin|gstin\/uin|pan|pan\s*no|cin|cin\s*no|fssai|fssai\s*no|phone|mobile|tel|e-?mail|email|irn|ack|reference|ref|buyer'?s?\s*order|dispatch|delivery|terms|motor|vehicle|bill\s*of|billed|consignee|shipped|ship\s*to|bill\s*to|customer|invoice|dated?|place\s*of|mode|transporter|eway|e-way|way\s*bill|ackno)\b/
+
+    /**
+     * Walk up from the GSTIN line and return the first line whose FIRST COLUMN (split on 2+ spaces)
+     * looks like a firm name. Handles PDF layouts where columns are flattened into one line.
+     */
+    static String findFirmNameAboveGstin(List<String> lines, String gstin) {
         if (!gstin) return null
-        def lines = text.split(/\r?\n/)
-        for (int i = 0; i < lines.length; i++) {
-            if (lines[i].contains(gstin)) {
-                for (int j = i - 1; j >= Math.max(0, i - 5); j--) {
-                    def s = lines[j].trim()
-                    if (s && !s.matches(/^[\d\s\W]+$/) && s.length() >= 3) return s
-                }
-                return null
-            }
+        def upperGstin = gstin.toUpperCase()
+        int idx = -1
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines[i].toUpperCase().contains(upperGstin)) { idx = i; break }
+        }
+        if (idx < 0) return null
+
+        // First pass: prefer lines with firm-suffix keywords. Wide lookback because
+        // PDFBox-flattened e-invoice headers (Ack/IRN/E-Way blocks) can be 20+ lines tall.
+        for (int j = idx - 1; j >= Math.max(0, idx - 25); j--) {
+            def col = firstColumn(lines[j])
+            if (isFirmNameShape(col, /*requireSuffix*/ true)) return col
+        }
+        // Fallback: any non-noise, non-address candidate line (shorter reach — noisier).
+        for (int j = idx - 1; j >= Math.max(0, idx - 15); j--) {
+            def col = firstColumn(lines[j])
+            if (isFirmNameShape(col, /*requireSuffix*/ false)) return col
         }
         return null
+    }
+
+    /** Split a table-flattened line on 2+ spaces; return the first non-empty column, trimmed. */
+    static String firstColumn(String line) {
+        if (!line) return ""
+        def cols = line.trim().split(/\s{2,}/)
+        return cols.length > 0 ? cols[0].trim() : ""
+    }
+
+    /**
+     * Firm-name shape: 3+ chars, has letters, not a labelled/coded/address line.
+     * If `requireSuffix`, must also contain a company suffix (Ltd, Traders, Enterprises, …).
+     */
+    static boolean isFirmNameShape(String s, boolean requireSuffix) {
+        if (!s || s.length() < 3) return false
+        // Must have some letters and not be mostly digits/punctuation.
+        int letters = s.replaceAll(/[^A-Za-z]/, "").length()
+        if (letters < 3) return false
+        if (letters * 2 < s.length()) return false   // <50% letters → probably code/address
+        // Skip lines whose FIRST TOKEN is a known field label.
+        if (NAME_LINE_LABEL_PREFIX.matcher(s).find()) return false
+        // Skip lines that look like postal addresses.
+        if (ADDRESS_MARKER.matcher(s).find()) return false
+        // Skip lines that start with a digit or a quote (address-y).
+        char c0 = s.charAt(0)
+        if (Character.isDigit(c0) || c0 == '"' || c0 == '\'' || c0 == '(') return false
+        // Strong preference for firm-suffix lines.
+        if (FIRM_SUFFIX.matcher(s).find()) return true
+        if (requireSuffix) return false
+        // Weak fallback: uppercase or title-case, 2+ words.
+        def words = s.split(/\s+/).findAll { it.length() > 1 }
+        return words.size() >= 2
     }
 
     // ── Invoice number ───────────────────────────────────────────────────────
@@ -293,7 +356,7 @@ class BillTextParser {
 
     // ── Grand total ──────────────────────────────────────────────────────────
 
-    /** Pick the strongest total: prefer "Amount Payable" / "Grand Total" LAST occurrence. */
+    /** Pick the strongest total: prefer explicit labels ("Amount Payable" / "Grand Total") over generic "Total". */
     static BigDecimal findGrandTotal(List<String> lines) {
         BigDecimal best = null
         def priority = { String lbl ->
@@ -302,9 +365,12 @@ class BillTextParser {
             if (l.contains("net payable")) return 90
             if (l.contains("grand total")) return 80
             if (l.contains("invoice total")) return 70
+            if (l.contains("amount chargeable")) return 65
             if (l.contains("net amount")) return 60
             if (l.contains("total amount")) return 50
-            return 0
+            if (l.contains("total value") || l.contains("total invoice value")) return 45
+            // Plain "total" alone — lowest, only picked when nothing better matched.
+            return 10
         }
         int bestPriority = -1
         for (int i = 0; i < lines.size(); i++) {
@@ -313,8 +379,10 @@ class BillTextParser {
             if (!lm.find()) continue
             def lbl = lm.group(1)
             def p = priority(lbl)
-            // Search same line + next 1 for amount
-            def amt = firstAmount(line.substring(lm.end())) ?: (i + 1 < lines.size() ? firstAmount(lines[i + 1]) : null)
+            // Total lines can flatten column-wise: pick the LARGEST amount on the label line
+            // (qty like "34,930.000" won't beat "52,44,740.00"), fall back to next line.
+            def amt = largestAmount(line.substring(lm.end()))
+            if (amt == null && i + 1 < lines.size()) amt = largestAmount(lines[i + 1])
             if (amt != null && (p > bestPriority || (p == bestPriority && amt > (best ?: 0.0G)))) {
                 best = amt
                 bestPriority = p
@@ -323,13 +391,10 @@ class BillTextParser {
         return best
     }
 
-    private static BigDecimal firstAmount(String s) {
+    private static BigDecimal largestAmount(String s) {
         if (!s) return null
-        def m = AMOUNT.matcher(s)
-        if (m.find()) {
-            try { return new BigDecimal(m.group(1).replace(",", "")) } catch (Exception ignored) {}
-        }
-        return null
+        def amounts = extractAllAmounts(s)
+        return amounts.isEmpty() ? null : amounts.max()
     }
 
     // ── Line items ───────────────────────────────────────────────────────────

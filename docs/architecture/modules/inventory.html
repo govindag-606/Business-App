@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inventory · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / inventory</span>
+</nav>
+
+<h1>Inventory <span class="badge medium">medium</span></h1>
+<p class="lede">On-hand stock per <a href="../data-model.html#product">Product</a>. Fully derived from <a href="transactions.html">Transactions</a> + opening stock — recomputed on every transaction write, never incremented inline.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>src/main/groovy/com/trading/app/service/</code>.</p>
+
+<h2>Owns</h2>
+<ul>
+  <li><a href="../data-model.html#inventory">Inventory</a></li>
+</ul>
+
+<h2>Services</h2>
+<ul>
+  <li><code>InventoryService.groovy</code> — recalculate + initialize + queries</li>
+  <li><code>StockAlertService.groovy</code> — low-stock alerts (<code>@Transactional(readOnly=true)</code>)</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>InventoryController.groovy</code> — <code>GET /inventory</code> (stock summary table)</li>
+  <li><code>AjaxController.groovy</code> — <code>GET /api/products/{id}/stock</code>, <code>GET /api/transactions/{txnId}/stock</code></li>
+</ul>
+
+<h2>Public operations</h2>
+
+<details>
+<summary>recalculate(product)</summary>
+<div class="body">
+<p class="src"><code>InventoryService.recalculate</code> → <code>InventoryService.groovy:30-72</code> (<code>@Transactional</code>). No-op if product is null.</p>
+<ol>
+  <li>Load all <a href="../data-model.html#transaction">Transaction</a> rows with this product id, split by type.</li>
+  <li>Sum single-line qty and value from <code>quantity</code> × <code>rate</code>.</li>
+  <li>Walk every transaction's <code>lineItems</code>; sum qty + value for lines whose product.id matches.</li>
+  <li>Compute: <code>netQty = max(0, openingStock + totalPurchaseQty − totalSaleQty)</code>; <code>avgPrice = (openingValue + Σ purchaseValue) / (openingQty + totalPurchaseQty)</code> scale 2 HALF_UP (zero when denominator ≤ 0).</li>
+  <li>Upsert <a href="../data-model.html#inventory">Inventory</a> row.</li>
+</ol>
+<p>Invariants: <a href="../glossary.html#inv-stock">INV-STOCK-01</a>, <a href="../glossary.html#inv-stock-avg">INV-STOCK-AVG-01</a>.</p>
+</div>
+</details>
+
+<details>
+<summary>initialize(product)</summary>
+<div class="body">
+<p class="src"><code>InventoryService.initialize</code> → <code>InventoryService.groovy:77-86</code>. Called when a new <a href="../data-model.html#product">Product</a> is created with non-zero opening stock. Creates an <a href="../data-model.html#inventory">Inventory</a> row with <code>quantity = openingStock</code> and <code>averagePrice = openingStockRate</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>getQuantity(product) / getAveragePrice(product)</summary>
+<div class="body">
+<p class="src"><code>InventoryService.groovy:88, 93</code>. Simple getters off the current <a href="../data-model.html#inventory">Inventory</a> row.</p>
+</div>
+</details>
+
+<details>
+<summary>availableForNewSale(product) / availableForEditSale(product, excludeTxnId)</summary>
+<div class="body">
+<p class="src"><code>InventoryService.groovy:99, 104-114</code>.</p>
+<ul>
+  <li><code>availableForNewSale</code> = current <code>Inventory.quantity</code>.</li>
+  <li><code>availableForEditSale</code> = <code>max(0, openingStock + Σ all-purchases − Σ other-sales)</code>. Excludes the sale being edited so an existing qty can be re-saved without false guard.</li>
+</ul>
+<p>Called by <code>TransactionService.validateStock</code> at <code>TransactionService.groovy:380-388</code>. See <a href="../glossary.html#inv-stock-sale-guard">INV-STOCK-SALE-GUARD-01</a>.</p>
+</div>
+</details>
+
+<details>
+<summary>getProductWiseSummary() → Map</summary>
+<div class="body">
+<p class="src"><code>InventoryService.getProductWiseSummary</code> → <code>InventoryService.groovy:117-135</code> (<code>@Transactional(readOnly=true)</code>). Returns stock summary rows (productName, unit, quantity, averagePrice, stockValue, lastUpdated) plus totals (totalValue, totalProducts, productsInStock). Used by <code>/inventory</code> page.</p>
+</div>
+</details>
+
+<details>
+<summary>stockInfoForEdit(transactionId, product) → Map (Ajax)</summary>
+<div class="body">
+<p class="src"><code>InventoryService.groovy:138-152</code>. Served at <code>/api/transactions/{txnId}/stock</code> for the edit-transaction form's live validation.</p>
+<p>Returns: <code>{quantity, unit, productName, availableForEdit, existingTransactionQty, maxAllowedQuantity, canEdit}</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>getLowStockAlerts() → List&lt;StockAlertDTO&gt;</summary>
+<div class="body">
+<p class="src"><code>StockAlertService.getLowStockAlerts</code> → <code>StockAlertService.groovy:23</code>. Scans inventories where <code>quantity &lt; product.minStockLevel</code>. Severity classified by <code>calculateSeverity</code> at <code>StockAlertService.groovy:77</code>. DTO at <code>StockAlertService.groovy:88</code>.</p>
+</div>
+</details>
+
+<h2>Depends on</h2>
+<ul>
+  <li><a href="transactions.html">Transactions</a> — read all txns per product on each recalc</li>
+  <li><a href="products.html">Products</a> — opening stock, min level, unit</li>
+</ul>
+
+<h2>Depended on by</h2>
+<ul>
+  <li><a href="transactions.html">Transactions</a> — create/update calls <code>recalculate(product)</code> and <code>validateStock</code></li>
+  <li><a href="reports.html">Reports</a> — stock snapshot + movement</li>
+  <li><a href="products.html">Products</a> — product-create triggers <code>initialize</code></li>
+</ul>
+
+<footer>
+Snapshot of <code>main @ 178b631</code> · 2026-08-03
+</footer>
+</body>
+</html>

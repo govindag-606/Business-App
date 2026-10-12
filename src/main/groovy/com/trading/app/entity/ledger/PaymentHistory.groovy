@@ -28,7 +28,7 @@ class PaymentHistory {
     Transaction transaction
 
     @NotNull(message = "Payment amount cannot be null")
-    @DecimalMin(value = "0.01", message = "Payment amount must be greater than zero")
+    @DecimalMin(value = "1", message = "Payment amount must be at least ₹1")
     BigDecimal amount = 0.0
 
     @NotNull(message = "Payment date cannot be null")
@@ -53,12 +53,6 @@ class PaymentHistory {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "account_id")
     Account account
-
-    // Payment allocation tracking: links this payment to the specific transaction it settles
-    // Nullable: allows payment to specify which transaction it settles (for multi-invoice payments)
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "target_transaction_id")
-    Transaction targetTransaction
 
     // Bank reconciliation: tracks whether payment has been matched to bank statement
     @Enumerated(EnumType.STRING)
@@ -94,6 +88,22 @@ class PaymentHistory {
     @Override
     String toString() {
         return "PaymentHistory[id=$id, amount=$amount, date=$paymentDate, mode=$paymentMode]"
+    }
+
+    // Equality by DB id when present (so the same persistent row loaded twice compares equal
+    // and dedupes in a Set), identity fallback before insert (two unsaved rows are distinct).
+    // This is what makes `Set<PaymentHistory>` on Transaction safe — see Transaction.paymentHistory.
+    @Override
+    boolean equals(Object other) {
+        if (this.is(other)) return true
+        if (!(other instanceof PaymentHistory)) return false
+        PaymentHistory o = (PaymentHistory) other
+        return this.id != null && this.id == o.id
+    }
+
+    @Override
+    int hashCode() {
+        return this.id != null ? this.id.hashCode() : System.identityHashCode(this)
     }
 }
 

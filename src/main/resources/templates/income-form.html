@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='New Income', content=~{::.content})}">
+<body>
+<div class="content">
+<div class="container my-4">
+  <h1 class="mb-3">Record Income</h1>
+  <p class="text-muted">Bank interest, owner capital, refunds, asset sales — anything that lands in a cash/bank account but isn't a sale to a party.</p>
+
+  <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+    <span th:text="${error}"></span>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+
+  <form method="post" th:action="@{/income}" th:object="${income}">
+    <div class="row">
+      <div class="col-md-4 mb-3">
+        <label for="incomeDate" class="form-label">Date *</label>
+        <input type="date" class="form-control" id="incomeDate" required
+               name="incomeDate"
+               th:value="${#temporals.format(income.incomeDate, 'yyyy-MM-dd')}"
+               th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
+      </div>
+      <div class="col-md-4 mb-3">
+        <label for="amount" class="form-label">Amount (₹) *</label>
+        <input type="number" step="0.01" min="1" class="form-control" id="amount" th:field="*{amount}" required>
+      </div>
+      <div class="col-md-4 mb-3">
+        <label for="category" class="form-label">Category *</label>
+        <select class="form-control" id="category" th:field="*{category}" required>
+          <option value="">Select category</option>
+          <option th:each="c : ${categories}" th:value="${c}" th:text="${c.name()}"></option>
+        </select>
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <label for="description" class="form-label">Description *</label>
+      <input type="text" class="form-control" id="description" th:field="*{description}"
+             required minlength="3" maxlength="500" placeholder="e.g. HDFC Q2 interest credit">
+    </div>
+
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label for="receivedFrom" class="form-label">Received From</label>
+        <input type="text" class="form-control" id="receivedFrom" th:field="*{receivedFrom}" maxlength="100"
+               placeholder="Optional">
+      </div>
+      <div class="col-md-6 mb-3">
+        <label for="accountId" class="form-label">Deposited To *</label>
+        <select class="form-control" id="accountId" name="accountId" required>
+          <option value="">Select account</option>
+          <option th:each="a : ${accounts}" th:value="${a.id}" th:text="${a.accountHolderName}"></option>
+        </select>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Record Income</button>
+      <a th:href="@{/income}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+</div>
+</body>
+</html>

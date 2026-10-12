@@ -37,7 +37,7 @@ class PartyRankingService {
         java.time.LocalDate thresholdDate = java.time.LocalDate.now().minusDays(overdueThresholdDays)
 
         return allParties
-            .map { party ->
+            .collect { party ->
                 List<Transaction> partyTxns = allTxns.findAll { it.party?.id == party.id }
                 BigDecimal totalDue = partyTxns.sum { it.dueAmount ?: 0.0G } ?: 0.0G
 
@@ -75,7 +75,7 @@ class PartyRankingService {
         java.time.LocalDate thresholdDate = java.time.LocalDate.now().minusDays(overdueThresholdDays)
 
         return allParties
-            .map { party ->
+            .collect { party ->
                 List<Transaction> partyTxns = allTxns.findAll { it.party?.id == party.id }
                 BigDecimal totalDue = partyTxns.sum { it.dueAmount ?: 0.0G } ?: 0.0G
 
@@ -108,7 +108,7 @@ class PartyRankingService {
             .findAll { it.type == TransactionType.SALE }
 
         return allParties
-            .map { party ->
+            .collect { party ->
                 List<Transaction> partySales = allSales.findAll { it.party?.id == party.id }
                 BigDecimal totalSales = partySales.sum { it.amount ?: 0.0G } ?: 0.0G
 
@@ -178,7 +178,7 @@ class PartyRankingService {
     List<AdvanceDTO> getPartyAdvances(int limit = 10) {
         partyRepository.findAll()
             .findAll { (it.advanceReceived ?: 0.0G) > 0.0G || (it.advanceGiven ?: 0.0G) > 0.0G }
-            .map { party ->
+            .collect { party ->
                 new AdvanceDTO(
                     partyId: party.id,
                     partyName: party.name,

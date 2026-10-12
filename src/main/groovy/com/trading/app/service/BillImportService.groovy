@@ -48,7 +48,9 @@ class BillImportService {
         if (!firmSettings?.gstNumber?.trim()) {
             throw new ValidationException("Firm GSTIN not set. Configure it in Settings before importing bills.")
         }
-        String text = extractText(file)
+        // Read bytes ONCE — reused for both text extraction and later persistence as PRIMARY_BILL.
+        byte[] pdfBytes = file.bytes
+        String text = extractText(pdfBytes)
         if (!text?.trim()) {
             throw new ValidationException("Could not extract text from PDF. Is it a scanned image? Only digital PDFs are supported.")
         }
@@ -66,6 +68,11 @@ class BillImportService {
         matchProducts(draft)
         checkDuplicateTransaction(draft)
         addWarnings(draft)
+
+        // Keep the raw PDF so commit can persist it as the primary bill.
+        draft.rawPdfBytes = pdfBytes
+        draft.rawPdfFilename = file.originalFilename ?: "bill.pdf"
+        draft.rawPdfContentType = file.contentType ?: "application/pdf"
         return draft
     }
 
@@ -103,10 +110,10 @@ class BillImportService {
         }
     }
 
-    private String extractText(MultipartFile file) {
+    private String extractText(byte[] pdfBytes) {
         PDDocument doc = null
         try {
-            doc = Loader.loadPDF(file.bytes)
+            doc = Loader.loadPDF(pdfBytes)
             if (doc.numberOfPages > 10) throw new ValidationException("PDF exceeds 10 pages limit")
             def stripper = new PDFTextStripper()
             stripper.sortByPosition = true
@@ -145,23 +152,9 @@ class BillImportService {
             return
         }
 
-        int gstLineIndex = lines.indexOf(ourGstinLine)
-        String firmNameOnBill = null
-
-        if (gstLineIndex > 0) {
-            for (int i = gstLineIndex - 1; i >= Math.max(0, gstLineIndex - 5); i--) {
-                def line = lines[i].trim()
-                if (!line || line.length() < 3) continue
-                if (looksLikeAddress(line)) continue
-
-                // If line contains mixed content (firm name + header keywords), extract firm name part
-                def cleanedLine = extractFirmNamePart(line)
-                if (cleanedLine && !looksLikeLabel(cleanedLine) && !looksLikeHeader(cleanedLine)) {
-                    firmNameOnBill = cleanedLine
-                    break
-                }
-            }
-        }
+        // Delegate to the same shape-filter BillTextParser uses for party name — one source
+        // of truth for "is this line a firm name?" and same walk-back depth.
+        String firmNameOnBill = BillTextParser.findFirmNameAboveGstin(lines, ourGstin)
 
         if (!firmNameOnBill?.trim()) {
             draft.firmNameValidation = "NOT_FOUND"
@@ -181,45 +174,6 @@ class BillImportService {
         }
     }
 
-    private static boolean looksLikeAddress(String s) {
-        // Lines with lots of numbers/punctuation are probably addresses, not company names
-        int digitCount = s.replaceAll(/[^0-9]/, '').length()
-        int totalLen = s.length()
-        return totalLen > 0 && (digitCount > totalLen * 0.3)  // >30% digits = probably address
-    }
-
-    private static boolean looksLikeLabel(String s) {
-        def t = s.toLowerCase()
-        return t.endsWith(":") || t in [
-            "gstin", "pan", "state", "phone", "email", "fssai", "cin",
-            "invoice", "date", "amount", "total", "quantity", "rate"
-        ]
-    }
-
-    private static boolean looksLikeHeader(String s) {
-        // Skip bill header junk: "TAX INVOICE", "ORIGINAL", "FOR RECIPIENT", etc.
-        def t = s.toUpperCase()
-        return t in ["TAX INVOICE", "ORIGINAL", "FOR RECIPIENT", "DUPLICATE", "TRIPLICATE",
-                     "TAX", "ORIGINAL FOR RECIPIENT"] ||
-               t.matches(/.*\s{2,}.*/)  // Multiple spaces = probably spacing artifact
-    }
-
-    private static String extractFirmNamePart(String line) {
-        // Extract firm name from mixed content like "M/S SHREE BANKEY BIHARI TRADERS Invoice #: Date:"
-        // Split at header keywords and take the first part
-        def headerKeywords = ["Invoice", "INVOICE", "Bill", "BILL", "GSTIN", "gstin"]
-        String result = line
-        for (String keyword : headerKeywords) {
-            int pos = result.indexOf(keyword)
-            if (pos > 0) {
-                result = result.substring(0, pos).trim()
-                break
-            }
-        }
-        // Collapse PDF-artifact whitespace so downstream header check doesn't reject
-        // legitimate firm names split by column-aligned spacing.
-        return result.replaceAll(/\s+/, ' ').trim()
-    }
 
     // ── Master matching ──────────────────────────────────────────────────────
 

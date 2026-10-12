@@ -1,0 +1,52 @@
+package com.trading.app.service
+
+import com.trading.app.entity.ledger.InvoiceCounter
+import com.trading.app.repository.InvoiceCounterRepository
+import groovy.transform.PackageScope
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+
+/**
+ * Allocates monotonic invoice sequence numbers per (tenant, financial year).
+ * Numbers never repeat; gaps are allowed if a transaction aborts after allocation.
+ */
+@Service
+class InvoiceSequenceService {
+
+    @PackageScope final InvoiceCounterRepository invoiceCounterRepository
+
+    InvoiceSequenceService(InvoiceCounterRepository invoiceCounterRepository) {
+        this.invoiceCounterRepository = invoiceCounterRepository
+    }
+
+    /**
+     * Returns the next sequence number for the given financial year.
+     * MANDATORY: must run inside a caller-opened transaction so the pessimistic lock
+     * on InvoiceCounter releases on caller commit/rollback.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Long nextForFinancialYear(String financialYear) {
+        if (!financialYear?.trim()) {
+            throw new IllegalArgumentException("Financial year is required to allocate an invoice sequence")
+        }
+        def counter = invoiceCounterRepository.findByFinancialYearForUpdate(financialYear)
+            .orElseGet {
+                invoiceCounterRepository.save(new InvoiceCounter(financialYear: financialYear, counter: 0L))
+            }
+        counter.counter = (counter.counter ?: 0L) + 1L
+        invoiceCounterRepository.save(counter)
+        return counter.counter
+    }
+
+    /**
+     * Non-allocating preview of what the next sequence would be.
+     * For UI hints only — the actual allocation under concurrent writes may differ by a small amount.
+     */
+    @Transactional(readOnly = true)
+    Long peekNextForFinancialYear(String financialYear) {
+        if (!financialYear?.trim()) return 1L
+        def counter = invoiceCounterRepository.findByFinancialYear(financialYear).orElse(null)
+        return (counter?.counter ?: 0L) + 1L
+    }
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Products · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / products</span>
+</nav>
+
+<h1>Products <span class="badge short">short</span></h1>
+<p class="lede">Master data for sellable items. Owns opening stock, GST rate, HSN code, and min-stock threshold.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>service/ProductService.groovy</code>, <code>controller/ProductController.groovy</code>, <code>repository/ProductRepository.groovy</code>.</p>
+
+<h2>Owns</h2>
+<ul>
+  <li><a href="../data-model.html#product">Product</a></li>
+</ul>
+
+<h2>Public operations</h2>
+<ul>
+  <li><code>createProduct(product) → Product</code> — <code>ProductService.groovy:32</code>. On opening stock &gt; 0, delegates to <a href="inventory.html">InventoryService.initialize</a>.</li>
+  <li><code>getById(id) → Product</code> — <code>ProductService.groovy:45</code></li>
+  <li><code>getAllProducts() → List&lt;Product&gt;</code> — <code>ProductService.groovy:52</code>, ordered by name</li>
+  <li><code>updateProduct(id, details) → Product</code> — <code>ProductService.groovy:61</code></li>
+  <li><code>deleteProduct(id)</code> — <code>ProductService.groovy:88</code>, rejects if referenced by any transaction/line item</li>
+  <li><code>getProductWiseSummary() → Map</code> — <code>ProductService.groovy:104</code>, delegates to <a href="inventory.html">InventoryService.getProductWiseSummary</a></li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>ProductController.groovy</code> — <code>GET /products</code>, <code>GET /new</code>, <code>POST /api</code> (JSON create for in-form product), <code>GET /{id}/edit</code>, <code>POST /{id}</code>, <code>GET /{id}/delete</code></li>
+</ul>
+
+<h2>Repository</h2>
+<ul>
+  <li><code>findByHsnCode(hsn)</code> — used by <a href="bill-import.html">bill-import</a> product matching</li>
+  <li><code>searchByQuery(q)</code> — used by <a href="search-dashboard.html">search</a></li>
+</ul>
+
+<h2>Invariants</h2>
+<ul>
+  <li><a href="../glossary.html#inv-prod-uniq">INV-PROD-UNIQ-01</a> — unique (name, unit) per tenant</li>
+  <li><a href="../glossary.html#inv-gst-source">INV-GST-SOURCE-01</a> — Product.gstRate drives invoice GST</li>
+</ul>
+
+<h2>Depends on / depended on by</h2>
+<p>Used by <a href="transactions.html">Transactions</a>, <a href="inventory.html">Inventory</a>, <a href="bill-import.html">Bill-import</a>, <a href="reports.html">Reports</a>, <a href="search-dashboard.html">Search</a>.</p>
+
+<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+</body>
+</html>

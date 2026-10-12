@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Firm settings · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / firm-settings</span>
+</nav>
+
+<h1>Firm settings <span class="badge short">short</span></h1>
+<p class="lede">Per-tenant config: firm identity, GSTIN, Place of Supply, FY start, invoice footer, backup cadence, default bank account.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>service/FirmSettingsService.groovy</code>, <code>controller/SettingsController.groovy</code>, <code>repository/FirmSettingsRepository.groovy</code>.</p>
+
+<h2>Owns</h2>
+<ul>
+  <li><a href="../data-model.html#firmsettings">FirmSettings</a></li>
+</ul>
+
+<h2>Public operations</h2>
+<ul>
+  <li><code>getSettings() → FirmSettings</code> — <code>FirmSettingsService.groovy:32</code>. Tenant-scoped <code>findAll()</code>; if empty, returns an in-memory default seeded with the current user's <code>firmName</code> + <code>financialYearStart</code> defaulting to Apr 1 of the current year.</li>
+  <li><code>saveSettings(settings) → FirmSettings</code> — <code>FirmSettingsService.groovy:44</code>. Runs <code>Validator.validate</code> (bean validation), preserves existing id (one row per tenant), stamps <code>lastUpdated</code>.</li>
+</ul>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>SettingsController.groovy</code> — <code>GET/POST /settings</code> renders <code>firm-settings-form.html</code></li>
+</ul>
+
+<h2>Repository</h2>
+<ul>
+  <li><code>findFirst()</code> — <code>FirmSettingsRepository.groovy:14</code>. Returns Optional of the first row (used by <a href="backup.html">backup scheduler</a>, which runs outside a per-tenant web request).</li>
+</ul>
+
+<h2>Invariants / integrations</h2>
+<ul>
+  <li>Uniqueness: <code>unique(owner_user_id)</code> — one row per firm.</li>
+  <li><code>defaultBankAccountId</code> cross-references <a href="../data-model.html#account">Account</a>; auto-unlinked by <a href="../glossary.html#inv-acc-default-unlink">INV-ACC-DEFAULT-UNLINK-01</a>.</li>
+  <li><code>financialYearStart</code> anchors <a href="../glossary.html#inv-fy-fmt">INV-FY-FMT-01</a> and FY labels.</li>
+  <li><code>gstNumber</code> + <code>stateCode</code> drive <a href="../glossary.html#inv-gst-split">INV-GST-SPLIT-01</a>; firm GSTIN also gates <a href="bill-import.html">bill-import</a> (<a href="../glossary.html#inv-bill-firm-gst">INV-BILL-FIRM-GST-01</a>).</li>
+</ul>
+
+<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+</body>
+</html>

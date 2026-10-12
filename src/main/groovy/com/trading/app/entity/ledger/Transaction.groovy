@@ -102,13 +102,18 @@ class Transaction extends MoneyMovement {
     @Size(max = 10, message = "Financial year cannot exceed 10 characters")
     String financialYear  // e.g. "2024-25"
 
+    // Monotonic per-(tenant, FY) sequence allocated at create time by InvoiceSequenceService.
+    // Rendered on invoices as {financialYear}/{fySequence}. Immutable; gaps allowed on failed inserts.
+    @Column(name = "fy_sequence")
+    Long fySequence
+
     // Timestamp when this transaction was locked (financial year was closed).
     // Null = transaction is active/editable. Non-null = locked (read-only, can only add adjustments).
     @Temporal(TemporalType.TIMESTAMP)
     Date closedAt
 
     @OneToMany(mappedBy = "transaction", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
-    List<PaymentHistory> paymentHistory = []
+    Set<PaymentHistory> paymentHistory = new LinkedHashSet<>()
 
     // Multi-line invoice support (future-proof). Empty = single-line mode (use product/quantity/rate).
     // When populated, represents multiple product lines on one invoice.
@@ -148,20 +153,19 @@ class Transaction extends MoneyMovement {
     }
 
     /**
-     * Prevent modification of closedAt timestamp once financial year is closed.
-     * This enforces FY lock immutability at the entity level.
-     * NOTE: This is an entity-level check. For production, also implement DB-level triggers
-     * to prevent direct SQL updates to closedAt for maximum safety.
+     * Blocks any UPDATE on a transaction whose FY is closed. The bulk-UPDATE close path in
+     * FinancialYearService bypasses @PreUpdate (JPQL), so sealing the row via @PreUpdate here
+     * is safe: initial close doesn't trip, every subsequent entity-based save does.
+     * Service-layer `validateNotClosed` catches these earlier with better messages; this is
+     * the backstop for any code path that skips the service.
      */
     private void validateClosedAtImmutable() {
-        // This is called in @PreUpdate, meaning the entity is already loaded in the session
-        // If we're here with closedAt != null, it means someone tried to modify a closed transaction
-        // Allow setting closedAt for the first time (initial close), but warn on subsequent modifications
-        // ponytail: EntityManager.getEntityGraph() would be overkill. Trust this check + DB constraints.
         if (this.closedAt != null && this.id != null) {
-            // Tentative check: if we're in @PreUpdate with closedAt set, it might be a modification attempt
-            // Log it as security event for audit
-            logger.warn("SECURITY: Attempt to update locked transaction ${this.invoiceNumber} (FY ${this.financialYear}). Update should have been blocked by validateNotClosed().")
+            logger.warn("SECURITY: Attempt to update locked transaction ${this.invoiceNumber} (FY ${this.financialYear}) blocked at entity level.")
+            throw new IllegalStateException(
+                "Cannot modify locked transaction '${this.invoiceNumber ?: this.id}' — financial year ${this.financialYear} is closed. " +
+                "Post an adjustment entry instead."
+            )
         }
     }
 

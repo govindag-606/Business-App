@@ -9,6 +9,7 @@ import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PaymentHistoryRepository
 import com.trading.app.repository.ExpenseRepository
+import com.trading.app.repository.FirmSettingsRepository
 import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
@@ -21,12 +22,18 @@ class AccountService {
     @PackageScope final CashPaymentRepository cashPaymentRepository
     @PackageScope final PaymentHistoryRepository paymentHistoryRepository
     @PackageScope final ExpenseRepository expenseRepository
+    @PackageScope final FirmSettingsRepository firmSettingsRepository
+    @PackageScope final com.trading.app.repository.IncomeRepository incomeRepository
+    @PackageScope final com.trading.app.repository.AccountTransferRepository accountTransferRepository
 
-    AccountService(AccountRepository accountRepository, CashPaymentRepository cashPaymentRepository, PaymentHistoryRepository paymentHistoryRepository, ExpenseRepository expenseRepository) {
+    AccountService(AccountRepository accountRepository, CashPaymentRepository cashPaymentRepository, PaymentHistoryRepository paymentHistoryRepository, ExpenseRepository expenseRepository, FirmSettingsRepository firmSettingsRepository, com.trading.app.repository.IncomeRepository incomeRepository, com.trading.app.repository.AccountTransferRepository accountTransferRepository) {
         this.accountRepository = accountRepository
         this.cashPaymentRepository = cashPaymentRepository
         this.paymentHistoryRepository = paymentHistoryRepository
         this.expenseRepository = expenseRepository
+        this.firmSettingsRepository = firmSettingsRepository
+        this.incomeRepository = incomeRepository
+        this.accountTransferRepository = accountTransferRepository
     }
 
     /**
@@ -64,8 +71,9 @@ class AccountService {
      * NOTE: Use deactivateAccount() to deactivate accounts — active status is NOT modified here.
      */
     @Transactional
-    Account updateAccount(Long id, AccountType type, String name, String bankName,
-                          String accountNumber, String ifscCode, String bankBranch, BigDecimal openingBalance) {
+    Account updateAccount(Long id, AccountType type, String accountHolderName, String bankName,
+                          String accountNumber, String ifscCode, String bankBranch,
+                          BigDecimal openingBalance) {
         // Set tenant ID from current security context
         Long currentUserId = TenantContext.getUserId()
         if (currentUserId == null || currentUserId == -1L) {
@@ -87,13 +95,14 @@ class AccountService {
             }
         }
 
-        account.type          = type
-        account.name          = name
-        account.bankName      = bankName
-        account.accountNumber = accountNumber
-        account.ifscCode      = ifscCode
-        account.bankBranch    = bankBranch
-        account.openingBalance = openingBalance ?: 0.0
+        account.type              = type
+        account.accountHolderName = accountHolderName
+        account.bankName          = bankName
+        account.accountNumber     = accountNumber
+        account.ifscCode          = ifscCode
+        account.bankBranch        = bankBranch
+        account.openingBalance    = openingBalance ?: 0.0
+        normalizeBankFields(account)
         // DO NOT modify account.active here — use deactivateAccount() method for explicit deactivation
         accountRepository.save(account)
     }
@@ -104,16 +113,16 @@ class AccountService {
     // ""s collide).
     private void normalizeBankFields(Account account) {
         if (account.type == AccountType.CASH) {
-            account.bankName      = null
-            account.accountNumber = null
-            account.ifscCode      = null
-            account.bankBranch    = null
+            account.bankName          = null
+            account.accountNumber     = null
+            account.ifscCode          = null
+            account.bankBranch        = null
             return
         }
-        account.bankName      = blankToNull(account.bankName)
-        account.accountNumber = blankToNull(account.accountNumber)
-        account.ifscCode      = blankToNull(account.ifscCode)
-        account.bankBranch    = blankToNull(account.bankBranch)
+        account.bankName          = blankToNull(account.bankName)
+        account.accountNumber     = blankToNull(account.accountNumber)
+        account.ifscCode          = blankToNull(account.ifscCode)
+        account.bankBranch        = blankToNull(account.bankBranch)
     }
 
     private static String blankToNull(String s) {
@@ -146,14 +155,19 @@ class AccountService {
     List<Account> getAllAccounts() {
         accountRepository.findAll()
             .findAll { it.active != false }
-            .sort { a, b -> (a.type <=> b.type) ?: (a.name <=> b.name) }
+            .sort { a, b -> (a.type <=> b.type) ?: (a.accountHolderName <=> b.accountHolderName) }
     }
 
     // Computes live balance for an account:
     //   openingBalance
-    //   + advance payments RECEIVED into this account  (party pays us)
-    //   - advance payments PAID from this account      (we pay party)
-    //   - expenses debited from this account           (drawings, transport, etc.)
+    //   + CashPayments RECEIVED  (party → us, cash/cheque/online direct)
+    //   − CashPayments PAID      (us → party)
+    //   + PaymentHistory sale-side  (customer settled an invoice)
+    //   − PaymentHistory purchase-side  (we settled a supplier invoice)
+    //   − Expenses                (owner drawings, transport, rent, …)
+    //   + Secondary Income        (bank interest, owner capital, refunds, asset sales)
+    //   + AccountTransfers IN     (money moved into this account from another of our accounts)
+    //   − AccountTransfers OUT    (money moved out to another of our accounts)
     BigDecimal computeBalance(Account account) {
         BigDecimal balance = account.openingBalance ?: 0.0
         balance += accountRepository.sumCashReceivedByAccountId(account.id) ?: 0.0
@@ -161,6 +175,9 @@ class AccountService {
         balance += accountRepository.sumPaymentHistoryReceivedByAccountId(account.id) ?: 0.0
         balance -= accountRepository.sumPaymentHistoryPaidByAccountId(account.id) ?: 0.0
         balance -= accountRepository.sumExpensesByAccountId(account.id) ?: 0.0
+        balance += incomeRepository.sumByAccountId(account.id) ?: 0.0
+        balance += accountTransferRepository.sumIncomingByAccountId(account.id) ?: 0.0
+        balance -= accountTransferRepository.sumOutgoingByAccountId(account.id) ?: 0.0
         return balance
     }
 
@@ -186,31 +203,37 @@ class AccountService {
     void deactivateAccount(Long id) {
         def account = getById(id)
 
-        // Check for cash payments using this account
-        def cashPayments = cashPaymentRepository.findByAccountId(id)
-        if (!cashPayments.empty) {
+        // Count references across all sources via lightweight COUNT queries
+        // (no entity hydration — these are indexed FK columns).
+        long cashPaymentRefs    = cashPaymentRepository.countByAccountId(id)
+        long paymentHistoryRefs = paymentHistoryRepository.countByAccountId(id)
+        long expenseRefs        = expenseRepository.countByAccountId(id)
+        long incomeRefs         = incomeRepository.countByAccountId(id)
+        long transferRefs       = accountTransferRepository.countByFromAccountIdOrToAccountId(id, id)
+
+        if (cashPaymentRefs + paymentHistoryRefs + expenseRefs + incomeRefs + transferRefs > 0) {
+            def parts = []
+            if (cashPaymentRefs    > 0) parts << "${cashPaymentRefs} cash payment(s)"
+            if (paymentHistoryRefs > 0) parts << "${paymentHistoryRefs} transaction payment(s)"
+            if (expenseRefs        > 0) parts << "${expenseRefs} expense(s)"
+            if (incomeRefs         > 0) parts << "${incomeRefs} income entry(ies)"
+            if (transferRefs       > 0) parts << "${transferRefs} transfer(s)"
             throw new ValidationException(
-                "Cannot deactivate account '${account.name}': ${cashPayments.size()} cash payment(s) reference it. " +
-                "Delete or reassign those payments first."
+                "Cannot deactivate account '${account.accountHolderName}': " +
+                "${parts.join(', ')} reference it. Delete or reassign those records first."
             )
         }
 
-        // Check for transaction payment history using this account
-        def paymentHistories = paymentHistoryRepository.findByAccountId(id)
-        if (!paymentHistories.empty) {
-            throw new ValidationException(
-                "Cannot deactivate account '${account.name}': ${paymentHistories.size()} transaction payment(s) reference it. " +
-                "Delete or reassign those payments first."
-            )
-        }
-
-        // Check for expenses using this account
-        def expenses = expenseRepository.findByAccountId(id)
-        if (!expenses.empty) {
-            throw new ValidationException(
-                "Cannot deactivate account '${account.name}': ${expenses.size()} expense(s) reference it. " +
-                "Delete or reassign those expenses first."
-            )
+        // Detach from firm settings if this account was the default bank for invoices —
+        // otherwise invoice rendering silently drops the bank block on a stale FK.
+        // @TenantId scopes findAll() to the current firm.
+        def firmRows = firmSettingsRepository.findAll()
+        if (!firmRows.isEmpty()) {
+            def firm = firmRows.first()
+            if (firm.defaultBankAccountId != null && firm.defaultBankAccountId == id) {
+                firm.defaultBankAccountId = null
+                firmSettingsRepository.save(firm)
+            }
         }
 
         // Safe to deactivate

@@ -24,6 +24,9 @@ interface PaymentHistoryRepository extends JpaRepository<PaymentHistory, Long> {
      */
     List<PaymentHistory> findByAccountId(Long accountId)
 
+    /** Lightweight count for account-deactivation reference check. */
+    long countByAccountId(Long accountId)
+
     /**
      * Find payments by account and reconciliation status (for bank statement matching).
      */

@@ -39,7 +39,7 @@
 
         <div class="card">
             <div class="card-body">
-                <form th:action="@{/transactions}" method="post" onsubmit="return validateTransactionForm()">
+                <form th:action="@{/transactions}" method="post" enctype="multipart/form-data" onsubmit="return validateTransactionForm()">
                 <div id="validationErrors" style="display: none;"></div>
 
 
@@ -166,7 +166,7 @@
                                     <option value="">— Default Cash in Hand —</option>
                                     <option th:each="acct : ${accounts}"
                                             th:value="${acct.id}"
-                                            th:text="${acct.name + ' (' + acct.type + ')'}"></option>
+                                            th:text="${acct.accountHolderName + ' (' + acct.type + ')'}"></option>
                                 </select>
                                 <small class="text-muted">Cash/Bank account where this payment lands.</small>
                             </div>
@@ -209,7 +209,13 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="invoiceNumber" class="form-label">Invoice Number</label>
-                                <input type="text" class="form-control" id="invoiceNumber" name="invoiceNumber" maxlength="50">
+                                <input type="text" class="form-control" id="invoiceNumber" name="invoiceNumber" maxlength="50"
+                                       th:placeholder="${invoiceSequencePreview != null ? 'Leave blank — will be ' + invoiceSequencePreview : 'Invoice number'}">
+                                <small class="form-text text-muted" th:if="${invoiceSequencePreview != null}">
+                                    <i class="bi bi-receipt"></i>
+                                    Next invoice number will be <strong th:text="${invoiceSequencePreview}">2026-27/1</strong>
+                                    (gaps may occur if transactions are deleted).
+                                </small>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -223,6 +229,12 @@
                     <div class="mb-3">
                         <label for="remarks" class="form-label">Remarks</label>
                         <textarea class="form-control" id="remarks" name="remarks" rows="3" maxlength="500"></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="notes" class="form-label"><i class="bi bi-sticky"></i> Quick Notes / Memo</label>
+                        <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000"
+                                  placeholder="Internal notes, follow-ups, or context (not shown on invoice)"></textarea>
                     </div>
 
                     <!-- Invoice addresses (optional). Blank = invoice falls back to party / firm address. -->
@@ -261,6 +273,40 @@
                                            placeholder="→ auto city/state" pattern="[0-9]{6}">
                                 </div>
                                 <div class="form-text">New addresses are saved automatically for reuse.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Primary Bill / Tax Invoice (0 or 1) -->
+                    <div class="card mt-3 mb-3 border-primary">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0"><i class="bi bi-receipt"></i> Bill / Tax Invoice <small class="text-muted fw-normal">(optional, one file)</small></h6>
+                        </div>
+                        <div class="card-body">
+                            <input type="file" name="billFile" class="form-control"
+                                   accept=".pdf,.jpg,.jpeg,.png">
+                            <small class="text-muted">The actual invoice PDF/image. If attached, "View Invoice" shows this instead of an app-generated one.</small>
+                        </div>
+                    </div>
+
+                    <!-- Supporting Documents (0..N) -->
+                    <div class="card mt-3 mb-3">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0"><i class="bi bi-paperclip"></i> Supporting Documents <small class="text-muted fw-normal">(optional, multiple)</small></h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-5">
+                                    <input type="file" name="files" class="form-control" multiple
+                                           accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+                                    <small class="text-muted">Max 5 MB each • Transport, e-way bill, clearance, etc.</small>
+                                </div>
+                                <div class="col-md-3">
+                                    <input type="text" name="docCategory" class="form-control" placeholder="Category (Transport, E-way…)" maxlength="100">
+                                </div>
+                                <div class="col-md-4">
+                                    <input type="text" name="docNotes" class="form-control" placeholder="Notes (optional)" maxlength="500">
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -471,11 +517,12 @@ function loadProductStock() {
                 const type = document.getElementById('type').value;
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
                 const rate = parseFloat(document.getElementById('rate').value) || 0;
+                const discount = parseFloat(document.getElementById('discountAmount').value) || 0;
                 const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
                 // Unpaid balance BEFORE applying the typed advance — so the server's
                 // maxAdvance reflects the real ceiling, not a moving target that goes
                 // negative when the user overshoots.
-                const dueBeforeAdvance = Math.max(0, (quantity * rate) - initial);
+                const dueBeforeAdvance = Math.max(0, (quantity * rate - discount) - initial);
 
                 if (!partyId || !type) {
                     return;
@@ -554,6 +601,7 @@ function validateTransactionForm(formId) {
     const type = document.getElementById('type')?.value;
     const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
     const rate = parseFloat(document.getElementById('rate')?.value) || 0;
+    const discount = parseFloat(document.getElementById('discountAmount')?.value) || 0;
     const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
     const useAdvance = document.getElementById('useAdvanceCheck')?.checked;
     const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmount')?.value) || 0) : 0;
@@ -581,7 +629,7 @@ function validateTransactionForm(formId) {
         errors.push("Rate must be greater than zero");
     }
 
-    const amount = quantity * rate;
+    const amount = Math.max(0, quantity * rate - discount);
     if (amount <= 0) {
         errors.push("Amount must be greater than zero");
     }
@@ -658,6 +706,7 @@ function validateTransactionEditForm(formId) {
     const type = document.getElementById('type')?.value;
     const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
     const rate = parseFloat(document.getElementById('rate')?.value) || 0;
+    const discount = parseFloat(document.getElementById('discountAmount')?.value) || 0;
     const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
     const useAdvance = document.getElementById('useAdvanceEdit')?.checked;
     const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmountEdit')?.value) || 0) : 0;
@@ -684,7 +733,7 @@ function validateTransactionEditForm(formId) {
         errors.push("Rate must be greater than zero");
     }
 
-    const amount = quantity * rate;
+    const amount = Math.max(0, quantity * rate - discount);
     if (amount <= 0) {
         errors.push("Amount must be greater than zero");
     }

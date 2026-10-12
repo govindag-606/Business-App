@@ -1,0 +1,65 @@
+/* Trading App — architecture wiki stylesheet. Minimal, reference-manual look. */
+:root{
+  --bg:#fafaf7; --fg:#222; --muted:#666; --link:#2a5a8a; --link-h:#1a3f66;
+  --border:#e5e5e0; --code-bg:#f0efe9; --accent:#8a6a2a; --row-alt:#f5f4ef;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;}
+body{max-width:900px;margin:0 auto;padding:1.2rem 1.4rem 4rem;}
+nav.top{position:sticky;top:0;z-index:10;background:var(--bg);
+  border-bottom:1px solid var(--border);padding:.5rem 0;margin:-.4rem 0 1.2rem;
+  font-size:13px;}
+nav.top a{margin-right:.9rem;text-decoration:none;color:var(--link);}
+nav.top a:hover{color:var(--link-h);text-decoration:underline;}
+nav.top .here{color:var(--fg);font-weight:600;}
+h1{font-size:1.6rem;margin:.2rem 0 .4rem;line-height:1.25;}
+h2{font-size:1.15rem;margin:1.6rem 0 .5rem;border-bottom:1px solid var(--border);
+  padding-bottom:.25rem;}
+h3{font-size:1rem;margin:1.1rem 0 .35rem;color:var(--accent);}
+h4{font-size:.9rem;margin:.8rem 0 .3rem;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.05em;}
+p.lede{color:var(--muted);margin:.1rem 0 1rem;font-size:.95rem;}
+a{color:var(--link);text-decoration:none;}
+a:hover{text-decoration:underline;color:var(--link-h);}
+code,kbd,pre{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;}
+code{background:var(--code-bg);padding:1px 5px;border-radius:3px;font-size:.88em;}
+pre{background:var(--code-bg);padding:.6rem .8rem;border-radius:4px;overflow-x:auto;
+  font-size:.85em;line-height:1.5;}
+pre code{background:transparent;padding:0;}
+ul,ol{padding-left:1.25rem;margin:.3rem 0 .6rem;}
+li{margin:.1rem 0;}
+table{border-collapse:collapse;width:100%;margin:.4rem 0 1rem;font-size:.9em;}
+th,td{text-align:left;padding:.35rem .5rem;border-bottom:1px solid var(--border);
+  vertical-align:top;}
+th{font-weight:600;color:var(--muted);background:var(--row-alt);}
+tr:nth-child(even) td{background:var(--row-alt);}
+details{margin:.4rem 0;border-left:2px solid transparent;padding-left:.6rem;
+  transition:border-color .15s;}
+details[open]{border-left-color:var(--accent);}
+details summary{cursor:pointer;padding:.3rem 0;font-family:ui-monospace,Menlo,monospace;
+  font-size:.9em;}
+details summary:hover{color:var(--link);}
+details .body{padding:.3rem 0 .4rem;}
+.badge{display:inline-block;font-size:.7rem;padding:1px 6px;border-radius:3px;
+  text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin-left:.4rem;}
+.badge.deep{background:#d9c89a;color:#5a4518;}
+.badge.medium{background:#c9d9c0;color:#3a5a28;}
+.badge.short{background:#c0d0d9;color:#28485a;}
+.badge.stub{background:#e0e0dc;color:#555;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+  gap:.6rem;margin:.6rem 0 1.2rem;}
+.card{border:1px solid var(--border);border-radius:4px;padding:.6rem .8rem;
+  background:#fff;}
+.card a{display:block;font-weight:600;margin-bottom:.2rem;}
+.card .meta{font-size:.82em;color:var(--muted);}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--border);
+  color:var(--muted);font-size:.82em;}
+.src{font-family:ui-monospace,Menlo,monospace;font-size:.82em;color:var(--muted);}
+.pre-mermaid{background:#fff;border:1px dashed var(--border);padding:.4rem;
+  border-radius:4px;}
+hr{border:none;border-top:1px solid var(--border);margin:1.4rem 0;}
+.enum-vals{font-family:ui-monospace,Menlo,monospace;font-size:.85em;
+  color:var(--accent);}
+.ref-list{columns:2;column-gap:1.5rem;font-size:.9em;}
+.ref-list li{break-inside:avoid;}

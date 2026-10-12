@@ -23,10 +23,10 @@ class InventoryController {
     @GetMapping
     String inventory(Model model) {
         def data = productService.getProductWiseSummary()
-        model.addAttribute("inventory",     data.stockSummary)
-        model.addAttribute("totalValue",    data.totalValue)
-        model.addAttribute("totalQuantity", data.totalQuantity)
-        model.addAttribute("totalProducts", data.totalProducts)
+        model.addAttribute("inventory",       data.stockSummary)
+        model.addAttribute("totalValue",      data.totalValue)
+        model.addAttribute("totalProducts",   data.totalProducts)
+        model.addAttribute("productsInStock", data.productsInStock)
         return "inventory"
     }
 }

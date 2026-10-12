@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backup · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / backup</span>
+</nav>
+
+<h1>Backup <span class="badge stub">stub</span></h1>
+<p class="lede">Scheduled CSV-bundle snapshots of the DB. Hourly tick decides whether a backup is due per <a href="../data-model.html#firmsettings">FirmSettings</a>.<code>backupFrequency</code>.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>service/BackupSchedulerService.groovy</code>, <code>service/DataPortabilityService.groovy</code>, <code>controller/BackupController.groovy</code>.</p>
+
+<h2>Public operations</h2>
+<ul>
+  <li><code>BackupSchedulerService.runIfDue()</code> — <code>@Scheduled(cron="0 0 * * * *")</code> at <code>BackupSchedulerService.groovy:64-80</code>. Fires <code>doBackup</code> when due per <a href="../glossary.html#inv-backup-sched">INV-BACKUP-SCHED-01</a>.</li>
+  <li><code>runNow() → File</code> — <code>BackupSchedulerService.groovy:83</code>. Immediate backup regardless of schedule (Admin "Backup Now").</li>
+  <li><code>listAutoBackups() → List&lt;Map&gt;</code> — <code>BackupSchedulerService.groovy:106</code>. 10-second TTL in-memory cache.</li>
+  <li><code>resolveAutoBackup(filename) → File?</code> — <code>BackupSchedulerService.groovy:132</code>. Path-traversal safe (<a href="../glossary.html#inv-backup-pathtraversal">INV-BACKUP-PATHTRAVERSAL-01</a>).</li>
+  <li><code>validateBackupDirectory()</code> — <code>@PostConstruct</code> at <code>BackupSchedulerService.groovy:42</code>. Logs warn if directory missing or not writable.</li>
+  <li><code>pruneOld(dir, keep)</code> — <code>BackupSchedulerService.groovy:148</code>. See <a href="../glossary.html#inv-backup-prune">INV-BACKUP-PRUNE-01</a>.</li>
+</ul>
+
+<h2>DataPortabilityService</h2>
+<p><code>DataPortabilityService.groovy</code> — SQL + CSV export/import. Methods include <code>validateSqlScript</code>, <code>importSql</code>, <code>validateCsvBundle</code>, <code>importCsvBundle</code>, <code>importFirmCsvBundle(zip, targetOwnerUserId)</code>, plus internal helpers for schema recreation, checksum verification, firm manifests, and rollback-from-snapshot (<code>DataPortabilityService.groovy:92-607</code>).</p>
+
+<h2>Controllers</h2>
+<ul>
+  <li><code>BackupController.groovy</code> — <code>GET /backup</code>, <code>GET /backup/download</code>, <code>GET /admin/users/{id}/backup</code>, <code>POST /admin/users/{id}/import</code></li>
+  <li><code>AdminController.groovy</code> — remaining admin-tier backup/restore routes (see <a href="admin-auth.html">admin-auth</a>)</li>
+</ul>
+
+<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+</body>
+</html>

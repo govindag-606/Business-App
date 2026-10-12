@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Financial year · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / financial-year</span>
+</nav>
+
+<h1>Financial year <span class="badge short">short</span></h1>
+<p class="lede">Derives FY labels (<code>YYYY-YY</code>) from <a href="../data-model.html#firmsettings">FirmSettings</a>.<code>financialYearStart</code>, closes FYs atomically (batch UPDATE of <code>closedAt</code>), produces closed-FY summaries, and creates post-lock adjustment entries. Reused by <a href="transactions.html">Transactions</a> and <a href="expenses.html">Expenses</a>.</p>
+
+<p class="src"><strong>Source folder:</strong> <code>service/FinancialYearService.groovy</code>.</p>
+
+<h2>Public operations</h2>
+<ul>
+  <li><code>calculateFinancialYear(date) → "YYYY-YY"</code> — <code>FinancialYearService.groovy:33</code>. Throws if date null, FirmSettings missing, or FY start unset. See <a href="../glossary.html#inv-fy-fmt">INV-FY-FMT-01</a>.</li>
+  <li><code>closeFinancialYear(fy)</code> — <code>FinancialYearService.groovy:68</code>. Validates format, rejects pre-end-date (<a href="../glossary.html#inv-fy-close-past">INV-FY-CLOSE-PAST-01</a>) and already-closed (<a href="../glossary.html#inv-fy-close-idempotent">INV-FY-CLOSE-IDEMPOTENT-01</a>). Runs batch UPDATE via <code>TransactionRepository.closeFinancialYear(fy)</code> and <code>ExpenseRepository.closeFinancialYear(fy)</code>. Evicts <code>closedFinancialYears</code> cache.</li>
+  <li><code>createAdjustmentEntry(fy, description, amount, party) → Transaction</code> — <code>FinancialYearService.groovy:114</code>. See <a href="../glossary.html#inv-fy-adj">INV-FY-ADJ-01</a>.</li>
+  <li><code>getClosedFinancialYears() → List&lt;String&gt;</code> — <code>FinancialYearService.groovy:160</code>. <code>@Cacheable("closedFinancialYears")</code>. Scans Transaction + Expense for distinct <code>financialYear</code> where <code>closedAt != null</code>.</li>
+  <li><code>isEditable(Transaction)</code> / <code>isEditable(Expense)</code> — <code>FinancialYearService.groovy:187, 194</code>. True when <code>closedAt == null</code>.</li>
+  <li><code>getClosedYearSummary(fy) → ClosedYearSummaryDTO</code> — <code>FinancialYearService.groovy:201</code>. Aggregates totalSales, totalPurchases, totalExpenses, grossProfit, netProfit.</li>
+</ul>
+
+<h2>Depends on / depended on by</h2>
+<p>Depends on <a href="firm-settings.html">Firm settings</a> for <code>financialYearStart</code>; writes against <a href="transactions.html">Transactions</a> + <a href="expenses.html">Expenses</a> for close/summary; produces an adjustment Transaction with <code>CASH_ONLY</code> category + <code>closedAt=now</code>.</p>
+
+<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+</body>
+</html>
