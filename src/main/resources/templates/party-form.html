@@ -66,12 +66,20 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="type" class="form-label">Type *</label>
-                                <select class="form-control" id="type" th:field="*{type}" required>
+                                <select class="form-control" id="type" th:field="*{type}" required
+                                        th:disabled="${party?.type != null and party.type.name() == 'PROPRIETOR'}">
                                     <option value="">Select Type</option>
                                     <option value="SUPPLIER">Supplier (stock)</option>
                                     <option value="BUYER">Buyer (stock)</option>
                                     <option value="BOTH">Both (stock)</option>
+                                    <!-- Hidden option so edit form of the owner-created proprietor party preserves its type -->
+                                    <option value="PROPRIETOR"
+                                            th:if="${party?.type != null and party.type.name() == 'PROPRIETOR'}">Proprietor</option>
                                 </select>
+                                <small class="form-text text-muted"
+                                       th:if="${party?.type != null and party.type.name() == 'PROPRIETOR'}">
+                                    Proprietor type is fixed — only one proprietor party exists per firm.
+                                </small>
                             </div>
                         </div>
                     </div>

@@ -32,7 +32,7 @@ class TransactionPaymentController {
         def transaction = transactionService.getById(id)
         if (transaction.dueAmount > 0) {
             model.addAttribute("transaction", transaction)
-            model.addAttribute("accounts",    accountService.getAllAccounts())
+            model.addAttribute("accounts",    accountService.getAssetAccounts())
             try {
                 model.addAttribute("defaultAccountId", accountService.getDefaultCashAccount().id)
             } catch (RuntimeException ignored) {

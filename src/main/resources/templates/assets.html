@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
+    title='Assets',
+    content=~{::.content}
+)}">
+<head><title>Assets</title></head>
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-building"></i> Business Assets</h2>
+        <a th:href="@{/assets/new}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Record Asset
+        </a>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="row mb-4" th:if="${!rows.empty}">
+        <div class="col-md-4">
+            <div class="card text-white bg-info">
+                <div class="card-body text-center">
+                    <h5 th:text="${'₹' + @inr.fmt(totalValue)}">₹0</h5>
+                    <p class="mb-0">Current book value (today)</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div th:if="${rows.empty}" class="text-center text-muted py-4">
+                <i class="bi bi-building fs-1"></i>
+                <p class="mt-2">No assets recorded yet.</p>
+                <a th:href="@{/assets/new}" class="btn btn-primary">Record First Asset</a>
+            </div>
+
+            <div class="table-responsive" th:unless="${rows.empty}">
+                <table class="table table-hover">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Name</th>
+                            <th>Acquired</th>
+                            <th class="text-end">Cost</th>
+                            <th>Depreciation</th>
+                            <th>Disposed</th>
+                            <th class="text-end">Book Value (today)</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="r : ${rows}">
+                            <td th:text="${r.asset.name}"></td>
+                            <td th:text="${#temporals.format(r.asset.acquiredOn, 'dd MMM yyyy')}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(r.asset.cost)}"></td>
+                            <td>
+                                <span th:if="${r.asset.depreciationRatePercent != null}"
+                                      th:text="${r.asset.depreciationRatePercent + '% / yr (straight line)'}"></span>
+                                <span th:unless="${r.asset.depreciationRatePercent != null}" class="text-muted">—</span>
+                            </td>
+                            <td>
+                                <span th:if="${r.asset.disposedOn != null}"
+                                      th:text="${#temporals.format(r.asset.disposedOn, 'dd MMM yyyy')}"></span>
+                                <span th:unless="${r.asset.disposedOn != null}" class="text-muted">In use</span>
+                            </td>
+                            <td class="text-end fw-bold" th:text="${'₹' + @inr.fmt(r.value)}"></td>
+                            <td>
+                                <a th:href="@{/assets/{id}/edit(id=${r.asset.id})}" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-pencil"></i> Edit
+                                </a>
+                                <a th:href="@{/assets/{id}/delete(id=${r.asset.id})}" class="btn btn-sm btn-outline-danger"
+                                   onclick="return confirm('Delete this asset?');">
+                                    <i class="bi bi-trash"></i> Delete
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

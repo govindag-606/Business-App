@@ -52,6 +52,10 @@ class PartyService {
         }
         party.ownerUserId = currentUserId
 
+        if (party.type == com.trading.app.entity.party.PartyType.PROPRIETOR) {
+            throw new ValidationException("Cannot create a PROPRIETOR party manually. The proprietor is auto-created from firm settings.")
+        }
+
         inputValidator.validateParty(party)
         BigDecimal openingBal = party.openingBalance ?: 0.0
         LocalDate openingDate = party.openingBalanceDate
@@ -131,6 +135,14 @@ class PartyService {
                 "Opening balance is immutable after party creation. " +
                 "To change historical balance, delete and recreate the party."
             )
+        }
+
+        // PROPRIETOR is a special singleton — its type is immutable, and no other party may become PROPRIETOR
+        if (party.type == com.trading.app.entity.party.PartyType.PROPRIETOR && details.type != com.trading.app.entity.party.PartyType.PROPRIETOR) {
+            throw new ValidationException("Cannot change type of the proprietor party.")
+        }
+        if (party.type != com.trading.app.entity.party.PartyType.PROPRIETOR && details.type == com.trading.app.entity.party.PartyType.PROPRIETOR) {
+            throw new ValidationException("Cannot promote an existing party to PROPRIETOR. The proprietor is auto-created from firm settings.")
         }
 
         party.name                 = details.name

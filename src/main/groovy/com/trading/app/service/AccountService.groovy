@@ -119,6 +119,7 @@ class AccountService {
             account.bankBranch        = null
             return
         }
+        // BANK + LIABILITY both carry lender/holder identification fields; blanks → null to respect UK on account_number
         account.bankName          = blankToNull(account.bankName)
         account.accountNumber     = blankToNull(account.accountNumber)
         account.ifscCode          = blankToNull(account.ifscCode)
@@ -151,25 +152,46 @@ class AccountService {
         }
     }
 
-    // Returns all active accounts sorted: CASH first, then BANK, then by name
+    // Returns all active accounts sorted: CASH first, then BANK, then LIABILITY, then by name
     List<Account> getAllAccounts() {
         accountRepository.findAll()
             .findAll { it.active != false }
             .sort { a, b -> (a.type <=> b.type) ?: (a.accountHolderName <=> b.accountHolderName) }
     }
 
-    // Computes live balance for an account:
+    // Active CASH + BANK only. Use this for payment / expense / income forms where
+    // picking a LIABILITY account would record a non-sensical cash movement.
+    List<Account> getAssetAccounts() {
+        getAllAccounts().findAll { it.type == AccountType.CASH || it.type == AccountType.BANK }
+    }
+
+    // Computes live balance for an account.
+    //
+    // CASH / BANK (assets):
     //   openingBalance
-    //   + CashPayments RECEIVED  (party → us, cash/cheque/online direct)
-    //   − CashPayments PAID      (us → party)
-    //   + PaymentHistory sale-side  (customer settled an invoice)
-    //   − PaymentHistory purchase-side  (we settled a supplier invoice)
-    //   − Expenses                (owner drawings, transport, rent, …)
-    //   + Secondary Income        (bank interest, owner capital, refunds, asset sales)
-    //   + AccountTransfers IN     (money moved into this account from another of our accounts)
-    //   − AccountTransfers OUT    (money moved out to another of our accounts)
+    //   + CashPayments RECEIVED      (party → us)
+    //   − CashPayments PAID          (us → party)
+    //   + PaymentHistory sale-side   (customer settled an invoice)
+    //   − PaymentHistory purchase-side (we settled a supplier invoice)
+    //   − Expenses                   (owner drawings, transport, rent, …)
+    //   + Secondary Income           (bank interest, owner capital, refunds, asset sales)
+    //   + AccountTransfers IN
+    //   − AccountTransfers OUT
+    //
+    // LIABILITY (loan payable): returns "amount still owed" — signs on transfers flipped.
+    //   openingBalance (amount owed at start)
+    //   − AccountTransfers IN  (money came INTO the loan tracker = repayment → owed goes down)
+    //   + AccountTransfers OUT (money came OUT of the loan tracker = fresh borrowing → owed goes up)
+    //   Non-transfer flows (cash payments, invoice payments, expenses, income) are not expected
+    //   on a liability account; if present they're applied asset-style (safe default, won't crash).
     BigDecimal computeBalance(Account account) {
-        BigDecimal balance = account.openingBalance ?: 0.0
+        BigDecimal opening = account.openingBalance ?: 0.0
+        if (account.type == AccountType.LIABILITY) {
+            return opening
+                 - (accountTransferRepository.sumIncomingByAccountId(account.id) ?: 0.0)
+                 + (accountTransferRepository.sumOutgoingByAccountId(account.id) ?: 0.0)
+        }
+        BigDecimal balance = opening
         balance += accountRepository.sumCashReceivedByAccountId(account.id) ?: 0.0
         balance -= accountRepository.sumCashPaidByAccountId(account.id) ?: 0.0
         balance += accountRepository.sumPaymentHistoryReceivedByAccountId(account.id) ?: 0.0
@@ -246,23 +268,25 @@ class AccountService {
     // Groovy closure syntax (which SpringEL doesn't support).
     @Transactional(readOnly = true)
     Map getBalanceSummary() {
-        def all          = getAllAccountsWithBalance()
-        def cashAccounts = all.findAll { it.account.type == AccountType.CASH }
-        def bankAccounts = all.findAll { it.account.type == AccountType.BANK }
-        // Pre-compute the negative-balance subset for the warning banner —
-        // Thymeleaf's SpEL .?[balance < 0] projection on a List<Map> returns null
-        // (no MapAccessor inside the filter), so it must be done in Groovy.
-        def negatives    = all.findAll { it.balance < 0 }
-        BigDecimal cash  = cashAccounts.sum { it.balance } ?: 0.0
-        BigDecimal bank  = bankAccounts.sum { it.balance } ?: 0.0
+        def all               = getAllAccountsWithBalance()
+        def cashAccounts      = all.findAll { it.account.type == AccountType.CASH }
+        def bankAccounts      = all.findAll { it.account.type == AccountType.BANK }
+        def liabilityAccounts = all.findAll { it.account.type == AccountType.LIABILITY }
+        // Negatives banner: asset accounts only (a non-zero liability is normal, not an alert)
+        def negatives         = (cashAccounts + bankAccounts).findAll { it.balance < 0 }
+        BigDecimal cash       = cashAccounts.sum      { it.balance } ?: 0.0
+        BigDecimal bank       = bankAccounts.sum      { it.balance } ?: 0.0
+        BigDecimal liabilities = liabilityAccounts.sum { it.balance } ?: 0.0
         [
-            cashTotal   : cash,
-            bankTotal   : bank,
-            grandTotal  : cash + bank,
-            accounts    : all,
-            cashAccounts: cashAccounts,
-            bankAccounts: bankAccounts,
-            negatives   : negatives
+            cashTotal         : cash,
+            bankTotal         : bank,
+            liabilityTotal    : liabilities,
+            grandTotal        : cash + bank - liabilities,  // net worth of accounts (assets − loans)
+            accounts          : all,
+            cashAccounts      : cashAccounts,
+            bankAccounts      : bankAccounts,
+            liabilityAccounts : liabilityAccounts,
+            negatives         : negatives
         ]
     }
 }

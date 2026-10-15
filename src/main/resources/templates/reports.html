@@ -290,6 +290,7 @@
                             <tr><td>Sales</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.sales)}"></td></tr>
                             <tr><td>− Cost of Goods Sold</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.cogs)}"></td></tr>
                             <tr class="table-info fw-bold"><td>Gross Profit</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.grossProfit)}"></td></tr>
+                            <tr><td>+ Other Income</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.otherIncome)}"></td></tr>
                             <tr><td>− Operating Expenses</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.operatingExpenses)}"></td></tr>
                             <tr class="table-success fw-bold"><td>Net Profit</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.netProfit)}"></td></tr>
                             <tr><td class="text-muted small">Gross Margin</td><td class="text-end text-muted small" th:text="${pnl.grossMarginPercent + '%'}"></td></tr>
@@ -312,6 +313,46 @@
                         </table>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Balance Sheet -->
+        <div class="card mb-4" th:if="${balanceSheet != null}">
+            <div class="card-header bg-dark text-white">
+                <h5 class="card-title mb-0">Balance Sheet (as of <span th:text="${toDate}">today</span>)</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-success">Assets (what the business owns)</h6>
+                        <table class="table table-sm">
+                            <tr><td>Cash + Bank balances</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.cashAndBank)}"></td></tr>
+                            <tr><td>Stock on hand (at avg cost)</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.inventoryValue)}"></td></tr>
+                            <tr><td>Customers owe us</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.partyReceivables)}"></td></tr>
+                            <tr><td>Advances given to suppliers</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.advancesToSuppliers)}"></td></tr>
+                            <tr><td>Fixed assets (book value)</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.fixedAssets)}"></td></tr>
+                            <tr class="table-success fw-bold"><td>Total Assets</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.totalAssets)}"></td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-warning">Liabilities (what the business owes)</h6>
+                        <table class="table table-sm">
+                            <tr><td>Loans still owed</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.loansPayable)}"></td></tr>
+                            <tr><td>We owe suppliers</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.partyPayables)}"></td></tr>
+                            <tr><td>Advances from customers</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.advancesFromCustomers)}"></td></tr>
+                            <tr class="table-warning fw-bold"><td>Total Liabilities</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.totalLiabilities)}"></td></tr>
+                        </table>
+                        <h6 class="text-primary mt-3">Owner's share in the business</h6>
+                        <table class="table table-sm">
+                            <tr class="table-primary fw-bold">
+                                <td>Owner's Equity (Assets − Liabilities)</td>
+                                <td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.ownersEquity)}"></td>
+                            </tr>
+                        </table>
+                        <small class="text-muted">This is <em>not</em> cash you can withdraw — it's the owner's residual claim after all debts.</small>
+                    </div>
+                </div>
+                <div class="alert alert-light mt-2 mb-0 small" th:text="${balanceSheet.note}"></div>
             </div>
         </div>
 

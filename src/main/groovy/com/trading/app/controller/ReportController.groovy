@@ -61,6 +61,7 @@ class ReportController {
             model.addAttribute("trialBalance", accountingReportService.getTrialBalance(to))
             model.addAttribute("pnl",          accountingReportService.getProfitAndLoss(from, to))
             model.addAttribute("cashFlow",     accountingReportService.getCashFlow(from, to))
+            model.addAttribute("balanceSheet", accountingReportService.getBalanceSheet(to))
         } catch (RuntimeException e) {
             log.error("Error generating report", e)
             model.addAttribute("error", e.message ?: "Unable to generate report.")

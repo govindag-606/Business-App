@@ -38,7 +38,7 @@ class ExpenseController {
     @GetMapping("/expenses/new")
     String newExpenseForm(Model model) {
         model.addAttribute("form", new ExpenseForm())
-        model.addAttribute("accounts", accountService.getAllAccounts())
+        model.addAttribute("accounts", accountService.getAssetAccounts())
         return "expense-form"
     }
 
@@ -48,7 +48,7 @@ class ExpenseController {
                          Model model,
                          RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
-            model.addAttribute("accounts", accountService.getAllAccounts())
+            model.addAttribute("accounts", accountService.getAssetAccounts())
             return "expense-form"
         }
 

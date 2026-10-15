@@ -157,6 +157,7 @@
     <script th:inline="none">
         const CASH_HINT = 'e.g. Cash in Hand';
         const BANK_HINT = 'e.g. SBI Current A/c';
+        const LIAB_HINT = 'e.g. SBI Shop Loan';
 
         function toggleBankFields() {
             const typeEl = document.getElementById('type');
@@ -166,19 +167,16 @@
             const bankNameEl = document.getElementById('bankName');
             if (!typeEl || !nameEl || !bankEl) return;
             const isBank = (typeEl.value === 'BANK');
-            bankEl.style.display = isBank ? 'block' : 'none';
+            const isLiab = (typeEl.value === 'LIABILITY');
+            // Lender details (name/acct/IFSC) are useful on liability too — show the panel but don't force fields
+            bankEl.style.display = (isBank || isLiab) ? 'block' : 'none';
 
-            // Clear placeholder-default name if switching types
             const currentName = (nameEl.value || '').trim();
-            if (isBank && currentName === 'Cash in Hand') {
-                nameEl.value = '';
-            } else if (!isBank && currentName === 'SBI Current A/c') {
-                nameEl.value = '';
-            }
+            if (isBank && currentName === 'Cash in Hand') nameEl.value = '';
+            else if (!isBank && !isLiab && currentName === 'SBI Current A/c') nameEl.value = '';
 
-            nameEl.placeholder = isBank ? BANK_HINT : CASH_HINT;
+            nameEl.placeholder = isLiab ? LIAB_HINT : (isBank ? BANK_HINT : CASH_HINT);
 
-            // Bank fields required only for BANK type
             if (acctNumEl) acctNumEl.required = isBank;
             if (bankNameEl) bankNameEl.required = isBank;
         }

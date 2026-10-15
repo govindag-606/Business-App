@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
+    title=(${asset.id} ? 'Edit Asset' : 'New Asset'),
+    content=~{::.content}
+)}">
+<head><title>Asset</title></head>
+<body>
+<div class="content">
+    <h2 th:text="${asset.id} ? 'Edit Asset' : 'New Asset'">Asset</h2>
+
+    <form method="post"
+          th:action="${asset.id} ? @{/assets/{id}(id=${asset.id})} : @{/assets}"
+          th:object="${asset}" class="row g-3">
+        <div class="col-md-8">
+            <label class="form-label">Name *</label>
+            <input type="text" class="form-control" th:field="*{name}" required minlength="2" maxlength="200"
+                   placeholder="e.g. Scooter, Shop computer, Weighing scale">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Acquired on *</label>
+            <input type="date" class="form-control" th:field="*{acquiredOn}" required>
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Cost (₹) *</label>
+            <input type="number" step="0.01" min="0.01" class="form-control" th:field="*{cost}" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Depreciation % per year</label>
+            <input type="number" step="0.01" min="0" max="100" class="form-control" th:field="*{depreciationRatePercent}"
+                   placeholder="Blank = no depreciation">
+            <small class="form-text text-muted">Straight-line, computed on read. Floored at ₹0.</small>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Disposed on</label>
+            <input type="date" class="form-control" th:field="*{disposedOn}">
+            <small class="form-text text-muted">Blank = still in use. Set when sold/scrapped.</small>
+        </div>
+
+        <div class="col-12">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" th:field="*{description}" rows="2" maxlength="500"></textarea>
+        </div>
+
+        <div class="col-12">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i> Save
+            </button>
+            <a th:href="@{/assets}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+</body>
+</html>

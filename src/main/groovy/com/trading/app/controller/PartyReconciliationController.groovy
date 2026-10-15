@@ -28,7 +28,7 @@ class PartyReconciliationController {
                   @RequestParam(name = "claimedBalance", required = false) BigDecimal claimedBalance,
                   Model model) {
         model.addAttribute("report", reconciliationService.getReconciliationReport(id, claimedBalance))
-        model.addAttribute("accounts", accountService.getAllAccounts())
+        model.addAttribute("accounts", accountService.getAssetAccounts())
         return "party-reconciliation"
     }
 

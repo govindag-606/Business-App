@@ -226,6 +226,7 @@ class FinancialYearService {
 
         BigDecimal totalExpenses = expenseRepository.findAll()
             .findAll { it.financialYear == financialYear }
+            .findAll { it.category != com.trading.app.entity.ExpenseCategory.OWNER_DRAWING }
             .sum { it.amount ?: 0.0G } ?: 0.0G
 
         BigDecimal grossProfit = totalSales - totalPurchases

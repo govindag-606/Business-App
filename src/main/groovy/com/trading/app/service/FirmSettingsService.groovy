@@ -2,9 +2,13 @@ package com.trading.app.service
 import groovy.transform.PackageScope
 
 import com.trading.app.entity.FirmSettings
+import com.trading.app.entity.party.Party
+import com.trading.app.entity.party.PartyCategory
+import com.trading.app.entity.party.PartyType
 import com.trading.app.exception.ValidationException
 import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.FirmSettingsRepository
+import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.security.TenantContext
 import jakarta.validation.Validator
@@ -20,12 +24,14 @@ class FirmSettingsService {
     @PackageScope final FirmSettingsRepository firmSettingsRepository
     @PackageScope final UserRepository userRepository
     @PackageScope final AccountRepository accountRepository
+    @PackageScope final PartyRepository partyRepository
     @PackageScope final Validator validator
 
-    FirmSettingsService(FirmSettingsRepository firmSettingsRepository, UserRepository userRepository, AccountRepository accountRepository, Validator validator) {
+    FirmSettingsService(FirmSettingsRepository firmSettingsRepository, UserRepository userRepository, AccountRepository accountRepository, PartyRepository partyRepository, Validator validator) {
         this.firmSettingsRepository = firmSettingsRepository
         this.userRepository = userRepository
         this.accountRepository = accountRepository
+        this.partyRepository = partyRepository
         this.validator = validator
     }
 
@@ -71,6 +77,30 @@ class FirmSettingsService {
             settings.id = existing.first().id
         }
         settings.lastUpdated = new Date()
-        firmSettingsRepository.save(settings)
+        def saved = firmSettingsRepository.save(settings)
+        ensureProprietorParty(saved)
+        return saved
+    }
+
+    /**
+     * Ensure one PROPRIETOR party exists for this tenant.
+     * Name = settings.ownerName (fallback: "Proprietor"). Idempotent.
+     * Separate from main save transaction concerns via @TenantId auto-scoping.
+     */
+    private void ensureProprietorParty(FirmSettings settings) {
+        def existing = partyRepository.findAll().find { it.type == PartyType.PROPRIETOR }
+        if (existing != null) return
+
+        String name = (settings.ownerName?.trim() ?: "Proprietor")
+        // Avoid collision with uk_party_owner_name — if someone already took the name, suffix
+        if (partyRepository.findAll().any { it.name == name }) {
+            name = "${name} (Owner)"
+        }
+        def proprietor = new Party(
+            name    : name,
+            type    : PartyType.PROPRIETOR,
+            category: PartyCategory.INDIVIDUAL
+        )
+        partyRepository.save(proprietor)
     }
 }

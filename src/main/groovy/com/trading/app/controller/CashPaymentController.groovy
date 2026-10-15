@@ -52,7 +52,7 @@ class CashPaymentController {
                               @RequestParam(name = "partyId", required = false) Long partyId) {
         model.addAttribute("payment",         new CashPayment())
         model.addAttribute("parties",         partyService.getAllParties())
-        model.addAttribute("accounts",        accountService.getAllAccounts())
+        model.addAttribute("accounts",        accountService.getAssetAccounts())
         model.addAttribute("selectedPartyId", partyId)
         accountService.findDefaultCashAccount().ifPresent { model.addAttribute("defaultAccountId", it.id) }
         return "cash-payment-form"

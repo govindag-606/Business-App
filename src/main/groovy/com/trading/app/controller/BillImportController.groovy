@@ -102,7 +102,7 @@ class BillImportController {
         }
         model.addAttribute("draft", draft)
         model.addAttribute("allProducts", productService.getAllProducts())
-        model.addAttribute("accounts", accountService.getAllAccounts())
+        model.addAttribute("accounts", accountService.getAssetAccounts())
         return "bill-import-review"
     }
 

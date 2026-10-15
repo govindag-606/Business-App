@@ -83,7 +83,7 @@ class TransactionController {
         model.addAttribute("transaction",    new Transaction())
         model.addAttribute("parties",        parties)
         model.addAttribute("products",       products)
-        model.addAttribute("accounts",       accountService.getAllAccounts())
+        model.addAttribute("accounts",       accountService.getAssetAccounts())
         model.addAttribute("selectedPartyId", partyId)
         model.addAttribute("savedAddresses", savedAddressRepository.findAllByOrderByLabelAsc())
 
@@ -232,7 +232,7 @@ class TransactionController {
         model.addAttribute("transaction",       transaction)
         model.addAttribute("parties",           partyService.getAllParties())
         model.addAttribute("products",          productService.getAllProducts())
-        model.addAttribute("accounts",          accountService.getAllAccounts())
+        model.addAttribute("accounts",          accountService.getAssetAccounts())
         model.addAttribute("initialAmount",     initialAmount)
         model.addAttribute("initialAccountId",  initialAccountId)
         model.addAttribute("existingAdvanceUsed", existingAdvance)

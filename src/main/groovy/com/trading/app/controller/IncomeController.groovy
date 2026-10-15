@@ -39,7 +39,7 @@ class IncomeController {
     String newIncomeForm(Model model) {
         def income = new Income(incomeDate: LocalDate.now())
         model.addAttribute("income", income)
-        model.addAttribute("accounts", accountService.getAllAccounts())
+        model.addAttribute("accounts", accountService.getAssetAccounts())
         model.addAttribute("categories", IncomeCategory.values())
         return "income-form"
     }
@@ -52,7 +52,7 @@ class IncomeController {
                         Model model,
                         RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
-            model.addAttribute("accounts", accountService.getAllAccounts())
+            model.addAttribute("accounts", accountService.getAssetAccounts())
             model.addAttribute("categories", IncomeCategory.values())
             return "income-form"
         }
