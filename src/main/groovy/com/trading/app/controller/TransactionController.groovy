@@ -165,15 +165,17 @@ class TransactionController {
         }
 
         Long acctId = (paidAmount ?: 0.0G) > 0 ? (initialAccountId ?: accountService.getDefaultCashAccount().id) : null
-        transactionService.createTransaction(transaction, advance, acctId)
+        // ponytail: must use returned managed entity — @Version=0L default makes Spring Data treat the
+        // passed-in instance as non-new, so save() goes through merge() and leaves the passed-in id null.
+        def created = transactionService.createTransaction(transaction, advance, acctId)
 
         // Primary bill (0 or 1) — becomes what View Invoice serves.
         if (billFile && !billFile.empty) {
             try {
-                documentService.uploadDocument(billFile, null, transaction.id, docNotes?.trim() ?: null,
+                documentService.uploadDocument(billFile, null, created.id, docNotes?.trim() ?: null,
                                                com.trading.app.entity.DocumentKind.PRIMARY_BILL, null)
             } catch (Exception e) {
-                log.warn("Failed to save bill for transaction {}: {}", transaction.id, e.message)
+                log.warn("Failed to save bill for transaction {}: {}", created.id, e.message)
                 redirectAttributes.addFlashAttribute("warning", "Transaction created but bill could not be saved: ${e.message}")
             }
         }
@@ -182,10 +184,10 @@ class TransactionController {
             files.each { file ->
                 if (file && !file.empty) {
                     try {
-                        documentService.uploadDocument(file, null, transaction.id, docNotes?.trim() ?: null,
+                        documentService.uploadDocument(file, null, created.id, docNotes?.trim() ?: null,
                                                        com.trading.app.entity.DocumentKind.SUPPORTING, docCategory?.trim() ?: null)
                     } catch (Exception e) {
-                        log.warn("Failed to save document '{}' for transaction {}: {}", file.originalFilename, transaction.id, e.message)
+                        log.warn("Failed to save document '{}' for transaction {}: {}", file.originalFilename, created.id, e.message)
                         redirectAttributes.addFlashAttribute("warning", "Transaction created but one or more documents could not be saved: ${e.message}")
                     }
                 }
@@ -193,7 +195,7 @@ class TransactionController {
         }
 
         redirectAttributes.addFlashAttribute("success", "Transaction created successfully.")
-        return "redirect:/transactions/${transaction.id}/edit"
+        return "redirect:/transactions/${created.id}/edit"
     }
 
     @GetMapping("/{id}/edit")

@@ -61,7 +61,8 @@ class InventoryService {
 
         BigDecimal netQty        = [openingQty + purchaseQty - soldQty, 0.0G].max()
         BigDecimal totalForAvg   = openingQty + purchaseQty
-        BigDecimal avgPrice      = totalForAvg > 0 ? (openingValue + purchaseValue).divide(totalForAvg, 2, BigDecimal.ROUND_HALF_UP) : 0.0G
+        // ponytail: zero stock → zero avg; nothing on hand means no cost basis to display
+        BigDecimal avgPrice      = (netQty > 0 && totalForAvg > 0) ? (openingValue + purchaseValue).divide(totalForAvg, 2, BigDecimal.ROUND_HALF_UP) : 0.0G
 
         def inventory = inventoryRepository.findByProduct(product) ?: new Inventory(product: product)
         inventory.quantity    = netQty
@@ -82,6 +83,12 @@ class InventoryService {
         inventory.averagePrice = product.openingStockRate ?: 0.0
         inventory.lastUpdated  = new Date()
         inventoryRepository.save(inventory)
+    }
+
+    @Transactional
+    void deleteByProduct(Product product) {
+        def inv = inventoryRepository.findByProduct(product)
+        if (inv) inventoryRepository.deleteById(inv.id)
     }
 
     BigDecimal getQuantity(Product product) {
@@ -116,12 +123,15 @@ class InventoryService {
     Map getProductWiseSummary() {
         def items = inventoryRepository.findAll()
         def summary = items.collect { inv ->
+            BigDecimal q = inv.quantity ?: 0.0G
+            // ponytail: zero stock → zero avg at display time, so stale rows (last written before the recalculate fix) render correctly without re-triggering recalculate()
+            BigDecimal avg = q > 0 ? (inv.averagePrice ?: 0.0G) : 0.0G
             [
                 productName : inv.product.name,
                 unit        : inv.product.unit,
-                quantity    : inv.quantity ?: 0.0G,
-                averagePrice: inv.averagePrice ?: 0.0G,
-                stockValue  : (inv.quantity ?: 0.0G) * (inv.averagePrice ?: 0.0G),
+                quantity    : q,
+                averagePrice: avg,
+                stockValue  : q * avg,
                 lastUpdated : inv.lastUpdated
             ]
         }.sort { it.productName?.toLowerCase() }

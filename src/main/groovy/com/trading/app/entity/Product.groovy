@@ -47,7 +47,7 @@ class Product {
     String hsnCode                      // HSN/SAC code printed on invoices (4–8 digits)
 
     @DecimalMin(value = "0", message = "Minimum stock cannot be negative")
-    BigDecimal minStockLevel = 0.0G     // Alert threshold: current stock < minStockLevel triggers low-stock warning
+    BigDecimal minStockLevel = null     // Alert threshold: null = disabled, 0 = alert when empty, N = alert when stock <= N
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

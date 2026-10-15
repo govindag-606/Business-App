@@ -73,6 +73,7 @@ class ProductService {
         product.openingStockRate = details.openingStockRate ?: 0.0
         product.gstRate          = details.gstRate          ?: 0.0
         product.hsnCode          = details.hsnCode?.trim()  ?: null
+        product.minStockLevel    = details.minStockLevel
         def saved = productRepository.save(product)
         inventoryService.recalculate(saved)
         return saved
@@ -97,7 +98,8 @@ class ProductService {
             )
         }
 
-        // Safe to delete
+        // Delete inventory row first (FK constraint), then the product
+        inventoryService.deleteByProduct(product)
         productRepository.deleteById(id)
     }
 

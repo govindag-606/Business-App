@@ -31,7 +31,7 @@ class PaymentHistoryDTO implements Serializable {
         this.referenceNumber = payment.referenceNumber
         this.remarks = payment.remarks
         this.accountId = payment.account?.id
-        this.accountName = payment.account?.name
+        this.accountName = payment.account?.accountHolderName
         this.dateCreated = payment.dateCreated
         this.lastUpdated = payment.lastUpdated
     }

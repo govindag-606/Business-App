@@ -1,4 +1,54 @@
-not buying/seeling product
 
-entry for cash only
+
+2. Financial Year Start - bill edit, on bill year check.
+   Overdue Threshold (days) - must highlight payement dues
+   
+3. Party - Type(editable) 
+
+4. Product - GST segreation to IGST, CGST, SGST automatically. 
+           - Suggestion for HSN/SAC Code based on product name.
+
+
+1. People for those we only have cash transaction and not stock related. How is it different from (Expense + Income) ?
+
+ Problem: Only supports CASH and BANK account types
+  Impact: Cannot properly track:
+  - Loans given/received (should be assets/liabilities)
+  - Investments (should be assets)
+  - Fixed assets (should be assets)
+  - Loan payables (should be liabilities)
+  
+   2. Advance System Semantic Mismatch
+
+  Problem: Advance system designed for trade advances (against future goods from parties), not pure loans
+  Evidence:
+  - AdvanceGiven/AdvanceReceived fields on Party
+  - Consumed only via Transactions (goods exchange), not cash repayment
+  - CashPaymentService logic assumes settlement against goods 
+   Recommendation:
+  - Continue using advance system only for its intended purpose: trade advances against future inventory/services
+  - For pure loans/investments: use proper account types (Option 3 above)
+  
+  3. Reporting & Analysis Gaps
+
+  Missing: Proper financial statements that reflect economic reality
+  - Balance Sheet (showing assets/liabilities/equity)
+  - Income Statement (showing true P&L)
+  - Cash Flow Statement
+  
+  Suggestion:
+  Add reporting services that can generate:
+  - Balance Sheet: Sum of all account types with proper classifications
+  - Income Statement: Aggregated Income/Expense + Transaction margins
+  - Cash Flow: Actual cash movements (would work with current CASH/BANK focus)
+  
+ For Long-Term Architectural Integrity (Requires extension):
+
+  1. Extend AccountType with LOAN_ASSET, LOAN_LIABILITY, INVESTMENT, FIXED_ASSET
+  2. Verify AccountTransfer works with new account types (should be compatible)
+  3. Update services/reports to recognize and properly classify new account types
+  4. Maintain advance system strictly for trade advances (against future goods)   
+  
+   Key Insight: Principal is not income - it's an asset transfer. Only the associated income/expenses (interest, dividends, rental income) hit the P&L
+   immediately. The current Income/Expense module correctly handles these secondary incomes; it just needs to not be abused for principal tracking.
 

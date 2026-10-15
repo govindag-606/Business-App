@@ -17,28 +17,27 @@ class StockAlertService {
 
     /**
      * Get all products with stock below their minimum level.
-     * Uses pre-calculated Inventory.quantity with eager-loaded products (O(N), no N+1).
+     * Starts from Product side so products with no Inventory row (zero stock) still trigger alerts.
      * Returns sorted by stock deficit (highest deficit first).
      */
     List<StockAlertDTO> getLowStockAlerts() {
-        // Fetch all inventory items with products eagerly loaded (prevents N+1)
-        List<Inventory> inventories = inventoryRepository.findAllWithProducts()
-            .findAll { inv ->
-                Product p = inv.product
-                p?.minStockLevel != null && p.minStockLevel > 0.0G && (inv.quantity ?: 0.0G) < p.minStockLevel
-            }
+        // Build inventory map once to avoid N+1; products with no row default to 0 stock
+        Map<Long, BigDecimal> stockByProductId = inventoryRepository.findAll()
+            .collectEntries { inv -> [inv.product?.id, inv.quantity ?: 0.0G] }
 
-        return inventories
-            .collect { inv ->
-                Product p = inv.product
+        return productRepository.findAll()
+            .findAll { p -> p.minStockLevel != null }
+            .findAll { p -> (stockByProductId[p.id] ?: 0.0G) <= p.minStockLevel }
+            .collect { p ->
+                BigDecimal stock = stockByProductId[p.id] ?: 0.0G
                 new StockAlertDTO(
                     productId: p.id,
                     productName: p.name,
                     unit: p.unit,
-                    currentStock: inv.quantity ?: 0.0G,
+                    currentStock: stock,
                     minStockLevel: p.minStockLevel,
-                    deficit: p.minStockLevel - (inv.quantity ?: 0.0G),
-                    severity: calculateSeverity(inv.quantity ?: 0.0G, p.minStockLevel)
+                    deficit: p.minStockLevel - stock,
+                    severity: calculateSeverity(stock, p.minStockLevel)
                 )
             }
             .sort { a, b -> b.deficit <=> a.deficit }  // High deficit first
@@ -54,7 +53,7 @@ class StockAlertService {
         // Use pre-calculated inventory quantity (O(1) lookup)
         Inventory inventory = inventoryRepository.findByProduct(product)
         BigDecimal currentStock = inventory?.quantity ?: 0.0G
-        boolean isLowStock = product.minStockLevel != null && currentStock < product.minStockLevel
+        boolean isLowStock = product.minStockLevel != null && currentStock <= product.minStockLevel
 
         return new StockStatusDTO(
             productId: product.id,
