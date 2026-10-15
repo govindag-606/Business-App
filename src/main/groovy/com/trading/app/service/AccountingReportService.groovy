@@ -31,7 +31,7 @@ class AccountingReportService {
     @Autowired InventoryRepository inventoryRepository
     @Autowired PartyRepository partyRepository
     @Autowired AccountService accountService
-    @Autowired(required = false) AssetService assetService
+    @Autowired AssetService assetService
 
     /**
      * Trial Balance: Account opening balances as of a given date.
@@ -208,7 +208,7 @@ class AccountingReportService {
         BigDecimal advancesFromCustomers = parties.sum { it.advanceReceived ?: 0.0G } ?: 0.0G
         BigDecimal advancesToSuppliers   = parties.sum { it.advanceGiven ?: 0.0G } ?: 0.0G
 
-        BigDecimal fixedAssets = assetService ? assetService.totalBookValue(asOf) : 0.0G
+        BigDecimal fixedAssets = assetService.totalBookValue(asOf)
 
         BigDecimal totalAssets = (cashAndBank + inventoryValue + partyReceivables + advancesToSuppliers + fixedAssets)
             .setScale(2, RoundingMode.HALF_UP)

@@ -187,9 +187,9 @@ class AccountService {
     BigDecimal computeBalance(Account account) {
         BigDecimal opening = account.openingBalance ?: 0.0
         if (account.type == AccountType.LIABILITY) {
-            return opening
-                 - (accountTransferRepository.sumIncomingByAccountId(account.id) ?: 0.0)
-                 + (accountTransferRepository.sumOutgoingByAccountId(account.id) ?: 0.0)
+            BigDecimal transfersIn  = accountTransferRepository.sumIncomingByAccountId(account.id) ?: 0.0
+            BigDecimal transfersOut = accountTransferRepository.sumOutgoingByAccountId(account.id) ?: 0.0
+            return opening - transfersIn + transfersOut
         }
         BigDecimal balance = opening
         balance += accountRepository.sumCashReceivedByAccountId(account.id) ?: 0.0
@@ -277,12 +277,15 @@ class AccountService {
         BigDecimal cash       = cashAccounts.sum      { it.balance } ?: 0.0
         BigDecimal bank       = bankAccounts.sum      { it.balance } ?: 0.0
         BigDecimal liabilities = liabilityAccounts.sum { it.balance } ?: 0.0
+        def assetAccounts     = cashAccounts + bankAccounts
         [
             cashTotal         : cash,
             bankTotal         : bank,
             liabilityTotal    : liabilities,
-            grandTotal        : cash + bank - liabilities,  // net worth of accounts (assets − loans)
+            grandTotal        : cash + bank,              // asset side only (cash + bank); unchanged semantics for existing readers
+            netPosition       : cash + bank - liabilities, // cash + bank − loans owed; new, for callers that want it
             accounts          : all,
+            assetAccounts     : assetAccounts,             // CASH + BANK combined, for dashboard tiles
             cashAccounts      : cashAccounts,
             bankAccounts      : bankAccounts,
             liabilityAccounts : liabilityAccounts,

@@ -66,20 +66,22 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="type" class="form-label">Type *</label>
+                                <!-- PROPRIETOR edit: lock to a plain input + hidden field so the real value POSTs back.
+                                     (A `disabled` <select> doesn't submit, which would null the type field.) -->
+                                <th:block th:if="${party?.type != null and party.type.name() == 'PROPRIETOR'}">
+                                    <input type="text" class="form-control" value="Proprietor" readonly>
+                                    <input type="hidden" name="type" value="PROPRIETOR">
+                                    <small class="form-text text-muted">
+                                        Proprietor type is fixed — only one proprietor party exists per firm.
+                                    </small>
+                                </th:block>
                                 <select class="form-control" id="type" th:field="*{type}" required
-                                        th:disabled="${party?.type != null and party.type.name() == 'PROPRIETOR'}">
+                                        th:unless="${party?.type != null and party.type.name() == 'PROPRIETOR'}">
                                     <option value="">Select Type</option>
                                     <option value="SUPPLIER">Supplier (stock)</option>
                                     <option value="BUYER">Buyer (stock)</option>
                                     <option value="BOTH">Both (stock)</option>
-                                    <!-- Hidden option so edit form of the owner-created proprietor party preserves its type -->
-                                    <option value="PROPRIETOR"
-                                            th:if="${party?.type != null and party.type.name() == 'PROPRIETOR'}">Proprietor</option>
                                 </select>
-                                <small class="form-text text-muted"
-                                       th:if="${party?.type != null and party.type.name() == 'PROPRIETOR'}">
-                                    Proprietor type is fixed — only one proprietor party exists per firm.
-                                </small>
                             </div>
                         </div>
                     </div>

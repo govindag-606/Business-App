@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.CommandLineRunner
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 // Seed a default Cash in Hand account on first startup, then log a per-table row
@@ -30,6 +31,7 @@ class StartupSeed implements CommandLineRunner {
     @Autowired FirmSettingsRepository   firmSettingsRepository
     @Autowired UserRepository           userRepository
     @Autowired PasswordEncoder          passwordEncoder
+    @Autowired JdbcTemplate             jdbc
 
     @Value('${app.admin.username:admin}')  String adminUsername
     @Value('${app.admin.password:}')       String adminPassword
@@ -39,7 +41,38 @@ class StartupSeed implements CommandLineRunner {
         // Cash account is now per-firm and seeded by AdminUserController when a
         // firm user is created — no startup-time cash seed needed.
         seedAdminIfMissing()
+        relaxEnumCheckConstraints()
         logRowCounts()
+    }
+
+    // ddl-auto=update on H2 does NOT widen check constraints Hibernate once wrote
+    // (e.g. CHECK type IN ('SUPPLIER','BUYER','BOTH')). When we add a new enum
+    // value (PROPRIETOR on party, LIABILITY on account), inserts fail with a stale
+    // constraint. Drop any check on those enum columns on startup and let the entity
+    // layer be the enforcer (@Enumerated STRING parses enum names, no silent corruption).
+    //
+    // ponytail: drops ALL check constraints on these two columns. Upgrade path = Flyway
+    // migrations once we care about reversible, auditable schema evolution.
+    private void relaxEnumCheckConstraints() {
+        dropAllCheckConstraints("PARTY")
+        dropAllCheckConstraints("ACCOUNT")
+    }
+
+    private void dropAllCheckConstraints(String table) {
+        try {
+            // Drop ALL CHECK constraints on the table. Entity validators (@Enumerated, @DecimalMin,
+            // @NotNull) remain in place — H2's auto-generated enum CHECKs are strictly redundant
+            // *and* actively block legitimate enum expansion.
+            List<String> names = jdbc.queryForList(
+                "SELECT CONSTRAINT_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS WHERE TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK'",
+                String.class, table)
+            names.each { name ->
+                jdbc.execute("ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS \"${name}\"".toString())
+                log.info("Dropped stale CHECK constraint {} on {}", name, table)
+            }
+        } catch (Exception e) {
+            log.warn("Could not relax check constraints on {}: {}", table, e.message)
+        }
     }
 
     private void seedAdminIfMissing() {

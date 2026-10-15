@@ -104,7 +104,7 @@
                             <!-- Cash & Bank Balances -->
                             <div class="col-md-4">
                                 <h6 class="text-muted mb-2">Cash &amp; Bank</h6>
-                                <div th:each="item : ${accountSummary.accounts}" class="d-flex justify-content-between mb-1">
+                                <div th:each="item : ${accountSummary.assetAccounts}" class="d-flex justify-content-between mb-1">
                                     <span th:text="${item.account.accountHolderName}"></span>
                                     <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
                                           th:text="${'₹' + @inr.fmt(item.balance)}"></span>
@@ -114,6 +114,11 @@
                                     <strong>Total Liquid</strong>
                                     <strong th:class="${accountSummary.grandTotal >= 0} ? 'text-success' : 'text-danger'"
                                             th:text="${'₹' + @inr.fmt(accountSummary.grandTotal)}"></strong>
+                                </div>
+                                <div th:if="${accountSummary.liabilityTotal > 0}" class="d-flex justify-content-between mt-1">
+                                    <span class="small text-warning">Loans still owed</span>
+                                    <span class="small fw-bold text-warning"
+                                          th:text="${'− ₹' + @inr.fmt(accountSummary.liabilityTotal)}"></span>
                                 </div>
                             </div>
                             <!-- Stock Value -->
