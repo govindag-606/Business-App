@@ -54,6 +54,10 @@ class CashPaymentService {
             throw new IllegalStateException("No tenant context available for cash payment creation")
         }
         payment.ownerUserId = currentUserId
+        if (payment.account?.type == com.trading.app.entity.account.AccountType.LIABILITY)
+            throw new com.trading.app.exception.ValidationException(
+                "Cash payments cannot be booked against a LIABILITY account ('${payment.account.accountHolderName}'). " +
+                "Repay loans via 'Transfer between my accounts' instead.")
         inputValidator.validateAmount(payment.amount)
         inputValidator.validateDescription(payment.description, "Description")
         return cashPaymentRepository.save(payment)

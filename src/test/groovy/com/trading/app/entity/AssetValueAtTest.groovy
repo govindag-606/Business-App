@@ -36,12 +36,13 @@ class AssetValueAtTest {
     }
 
     @Test
-    void straightLine_365days_tenPercent() {
-        // ₹100,000 depreciated at 10%/yr for exactly 365 days → ₹90,000 remaining.
-        // Pick a non-leap-year acquisition so Jan 1 → Jan 1 next year is exactly 365 days.
-        def asset = a(acquiredOn: LocalDate.of(2023, 1, 1), cost: 100000.0G, rate: 10.0G)
-        BigDecimal v365 = asset.valueAt(LocalDate.of(2024, 1, 1))
-        assertEquals(90000.00G, v365.setScale(2))
+    void straightLine_fourYears_tenPercent() {
+        // 365.25-day year absorbs leap drift. Over 4 calendar years incl. 1 leap:
+        //   Jan 1 2020 → Jan 1 2024 = 1461 days = 1461/365.25 = 4.0 years exactly
+        //   depreciation = 100000 × 10 × 4 / 100 = 40000 → remaining 60000.
+        def asset = a(acquiredOn: LocalDate.of(2020, 1, 1), cost: 100000.0G, rate: 10.0G)
+        BigDecimal v4y = asset.valueAt(LocalDate.of(2024, 1, 1))
+        assertEquals(60000.00G, v4y.setScale(2))
     }
 
     @Test

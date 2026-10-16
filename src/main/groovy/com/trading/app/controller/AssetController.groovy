@@ -53,7 +53,8 @@ class AssetController {
         return "redirect:/assets"
     }
 
-    @GetMapping("/assets/{id}/delete")
+    // Destructive: POST only, protected by Spring Security's default CSRF filter.
+    @PostMapping("/assets/{id}/delete")
     String delete(@PathVariable("id") Long id, RedirectAttributes redirect) {
         assetService.delete(id)
         redirect.addFlashAttribute("success", "Asset removed.")

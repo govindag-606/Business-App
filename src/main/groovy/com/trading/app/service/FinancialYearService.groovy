@@ -28,6 +28,7 @@ class FinancialYearService {
     @Autowired FirmSettingsRepository firmSettingsRepository
     @Autowired FirmSettingsService firmSettingsService
     @Autowired UserRepository userRepository
+    @Autowired com.trading.app.repository.IncomeRepository incomeRepository
 
     /**
      * Calculate financial year (FY) from a given date.
@@ -100,6 +101,10 @@ class FinancialYearService {
 
         // Atomic batch update: close all expenses in FY (single UPDATE statement)
         int expensesClosed = expenseRepository.closeFinancialYear(financialYear)
+
+        // Atomic batch update: close all income rows in FY (editing after close would silently alter the
+        // historical P&L — IncomeService already respects closedAt, so this flips the switch).
+        int incomesClosed = incomeRepository.closeFinancialYear(financialYear)
 
         // Invalidate cache since closed years list changed
         clearClosedYearsCache()
@@ -175,6 +180,12 @@ class FinancialYearService {
             .unique()
             .each { closedYears.add(it) }
 
+        incomeRepository.findAll()
+            .findAll { it.closedAt != null && it.financialYear != null }
+            .collect { it.financialYear }
+            .unique()
+            .each { closedYears.add(it) }
+
         return closedYears.sort().reverse()
     }
 
@@ -229,13 +240,19 @@ class FinancialYearService {
             .findAll { it.category != com.trading.app.entity.ExpenseCategory.OWNER_DRAWING }
             .sum { it.amount ?: 0.0G } ?: 0.0G
 
+        BigDecimal totalOtherIncome = incomeRepository.findAll()
+            .findAll { it.financialYear == financialYear }
+            .findAll { it.category != com.trading.app.entity.IncomeCategory.OWNER_CAPITAL }
+            .sum { it.amount ?: 0.0G } ?: 0.0G
+
         BigDecimal grossProfit = totalSales - totalPurchases
-        BigDecimal netProfit = grossProfit - totalExpenses
+        BigDecimal netProfit = grossProfit + totalOtherIncome - totalExpenses
 
         return new ClosedYearSummaryDTO(
             financialYear: financialYear,
             totalSales: totalSales,
             totalPurchases: totalPurchases,
+            totalOtherIncome: totalOtherIncome,
             totalExpenses: totalExpenses,
             grossProfit: grossProfit,
             netProfit: netProfit,
@@ -248,6 +265,7 @@ class ClosedYearSummaryDTO {
     String financialYear
     BigDecimal totalSales
     BigDecimal totalPurchases
+    BigDecimal totalOtherIncome = 0.0G
     BigDecimal totalExpenses
     BigDecimal grossProfit
     BigDecimal netProfit
@@ -260,6 +278,7 @@ Financial Year $financialYear (Closed)
   Total Sales:       ₹$totalSales
   Total Purchases:   ₹$totalPurchases
   Gross Profit:      ₹$grossProfit
+  Other Income:      ₹$totalOtherIncome
   Total Expenses:    ₹$totalExpenses
   Net Profit:        ₹$netProfit
   Closed At:         $closedAt

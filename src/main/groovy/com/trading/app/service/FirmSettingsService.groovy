@@ -85,22 +85,30 @@ class FirmSettingsService {
     /**
      * Ensure one PROPRIETOR party exists for this tenant.
      * Name = settings.ownerName (fallback: "Proprietor"). Idempotent.
-     * Separate from main save transaction concerns via @TenantId auto-scoping.
+     *
+     * ponytail: in-JVM mutex per tenant guards against the double-submit race (two tabs
+     * posting Settings concurrently both see "no proprietor" and both insert). Single-instance
+     * deployment makes this sufficient; upgrade path = a partial unique index
+     * `(owner_user_id) WHERE type = 'PROPRIETOR'` once H2 supports it or we move to Postgres.
      */
     private void ensureProprietorParty(FirmSettings settings) {
-        def existing = partyRepository.findAll().find { it.type == PartyType.PROPRIETOR }
-        if (existing != null) return
+        Long tenantId = settings.ownerUserId ?: TenantContext.getUserId()
+        String lockKey = ("proprietor-party-" + tenantId).intern()
+        synchronized (lockKey) {
+            def existing = partyRepository.findAll().find { it.type == PartyType.PROPRIETOR }
+            if (existing != null) return
 
-        String name = (settings.ownerName?.trim() ?: "Proprietor")
-        // Avoid collision with uk_party_owner_name — if someone already took the name, suffix
-        if (partyRepository.findAll().any { it.name == name }) {
-            name = "${name} (Owner)"
+            String name = (settings.ownerName?.trim() ?: "Proprietor")
+            // Avoid collision with uk_party_owner_name — if someone already took the name, suffix
+            if (partyRepository.findAll().any { it.name == name }) {
+                name = "${name} (Owner)"
+            }
+            def proprietor = new Party(
+                name    : name,
+                type    : PartyType.PROPRIETOR,
+                category: PartyCategory.INDIVIDUAL
+            )
+            partyRepository.save(proprietor)
         }
-        def proprietor = new Party(
-            name    : name,
-            type    : PartyType.PROPRIETOR,
-            category: PartyCategory.INDIVIDUAL
-        )
-        partyRepository.save(proprietor)
     }
 }

@@ -32,6 +32,10 @@ class IncomeService {
     Income createIncome(Income income) {
         if (income.account == null)
             throw new ValidationException("Income account is required — balances cannot reconcile without it.")
+        if (income.account.type == com.trading.app.entity.account.AccountType.LIABILITY)
+            throw new ValidationException(
+                "Income cannot be booked against a LIABILITY account ('${income.account.accountHolderName}'). " +
+                "To record a new loan, create the LIABILITY account with an opening balance and transfer the funds to Cash/Bank.")
         inputValidator.validateDescription(income.description, "Description")
 
         if (!income.financialYear) {

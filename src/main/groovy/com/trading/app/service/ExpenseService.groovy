@@ -28,6 +28,10 @@ class ExpenseService {
     Expense createExpense(Expense expense) {
         if (expense.account == null)
             throw new ValidationException("Expense account is required — balances cannot reconcile without it.")
+        if (expense.account.type == com.trading.app.entity.account.AccountType.LIABILITY)
+            throw new ValidationException(
+                "Expenses cannot be booked against a LIABILITY account ('${expense.account.accountHolderName}'). " +
+                "Repay loans via 'Transfer between my accounts' instead.")
         inputValidator.validateDescription(expense.description, "Description")
 
         // Auto-calculate financial year based on expense date

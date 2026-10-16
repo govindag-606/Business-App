@@ -165,6 +165,19 @@ class AccountService {
         getAllAccounts().findAll { it.type == AccountType.CASH || it.type == AccountType.BANK }
     }
 
+    // Belt against URL-poking: ensures a LIABILITY account can't become the account on an
+    // Expense / Income / CashPayment / PaymentHistory row (any cash-flow entity). Those entities
+    // never affect LIABILITY.computeBalance (which is transfer-only), so letting them through
+    // would silently leave the loan balance wrong.
+    void assertNotLiability(Account account, String flow) {
+        if (account?.type == AccountType.LIABILITY) {
+            throw new ValidationException(
+                "${flow} cannot be booked against a LIABILITY account ('${account.accountHolderName}'). " +
+                "Use 'Transfer between my accounts' to move money to/from a loan."
+            )
+        }
+    }
+
     // Computes live balance for an account.
     //
     // CASH / BANK (assets):
@@ -182,8 +195,11 @@ class AccountService {
     //   openingBalance (amount owed at start)
     //   − AccountTransfers IN  (money came INTO the loan tracker = repayment → owed goes down)
     //   + AccountTransfers OUT (money came OUT of the loan tracker = fresh borrowing → owed goes up)
-    //   Non-transfer flows (cash payments, invoice payments, expenses, income) are not expected
-    //   on a liability account; if present they're applied asset-style (safe default, won't crash).
+    //   Non-transfer flows (CashPayment, PaymentHistory, Expense, Income) are REJECTED at the
+    //   service layer (see assertNotLiability) and filtered out of the UI dropdowns via
+    //   getAssetAccounts(). This branch returns early — it does NOT fall through to the asset
+    //   formula, so a bug that slipped a non-transfer row onto a LIABILITY account would silently
+    //   leave the balance stale. The service guard is the belt; this comment is the suspenders.
     BigDecimal computeBalance(Account account) {
         BigDecimal opening = account.openingBalance ?: 0.0
         if (account.type == AccountType.LIABILITY) {

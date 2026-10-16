@@ -149,19 +149,27 @@ class AccountingReportService {
             .sum { it.paidAmount ?: 0.0G } ?: 0.0G
         cashOutPurchases = cashOutPurchases.setScale(2, java.math.RoundingMode.HALF_UP)
 
-        // Expenses paid
+        // Cash IN: all income (bank interest, owner capital, refunds, asset sale) — real inflows
+        BigDecimal incomeReceived = incomeRepository.findAll()
+            .findAll { isInRange(it.incomeDate ?: LocalDate.now(), startDate, endDate) }
+            .sum { it.amount ?: 0.0G } ?: 0.0G
+        incomeReceived = incomeReceived.setScale(2, java.math.RoundingMode.HALF_UP)
+
+        // Cash OUT: all expenses incl. OWNER_DRAWING — drawings are real cash leaving the business
         BigDecimal expensesPaid = expenseRepository.findAll()
             .findAll { isInRange(it.expenseDate ?: LocalDate.now(), startDate, endDate) }
             .sum { it.amount ?: 0.0G } ?: 0.0G
         expensesPaid = expensesPaid.setScale(2, java.math.RoundingMode.HALF_UP)
 
-        BigDecimal netCashFlow = (cashInSales - cashOutPurchases - expensesPaid).setScale(2, java.math.RoundingMode.HALF_UP)
+        BigDecimal totalIn = (cashInSales + incomeReceived).setScale(2, java.math.RoundingMode.HALF_UP)
+        BigDecimal totalOut = (cashOutPurchases + expensesPaid).setScale(2, java.math.RoundingMode.HALF_UP)
+        BigDecimal netCashFlow = (totalIn - totalOut).setScale(2, java.math.RoundingMode.HALF_UP)
 
         return new CashFlowDTO(
             startDate: startDate,
             endDate: endDate,
-            cashIn: cashInSales,
-            cashOut: (cashOutPurchases + expensesPaid).setScale(2, java.math.RoundingMode.HALF_UP),
+            cashIn: totalIn,
+            cashOut: totalOut,
             netCashFlow: netCashFlow
         )
     }

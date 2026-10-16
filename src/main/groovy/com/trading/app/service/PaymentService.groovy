@@ -104,6 +104,12 @@ class PaymentService {
         if (mode != "ADVANCE" && accountId == null)
             throw new ValidationException("Cash/cheque/online payments require an account selection.")
 
+        def selectedAccount = (mode != "ADVANCE" && accountId != null) ? accountService.getById(accountId) : null
+        if (selectedAccount?.type == com.trading.app.entity.account.AccountType.LIABILITY)
+            throw new ValidationException(
+                "Invoice payments cannot be booked against a LIABILITY account ('${selectedAccount.accountHolderName}'). " +
+                "Pick a Cash or Bank account.")
+
         def payment = new PaymentHistory(
             transaction    : lockedTransaction,
             amount         : amount,
@@ -111,7 +117,7 @@ class PaymentService {
             paymentMode    : mode,
             referenceNumber: referenceNumber,
             remarks        : remarks ?: "Additional payment",
-            account        : (mode != "ADVANCE" && accountId != null) ? accountService.getById(accountId) : null
+            account        : selectedAccount
         )
         // Cascade=ALL on the @OneToMany handles the INSERT at flush time.
         // paymentHistory is Set<PaymentHistory> with id-based equals (see PaymentHistory.equals),

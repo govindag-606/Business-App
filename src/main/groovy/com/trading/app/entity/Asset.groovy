@@ -83,7 +83,8 @@ class Asset {
         if (asOf.isBefore(acquiredOn)) return 0.0G
         BigDecimal c = cost
         if (depreciationRatePercent == null || depreciationRatePercent <= 0.0G) return c
-        BigDecimal yearsElapsed = BigDecimal.valueOf(ChronoUnit.DAYS.between(acquiredOn, asOf)).divide(365.0G, 6, RoundingMode.HALF_UP)
+        // 365.25 absorbs the ~0.25 day-per-year leap drift so a 20-year depreciation isn't under-counted
+        BigDecimal yearsElapsed = BigDecimal.valueOf(ChronoUnit.DAYS.between(acquiredOn, asOf)).divide(365.25G, 6, RoundingMode.HALF_UP)
         BigDecimal depreciated = c.multiply(depreciationRatePercent).multiply(yearsElapsed).divide(100.0G, 2, RoundingMode.HALF_UP)
         BigDecimal remaining = c.subtract(depreciated)
         return remaining.compareTo(0.0G) < 0 ? 0.0G : remaining.setScale(2, RoundingMode.HALF_UP)

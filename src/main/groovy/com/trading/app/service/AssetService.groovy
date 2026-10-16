@@ -54,7 +54,10 @@ class AssetService {
     }
 
     void delete(Long id) {
-        assetRepository.deleteById(id)
+        // Load through getById so a bad id surfaces a ValidationException ("Asset not found: $id")
+        // instead of a 500 from EmptyResultDataAccessException. Also honors tenant isolation.
+        def asset = getById(id)
+        assetRepository.delete(asset)
     }
 
     // Total book value of all held assets as of today, used by Balance Sheet

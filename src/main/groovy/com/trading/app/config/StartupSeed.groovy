@@ -60,15 +60,23 @@ class StartupSeed implements CommandLineRunner {
 
     private void dropAllCheckConstraints(String table) {
         try {
-            // Drop ALL CHECK constraints on the table. Entity validators (@Enumerated, @DecimalMin,
-            // @NotNull) remain in place — H2's auto-generated enum CHECKs are strictly redundant
-            // *and* actively block legitimate enum expansion.
-            List<String> names = jdbc.queryForList(
-                "SELECT CONSTRAINT_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS WHERE TABLE_NAME = ? AND CONSTRAINT_TYPE = 'CHECK'",
-                String.class, table)
+            // Drop ONLY the stale enum-value CHECKs on the TYPE column (clauses like `type IN (...)`).
+            // Leaves @DecimalMin / @DecimalMax / NOT NULL derived checks in place so the DB stays a
+            // real safety net for any future raw-SQL write path. H2 2.x stores the clause in
+            // INFORMATION_SCHEMA.CHECK_CONSTRAINTS; TYPE columns on PARTY and ACCOUNT are both named
+            // "TYPE". Match "TYPE" + "IN (" (case-insensitive) to catch only enum-list checks.
+            List<String> names = jdbc.queryForList("""
+                SELECT tc.CONSTRAINT_NAME
+                  FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
+                  JOIN INFORMATION_SCHEMA.CHECK_CONSTRAINTS cc
+                    ON tc.CONSTRAINT_NAME = cc.CONSTRAINT_NAME
+                 WHERE tc.TABLE_NAME = ? AND tc.CONSTRAINT_TYPE = 'CHECK'
+                   AND UPPER(cc.CHECK_CLAUSE) LIKE '%TYPE%'
+                   AND UPPER(cc.CHECK_CLAUSE) LIKE '% IN (%'
+            """, String.class, table)
             names.each { name ->
                 jdbc.execute("ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS \"${name}\"".toString())
-                log.info("Dropped stale CHECK constraint {} on {}", name, table)
+                log.info("Dropped stale enum CHECK {} on {}.type", name, table)
             }
         } catch (Exception e) {
             log.warn("Could not relax check constraints on {}: {}", table, e.message)
