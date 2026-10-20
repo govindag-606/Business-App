@@ -74,12 +74,58 @@
                                 <a th:href="@{/assets/{id}/edit(id=${r.asset.id})}" class="btn btn-sm btn-outline-secondary">
                                     <i class="bi bi-pencil"></i> Edit
                                 </a>
+                                <button th:if="${r.asset.disposedOn == null}" type="button"
+                                        class="btn btn-sm btn-outline-warning"
+                                        data-bs-toggle="modal"
+                                        th:data-bs-target="'#disposeModal-' + ${r.asset.id}">
+                                    <i class="bi bi-box-arrow-up-right"></i> Dispose
+                                </button>
                                 <form method="post" th:action="@{/assets/{id}/delete(id=${r.asset.id})}" style="display:inline"
                                       onsubmit="return confirm('Delete this asset?');">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">
                                         <i class="bi bi-trash"></i> Delete
                                     </button>
                                 </form>
+
+                                <!-- Dispose modal: capture proceeds + account that received the cash -->
+                                <div th:if="${r.asset.disposedOn == null}" class="modal fade" th:id="'disposeModal-' + ${r.asset.id}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <form method="post" th:action="@{/assets/{id}/dispose(id=${r.asset.id})}">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Dispose: <span th:text="${r.asset.name}"></span></h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p class="text-muted small">Current book value: <strong th:text="${'₹' + @inr.fmt(r.value)}"></strong>.
+                                                       Proceeds above/below book value post as Gain/Loss on Sale of Assets.</p>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Disposal date *</label>
+                                                        <input type="date" name="disposedOn" class="form-control" required
+                                                               th:value="${#temporals.format(T(java.time.LocalDate).now(), 'yyyy-MM-dd')}">
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Proceeds (₹)</label>
+                                                        <input type="number" step="0.01" min="0" name="proceeds" class="form-control" value="0">
+                                                        <small class="form-text text-muted">0 = scrapped. Any amount above/below book value posts to Gain/Loss.</small>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Received into (required if proceeds > 0)</label>
+                                                        <select name="bankAccountId" class="form-select">
+                                                            <option value="">—</option>
+                                                            <option th:each="acc : ${accounts}" th:value="${acc.id}"
+                                                                    th:text="${acc.accountHolderName}"></option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                    <button type="submit" class="btn btn-warning">Confirm Disposal</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
                             </td>
                         </tr>
                     </tbody>

@@ -2,10 +2,15 @@ package com.trading.app.service
 import groovy.transform.PackageScope
 
 import com.trading.app.entity.Asset
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.ledger.VoucherType
 import com.trading.app.exception.ValidationException
+import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.AssetRepository
 import com.trading.app.security.TenantContext
 import jakarta.validation.Validator
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -14,12 +19,19 @@ import java.time.LocalDate
 @Transactional
 class AssetService {
 
+    private static final Logger log = LoggerFactory.getLogger(AssetService.class)
+
     @PackageScope final AssetRepository assetRepository
     @PackageScope final Validator validator
+    @PackageScope final JournalService journalService
+    @PackageScope final AccountRepository accountRepository
 
-    AssetService(AssetRepository assetRepository, Validator validator) {
+    AssetService(AssetRepository assetRepository, Validator validator,
+                 JournalService journalService, AccountRepository accountRepository) {
         this.assetRepository = assetRepository
         this.validator = validator
+        this.journalService = journalService
+        this.accountRepository = accountRepository
     }
 
     List<Asset> getAll() {
@@ -32,12 +44,97 @@ class AssetService {
         }
     }
 
-    Asset create(Asset asset) {
+    Asset create(Asset asset, Long paidFromAccountId = null) {
         Long userId = TenantContext.getUserId()
         if (userId == null || userId == -1L) throw new IllegalStateException("No tenant context")
         asset.ownerUserId = userId
         validate(asset)
-        assetRepository.save(asset)
+        def saved = assetRepository.save(asset)
+        postJournalForAssetCreate(saved, paidFromAccountId)
+        return saved
+    }
+
+    // Phase 4a: Asset purchase posts correctly.
+    //   paidFromAccountId provided → Dr Fixed Assets / Cr <bank-or-cash>  (real cash purchase)
+    //   null                        → Dr Fixed Assets / Cr Capital A/c    (owner contributed in kind)
+    private void postJournalForAssetCreate(Asset asset, Long paidFromAccountId) {
+        Account fixedAssets = findSystemAccount("Fixed Assets")
+        if (fixedAssets == null) {
+            throw new ValidationException("Chart account 'Fixed Assets' not seeded. Restart app to run ChartOfAccountsSeeder.")
+        }
+        Account creditSide
+        if (paidFromAccountId != null) {
+            creditSide = accountRepository.findById(paidFromAccountId).orElse(null)
+            if (creditSide == null) {
+                creditSide = findSystemAccount("Capital A/c")
+            }
+        } else {
+            creditSide = findSystemAccount("Capital A/c")
+        }
+        if (creditSide == null) {
+            throw new ValidationException("Capital A/c not seeded. Restart app to run ChartOfAccountsSeeder.")
+        }
+
+        def lines = [
+            journalService.debit (fixedAssets, asset.cost),
+            journalService.credit(creditSide,  asset.cost)
+        ]
+        journalService.post(
+            (paidFromAccountId != null ? VoucherType.PAYMENT : VoucherType.JOURNAL),
+            asset.acquiredOn,
+            "Asset acquired: ${asset.name}",
+            lines,
+            null,
+            "asset:${asset.id}" as String,
+            null
+        )
+    }
+
+    // Phase 4b: post this-month's straight-line depreciation for every held asset
+    // with a depreciation rate. Idempotent per asset+month via sourceRef "assetDep:ID:YYYY-MM".
+    //
+    //   monthly amount = cost × rate% / 12
+    //   Dr Depreciation (EXPENSE) / Cr Fixed Assets (ASSET)
+    //
+    // ponytail: single on-demand button. Add a @Scheduled job once users forget to click.
+    int recordDepreciationForCurrentMonth() {
+        LocalDate today = LocalDate.now()
+        String tag = String.format("%04d-%02d", today.year, today.monthValue)
+        Account fixedAssets = findSystemAccount("Fixed Assets")
+        Account depExpense  = findSystemAccount("Depreciation")
+        if (fixedAssets == null || depExpense == null) return 0
+
+        int posted = 0
+        getAll().each { Asset a ->
+            if (a.depreciationRatePercent == null || a.depreciationRatePercent <= 0.0G) return
+            if (a.disposedOn != null && !today.isBefore(a.disposedOn)) return
+            if (a.acquiredOn != null && today.isBefore(a.acquiredOn)) return
+            String ref = "assetDep:${a.id}:${tag}" as String
+            if (!journalEntryRepositorySafeFindBySourceRef(ref).isEmpty()) return
+            BigDecimal monthly = a.cost.multiply(a.depreciationRatePercent)
+                                        .divide(new BigDecimal("1200"), 2, java.math.RoundingMode.HALF_UP)
+            if (monthly.signum() <= 0) return
+            journalService.post(
+                VoucherType.JOURNAL, today,
+                "Depreciation ${tag}: ${a.name}",
+                [ journalService.debit (depExpense,  monthly),
+                  journalService.credit(fixedAssets, monthly) ],
+                null, ref, null
+            )
+            posted++
+        }
+        return posted
+    }
+
+    // Local helper to avoid injecting one more repository just for depreciation idempotency check.
+    private List journalEntryRepositorySafeFindBySourceRef(String ref) {
+        // reuse journalService's underlying repo via its package-scope field would be cleaner,
+        // but to keep this file self-contained we delegate through a tiny shim.
+        return journalService.journalEntryRepository.findBySourceRef(ref)
+    }
+
+    private Account findSystemAccount(String name) {
+        accountRepository.findAll().find { it.isSystem && it.accountHolderName == name }
     }
 
     Asset update(Long id, Asset details) {
@@ -50,14 +147,94 @@ class AssetService {
         asset.description = details.description
         asset.lastUpdated = new Date()
         validate(asset)
-        assetRepository.save(asset)
+        def saved = assetRepository.save(asset)
+        // Re-post journal on edit so Day Book / Balance Sheet reflect new cost.
+        journalService.deleteBySourceRef("asset:${id}" as String)
+        postJournalForAssetCreate(saved, null)   // ponytail: edit keeps original Capital credit — Phase 4 UI will capture new paid-from
+        return saved
     }
 
     void delete(Long id) {
         // Load through getById so a bad id surfaces a ValidationException ("Asset not found: $id")
         // instead of a 500 from EmptyResultDataAccessException. Also honors tenant isolation.
         def asset = getById(id)
+        journalService.deleteBySourceRef("asset:${id}" as String)
+        journalService.deleteBySourceRef("assetDispose:${id}" as String)
         assetRepository.delete(asset)
+    }
+
+    /**
+     * Dispose of an asset — sold or scrapped. Posts the disposal journal and marks disposedOn.
+     *
+     *   Dr  <bank/cash account>        proceeds                 (if proceeds > 0; omitted for scrap)
+     *   Dr  Loss on Sale of Assets     bookValue − proceeds     (if proceeds < bookValue)
+     *   Cr  Fixed Assets               bookValue                (asset removed from books)
+     *   Cr  Gain on Sale of Assets     proceeds − bookValue     (if proceeds > bookValue)
+     *
+     * Book value is Asset.valueAt(disposedOn). Assumes depreciation is current (user should
+     * click "Record monthly depreciation" first). Idempotent via sourceRef "assetDispose:${id}".
+     *
+     * @param bankAccountId Cash/Bank account that received proceeds; nullable if proceeds == 0 (scrap).
+     */
+    Asset dispose(Long id, LocalDate disposedOn, BigDecimal proceeds, Long bankAccountId) {
+        def asset = getById(id)
+        if (disposedOn == null) throw new ValidationException("Disposal date is required.")
+        if (asset.disposedOn != null) {
+            throw new ValidationException("Asset '${asset.name}' is already marked disposed on ${asset.disposedOn}.")
+        }
+        if (asset.acquiredOn != null && disposedOn.isBefore(asset.acquiredOn)) {
+            throw new ValidationException("Disposal date cannot be before acquisition date.")
+        }
+        BigDecimal procAmount = proceeds ?: 0.0G
+        if (procAmount.signum() < 0) throw new ValidationException("Proceeds cannot be negative.")
+
+        Account bank = null
+        if (procAmount.signum() > 0) {
+            if (bankAccountId == null) {
+                throw new ValidationException("Proceeds require a bank or cash account.")
+            }
+            bank = accountRepository.findById(bankAccountId).orElseThrow {
+                new ValidationException("Account not found: ${bankAccountId}")
+            }
+        }
+
+        Account fixedAssets = findSystemAccount("Fixed Assets")
+        Account gainAcc     = findSystemAccount("Gain on Sale of Assets")
+        Account lossAcc     = findSystemAccount("Loss on Sale of Assets")
+        if (fixedAssets == null || gainAcc == null || lossAcc == null) {
+            throw new ValidationException(
+                "Chart of accounts not seeded: Fixed Assets / Gain on Sale / Loss on Sale missing. " +
+                "Restart app to run ChartOfAccountsSeeder."
+            )
+        }
+
+        BigDecimal bookValue = asset.valueAt(disposedOn)
+        BigDecimal gain = procAmount.subtract(bookValue)
+
+        def lines = []
+        if (procAmount.signum() > 0) lines << journalService.debit(bank, procAmount)
+        if (gain.signum() < 0)       lines << journalService.debit(lossAcc, gain.abs())
+        if (bookValue.signum() > 0)  lines << journalService.credit(fixedAssets, bookValue)
+        if (gain.signum() > 0)       lines << journalService.credit(gainAcc, gain)
+
+        // Nothing-to-post edge case (fully depreciated asset discarded with no proceeds): the
+        // asset carries book value 0 and proceeds 0, so there's no journal to write. Still mark
+        // the asset disposed so it falls out of future reports.
+        if (!lines.isEmpty()) {
+            journalService.post(
+                VoucherType.JOURNAL,
+                disposedOn,
+                "Asset disposed: ${asset.name} (book ₹${bookValue}, proceeds ₹${procAmount})",
+                lines,
+                null,
+                "assetDispose:${id}" as String,
+                null
+            )
+        }
+
+        asset.disposedOn = disposedOn
+        asset.lastUpdated = new Date()
+        return assetRepository.save(asset)
     }
 
     // Total book value of all held assets as of today, used by Balance Sheet

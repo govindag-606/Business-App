@@ -45,11 +45,9 @@
                             <select class="form-control" th:classappend="${#fields.hasErrors('type')} ? 'is-invalid'"
                                     id="type" th:field="*{type}" required onchange="toggleBankFields()">
                                 <option value="">Select Type</option>
-                                <option th:each="t : ${T(com.trading.app.entity.account.AccountType).values()}"
-                                        th:value="${t.name()}"
-                                        th:text="${#strings.capitalize(t.name().toLowerCase())}"
-                                        th:disabled="${t.name() == 'CASH' and hasCashAccount and !editingCashAccount}">
-                                </option>
+                                <option value="CASH"      th:disabled="${hasCashAccount and !editingCashAccount}">Cash</option>
+                                <option value="BANK">Bank</option>
+                                <option value="LIABILITY">Loan (Liability)</option>
                             </select>
                             <div th:if="${#fields.hasErrors('type')}" class="invalid-feedback d-block">
                                 <span th:errors="*{type}"></span>
@@ -79,11 +77,17 @@
                             <label for="openingBalance" class="form-label">Opening Balance (₹)</label>
                             <input type="number" class="form-control" th:classappend="${#fields.hasErrors('openingBalance')} ? 'is-invalid'"
                                    id="openingBalance" th:field="*{openingBalance}"
-                                   step="0.01" min="0">
+                                   step="0.01" min="0"
+                                   th:readonly="${account != null and account.id != null}">
                             <div th:if="${#fields.hasErrors('openingBalance')}" class="invalid-feedback d-block">
                                 <span th:errors="*{openingBalance}"></span>
                             </div>
-                            <div class="form-text">Amount already in this account before app usage started.</div>
+                            <div class="form-text" th:if="${account == null or account.id == null}">
+                                Amount already in this account before app usage started. For CASH/BANK, treated as owner's capital contribution. For LIABILITY (loan), treated as a pre-existing debt against Opening Balance Equity — <strong>cannot be changed later</strong>.
+                            </div>
+                            <div class="form-text" th:if="${account != null and account.id != null}">
+                                Opening balance is immutable (historical fact). To correct it, deactivate this account and create a new one.
+                            </div>
                         </div>
                     </div>
                 </div>

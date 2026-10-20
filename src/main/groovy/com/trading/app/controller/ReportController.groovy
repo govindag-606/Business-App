@@ -2,6 +2,7 @@ package com.trading.app.controller
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.service.AccountingReportService
+import com.trading.app.service.LedgerReportService
 import com.trading.app.service.ReportService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -22,11 +23,14 @@ class ReportController {
 
     private final ReportService reportService
     private final AccountingReportService accountingReportService
+    private final LedgerReportService ledgerReportService
     private final InputValidator inputValidator
 
-    ReportController(ReportService reportService, AccountingReportService accountingReportService, InputValidator inputValidator) {
+    ReportController(ReportService reportService, AccountingReportService accountingReportService,
+                     LedgerReportService ledgerReportService, InputValidator inputValidator) {
         this.reportService = reportService
         this.accountingReportService = accountingReportService
+        this.ledgerReportService = ledgerReportService
         this.inputValidator = inputValidator
     }
 
@@ -57,11 +61,19 @@ class ReportController {
             model.addAttribute("period",     period)
             model.addAttribute("fromDate",   from.toString())
             model.addAttribute("toDate",     to.toString())
-            // Accounting reports (ISSUE-07 wire-up)
+            // DUAL-SYSTEM TRANSITION: legacy entity-based reports (AccountingReportService) and
+            // ledger-driven reports (LedgerReportService) are rendered side-by-side on the page.
+            // Legacy derives equity as A − L; ledger reads journal_line directly and lists Capital
+            // and Opening Balance Equity by name. Once users confirm the ledger view matches, the
+            // legacy service and its template blocks can be deleted (see @Deprecated note on
+            // AccountingReportService).
             model.addAttribute("trialBalance", accountingReportService.getTrialBalance(to))
             model.addAttribute("pnl",          accountingReportService.getProfitAndLoss(from, to))
             model.addAttribute("cashFlow",     accountingReportService.getCashFlow(from, to))
             model.addAttribute("balanceSheet", accountingReportService.getBalanceSheet(to))
+            model.addAttribute("ledgerBalanceSheet", ledgerReportService.getBalanceSheet(to))
+            model.addAttribute("ledgerPnl",          ledgerReportService.getProfitAndLoss(from, to))
+            model.addAttribute("ledgerTrialBalance", ledgerReportService.getTrialBalance(to))
         } catch (RuntimeException e) {
             log.error("Error generating report", e)
             model.addAttribute("error", e.message ?: "Unable to generate report.")

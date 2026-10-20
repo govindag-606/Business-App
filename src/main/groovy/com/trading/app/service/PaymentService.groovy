@@ -12,6 +12,10 @@ import com.trading.app.repository.*
 import com.trading.app.service.AdvanceBalanceCalculator
 import com.trading.app.service.BalanceCalculator
 import com.trading.app.util.InputValidator
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -29,6 +33,8 @@ import java.time.LocalDate
 @Service
 class PaymentService {
 
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class)
+
     @PackageScope final TransactionRepository transactionRepository
     @PackageScope final PaymentHistoryRepository paymentHistoryRepository
     @PackageScope final PartyRepository partyRepository
@@ -36,8 +42,13 @@ class PaymentService {
     @PackageScope final BalanceCalculator balanceCalculator
     @PackageScope final AdvanceBalanceCalculator advanceBalanceCalculator
     @PackageScope final InputValidator inputValidator
+    @PackageScope final JournalService journalService
+    @PackageScope final PartyLedgerAccountService partyLedgerAccountService
+    // @Lazy breaks the AdvanceService → PaymentService → AdvanceService cycle;
+    // the proxy is only resolved on first call, by which time Spring has wired both.
+    @Autowired @Lazy AdvanceService advanceService
 
-    PaymentService(TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, PartyRepository partyRepository, AccountService accountService, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator) {
+    PaymentService(TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, PartyRepository partyRepository, AccountService accountService, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator, JournalService journalService, PartyLedgerAccountService partyLedgerAccountService) {
         this.transactionRepository = transactionRepository
         this.paymentHistoryRepository = paymentHistoryRepository
         this.partyRepository = partyRepository
@@ -45,6 +56,8 @@ class PaymentService {
         this.balanceCalculator = balanceCalculator
         this.advanceBalanceCalculator = advanceBalanceCalculator
         this.inputValidator = inputValidator
+        this.journalService = journalService
+        this.partyLedgerAccountService = partyLedgerAccountService
     }
 
     private static final Set<String> VALID_PAYMENT_MODES = ["CASH", "CHEQUE", "ONLINE", "BANK_TRANSFER", "ADVANCE"] as Set
@@ -133,7 +146,43 @@ class PaymentService {
         def transactions = transactionRepository.findByPartyId(party.id)
         balanceCalculator.recalculatePartyBalance(party, transactions)
         partyRepository.save(party)
-        return transactionRepository.save(lockedTransaction)
+        def savedTxn = transactionRepository.save(lockedTransaction)
+
+        // Pass the just-added PaymentHistory id so the journal sourceRef is per-payment,
+        // allowing deletePayment to clean exactly that entry without touching the Sale voucher.
+        Long newPaymentId = payment.id
+        postJournalForAdditionalPayment(savedTxn, amount, mode, selectedAccount, newPaymentId)
+        return savedTxn
+    }
+
+    // Dual-write: mirror an additional (non-initial) payment on an existing invoice as
+    // a balanced JournalEntry.
+    //
+    //   SALE payment     → Dr <bank-or-cash>   / Cr Debtor(party)
+    //   PURCHASE payment → Dr Creditor(party)  / Cr <bank-or-cash>
+    //   ADVANCE mode     → delegates to AdvanceService (Dr/Cr Customer/Supplier Advances
+    //                      vs party ledger; sourceRef = "advance:${txId}")
+    private void postJournalForAdditionalPayment(Transaction tx, BigDecimal amount, String mode, Account account, Long paymentId) {
+        if ("ADVANCE" == mode) {
+            advanceService.postAdvanceApplicationJournal(tx, amount)
+            return
+        }
+        if (account == null) return
+        def partyLedger = partyLedgerAccountService.getOrCreateForParty(tx.party)
+        def lines = (tx.type == TransactionType.SALE)
+            ? [ journalService.debit (account,     amount),
+                journalService.credit(partyLedger, amount) ]
+            : [ journalService.debit (partyLedger, amount),
+                journalService.credit(account,     amount) ]
+        journalService.post(
+            VoucherType.PAYMENT,
+            LocalDate.now(),
+            "Payment on ${tx.invoiceNumber ?: ('#' + tx.id)} — ${tx.party.name}",
+            lines,
+            null,
+            "payment:${paymentId}" as String,
+            tx.financialYear
+        )
     }
 
     /**
@@ -161,6 +210,15 @@ class PaymentService {
         def reversal = null
         if (payment.paymentMode == PaymentMode.ADVANCE) {
             reversal = new AdvanceReversal(party, transaction.type, payment.amount)
+        }
+
+        // Journal for additional payments uses sourceRef "payment:${paymentId}"; the
+        // Sale/Purchase voucher's initial-payment leg is embedded in sourceRef
+        // "transaction:${transactionId}" and gets re-posted via TransactionService edit.
+        journalService.deleteBySourceRef("payment:${paymentId}" as String)
+        // ADVANCE payments post via "advance:${txId}" (one advance per tx, enforced above).
+        if (payment.paymentMode == PaymentMode.ADVANCE) {
+            advanceService.deleteAdvanceApplicationJournal(transactionId)
         }
 
         // Explicit delete first, then remove from collection so orphanRemoval is consistent
@@ -200,6 +258,13 @@ class PaymentService {
         def payments = paymentHistoryRepository.findByTransactionId(transactionId)
         def reversals = payments.findAll { it.paymentMode == PaymentMode.ADVANCE }.collect { p ->
             new AdvanceReversal(party, transaction.type, p.amount)
+        }
+
+        // Clean journal entries for each payment first so none dangle after bulk delete.
+        payments.each { p -> journalService.deleteBySourceRef("payment:${p.id}" as String) }
+        // If any ADVANCE payments were in the batch, drop the matching advance journal.
+        if (payments.any { it.paymentMode == PaymentMode.ADVANCE }) {
+            advanceService.deleteAdvanceApplicationJournal(transactionId)
         }
 
         paymentHistoryRepository.deleteAll(payments)

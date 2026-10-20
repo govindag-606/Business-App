@@ -240,6 +240,35 @@
         </div>
     </div>
 
+    <!-- Chart of accounts (ledger-driven): Capital, Debtors, Creditors, Sales, Purchases, etc.
+         Previously invisible because the UI filtered by type IN (CASH, BANK, LIABILITY).
+         Balances read from journal_line via LedgerReportService.accountBalance. -->
+    <div class="card mt-4" th:unless="${summary.chartByCategory == null or summary.chartByCategory.isEmpty()}">
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0"><i class="bi bi-list-columns-reverse"></i> Chart of Accounts (ledger balances)</h5>
+        </div>
+        <div class="card-body">
+            <div th:each="categoryEntry : ${summary.chartByCategory}" class="mb-3">
+                <h6 class="text-muted text-uppercase small" th:text="${categoryEntry.key}">CATEGORY</h6>
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Account</th>
+                            <th class="text-end">Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="row : ${categoryEntry.value}">
+                            <td th:text="${row.account.accountHolderName}"></td>
+                            <td class="text-end fw-bold" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <small class="text-muted">Natural-side balance. Equity/Liability/Income shown as positive on their credit side.</small>
+        </div>
+    </div>
+
     <!-- Account transfers (ISSUE-03) -->
     <div class="card mt-4">
         <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">

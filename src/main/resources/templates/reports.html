@@ -383,6 +383,80 @@
                 </table>
             </div>
         </div>
+
+        <!-- Ledger-driven Balance Sheet (new; sourced from journal_line, lists accounts by name) -->
+        <div class="card mb-4" th:if="${ledgerBalanceSheet != null}">
+            <div class="card-header bg-dark text-white">
+                <h5 class="card-title mb-0"><i class="bi bi-journal-check"></i> Balance Sheet (ledger-driven, as of <span th:text="${toDate}">today</span>)</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-success">Assets</h6>
+                        <table class="table table-sm">
+                            <tr th:each="row : ${ledgerBalanceSheet.assets}">
+                                <td th:text="${row.account.accountHolderName}"></td>
+                                <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                            </tr>
+                            <tr class="table-success fw-bold"><td>Total Assets</td><td class="text-end" th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.assetTotal)}"></td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-warning">Liabilities</h6>
+                        <table class="table table-sm">
+                            <tr th:each="row : ${ledgerBalanceSheet.liabilities}">
+                                <td th:text="${row.account.accountHolderName}"></td>
+                                <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                            </tr>
+                            <tr class="table-warning fw-bold"><td>Total Liabilities</td><td class="text-end" th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.liabilityTotal)}"></td></tr>
+                        </table>
+                        <h6 class="text-primary mt-3">Equity</h6>
+                        <table class="table table-sm">
+                            <tr th:each="row : ${ledgerBalanceSheet.equity}">
+                                <td th:text="${row.account.accountHolderName}"></td>
+                                <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                            </tr>
+                            <tr><td>+ Current period P&amp;L</td><td class="text-end" th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.currentPeriodProfit)}"></td></tr>
+                            <tr class="table-primary fw-bold"><td>Net Worth</td><td class="text-end" th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.netWorth)}"></td></tr>
+                        </table>
+                    </div>
+                </div>
+                <div th:if="${ledgerBalanceSheet.imbalance != null and ledgerBalanceSheet.imbalance.signum() != 0}"
+                     class="alert alert-danger mt-2 mb-0 small">
+                    <strong>Imbalance detected:</strong> <span th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.imbalance)}"></span>.
+                    This means the journal is unbalanced — report a bug.
+                </div>
+            </div>
+        </div>
+
+        <!-- Ledger-driven Trial Balance (every account with non-zero balance) -->
+        <div class="card mb-4" th:if="${ledgerTrialBalance != null and ledgerTrialBalance.rows != null and !ledgerTrialBalance.rows.empty}">
+            <div class="card-header bg-dark text-white">
+                <h5 class="card-title mb-0"><i class="bi bi-journal-check"></i> Trial Balance (ledger-driven, as of <span th:text="${toDate}">today</span>)</h5>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr><th>Account</th><th>Category</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="r : ${ledgerTrialBalance.rows}">
+                            <td th:text="${r.account.accountHolderName}"></td>
+                            <td th:text="${r.account.category}" class="text-muted small"></td>
+                            <td class="text-end" th:text="${r.dr.signum() > 0 ? '₹' + @inr.fmt(r.dr) : '-'}"></td>
+                            <td class="text-end" th:text="${r.cr.signum() > 0 ? '₹' + @inr.fmt(r.cr) : '-'}"></td>
+                        </tr>
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="2">Totals</td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(ledgerTrialBalance.drTotal)}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(ledgerTrialBalance.crTotal)}"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
     </div>
 
 </div>

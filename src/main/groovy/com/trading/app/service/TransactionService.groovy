@@ -12,6 +12,8 @@ import com.trading.app.repository.*
 import com.trading.app.util.InputValidator
 import com.trading.app.service.BalanceCalculator
 import com.trading.app.service.TransactionValidator
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -20,6 +22,8 @@ import java.time.LocalDateTime
 
 @Service
 class TransactionService {
+
+    private static final Logger log = LoggerFactory.getLogger(TransactionService.class)
 
     // Key used on PaymentHistory.remarks to identify the tx's initial (create-time) payment.
     static final String INITIAL_PAYMENT_REMARK = "Initial payment"
@@ -37,8 +41,12 @@ class TransactionService {
     @PackageScope final FinancialYearService financialYearService
     @PackageScope final InvoiceSequenceService invoiceSequenceService
     @PackageScope final DocumentService documentService
+    @PackageScope final JournalService journalService
+    @PackageScope final PartyLedgerAccountService partyLedgerAccountService
+    @PackageScope final AccountRepository accountRepository
+    @PackageScope final com.trading.app.repository.JournalEntryRepository journalEntryRepository
 
-    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService, InvoiceSequenceService invoiceSequenceService, DocumentService documentService) {
+    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService, InvoiceSequenceService invoiceSequenceService, DocumentService documentService, JournalService journalService, PartyLedgerAccountService partyLedgerAccountService, AccountRepository accountRepository, com.trading.app.repository.JournalEntryRepository journalEntryRepository) {
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
         this.productService = productService
@@ -52,6 +60,10 @@ class TransactionService {
         this.financialYearService = financialYearService
         this.invoiceSequenceService = invoiceSequenceService
         this.documentService = documentService
+        this.journalService = journalService
+        this.partyLedgerAccountService = partyLedgerAccountService
+        this.accountRepository = accountRepository
+        this.journalEntryRepository = journalEntryRepository
     }
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
@@ -111,11 +123,12 @@ class TransactionService {
 
         inputValidator.validateAmount(initialPayment, true)
 
+        Account initialPaymentAccount = null
         if (initialPayment > 0) {
             if (initialPaymentAccountId == null)
                 throw new ValidationException("Initial payment requires an account selection.")
-            def acct = accountService.getById(initialPaymentAccountId)
-            paymentService.addPaymentRecord(transaction, initialPayment, LocalDate.now(), "CASH", null, INITIAL_PAYMENT_REMARK, acct)
+            initialPaymentAccount = accountService.getById(initialPaymentAccountId)
+            paymentService.addPaymentRecord(transaction, initialPayment, LocalDate.now(), "CASH", null, INITIAL_PAYMENT_REMARK, initialPaymentAccount)
             transaction.initialPayment = 0.0G  // materialized into PaymentHistory; drop the carrier
         }
 
@@ -135,7 +148,143 @@ class TransactionService {
         def transactions = transactionRepository.findByPartyId(transaction.party.id)
         balanceCalculator.recalculatePartyBalance(transaction.party, transactions)
         partyRepository.save(transaction.party)
+
+        postJournalForNewTransaction(saved, initialPayment, initialPaymentAccount)
         return saved
+    }
+
+    // Phase 1b dual-write: mirror the newly-created Sale / Purchase as a balanced
+    // JournalEntry. Collapsed voucher shape (Tally-style — one voucher per invoice,
+    // with the initial payment baked in as additional lines):
+    //
+    //   SALE, no initial payment:
+    //     Dr Debtor(party)      amount
+    //     Cr Sales              amount
+    //
+    //   SALE with partial initial payment of P:
+    //     Dr Debtor(party)      amount − P
+    //     Dr Bank/Cash          P
+    //     Cr Sales              amount
+    //
+    //   PURCHASE, no initial payment:
+    //     Dr Purchases          amount
+    //     Cr Creditor(party)    amount
+    //
+    //   PURCHASE with partial payment of P:
+    //     Dr Purchases          amount
+    //     Cr Creditor(party)    amount − P
+    //     Cr Bank/Cash          P
+    //
+    // Advance payments (paymentMode=ADVANCE) are NOT captured here — Phase 4 adds
+    // Customer Advances as a proper LIABILITY account and posts them correctly.
+    // Edits route through updateTransaction which deletes the prior journal and
+    // calls this method again — stale journals are no longer a concern.
+    private void postJournalForNewTransaction(Transaction tx, BigDecimal initialPayment, Account initialPaymentAccount) {
+        String controlName = (tx.type == TransactionType.SALE) ? "Sales" : "Purchases"
+            Account controlLedger = accountRepository.findAll().find {
+                it.isSystem && it.accountHolderName == controlName
+            }
+            if (controlLedger == null) {
+                log.warn("Chart account '{}' not seeded; skipping journal post for Transaction id={}", controlName, tx.id)
+                return
+            }
+            Account partyLedger = partyLedgerAccountService.getOrCreateForParty(tx.party)
+
+            // GST handling: multi-line invoices carry per-line gstAmount; single-line
+            // transactions use tx.gstAmount. When present, post the GST leg against GST
+            // Output (sale) / GST Input (purchase) so revenue stays net of tax and the
+            // GST liability/credit appears on the Balance Sheet.
+            BigDecimal gstTotal = (tx.lineItems?.size() > 0)
+                ? ((tx.lineItems.sum { (it.gstAmount ?: 0.0G) } ?: 0.0G) as BigDecimal)
+                : (tx.gstAmount ?: 0.0G)
+            BigDecimal netAmount = (tx.amount ?: 0.0G) - gstTotal
+            BigDecimal totalWithGst = tx.amount ?: 0.0G    // tx.amount already includes GST for multi-line; equals netAmount when no GST
+            BigDecimal paid      = initialPayment ?: 0.0G
+            BigDecimal remainder = totalWithGst - paid
+
+            Account gstLedger = null
+            if (gstTotal.signum() > 0) {
+                String gstName = (tx.type == TransactionType.SALE) ? "GST Output" : "GST Input"
+                gstLedger = accountRepository.findAll().find { it.isSystem && it.accountHolderName == gstName }
+                if (gstLedger == null) {
+                    log.warn("Chart account '{}' not seeded; GST portion ₹{} will not appear in ledger for Transaction id={}",
+                             gstName, gstTotal, tx.id)
+                    gstTotal = 0.0G
+                    netAmount = tx.amount ?: 0.0G
+                }
+            }
+
+            List<JournalLine> lines = []
+            if (tx.type == TransactionType.SALE) {
+                if (remainder.signum() > 0) lines << journalService.debit (partyLedger,            remainder)
+                if (paid.signum()      > 0) lines << journalService.debit (initialPaymentAccount, paid)
+                lines                                 << journalService.credit(controlLedger,     netAmount)
+                if (gstTotal.signum() > 0) lines    << journalService.credit(gstLedger,          gstTotal)
+            } else {
+                lines << journalService.debit(controlLedger, netAmount)
+                if (gstTotal.signum() > 0) lines    << journalService.debit (gstLedger,          gstTotal)   // GST Input is ASSET (ITC receivable)
+                if (remainder.signum() > 0) lines << journalService.credit(partyLedger,            remainder)
+                if (paid.signum()      > 0) lines << journalService.credit(initialPaymentAccount, paid)
+            }
+
+            journalService.post(
+                (tx.type == TransactionType.SALE ? VoucherType.SALE : VoucherType.PURCHASE),
+                tx.transactionDate.toLocalDate(),
+                tx.remarks ?: "${tx.type.name()} — ${tx.party.name}",
+                lines,
+                tx.invoiceNumber,
+                "transaction:${tx.id}" as String,
+                tx.financialYear
+            )
+
+            // Phase 4d: perpetual COGS. For a STOCK sale with known cost price, post a
+            // companion journal moving goods out of Inventory into COGS at cost.
+            //   Dr COGS (EXPENSE)  /  Cr Inventory (ASSET)   = qty × costPrice
+            if (tx.type == TransactionType.SALE
+                && tx.transactionCategory == TransactionCategory.STOCK
+                && tx.product?.costPrice != null && tx.product.costPrice.signum() > 0
+                && tx.quantity != null && tx.quantity.signum() > 0) {
+                Account cogs      = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Cost of Goods Sold" }
+                Account inventory = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Inventory" }
+                if (cogs != null && inventory != null) {
+                    BigDecimal cogsAmount = tx.product.costPrice.multiply(tx.quantity).setScale(2, java.math.RoundingMode.HALF_UP)
+                    if (cogsAmount.signum() > 0) {
+                        journalService.post(
+                            VoucherType.JOURNAL, tx.transactionDate.toLocalDate(),
+                            "COGS for sale ${tx.invoiceNumber ?: ('#' + tx.id)}",
+                            [ journalService.debit (cogs,      cogsAmount),
+                              journalService.credit(inventory, cogsAmount) ],
+                            null, "cogs:${tx.id}" as String, tx.financialYear
+                        )
+                    }
+                }
+            }
+
+            // Perpetual inventory IN: for a STOCK purchase, transfer the purchase cost
+            // from the Purchases ledger into Inventory (ASSET). This nets the Purchases
+            // account to zero for pure stock buys so Inventory carries the real asset value;
+            // without this, Inventory is only ever credited (on sale/COGS) and goes negative.
+            //   Dr Inventory (ASSET)  /  Cr Purchases (EXPENSE)   = qty × rate
+            // ponytail: single-line only, mirrors existing COGS logic. Multi-line split per
+            // line-item is a known gap (same gap exists for COGS).
+            if (tx.type == TransactionType.PURCHASE
+                && tx.transactionCategory == TransactionCategory.STOCK
+                && tx.quantity != null && tx.quantity.signum() > 0
+                && tx.rate != null && tx.rate.signum() > 0) {
+                Account inventory = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Inventory" }
+                if (inventory != null) {
+                    BigDecimal inventoryValue = tx.quantity.multiply(tx.rate).setScale(2, java.math.RoundingMode.HALF_UP)
+                    if (inventoryValue.signum() > 0) {
+                        journalService.post(
+                            VoucherType.JOURNAL, tx.transactionDate.toLocalDate(),
+                            "Stock in: ${tx.product?.name ?: 'items'} × ${tx.quantity}",
+                            [ journalService.debit (inventory,     inventoryValue),
+                              journalService.credit(controlLedger, inventoryValue) ],
+                            null, "inventoryIn:${tx.id}" as String, tx.financialYear
+                        )
+                    }
+                }
+            }
     }
 
     // ─── UPDATE ──────────────────────────────────────────────────────────────
@@ -183,7 +332,35 @@ class TransactionService {
         reconcileAdvancePayment(transaction, context, newParty)
         recalculateInventoriesAndBalances(transaction, newParty, context)
 
-        return transactionRepository.save(transaction)
+        def saved = transactionRepository.save(transaction)
+
+        // Repost journal on edit so Day Book / Balance Sheet reflect the new figures.
+        // Delete prior sourceRef (main voucher + COGS + inventoryIn + advance), then re-post.
+        Account acct = initialPaymentAccountId != null ? accountService.getById(initialPaymentAccountId) : null
+        BigDecimal initial = newInitialAmount ?: 0.0G
+        deleteJournalForTransaction(saved.id)
+        postJournalForNewTransaction(saved, initial, acct)
+        // Re-post advance-application journal if this transaction carries an ADVANCE payment.
+        def advancePmt = saved.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }
+        if (advancePmt != null && advancePmt.amount != null && advancePmt.amount.signum() > 0) {
+            advanceService.postAdvanceApplicationJournal(saved, advancePmt.amount)
+        }
+        return saved
+    }
+
+    private void deleteJournalForTransaction(Long txId) {
+        try {
+            def main        = journalEntryRepository.findBySourceRef("transaction:${txId}" as String)
+            def cogs        = journalEntryRepository.findBySourceRef("cogs:${txId}" as String)
+            def inventoryIn = journalEntryRepository.findBySourceRef("inventoryIn:${txId}" as String)
+            def advance     = journalEntryRepository.findBySourceRef("advance:${txId}" as String)
+            if (!main.isEmpty())        journalEntryRepository.deleteAll(main)
+            if (!cogs.isEmpty())        journalEntryRepository.deleteAll(cogs)
+            if (!inventoryIn.isEmpty()) journalEntryRepository.deleteAll(inventoryIn)
+            if (!advance.isEmpty())     journalEntryRepository.deleteAll(advance)
+        } catch (Exception e) {
+            log.warn("Could not delete stale journal for Transaction id={}: {}", txId, e.message)
+        }
     }
 
     private Map detectChanges(Transaction transaction, Transaction details, Long newPartyId) {

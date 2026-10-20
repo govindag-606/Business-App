@@ -29,6 +29,9 @@ class FinancialYearService {
     @Autowired FirmSettingsService firmSettingsService
     @Autowired UserRepository userRepository
     @Autowired com.trading.app.repository.IncomeRepository incomeRepository
+    @Autowired com.trading.app.repository.AccountRepository accountRepository
+    @Autowired JournalService journalService
+    @Autowired LedgerReportService ledgerReportService
 
     /**
      * Calculate financial year (FY) from a given date.
@@ -106,8 +109,83 @@ class FinancialYearService {
         // historical P&L — IncomeService already respects closedAt, so this flips the switch).
         int incomesClosed = incomeRepository.closeFinancialYear(financialYear)
 
+        // Phase 5: post closing journals that roll the P&L into Retained Earnings and
+        // close Drawings into Capital. After this, I/E accounts show zero balance for
+        // the closed FY, equity accounts carry forward.
+        postClosingJournals(financialYear, fyEndDate)
+
         // Invalidate cache since closed years list changed
         clearClosedYearsCache()
+    }
+
+    // Phase 5 — year-end close journals.
+    //
+    // After I/E are frozen, post two closing entries:
+    //   1. Transfer net profit (Income − Expense) to Retained Earnings:
+    //        Dr Income accounts (each balance)      ─┐
+    //                                                ├─ Dr sum = net income
+    //        Cr Expense accounts (each balance)     ─┘
+    //        Cr Retained Earnings (net profit, if positive) / Dr if net loss
+    //   2. Close Drawings into Capital:
+    //        Dr Capital A/c
+    //        Cr Drawings A/c
+    //
+    // Idempotent via sourceRef "fyClose:${fy}" and "fyDrawings:${fy}".
+    private void postClosingJournals(String financialYear, LocalDate fyEndDate) {
+        def pnl = ledgerReportService.getProfitAndLoss(fyStart(financialYear), fyEndDate)
+        def retained = findSystemAccount("Retained Earnings")
+        def capital  = findSystemAccount("Capital A/c")
+        def drawings = findSystemAccount("Drawings A/c")
+        if (retained == null || capital == null || drawings == null) {
+            throw new IllegalStateException(
+                "Cannot close FY ${financialYear}: chart of accounts missing Retained Earnings / Capital A/c / Drawings A/c. " +
+                "Seed the chart of accounts and retry."
+            )
+        }
+
+        // 1. Close I/E into Retained Earnings
+        def closingLines = []
+        pnl.income  .each { closingLines << journalService.debit (it.account, it.balance) }
+        pnl.expenses.each { closingLines << journalService.credit(it.account, it.balance) }
+        BigDecimal netProfit = pnl.netProfit as BigDecimal
+        if (netProfit.signum() > 0) {
+            closingLines << journalService.credit(retained, netProfit)
+        } else if (netProfit.signum() < 0) {
+            closingLines << journalService.debit(retained, netProfit.abs())
+        }
+        if (closingLines.size() >= 2) {
+            journalService.post(
+                com.trading.app.entity.ledger.VoucherType.JOURNAL,
+                fyEndDate,
+                "FY ${financialYear} closing: P&L → Retained Earnings",
+                closingLines, null, "fyClose:${financialYear}" as String, financialYear
+            )
+        }
+
+        // 2. Close Drawings into Capital (if drawings non-zero)
+        BigDecimal drawingsBalance = ledgerReportService.accountBalance(
+            drawings, LocalDate.of(1900,1,1), fyEndDate)
+        if (drawingsBalance.signum() > 0) {
+            journalService.post(
+                com.trading.app.entity.ledger.VoucherType.JOURNAL,
+                fyEndDate,
+                "FY ${financialYear} closing: Drawings → Capital",
+                [ journalService.debit (capital,  drawingsBalance),
+                  journalService.credit(drawings, drawingsBalance) ],
+                null, "fyDrawings:${financialYear}" as String, financialYear
+            )
+        }
+    }
+
+    private LocalDate fyStart(String fy) {
+        int startYear = Integer.parseInt(fy.split('-')[0])
+        FirmSettings firm = firmSettingsService.getSettings()
+        LocalDate configStart = firm?.financialYearStart ?: LocalDate.of(startYear, 4, 1)
+        return LocalDate.of(startYear, configStart.monthValue, configStart.dayOfMonth)
+    }
+
+    private com.trading.app.entity.account.Account findSystemAccount(String name) {
+        accountRepository.findAll().find { it.isSystem && it.accountHolderName == name }
     }
 
     /**

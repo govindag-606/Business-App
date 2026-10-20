@@ -3,8 +3,12 @@ import groovy.transform.PackageScope
 
 import com.trading.app.entity.Inventory
 import com.trading.app.entity.Product
+import com.trading.app.entity.account.Account
 import com.trading.app.entity.ledger.TransactionType
+import com.trading.app.entity.ledger.VoucherType
+import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.InventoryRepository
+import com.trading.app.repository.JournalEntryRepository
 import com.trading.app.repository.TransactionRepository
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
@@ -17,13 +21,22 @@ class InventoryService {
     @PackageScope final InventoryRepository inventoryRepository
     @PackageScope final TransactionRepository transactionRepository
     @PackageScope final com.trading.app.repository.InvoiceLineItemRepository invoiceLineItemRepository
+    @PackageScope final AccountRepository accountRepository
+    @PackageScope final JournalService journalService
+    @PackageScope final JournalEntryRepository journalEntryRepository
 
     InventoryService(InventoryRepository inventoryRepository,
                      TransactionRepository transactionRepository,
-                     com.trading.app.repository.InvoiceLineItemRepository invoiceLineItemRepository) {
+                     com.trading.app.repository.InvoiceLineItemRepository invoiceLineItemRepository,
+                     AccountRepository accountRepository,
+                     JournalService journalService,
+                     JournalEntryRepository journalEntryRepository) {
         this.inventoryRepository = inventoryRepository
         this.transactionRepository = transactionRepository
         this.invoiceLineItemRepository = invoiceLineItemRepository
+        this.accountRepository = accountRepository
+        this.journalService = journalService
+        this.journalEntryRepository = journalEntryRepository
     }
 
     /**
@@ -73,6 +86,11 @@ class InventoryService {
 
     /**
      * Initialize inventory when a product is created with opening stock.
+     * Posts a one-time opening-stock journal: Dr Inventory / Cr Capital A/c
+     * (proprietor contributed stock to the business). Idempotent via sourceRef.
+     * Opening stock, like account opening balance, is a historical fact —
+     * subsequent edits to product.openingStock do NOT re-post the journal
+     * (same semantics as Account.openingBalance).
      */
     @Transactional
     void initialize(Product product) {
@@ -83,6 +101,28 @@ class InventoryService {
         inventory.averagePrice = product.openingStockRate ?: 0.0
         inventory.lastUpdated  = new Date()
         inventoryRepository.save(inventory)
+        postOpeningStockJournal(product)
+    }
+
+    private void postOpeningStockJournal(Product product) {
+        BigDecimal qty  = product.openingStock ?: 0.0G
+        BigDecimal rate = product.openingStockRate ?: 0.0G
+        if (qty.signum() <= 0 || rate.signum() <= 0) return
+        BigDecimal value = qty.multiply(rate).setScale(2, BigDecimal.ROUND_HALF_UP)
+        if (value.signum() <= 0) return
+        def ref = "openingStock:${product.id}" as String
+        if (!journalEntryRepository.findBySourceRef(ref).isEmpty()) return
+        Account inventory = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Inventory" }
+        Account capital   = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Capital A/c" }
+        if (inventory == null || capital == null) return   // chart not seeded yet; backfill catches it
+        journalService.post(
+            VoucherType.JOURNAL,
+            LocalDate.now(),
+            "Opening stock: ${product.name} × ${qty}",
+            [ journalService.debit (inventory, value),
+              journalService.credit(capital,   value) ],
+            null, ref, null
+        )
     }
 
     @Transactional

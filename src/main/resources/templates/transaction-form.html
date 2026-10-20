@@ -123,6 +123,14 @@
                                 <small class="text-muted">Applied before tax. Line-level.</small>
                             </div>
                         </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="gstAmount" class="form-label">GST amount (₹)</label>
+                                <input type="number" class="form-control" id="gstAmount" name="gstAmount"
+                                       step="0.01" min="0" value="0" oninput="updateAmounts()">
+                                <small class="text-muted">Added to invoice total. 18% on ₹10,000 = ₹1,800. Posts to GST Output (sale) / GST Input (purchase).</small>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Amount Summary (Real-time) -->
@@ -448,11 +456,12 @@ function loadProductStock() {
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
                 const rate = parseFloat(document.getElementById('rate').value) || 0;
                 const discount = parseFloat(document.getElementById('discountAmount')?.value) || 0;
+                const gst = parseFloat(document.getElementById('gstAmount')?.value) || 0;
                 const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
                 const useAdvance = document.getElementById('useAdvanceCheck').checked;
                 const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
 
-                const total = Math.max(0, quantity * rate - discount);
+                const total = Math.max(0, quantity * rate - discount + gst);
                 const paid = initial + advance;
                 const due = total - paid;
 

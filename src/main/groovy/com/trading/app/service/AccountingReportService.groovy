@@ -20,6 +20,27 @@ import org.springframework.transaction.annotation.Transactional
 import java.math.RoundingMode
 import java.time.LocalDate
 
+/**
+ * DEPRECATED — use {@link LedgerReportService} instead.
+ *
+ * This service was the legacy entity-based report engine: it computed balances by
+ * walking source rows (CashPayment, PaymentHistory, Expense, Income, Transaction,
+ * Party.currentBalance, Account.openingBalance) and derived equity as A − L. It is
+ * kept during the migration window so (a) the Reports page can show both views for
+ * cross-validation and (b) existing tests don't need rewriting at once.
+ *
+ * All new readers should route through LedgerReportService, which sources from
+ * journal_line and reflects every double-entry posting correctly, including
+ * Customer/Supplier Advances, Opening Balance Equity, inventory asset postings,
+ * and asset disposal gains/losses.
+ *
+ * Retirement checklist (next PR):
+ *   • Remove AccountingReportService.getBalanceSheet/getProfitAndLoss/getCashFlow/getTrialBalance usages from ReportController.
+ *   • Remove duplicate HTML blocks from reports.html.
+ *   • Decide whether to keep Account.openingBalance as a convenience field or delete it (ledger now carries it).
+ *   • Delete this class, its DTOs, and backfill the test fixtures to not depend on them.
+ */
+@Deprecated
 @Service
 @Transactional(readOnly = true)
 class AccountingReportService {

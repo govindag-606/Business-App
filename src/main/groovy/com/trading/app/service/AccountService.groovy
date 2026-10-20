@@ -14,6 +14,7 @@ import com.trading.app.security.TenantContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 
 @Service
 class AccountService {
@@ -25,8 +26,9 @@ class AccountService {
     @PackageScope final FirmSettingsRepository firmSettingsRepository
     @PackageScope final com.trading.app.repository.IncomeRepository incomeRepository
     @PackageScope final com.trading.app.repository.AccountTransferRepository accountTransferRepository
+    @PackageScope final JournalService journalService
 
-    AccountService(AccountRepository accountRepository, CashPaymentRepository cashPaymentRepository, PaymentHistoryRepository paymentHistoryRepository, ExpenseRepository expenseRepository, FirmSettingsRepository firmSettingsRepository, com.trading.app.repository.IncomeRepository incomeRepository, com.trading.app.repository.AccountTransferRepository accountTransferRepository) {
+    AccountService(AccountRepository accountRepository, CashPaymentRepository cashPaymentRepository, PaymentHistoryRepository paymentHistoryRepository, ExpenseRepository expenseRepository, FirmSettingsRepository firmSettingsRepository, com.trading.app.repository.IncomeRepository incomeRepository, com.trading.app.repository.AccountTransferRepository accountTransferRepository, JournalService journalService) {
         this.accountRepository = accountRepository
         this.cashPaymentRepository = cashPaymentRepository
         this.paymentHistoryRepository = paymentHistoryRepository
@@ -34,6 +36,7 @@ class AccountService {
         this.firmSettingsRepository = firmSettingsRepository
         this.incomeRepository = incomeRepository
         this.accountTransferRepository = accountTransferRepository
+        this.journalService = journalService
     }
 
     /**
@@ -61,11 +64,58 @@ class AccountService {
             }
         }
         normalizeBankFields(account)
-        accountRepository.save(account)
+        def saved = accountRepository.save(account)
+        postOpeningCapitalJournal(saved)
+        return saved
+    }
+
+    // Opening balance = pre-existing position when the firm started using the app.
+    // Post the standard double-entry on account creation:
+    //   CASH/BANK  : Dr Account                 / Cr Capital A/c              (owner-funded)
+    //   LIABILITY  : Dr Opening Balance Equity  / Cr Loan A/c                 (pre-existing debt)
+    // Historical loans are NOT owner contributions, so they land in Opening Balance Equity
+    // (a contra-equity account) rather than inflating/deflating Capital A/c. Capital A/c
+    // reflects only true owner contributions (opening cash + OWNER_CAPITAL via income form).
+    // Idempotent via sourceRef "accountOpening:${id}" so the backfill never double-posts.
+    private void postOpeningCapitalJournal(Account account) {
+        BigDecimal opening = account.openingBalance ?: 0.0G
+        if (opening.signum() <= 0) return
+        def capital = accountRepository.findAll().find {
+            it.isSystem && it.accountHolderName == "Capital A/c"
+        }
+        def openingEquity = accountRepository.findAll().find {
+            it.isSystem && it.accountHolderName == "Opening Balance Equity"
+        }
+        if (capital == null) return   // chart not seeded yet; backfill will catch it later
+
+        def lines
+        String narration
+        if (account.type == AccountType.LIABILITY) {
+            if (openingEquity == null) return  // chart not fully seeded; backfill will catch it
+            lines = [ journalService.debit (openingEquity, opening),
+                      journalService.credit(account,       opening) ]
+            narration = "Opening balance for ${account.accountHolderName} — pre-existing loan at app start"
+        } else {
+            lines = [ journalService.debit (account, opening),
+                      journalService.credit(capital, opening) ]
+            narration = "Opening balance for ${account.accountHolderName} — owner's capital"
+        }
+        journalService.post(
+            com.trading.app.entity.ledger.VoucherType.JOURNAL,
+            LocalDate.now(),
+            narration,
+            lines,
+            null,
+            "accountOpening:${account.id}" as String,
+            null
+        )
     }
 
     /**
-     * Update account details (type, bank details, opening balance).
+     * Update account details (type, bank details).
+     * Opening balance is IMMUTABLE after creation — historical fact representing the
+     * proprietor's capital contribution. Attempts to change it are ignored. To correct
+     * a mis-entered opening, deactivate the account and recreate it.
      * Updates derived name based on account type.
      * Prevents changing account type to CASH if another active CASH account already exists.
      * NOTE: Use deactivateAccount() to deactivate accounts — active status is NOT modified here.
@@ -101,7 +151,8 @@ class AccountService {
         account.accountNumber     = accountNumber
         account.ifscCode          = ifscCode
         account.bankBranch        = bankBranch
-        account.openingBalance    = openingBalance ?: 0.0
+        // openingBalance intentionally NOT updated — it's a historical fact.
+        // The incoming param is ignored on edit paths.
         normalizeBankFields(account)
         // DO NOT modify account.active here — use deactivateAccount() method for explicit deactivation
         accountRepository.save(account)
@@ -282,6 +333,11 @@ class AccountService {
     // Totals by account type (for dashboard + accounts page).
     // Pre-filters cash/bank lists here so Thymeleaf templates never need
     // Groovy closure syntax (which SpringEL doesn't support).
+    //
+    // Chart-of-accounts rows (type = NULL — Capital, Debtors, Creditors, Sales, etc.) are
+    // surfaced in `chartAccounts` buckets grouped by category so the UI can show the full
+    // ledger, not just user-pickable CASH/BANK/LIABILITY. Balances are ledger-driven (via
+    // LedgerReportService.accountBalance → sum of journal lines).
     @Transactional(readOnly = true)
     Map getBalanceSummary() {
         def all               = getAllAccountsWithBalance()
@@ -294,6 +350,17 @@ class AccountService {
         BigDecimal bank       = bankAccounts.sum      { it.balance } ?: 0.0
         BigDecimal liabilities = liabilityAccounts.sum { it.balance } ?: 0.0
         def assetAccounts     = cashAccounts + bankAccounts
+
+        // Chart rows (type = NULL): group by category, read balance from the ledger.
+        def chartRows = getAllAccounts().findAll { it.type == null && it.category != null }
+        def chartByCategory = [:].withDefault { [] }
+        chartRows.each { a ->
+            BigDecimal bal = ledgerBalance(a)
+            if (bal.signum() != 0) {
+                chartByCategory[a.category.name()] << [account: a, balance: bal]
+            }
+        }
+
         [
             cashTotal         : cash,
             bankTotal         : bank,
@@ -305,7 +372,18 @@ class AccountService {
             cashAccounts      : cashAccounts,
             bankAccounts      : bankAccounts,
             liabilityAccounts : liabilityAccounts,
-            negatives         : negatives
+            negatives         : negatives,
+            chartByCategory   : chartByCategory             // Capital, Debtors, Creditors, etc., grouped
         ]
+    }
+
+    // Ledger-driven balance for a chart-of-accounts row. Reads sum(Dr − Cr) from journal_line.
+    // Signed on the account's natural side (ASSET/EXPENSE positive on Dr; LIABILITY/EQUITY/INCOME on Cr).
+    @PackageScope @org.springframework.beans.factory.annotation.Autowired
+    com.trading.app.service.LedgerReportService ledgerReportService
+
+    private BigDecimal ledgerBalance(Account a) {
+        if (ledgerReportService == null) return 0.0G
+        return ledgerReportService.accountBalance(a, java.time.LocalDate.of(1900,1,1), java.time.LocalDate.now())
     }
 }

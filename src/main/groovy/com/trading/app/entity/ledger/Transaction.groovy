@@ -46,6 +46,12 @@ class Transaction extends MoneyMovement {
     @DecimalMin(value = "0", message = "Discount cannot be negative")
     BigDecimal discountAmount = 0.0
 
+    // Single-line GST amount in ₹ (post-discount). For multi-line invoices this stays 0 and
+    // GST comes from InvoiceLineItem.gstAmount per line. Allows single-line invoices to carry
+    // GST without forcing users through the multi-line flow. amount = qty*rate - discount + gstAmount.
+    @DecimalMin(value = "0", message = "GST amount cannot be negative")
+    BigDecimal gstAmount = 0.0
+
     @NotNull(message = "Transaction type must be specified")
     @Enumerated(EnumType.STRING)
     TransactionType type
@@ -127,8 +133,10 @@ class Transaction extends MoneyMovement {
             // Multi-line mode: sum all line totals (line amount + GST per line) with proper rounding
             this.amount = (this.lineItems.sum { (it.lineAmount ?: 0.0G) + (it.gstAmount ?: 0.0G) } ?: 0.0G).setScale(2, java.math.RoundingMode.HALF_UP)
         } else {
-            // Single-line mode: backward compat with old product/quantity/rate fields, with proper rounding
-            this.amount = ((this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G)).setScale(2, java.math.RoundingMode.HALF_UP)
+            // Single-line mode: base (qty*rate - discount) + GST amount. Backward compat with
+            // old product/quantity/rate fields. GST defaults to 0; set explicitly on the form.
+            BigDecimal base = ((this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G))
+            this.amount = (base + (this.gstAmount ?: 0.0G)).setScale(2, java.math.RoundingMode.HALF_UP)
         }
         if (this.amount < 0) this.amount = 0.0G
         return this.amount

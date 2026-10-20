@@ -7,8 +7,10 @@ import com.trading.app.entity.*
 import com.trading.app.entity.account.*
 import com.trading.app.entity.party.*
 import com.trading.app.entity.ledger.*
+import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.service.AdvanceBalanceCalculator
+import java.time.LocalDate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -42,11 +44,21 @@ class AdvanceService {
     @PackageScope final AdvanceBalanceCalculator advanceBalanceCalculator
     @PackageScope final PartyRepository partyRepository
     @PackageScope final PaymentService paymentService
+    @PackageScope final JournalService journalService
+    @PackageScope final PartyLedgerAccountService partyLedgerAccountService
+    @PackageScope final AccountRepository accountRepository
+    @PackageScope final com.trading.app.repository.JournalEntryRepository journalEntryRepository
 
-    AdvanceService(AdvanceBalanceCalculator advanceBalanceCalculator, PartyRepository partyRepository, PaymentService paymentService) {
+    AdvanceService(AdvanceBalanceCalculator advanceBalanceCalculator, PartyRepository partyRepository, PaymentService paymentService,
+                   JournalService journalService, PartyLedgerAccountService partyLedgerAccountService,
+                   AccountRepository accountRepository, com.trading.app.repository.JournalEntryRepository journalEntryRepository) {
         this.advanceBalanceCalculator = advanceBalanceCalculator
         this.partyRepository = partyRepository
         this.paymentService = paymentService
+        this.journalService = journalService
+        this.partyLedgerAccountService = partyLedgerAccountService
+        this.accountRepository = accountRepository
+        this.journalEntryRepository = journalEntryRepository
     }
 
     /**
@@ -83,6 +95,51 @@ class AdvanceService {
 
         advanceBalanceCalculator.consumeForTransaction(party, transaction.type.name(), advanceAmount)
         partyRepository.save(party)
+
+        postAdvanceApplicationJournal(transaction, advanceAmount)
+    }
+
+    /**
+     * Post the double-entry for applying a prepaid advance to a specific invoice.
+     * This reclassifies the advance liability/asset into the party's debtor/creditor ledger.
+     *
+     *   SALE     — Dr Customer Advances (liability ↓) / Cr Debtor (party ledger ↓)
+     *   PURCHASE — Dr Creditor (party ledger ↓)       / Cr Supplier Advances (asset ↓)
+     *
+     * Idempotent via sourceRef "advance:${txId}" (one advance per transaction, enforced
+     * at PaymentService.addPaymentToTransaction and by payment-history validation).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void postAdvanceApplicationJournal(Transaction transaction, BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) return
+        def ref = "advance:${transaction.id}" as String
+        if (!journalEntryRepository.findBySourceRef(ref).isEmpty()) return   // idempotent
+        def partyLedger = partyLedgerAccountService.getOrCreateForParty(transaction.party)
+        String advanceAccountName = (transaction.type == TransactionType.SALE) ? "Customer Advances" : "Supplier Advances"
+        def advanceLedger = accountRepository.findAll().find { it.isSystem && it.accountHolderName == advanceAccountName }
+        if (advanceLedger == null) {
+            throw new ValidationException(
+                "Chart of accounts not seeded: '${advanceAccountName}' missing. Restart app to run ChartOfAccountsSeeder."
+            )
+        }
+        def lines = (transaction.type == TransactionType.SALE)
+            ? [ journalService.debit (advanceLedger, amount), journalService.credit(partyLedger,   amount) ]
+            : [ journalService.debit (partyLedger,  amount),  journalService.credit(advanceLedger, amount) ]
+        journalService.post(
+            VoucherType.JOURNAL,
+            transaction.transactionDate.toLocalDate(),
+            "Advance applied to ${transaction.invoiceNumber ?: ('#' + transaction.id)} — ${transaction.party.name}",
+            lines,
+            null,
+            ref,
+            transaction.financialYear
+        )
+    }
+
+    /** Delete the advance-application journal for a transaction. Safe no-op if absent. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void deleteAdvanceApplicationJournal(Long transactionId) {
+        journalService.deleteBySourceRef("advance:${transactionId}" as String)
     }
 
     /**
