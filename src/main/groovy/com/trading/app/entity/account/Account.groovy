@@ -83,10 +83,15 @@ class Account {
     @Temporal(TemporalType.TIMESTAMP)
     Date lastUpdated = new Date()
 
-    @PrePersist
+@PrePersist
     void onPersist() {
         this.dateCreated = this.dateCreated ?: new Date()
         this.lastUpdated = new Date()
+        // Chart-of-accounts rows must have type == NULL (classified only by category)
+        // to prevent confusion with Cash/Bank/Liability physical accounts.
+        if (this.isSystem && this.type != null && this.type != AccountType.LIABILITY) {
+            throw new IllegalArgumentException("System account '${this.accountHolderName}' must have type=NULL (not ${this.type}). Use category for chart classification.")
+        }
     }
 
     @PreUpdate

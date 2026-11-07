@@ -233,25 +233,27 @@ class TransactionService {
                 tx.financialYear
             )
 
-            // Phase 4d: perpetual COGS. For a STOCK sale with known cost price, post a
-            // companion journal moving goods out of Inventory into COGS at cost.
-            //   Dr COGS (EXPENSE)  /  Cr Inventory (ASSET)   = qty × costPrice
+            // Phase 4d: perpetual COGS. For a STOCK sale, post COGS at weighted-average
+            // inventory cost (not Product.costPrice which can drift from actual valuation).
+            //   Dr COGS (EXPENSE)  /  Cr Inventory (ASSET)   = qty × Inventory.averagePrice
             if (tx.type == TransactionType.SALE
                 && tx.transactionCategory == TransactionCategory.STOCK
-                && tx.product?.costPrice != null && tx.product.costPrice.signum() > 0
-                && tx.quantity != null && tx.quantity.signum() > 0) {
-                Account cogs      = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Cost of Goods Sold" }
-                Account inventory = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Inventory" }
-                if (cogs != null && inventory != null) {
-                    BigDecimal cogsAmount = tx.product.costPrice.multiply(tx.quantity).setScale(2, java.math.RoundingMode.HALF_UP)
-                    if (cogsAmount.signum() > 0) {
-                        journalService.post(
-                            VoucherType.JOURNAL, tx.transactionDate.toLocalDate(),
-                            "COGS for sale ${tx.invoiceNumber ?: ('#' + tx.id)}",
-                            [ journalService.debit (cogs,      cogsAmount),
-                              journalService.credit(inventory, cogsAmount) ],
-                            null, "cogs:${tx.id}" as String, tx.financialYear
-                        )
+                && tx.product != null && tx.quantity != null && tx.quantity.signum() > 0) {
+                def inv = inventoryService.getByProduct(tx.product)
+                if (inv != null && inv.averagePrice != null && inv.averagePrice.signum() > 0) {
+                    Account cogs      = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Cost of Goods Sold" }
+                    Account invAcct   = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Inventory" }
+                    if (cogs != null && invAcct != null) {
+                        BigDecimal cogsAmount = inv.averagePrice.multiply(tx.quantity).setScale(2, java.math.RoundingMode.HALF_UP)
+                        if (cogsAmount.signum() > 0) {
+                            journalService.post(
+                                VoucherType.JOURNAL, tx.transactionDate.toLocalDate(),
+                                "COGS for sale ${tx.invoiceNumber ?: ('#' + tx.id)} @ ₹${inv.averagePrice}/unit",
+                                [ journalService.debit (cogs,      cogsAmount),
+                                  journalService.credit(invAcct,   cogsAmount) ],
+                                null, "cogs:${tx.id}" as String, tx.financialYear
+                            )
+                        }
                     }
                 }
             }

@@ -199,4 +199,9 @@ class InventoryService {
             canEdit               : available > 0
         ]
     }
+
+    // Get Inventory record by Product (for COGS and balance calculations)
+    Inventory getByProduct(Product product) {
+        return product ? inventoryRepository.findByProduct(product) : null
+    }
 }
