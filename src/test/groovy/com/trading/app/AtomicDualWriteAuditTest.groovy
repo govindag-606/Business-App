@@ -1,5 +1,6 @@
 package com.trading.app
 
+import com.trading.app.security.TenantContext
 import com.trading.app.entity.*
 import com.trading.app.entity.account.*
 import com.trading.app.entity.ledger.*
@@ -53,15 +54,16 @@ class AtomicDualWriteAuditTest {
 
     @BeforeEach
     void setup() {
+        TenantContext.setUserId(1L)
         // Create test fixtures
-        customer = partyService.create(new Party(
+        customer = partyService.createParty(new Party(
             name: "Test Customer",
             type: PartyType.BUYER,
             category: PartyCategory.BUSINESS,
-            phoneNumber: "9999999999"
+            phone: "9999999999"
         ))
 
-        product = productService.create(new Product(
+        product = productService.createProduct(new Product(
             name: "Widget",
             hsn: "1234",
             gstRate: 5.0G,
@@ -70,7 +72,7 @@ class AtomicDualWriteAuditTest {
             costPrice: 80.0G
         ))
 
-        cashAccount = accountService.create(new Account(
+        cashAccount = accountService.createAccount(new Account(
             accountHolderName: "Test Cash",
             accountType: AccountType.CASH,
             openingBalance: 50000.0G
@@ -183,7 +185,7 @@ class AtomicDualWriteAuditTest {
         
         // 2. Expense must post
         def expenseService = applicationContext.getBean(ExpenseService)
-        def expense = expenseService.create(new Expense(
+        def expense = expenseService.createExpense(new Expense(
             amount: 5000.0G,
             description: "Test expense",
             category: ExpenseCategory.RENT,
