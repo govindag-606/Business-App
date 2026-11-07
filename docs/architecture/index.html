@@ -32,15 +32,15 @@
 <h3>Accounting layer (added 2026-10-17 — see <a href="accounting-refactor.md">accounting-refactor.md</a>)</h3>
 <p>Standard double-entry runs underneath the party-centric flow above. Every save path (Transaction, CashPayment, Expense, Income, AccountTransfer, Asset) <em>dual-writes</em> a balanced <code>JournalEntry</code> with ≥2 <code>JournalLine</code> rows. <code>SUM(Dr) == SUM(Cr)</code> is enforced in <code>JournalService.post()</code>.</p>
 <ul>
-  <li><strong>Chart of accounts</strong>: 23 system accounts seeded per firm (Debtors, Creditors, Capital, Drawings, Retained Earnings, Sales, Purchases, <strong>Cost of Goods Sold</strong>, Rent, Salary, Depreciation, Interest Paid, <strong>GST Output</strong>, <strong>GST Input</strong>, …). <code>Account.category</code> ∈ {ASSET, LIABILITY, EQUITY, INCOME, EXPENSE} is the primary classifier. <code>Account.type</code> ∈ {CASH, BANK, LIABILITY} is the user-pickable sub-type for bank/cash/loan accounts — <strong>NULL</strong> on chart-of-accounts rows (Sales, Rent, Capital, etc.). Auto-seeded on first journal post for any tenant that pre-dates this feature.</li>
+  <li><strong>Chart of accounts</strong>: 23 system accounts seeded per firm (Debtors, Creditors, Capital, Drawings, Retained Earnings, Sales, Purchases, <strong>Cost of Goods Sold</strong>, Rent, Salary, Depreciation, Interest Paid, <strong>GST Output</strong>, <strong>GST Input</strong>, …). <code>Account.category</code> ∈ {ASSET, LIABILITY, EQUITY, INCOME, EXPENSE} is the primary classifier. <code>Account.type</code> ∈ {CASH, BANK, LIABILITY} is the user-pickable sub-type for bank/cash/loan accounts — <strong>NULL</strong> on chart-of-accounts rows (Sales, Rent, Capital, etc.). Enforced via @PrePersist validation: system accounts with non-null type are rejected. Auto-seeded on first journal post for any tenant that pre-dates this feature.</li>
   <li><strong>Party sub-accounts</strong>: lazily created under Debtors or Creditors control, one per party, linked via <code>Account.partyId</code>.</li>
   <li><strong>Voucher types</strong>: SALE, PURCHASE, RECEIPT, PAYMENT, CONTRA, JOURNAL. Each save path chooses the right one; collapsed voucher shape bakes the initial payment into the Sale/Purchase entry (Tally-style).</li>
   <li><strong>Reports</strong>: Balance Sheet, P&amp;L, Trial Balance, Day Book, per-Account Ledger — all computed as SQL formulas over <code>journal_line</code>. User sees "What you have / What you owe / What's yours / Profit this FY" tiles on the dashboard; raw Dr/Cr lives in a collapsed <em>Accountant Tools</em> section.</li>
   <li><strong>Year-end close</strong>: on <code>closeFinancialYear</code>, I/E accounts roll into Retained Earnings, Drawings closes into Capital — equity carries forward across years.</li>
   <li><strong>Opening balance = Capital</strong>: creating a Cash/Bank account with opening balance auto-posts <code>Dr Account / Cr Capital A/c</code> (owner funded the business). LIABILITY opening posts <code>Dr Capital / Cr Loan</code> (owner brought a loan). The field is <strong>immutable</strong> after creation — attempts to change it on edit are silently ignored. <code>LedgerReportService</code> reads balance purely from <code>journal_line</code>, no field-side arithmetic.</li>
   <li><strong>GST voucher legs</strong>: multi-line invoices with per-line <code>gstAmount</code> post 3-line vouchers — <code>Dr Debtor (incl GST) / Cr Sales (net) / Cr GST Output (gst)</code>; mirror for purchases via <code>GST Input</code>. Single-line transactions (no <code>gstAmount</code> field today) still post 2 lines — gap flagged.</li>
-  <li><strong>Perpetual COGS</strong>: STOCK sales also post <code>Dr Cost of Goods Sold / Cr Inventory</code> at <code>Product.costPrice × qty</code>. Separate from Purchases to avoid double-count.</li>
-  <li><strong>Strict dual-write</strong>: journal failures propagate (no silent try/catch) — the source save rolls back. Admin page <code>/admin/accounting/reconciliation</code> surfaces any historical gap (source rows vs journal entries per <code>sourceRef</code> prefix) with a one-click re-run of <code>JournalBackfillService.replayAll</code>.</li>
+  <li><strong>Perpetual COGS</strong>: STOCK sales post <code>Dr Cost of Goods Sold / Cr Inventory</code> at <code>Inventory.averagePrice × qty</code> (weighted-average valuation, not drifting Product.costPrice). Separate from Purchases to avoid double-count.</li>
+  <li><strong>Strict dual-write atomicity</strong>: TransactionService.postJournalForNewTransaction() throws <code>IllegalStateException</code> if chart accounts missing (fail-hard). All save paths (@Transactional) ensure: journal posting failure = entire operation rolls back. No partial writes, no silent skips. Admin page <code>/admin/accounting/reconciliation</code> surfaces any historical gap (source rows vs journal entries per <code>sourceRef</code> prefix) with a one-click re-run of <code>JournalBackfillService.replayAll</code>.</li>
   <li><strong>Delete + edit lifecycle</strong>: every source delete (Expense, Income, Asset, Payment, Transaction) calls <code>JournalService.deleteBySourceRef</code> first; every edit deletes the old entry and re-posts. No stale journal entries survive.</li>
   <li><strong>Backfill auto-run on boot</strong>: <code>StartupSeed</code> invokes <code>JournalBackfillService.replayAll()</code> after chart seeding — idempotent via <code>sourceRef</code>, catches any legacy row that pre-dates dual-write.</li>
 </ul>
@@ -96,12 +96,14 @@
 └─────────────────────────────────────────────────────────────────────┘
 
 Key dependencies:
- Transactions → Parties (counterparty)
- Transactions → Inventory (stock moves)
- Transactions → PaymentHistory (payment terms)
- PaymentHistory → Accounts (cash/bank)
- All saves → JournalEntry (accounting dual-write)
- All financial queries → LedgerReportService (computed from journal)
+ Transactions → Parties (counterparty) → currentBalance recalculated
+ Transactions → Inventory (stock moves) → on-hand qty derived
+ Transactions → PaymentHistory (payment tracking) → paidAmount / dueAmount calculated
+ PaymentHistory → Accounts (cash/bank) → balance updated
+ Advances (PaymentHistory mode=ADVANCE) → Customer/Supplier Advances LIABILITY accounts
+ Account Transfers → CONTRA journal entries (Dr toAccount / Cr fromAccount)
+ All operational saves → JournalEntry (dual-write atomicity — journal fail = entire op rolls back)
+ All financial queries → LedgerReportService (authoritative source, computed from journal)
   </pre>
 </div>
 
