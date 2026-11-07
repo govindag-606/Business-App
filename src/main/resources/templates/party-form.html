@@ -31,7 +31,7 @@
                                 <input type="text" class="form-control" id="name" th:field="*{name}" required minlength="2" maxlength="255">
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-6" th:unless="${party?.type != null and party.type.name() == 'PROPRIETOR'}">
                             <div class="mb-3">
                                 <label for="category" class="form-label">Party Category *</label>
                                 <select class="form-control" id="category" th:field="*{category}" required>
@@ -39,6 +39,18 @@
                                     <option value="INDIVIDUAL" th:selected="${party.category?.toString() == 'INDIVIDUAL'}">Individual Customer (B2C)</option>
                                     <option value="BUSINESS" th:selected="${party.category?.toString() == 'BUSINESS'}">Business Partner (B2B)</option>
                                 </select>
+                            </div>
+                        </div>
+                        <!-- Proprietor is the business owner — not a customer segment. Hide B2B/B2C and
+                             preserve any existing category via a hidden field so POST doesn't null it. -->
+                        <div class="col-md-6" th:if="${party?.type != null and party.type.name() == 'PROPRIETOR'}">
+                            <div class="mb-3">
+                                <label class="form-label">Party Category</label>
+                                <input type="text" class="form-control" value="Proprietor (owner)" readonly>
+                                <input type="hidden" name="category" th:value="${party.category?.toString() ?: 'INDIVIDUAL'}">
+                                <small class="form-text text-muted">
+                                    Proprietor is the business owner — not a B2B or B2C classification.
+                                </small>
                             </div>
                         </div>
                     </div>
@@ -113,8 +125,8 @@
                             <div class="mb-3">
                                 <label for="maxTransactionAmount" class="form-label">Max Transaction Amount (₹) <small class="text-muted">(safety cap)</small></label>
                                 <input type="number" step="0.01" min="0" class="form-control" id="maxTransactionAmount"
-                                       th:field="*{maxTransactionAmount}" placeholder="0">
-                                <div class="form-text">Blocks any single transaction / payment / advance against this party above this amount. <strong>0 = no cap</strong>. Catches accidental ₹10 Cr instead of ₹10 L.</div>
+                                       th:field="*{maxTransactionAmount}" placeholder="Leave blank for no cap">
+                                <div class="form-text">Blocks any single transaction / payment / advance against this party above this amount. <strong>Blank = no cap</strong> (unlimited). <strong>0 = zero cap</strong> (blocks everything). <strong>Positive = cap at that value</strong>. Catches accidental ₹10 Cr instead of ₹10 L.</div>
                             </div>
                         </div>
                     </div>

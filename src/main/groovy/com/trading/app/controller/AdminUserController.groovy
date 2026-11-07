@@ -6,6 +6,7 @@ import com.trading.app.entity.account.AccountType
 import com.trading.app.entity.User
 import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.UserRepository
+import com.trading.app.service.ChartOfAccountsSeeder
 import com.trading.app.service.UserService
 import jakarta.validation.Valid
 import org.springframework.security.access.prepost.PreAuthorize
@@ -28,17 +29,20 @@ class AdminUserController {
     private final AccountRepository accountRepository
     private final UserService userService
     private final EntityManager entityManager
+    private final ChartOfAccountsSeeder chartOfAccountsSeeder
 
     AdminUserController(UserRepository userRepository,
                         PasswordEncoder passwordEncoder,
                         AccountRepository accountRepository,
                         UserService userService,
-                        EntityManager entityManager) {
+                        EntityManager entityManager,
+                        ChartOfAccountsSeeder chartOfAccountsSeeder) {
         this.userRepository = userRepository
         this.passwordEncoder = passwordEncoder
         this.accountRepository = accountRepository
         this.userService = userService
         this.entityManager = entityManager
+        this.chartOfAccountsSeeder = chartOfAccountsSeeder
     }
 
     @GetMapping
@@ -92,6 +96,11 @@ class AdminUserController {
             .setParameter(8, 0L)
             .executeUpdate()
         entityManager.flush()
+
+        // Seed the standard chart of accounts (Debtors, Creditors, Capital, Sales, Rent, …)
+        // for this firm so journal postings have the right ledger accounts to settle on.
+        chartOfAccountsSeeder.seedForUser(newUser.id)
+
         redirectAttributes.addFlashAttribute("success",
             "Firm user '${form.username}' created. Share username + password with them.")
         return "redirect:/admin/users"

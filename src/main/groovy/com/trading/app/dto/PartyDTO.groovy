@@ -65,7 +65,7 @@ class PartyDTO implements Serializable {
         entity.currentBalance = this.currentBalance
         entity.advanceReceived = this.advanceReceived ?: 0.0G
         entity.advanceGiven = this.advanceGiven ?: 0.0G
-        entity.maxTransactionAmount = this.maxTransactionAmount ?: 0.0G
+        entity.maxTransactionAmount = this.maxTransactionAmount   // NULL = no cap; 0 = literal zero; X = cap
         entity.gstNumber = this.gstNumber
         entity.dateCreated = this.dateCreated
         entity.lastUpdated = this.lastUpdated

@@ -1,11 +1,17 @@
 package com.trading.app.service
 
 import com.trading.app.entity.Income
+import com.trading.app.entity.IncomeCategory
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.ledger.VoucherType
 import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
+import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.IncomeRepository
 import com.trading.app.util.InputValidator
 import groovy.transform.PackageScope
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -19,14 +25,33 @@ import java.time.LocalDate
 @Transactional
 class IncomeService {
 
+    private static final Logger log = LoggerFactory.getLogger(IncomeService.class)
+
+    // IncomeCategory → seeded chart-of-accounts name.
+    // OWNER_CAPITAL is Equity, not Income — fresh capital increases ownership, not profit.
+    // See accounting-refactor.md Section 2.
+    private static final Map<IncomeCategory, String> CATEGORY_TO_LEDGER_NAME = [
+        (IncomeCategory.OWNER_CAPITAL) : "Capital A/c",
+        (IncomeCategory.BANK_INTEREST) : "Interest Income",
+        (IncomeCategory.REFUND)        : "Other Income",
+        (IncomeCategory.ASSET_SALE)    : "Other Income",
+        (IncomeCategory.MISC)          : "Other Income"
+    ]
+
     @PackageScope final IncomeRepository incomeRepository
     @PackageScope final InputValidator inputValidator
     @PackageScope final FinancialYearService financialYearService
+    @PackageScope final JournalService journalService
+    @PackageScope final AccountRepository accountRepository
 
-    IncomeService(IncomeRepository incomeRepository, InputValidator inputValidator, FinancialYearService financialYearService) {
+    IncomeService(IncomeRepository incomeRepository, InputValidator inputValidator,
+                  FinancialYearService financialYearService,
+                  JournalService journalService, AccountRepository accountRepository) {
         this.incomeRepository = incomeRepository
         this.inputValidator = inputValidator
         this.financialYearService = financialYearService
+        this.journalService = journalService
+        this.accountRepository = accountRepository
     }
 
     Income createIncome(Income income) {
@@ -50,7 +75,43 @@ class IncomeService {
             )
         }
 
-        incomeRepository.save(income)
+        def saved = incomeRepository.save(income)
+        postJournalForIncome(saved)
+        return saved
+    }
+
+    // Phase 1b dual-write: mirror the Income as a balanced JournalEntry.
+    //
+    //   OWNER_CAPITAL → Dr <bank-or-cash> / Cr Capital A/c (EQUITY)
+    //   Other         → Dr <bank-or-cash> / Cr <income ledger>
+    //
+    // Silent-skip + log on failure — Phase 1b must not break the save path.
+    private void postJournalForIncome(Income income) {
+        String ledgerName = CATEGORY_TO_LEDGER_NAME[income.category]
+        if (ledgerName == null) {
+            throw new ValidationException("Unmapped income category: ${income.category}")
+        }
+        Account sourceLedger = accountRepository.findAll().find {
+            it.isSystem && it.accountHolderName == ledgerName
+        }
+        if (sourceLedger == null) {
+            throw new ValidationException(
+                "Chart account '${ledgerName}' not seeded. Restart app to run ChartOfAccountsSeeder."
+            )
+        }
+        def lines = [
+            journalService.debit (income.account, income.amount),
+            journalService.credit(sourceLedger,  income.amount)
+        ]
+        journalService.post(
+            VoucherType.RECEIPT,
+            income.incomeDate,
+            income.description ?: "${income.category.name()}",
+            lines,
+            null,
+            "income:${income.id}" as String,
+            income.financialYear
+        )
     }
 
     void deleteIncome(Long id) {
@@ -62,6 +123,7 @@ class IncomeService {
                 "To record corrections, use adjustment entries."
             )
         }
+        journalService.deleteBySourceRef("income:${id}" as String)
         incomeRepository.delete(income)
     }
 

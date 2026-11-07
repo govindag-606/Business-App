@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='Loan Repayment', content=~{::.content})}">
+<body>
+<div class="content">
+    <h3><i class="bi bi-cash-stack"></i> Loan Repayment</h3>
+    <p class="text-muted">Record an EMI or lump-sum repayment. Enter principal and interest separately so P&amp;L shows interest correctly.</p>
+
+    <form method="post" action="/loan-repay" class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">Loan account *</label>
+            <select name="loanAccountId" class="form-select" required>
+                <option value="">Choose loan...</option>
+                <option th:each="a : ${liabilityAccounts}" th:value="${a.id}" th:text="${a.accountHolderName}"></option>
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Paid from (bank/cash) *</label>
+            <select name="bankAccountId" class="form-select" required>
+                <option value="">Choose account...</option>
+                <option th:each="a : ${bankAccounts}" th:value="${a.id}" th:text="${a.accountHolderName}"></option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Principal (₹) *</label>
+            <input type="number" step="0.01" min="0" name="principal" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Interest (₹)</label>
+            <input type="number" step="0.01" min="0" name="interest" class="form-control" value="0">
+            <small class="form-text text-muted">Goes to Interest Paid on P&amp;L.</small>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Note</label>
+            <input type="text" name="remarks" class="form-control" placeholder="e.g. Oct EMI">
+        </div>
+        <div class="col-12">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Record Repayment</button>
+            <a th:href="@{/accounts}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+</body>
+</html>

@@ -59,22 +59,46 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <span th:if="${party.currentBalance > 0}" class="text-success fw-bold">
-                                        They owe: ₹<span th:text="${@inr.fmt(party.currentBalance)}"></span>
-                                    </span>
-                                    <span th:if="${party.currentBalance < 0}" class="text-danger fw-bold">
-                                        We owe: ₹<span th:text="${@inr.fmt(-party.currentBalance)}"></span>
-                                    </span>
-                                    <span th:if="${party.currentBalance == 0}" class="text-muted">Settled</span>
+                                    <!-- Proprietor row shows Capital A/c balance (owner's stake), not
+                                         the party-ledger balance which is always 0 (proprietor isn't
+                                         used in SALE/PURCHASE). -->
+                                    <th:block th:if="${party.type?.name() == 'PROPRIETOR'}">
+                                        <span th:if="${proprietorCapital > 0}" class="text-primary fw-bold">
+                                            Capital in business: ₹<span th:text="${@inr.fmt(proprietorCapital)}"></span>
+                                        </span>
+                                        <span th:if="${proprietorCapital < 0}" class="text-danger fw-bold"
+                                              title="Capital is negative — liabilities exceed assets contributed.">
+                                            Capital in business: ₹<span th:text="${@inr.fmt(-proprietorCapital)}"></span> (overdrawn)
+                                        </span>
+                                        <span th:if="${proprietorCapital == 0}" class="text-muted">
+                                            No capital contributed yet
+                                        </span>
+                                    </th:block>
+                                    <th:block th:unless="${party.type?.name() == 'PROPRIETOR'}">
+                                        <span th:if="${party.currentBalance > 0}" class="text-success fw-bold">
+                                            They owe: ₹<span th:text="${@inr.fmt(party.currentBalance)}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance < 0}" class="text-danger fw-bold">
+                                            We owe: ₹<span th:text="${@inr.fmt(-party.currentBalance)}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance == 0}" class="text-muted">Settled</span>
+                                    </th:block>
                                 </td>
                                 <td>
-                                    <span th:if="${party.advanceBalance > 0}" class="text-danger fw-bold">
-                                        They paid: ₹<span th:text="${@inr.fmt(party.advanceBalance)}"></span>
-                                    </span>
-                                    <span th:if="${party.advanceBalance < 0}" class="text-success fw-bold">
-                                        We paid: ₹<span th:text="${@inr.fmt(-party.advanceBalance)}"></span>
-                                    </span>
-                                    <span th:if="${party.advanceBalance == 0}" class="text-muted">No advance</span>
+                                    <th:block th:if="${party.type?.name() == 'PROPRIETOR'}">
+                                        <span class="text-muted small">
+                                            See <a th:href="@{/accounts}">Accounts → Chart → EQUITY</a> for breakdown
+                                        </span>
+                                    </th:block>
+                                    <th:block th:unless="${party.type?.name() == 'PROPRIETOR'}">
+                                        <span th:if="${party.advanceBalance > 0}" class="text-danger fw-bold">
+                                            They paid: ₹<span th:text="${@inr.fmt(party.advanceBalance)}"></span>
+                                        </span>
+                                        <span th:if="${party.advanceBalance < 0}" class="text-success fw-bold">
+                                            We paid: ₹<span th:text="${@inr.fmt(-party.advanceBalance)}"></span>
+                                        </span>
+                                        <span th:if="${party.advanceBalance == 0}" class="text-muted">No advance</span>
+                                    </th:block>
                                 </td>
                                 <td>
     <div class="btn-group btn-group-sm">

@@ -152,7 +152,7 @@ class PartyService {
         party.type                 = details.type
         party.category             = details.category ?: PartyCategory.INDIVIDUAL
         party.gstNumber            = details.gstNumber
-        party.maxTransactionAmount = details.maxTransactionAmount ?: 0.0G
+        party.maxTransactionAmount = details.maxTransactionAmount   // NULL = no cap; 0 = literal zero; X = cap
         // Preserve existing opening balance (never allow modification)
         party.lastUpdated          = new Date()
 

@@ -5,6 +5,8 @@ import com.trading.app.entity.BackupFrequency
 import com.trading.app.service.BackupSchedulerService
 import com.trading.app.service.DataPortabilityService
 import com.trading.app.service.FirmSettingsService
+import com.trading.app.service.JournalBackfillService
+import com.trading.app.service.JournalReconciliationService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
@@ -24,11 +26,33 @@ class AdminController {
     private final FirmSettingsService firmSettingsService
     private final DataPortabilityService dataPortabilityService
     private final BackupSchedulerService backupSchedulerService
+    private final JournalBackfillService journalBackfillService
+    private final JournalReconciliationService journalReconciliationService
 
-    AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService) {
+    AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService, JournalBackfillService journalBackfillService, JournalReconciliationService journalReconciliationService) {
         this.firmSettingsService = firmSettingsService
         this.dataPortabilityService = dataPortabilityService
         this.backupSchedulerService = backupSchedulerService
+        this.journalBackfillService = journalBackfillService
+        this.journalReconciliationService = journalReconciliationService
+    }
+
+    @GetMapping("/accounting/reconciliation")
+    String reconciliation(Model model) {
+        model.addAttribute("rows", journalReconciliationService.report())
+        return "journal-reconciliation"
+    }
+
+    @PostMapping("/accounting/backfill")
+    String backfillJournal(RedirectAttributes redirect) {
+        try {
+            def stats = journalBackfillService.replayAll()
+            redirect.addFlashAttribute("success", "Journal backfill complete: ${stats}")
+        } catch (Exception e) {
+            log.error("Backfill failed", e)
+            redirect.addFlashAttribute("error", "Backfill failed: ${e.message}")
+        }
+        return "redirect:/admin/data"
     }
 
     @GetMapping("/data")

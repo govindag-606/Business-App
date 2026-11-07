@@ -112,11 +112,12 @@ class AccountService {
     }
 
     /**
-     * Update account details (type, bank details).
-     * Opening balance is IMMUTABLE after creation — historical fact representing the
-     * proprietor's capital contribution. Attempts to change it are ignored. To correct
-     * a mis-entered opening, deactivate the account and recreate it.
-     * Updates derived name based on account type.
+     * Update account details (type, bank details, and opening balance IF the account
+     * has not yet been used). Opening balance is editable only while the account has
+     * zero activity — once any CashPayment / PaymentHistory / Expense / Income /
+     * AccountTransfer references it, the opening is frozen as a historical fact.
+     * When an edit is accepted, the stale opening-balance journal is deleted and
+     * re-posted with the new amount (same sourceRef, so idempotency holds).
      * Prevents changing account type to CASH if another active CASH account already exists.
      * NOTE: Use deactivateAccount() to deactivate accounts — active status is NOT modified here.
      */
@@ -151,11 +152,43 @@ class AccountService {
         account.accountNumber     = accountNumber
         account.ifscCode          = ifscCode
         account.bankBranch        = bankBranch
-        // openingBalance intentionally NOT updated — it's a historical fact.
-        // The incoming param is ignored on edit paths.
+
+        // Opening balance edit allowed only while the account is unused. Once any entity
+        // references it (payment, expense, income, transfer, payment-history), the opening
+        // balance is frozen — the posted ledger entries assume it.
+        BigDecimal incoming = openingBalance ?: 0.0G
+        BigDecimal current  = account.openingBalance ?: 0.0G
+        if (incoming.compareTo(current) != 0) {
+            if (isAccountUnused(id)) {
+                account.openingBalance = incoming
+                // Re-post the opening journal to reflect the new amount. deleteBySourceRef is
+                // keyed on "accountOpening:${id}" so the stale entry is dropped first.
+                journalService.deleteBySourceRef("accountOpening:${id}" as String)
+                normalizeBankFields(account)
+                def saved = accountRepository.save(account)
+                postOpeningCapitalJournal(saved)
+                return saved
+            } else {
+                throw new ValidationException(
+                    "Opening balance cannot be changed — this account already has activity " +
+                    "(payments, expenses, income, or transfers). Deactivate it and create a new one to correct."
+                )
+            }
+        }
+
         normalizeBankFields(account)
         // DO NOT modify account.active here — use deactivateAccount() method for explicit deactivation
         accountRepository.save(account)
+    }
+
+    // True if nothing references this account. Mirrors deactivateAccount's reference checks.
+    boolean isAccountUnused(Long accountId) {
+        long refs = (cashPaymentRepository.countByAccountId(accountId) ?: 0L) +
+                    (paymentHistoryRepository.countByAccountId(accountId) ?: 0L) +
+                    (expenseRepository.countByAccountId(accountId) ?: 0L) +
+                    (incomeRepository.countByAccountId(accountId) ?: 0L) +
+                    (accountTransferRepository.countByFromAccountIdOrToAccountId(accountId, accountId) ?: 0L)
+        return refs == 0L
     }
 
     // CASH accounts must not hold bank-only fields. For BANK accounts, empty strings

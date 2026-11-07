@@ -126,6 +126,8 @@
                             <a class="nav-link" th:href="@{/}">
                                 <i class="bi bi-speedometer2"></i> Dashboard
                             </a>
+
+                            <small class="text-muted ms-3 mt-3 text-uppercase">Operate</small>
                             <a class="nav-link" th:href="@{/parties}">
                                 <i class="bi bi-people"></i> Parties
                             </a>
@@ -138,28 +140,54 @@
                             <a class="nav-link" th:href="@{/inventory}">
                                 <i class="bi bi-clipboard-data"></i> Stock
                             </a>
-                            <a class="nav-link" th:href="@{/reports}">
-                                <i class="bi bi-bar-chart"></i> Reports
-                            </a>
-                            <a class="nav-link" th:href="@{/daily-ledger}">
-                                <i class="bi bi-journal-text"></i> Ledger
-                            </a>
                             <a class="nav-link" th:href="@{/cash-payments}">
-                                <i class="bi bi-cash-coin"></i> Cash Payments
+                                <i class="bi bi-cash-coin"></i> Receipts / Payments
                             </a>
-                            <hr class="my-2">
+
+                            <small class="text-muted ms-3 mt-3 text-uppercase">Position</small>
                             <a class="nav-link" th:href="@{/accounts}">
-                                <i class="bi bi-bank"></i> Accounts
+                                <i class="bi bi-bank"></i> Cash, Bank &amp; Loans
+                            </a>
+                            <a class="nav-link" th:href="@{/assets}">
+                                <i class="bi bi-building"></i> Fixed Assets
+                            </a>
+                            <a class="nav-link" th:href="@{/balance-sheet}">
+                                <i class="bi bi-scale-balanced"></i> Balance Sheet
+                            </a>
+
+                            <small class="text-muted ms-3 mt-3 text-uppercase">Activity</small>
+                            <a class="nav-link" th:href="@{/income}">
+                                <i class="bi bi-piggy-bank"></i> Income
                             </a>
                             <a class="nav-link" th:href="@{/expenses}">
                                 <i class="bi bi-receipt"></i> Expenses
                             </a>
-                            <a class="nav-link" th:href="@{/income}">
-                                <i class="bi bi-piggy-bank"></i> Income
+                            <a class="nav-link" th:href="@{/pnl}">
+                                <i class="bi bi-graph-up"></i> Profit &amp; Loss
                             </a>
-                            <a class="nav-link" th:href="@{/assets}">
-                                <i class="bi bi-building"></i> Assets
+                            <a class="nav-link" th:href="@{/reports}">
+                                <i class="bi bi-bar-chart"></i> Reports
                             </a>
+
+                            <small class="text-muted ms-3 mt-3 text-uppercase">
+                                <a href="#accountantTools" data-bs-toggle="collapse"
+                                   class="text-decoration-none text-muted">
+                                    Accountant Tools <i class="bi bi-chevron-down small"></i>
+                                </a>
+                            </small>
+                            <div class="collapse" id="accountantTools">
+                                <a class="nav-link ms-2" th:href="@{/day-book}">
+                                    <i class="bi bi-journal-text"></i> Day Book
+                                </a>
+                                <a class="nav-link ms-2" th:href="@{/trial-balance}">
+                                    <i class="bi bi-list-check"></i> Trial Balance
+                                </a>
+                                <a class="nav-link ms-2" th:href="@{/daily-ledger}">
+                                    <i class="bi bi-calendar3"></i> Daily Ledger
+                                </a>
+                            </div>
+
+                            <small class="text-muted ms-3 mt-3 text-uppercase">Admin</small>
                             <a class="nav-link" th:href="@{/settings}">
                                 <i class="bi bi-gear"></i> Settings
                             </a>

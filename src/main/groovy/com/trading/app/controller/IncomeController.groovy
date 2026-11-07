@@ -36,8 +36,11 @@ class IncomeController {
     }
 
     @GetMapping("/income/new")
-    String newIncomeForm(Model model) {
+    String newIncomeForm(@RequestParam(required=false) String category, Model model) {
         def income = new Income(incomeDate: LocalDate.now())
+        if (category) {
+            try { income.category = IncomeCategory.valueOf(category) } catch (Exception ignored) {}
+        }
         model.addAttribute("income", income)
         model.addAttribute("accounts", accountService.getAssetAccounts())
         model.addAttribute("categories", IncomeCategory.values())

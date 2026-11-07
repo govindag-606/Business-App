@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='Day Book', content=~{::.content})}">
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-journal-text"></i> Day Book</h3>
+        <form method="get" class="d-flex gap-2">
+            <input type="date" name="from" class="form-control" th:value="${from}">
+            <input type="date" name="to"   class="form-control" th:value="${to}">
+            <button type="submit" class="btn btn-primary">Show</button>
+        </form>
+    </div>
+
+    <div th:if="${entries.empty}" class="text-muted">No entries in this period.</div>
+
+    <table class="table table-sm" th:unless="${entries.empty}">
+        <thead class="table-dark">
+            <tr><th>Date</th><th>Voucher</th><th>Narration</th><th>Account</th><th class="text-end">Dr</th><th class="text-end">Cr</th></tr>
+        </thead>
+        <tbody>
+            <th:block th:each="entry : ${entries}">
+                <tr class="table-light">
+                    <td th:text="${entry.entryDate}"></td>
+                    <td><strong th:text="${entry.voucherType}"></strong>
+                        <br/><small class="text-muted" th:text="${entry.voucherNumber}"></small></td>
+                    <td colspan="4" th:text="${entry.narration}"></td>
+                </tr>
+                <tr th:each="line : ${entry.lines}">
+                    <td colspan="3"></td>
+                    <td><a th:href="@{'/account-ledger/' + ${line.account.id}}" th:text="${line.account.accountHolderName}"></a></td>
+                    <td class="text-end" th:text="${line.debit.signum() > 0 ? '₹' + @inr.fmt(line.debit) : ''}"></td>
+                    <td class="text-end" th:text="${line.credit.signum() > 0 ? '₹' + @inr.fmt(line.credit) : ''}"></td>
+                </tr>
+            </th:block>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

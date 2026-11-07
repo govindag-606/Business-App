@@ -71,6 +71,8 @@ class ComprehensiveIntegrationTest {
             em.createNativeQuery("DELETE FROM transaction_reconciliation").executeUpdate()
             em.createNativeQuery("DELETE FROM document").executeUpdate()
             em.createNativeQuery("DELETE FROM payment_history").executeUpdate()
+            em.createNativeQuery("DELETE FROM journal_line").executeUpdate()
+            em.createNativeQuery("DELETE FROM journal_entry").executeUpdate()
             em.createNativeQuery("DELETE FROM transaction").executeUpdate()
             em.createNativeQuery("DELETE FROM expense").executeUpdate()
             em.createNativeQuery("DELETE FROM inventory").executeUpdate()

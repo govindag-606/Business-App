@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.service.*
+import com.trading.app.service.LedgerReportService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.security.core.context.SecurityContextHolder
@@ -23,8 +24,9 @@ class DashboardController {
     private final FirmSettingsService firmSettingsService
     private final StockAlertService stockAlertService
     private final PartyRankingService partyRankingService
+    private final LedgerReportService ledgerReports
 
-    DashboardController(PartyService partyService, ProductService productService, InventoryService inventoryService, ReportService reportService, AccountService accountService, FirmSettingsService firmSettingsService, StockAlertService stockAlertService, PartyRankingService partyRankingService) {
+    DashboardController(PartyService partyService, ProductService productService, InventoryService inventoryService, ReportService reportService, AccountService accountService, FirmSettingsService firmSettingsService, StockAlertService stockAlertService, PartyRankingService partyRankingService, LedgerReportService ledgerReports) {
         this.partyService = partyService
         this.productService = productService
         this.inventoryService = inventoryService
@@ -33,6 +35,7 @@ class DashboardController {
         this.firmSettingsService = firmSettingsService
         this.stockAlertService = stockAlertService
         this.partyRankingService = partyRankingService
+        this.ledgerReports = ledgerReports
     }
 
     @GetMapping("/")
@@ -50,6 +53,7 @@ class DashboardController {
         def ledger        = reportService.getDailyLedger(today, today)
         def accountSum    = accountService.getBalanceSummary()
         def firmSettings  = firmSettingsService.getSettings()
+        def bs            = ledgerReports.getBalanceSheet(today)
 
         model.addAttribute("totalParties",      parties.size())
         model.addAttribute("totalProducts",     products.size())
@@ -63,6 +67,7 @@ class DashboardController {
         model.addAttribute("topDebtors",        partyRankingService.getTopDebtors(5))
         model.addAttribute("topCreditors",      partyRankingService.getTopCreditors(5))
         model.addAttribute("topSalesCustomers", partyRankingService.getTopSalesCustomers(5))
+        model.addAttribute("bs", bs)
         return "dashboard"
     }
 }

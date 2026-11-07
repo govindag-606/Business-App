@@ -185,8 +185,7 @@ class TransactionService {
                 it.isSystem && it.accountHolderName == controlName
             }
             if (controlLedger == null) {
-                log.warn("Chart account '{}' not seeded; skipping journal post for Transaction id={}", controlName, tx.id)
-                return
+                throw new IllegalStateException("Chart account '${controlName}' not seeded; cannot post journal for ${tx.type} tx ${tx.id}")
             }
             Account partyLedger = partyLedgerAccountService.getOrCreateForParty(tx.party)
 
@@ -207,10 +206,7 @@ class TransactionService {
                 String gstName = (tx.type == TransactionType.SALE) ? "GST Output" : "GST Input"
                 gstLedger = accountRepository.findAll().find { it.isSystem && it.accountHolderName == gstName }
                 if (gstLedger == null) {
-                    log.warn("Chart account '{}' not seeded; GST portion ₹{} will not appear in ledger for Transaction id={}",
-                             gstName, gstTotal, tx.id)
-                    gstTotal = 0.0G
-                    netAmount = tx.amount ?: 0.0G
+                    throw new IllegalStateException("Chart account '${gstName}' not seeded; cannot post GST journal for ${tx.type} tx ${tx.id}")
                 }
             }
 

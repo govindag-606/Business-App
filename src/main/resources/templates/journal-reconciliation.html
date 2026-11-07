@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='Journal Reconciliation', content=~{::.content})}">
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-check2-circle"></i> Journal Reconciliation</h3>
+        <form method="post" th:action="@{/admin/accounting/backfill}">
+            <button type="submit" class="btn btn-outline-primary"
+                    onclick="return confirm('Replay historical rows into the journal? Idempotent — safe to run.');">
+                <i class="bi bi-arrow-repeat"></i> Re-run Backfill
+            </button>
+        </form>
+    </div>
+
+    <p class="text-muted small">
+        Counts source rows vs journal entries per tenant. A positive gap means source rows exist
+        without matching journal entries — click <strong>Re-run Backfill</strong> above to heal.
+    </p>
+
+    <table class="table table-sm table-bordered">
+        <thead class="table-dark">
+            <tr><th>Tenant</th><th>Source</th><th class="text-end">Source rows</th><th class="text-end">Journal entries</th><th class="text-end">Gap</th></tr>
+        </thead>
+        <tbody>
+            <tr th:each="row : ${rows}"
+                th:classappend="${row.gap != null and row.gap != 0} ? 'table-warning' : ''">
+                <td th:text="${row.tenantId}"></td>
+                <td th:text="${row.source}"></td>
+                <td class="text-end" th:text="${row.srcCount ?: '-'}"></td>
+                <td class="text-end" th:text="${row.jrnCount ?: '-'}"></td>
+                <td class="text-end">
+                    <strong th:if="${row.gap != null and row.gap != 0}" class="text-danger" th:text="${row.gap}"></strong>
+                    <span th:if="${row.gap != null and row.gap == 0}" class="text-success">0</span>
+                    <span th:if="${row.error}" class="text-warning small" th:text="${row.error}"></span>
+                </td>
+            </tr>
+            <tr th:if="${rows.empty}"><td colspan="5" class="text-muted text-center">No firm tenants yet.</td></tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

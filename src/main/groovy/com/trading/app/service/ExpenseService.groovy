@@ -4,8 +4,14 @@ import com.trading.app.exception.InvalidTransactionException
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.Expense
+import com.trading.app.entity.ExpenseCategory
+import com.trading.app.entity.account.Account
+import com.trading.app.entity.ledger.VoucherType
+import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.ExpenseRepository
 import com.trading.app.util.InputValidator
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -15,14 +21,33 @@ import java.time.LocalDate
 @Transactional
 class ExpenseService {
 
+    private static final Logger log = LoggerFactory.getLogger(ExpenseService.class)
+
+    // ExpenseCategory → seeded chart-of-accounts name.
+    // OWNER_DRAWING is intentionally Equity, not Expense — it reduces capital, not profit.
+    // See accounting-refactor.md Section 2 (Equity bucket).
+    private static final Map<ExpenseCategory, String> CATEGORY_TO_LEDGER_NAME = [
+        (ExpenseCategory.TRANSPORT)     : "Transport",
+        (ExpenseCategory.RENT)          : "Rent",
+        (ExpenseCategory.SALARY)        : "Salary",
+        (ExpenseCategory.MISC)          : "Misc Expenses",
+        (ExpenseCategory.OWNER_DRAWING) : "Drawings A/c"
+    ]
+
     @PackageScope final ExpenseRepository expenseRepository
     @PackageScope final InputValidator inputValidator
     @PackageScope final FinancialYearService financialYearService
+    @PackageScope final JournalService journalService
+    @PackageScope final AccountRepository accountRepository
 
-    ExpenseService(ExpenseRepository expenseRepository, InputValidator inputValidator, FinancialYearService financialYearService) {
+    ExpenseService(ExpenseRepository expenseRepository, InputValidator inputValidator,
+                   FinancialYearService financialYearService,
+                   JournalService journalService, AccountRepository accountRepository) {
         this.expenseRepository = expenseRepository
         this.inputValidator = inputValidator
         this.financialYearService = financialYearService
+        this.journalService = journalService
+        this.accountRepository = accountRepository
     }
 
     Expense createExpense(Expense expense) {
@@ -48,7 +73,43 @@ class ExpenseService {
             )
         }
 
-        expenseRepository.save(expense)
+        def saved = expenseRepository.save(expense)
+        postJournalForExpense(saved)
+        return saved
+    }
+
+    // Phase 1b dual-write: mirror the Expense as a balanced JournalEntry.
+    //
+    //   OWNER_DRAWING → Dr Drawings A/c (EQUITY) / Cr <bank-or-cash>
+    //   Other         → Dr <expense ledger>      / Cr <bank-or-cash>
+    //
+    // Silent-skip + log on failure — Phase 1b must not break the save path.
+    private void postJournalForExpense(Expense expense) {
+        String ledgerName = CATEGORY_TO_LEDGER_NAME[expense.category]
+        if (ledgerName == null) {
+            throw new ValidationException("Unmapped expense category: ${expense.category}")
+        }
+        Account targetLedger = accountRepository.findAll().find {
+            it.isSystem && it.accountHolderName == ledgerName
+        }
+        if (targetLedger == null) {
+            throw new ValidationException(
+                "Chart account '${ledgerName}' not seeded. Restart app to run ChartOfAccountsSeeder."
+            )
+        }
+        def lines = [
+            journalService.debit (targetLedger,  expense.amount),
+            journalService.credit(expense.account, expense.amount)
+        ]
+        journalService.post(
+            VoucherType.PAYMENT,
+            expense.expenseDate,
+            expense.description ?: "${expense.category.name()}",
+            lines,
+            null,
+            "expense:${expense.id}" as String,
+            expense.financialYear
+        )
     }
 
     void deleteExpense(Long id) {
@@ -60,6 +121,7 @@ class ExpenseService {
                 "To record corrections, use adjustment entries."
             )
         }
+        journalService.deleteBySourceRef("expense:${id}" as String)
         expenseRepository.delete(expense)
     }
 

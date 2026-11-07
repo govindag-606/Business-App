@@ -32,9 +32,29 @@ class Account {
     @Column(name = "name")
     String accountHolderName
 
-    @NotNull(message = 'Account type must be specified')
+    // User-facing sub-type for Cash/Bank/Loan accounts. NULL for chart-of-accounts rows
+    // (Sales, Rent, Capital, Debtors, etc.) — those are classified by `category` only
+    // and are never shown in Cash/Bank account pickers.
     @Enumerated(EnumType.STRING)
-    AccountType type                  // CASH, BANK
+    AccountType type
+
+    // Double-entry classification (one of the five standard categories).
+    // Nullable here only so existing rows survive the ddl-auto column-add;
+    // StartupSeed.backfillAccountCategory() populates it on boot. Phase 2+ assumes non-null.
+    @Enumerated(EnumType.STRING)
+    AccountCategory category
+
+    // true = seeded chart-of-accounts entry (Capital A/c, Debtors control, Sales, Rent, etc).
+    // Cannot be deleted or renamed by the user. Set by ChartOfAccountsSeeder (Phase 1).
+    Boolean isSystem = false
+
+    // Parent in the control-account hierarchy (e.g. a party sub-ledger points to Debtors).
+    // Nullable — top-level chart accounts have no parent.
+    Long parentAccountId
+
+    // When set, this account IS a party sub-ledger (one row per debtor / creditor).
+    // Nullable — regular accounts have no party link.
+    Long partyId
 
     @Size(max = 100, message = "Bank name cannot exceed 100 characters")
     String bankName              // for BANK type only

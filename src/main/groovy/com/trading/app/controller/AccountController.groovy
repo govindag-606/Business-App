@@ -90,6 +90,9 @@ class AccountController {
         model.addAttribute("hasCashAccount", hasCashAccount)
         model.addAttribute("isEditing", true)
         model.addAttribute("editingCashAccount", account.type == AccountType.CASH)
+        // Opening balance editable only while account has zero activity. Flag drives the
+        // template's readonly state and help text; service re-enforces on POST.
+        model.addAttribute("openingBalanceEditable", accountService.isAccountUnused(id))
         return "account-form"
     }
 

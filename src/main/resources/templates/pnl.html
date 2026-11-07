@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='Profit and Loss', content=~{::.content})}">
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-graph-up"></i> Profit &amp; Loss</h3>
+        <form method="get" class="d-flex gap-2">
+            <input type="date" name="from" class="form-control" th:value="${pnl.from}">
+            <input type="date" name="to"   class="form-control" th:value="${pnl.to}">
+            <button type="submit" class="btn btn-primary">Show</button>
+        </form>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="card border-success">
+                <div class="card-header bg-success text-white"><strong>Income</strong></div>
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr th:each="row : ${pnl.income}">
+                            <td th:text="${row.account.accountHolderName}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                        </tr>
+                        <tr th:if="${pnl.income.empty}"><td colspan="2" class="text-muted text-center">No income.</td></tr>
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr><td><strong>Total Income</strong></td>
+                            <td class="text-end"><strong th:text="${'₹' + @inr.fmt(pnl.incomeTotal)}"></strong></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="card border-danger">
+                <div class="card-header bg-danger text-white"><strong>Expenses</strong></div>
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr th:each="row : ${pnl.expenses}">
+                            <td th:text="${row.account.accountHolderName}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                        </tr>
+                        <tr th:if="${pnl.expenses.empty}"><td colspan="2" class="text-muted text-center">No expenses.</td></tr>
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr><td><strong>Total Expenses</strong></td>
+                            <td class="text-end"><strong th:text="${'₹' + @inr.fmt(pnl.expenseTotal)}"></strong></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" th:classappend="${pnl.netProfit >= 0} ? 'border-success' : 'border-danger'">
+        <div class="card-body d-flex justify-content-between align-items-center">
+            <strong th:text="${pnl.netProfit >= 0} ? 'Net Profit' : 'Net Loss'">Net Profit</strong>
+            <strong class="fs-4"
+                th:classappend="${pnl.netProfit >= 0} ? 'text-success' : 'text-danger'"
+                th:text="${'₹' + @inr.fmt(pnl.netProfit.abs())}"></strong>
+        </div>
+    </div>
+</div>
+</body>
+</html>

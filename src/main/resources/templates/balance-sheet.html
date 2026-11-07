@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='Balance Sheet', content=~{::.content})}">
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-scale-balanced"></i> Balance Sheet</h3>
+        <form method="get" class="d-flex gap-2">
+            <input type="date" name="asOf" class="form-control" th:value="${bs.asOf}">
+            <button type="submit" class="btn btn-primary">As of</button>
+        </form>
+    </div>
+
+    <div th:if="${bs.imbalance != null and bs.imbalance.signum() != 0}" class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i>
+        Books are off by <strong th:text="${'₹' + @inr.fmt(bs.imbalance.abs())}"></strong>.
+        This means a journal entry didn't balance — run <a th:href="@{/trial-balance}">Trial Balance</a> to find it.
+    </div>
+
+    <div class="row">
+        <!-- ASSETS -->
+        <div class="col-md-6 mb-3">
+            <div class="card border-primary">
+                <div class="card-header bg-primary text-white">
+                    <strong>What you own (Assets)</strong>
+                </div>
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr th:each="row : ${bs.assets}">
+                            <td th:text="${row.account.accountHolderName}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                        </tr>
+                        <tr th:if="${bs.assets.empty}"><td colspan="2" class="text-muted text-center">No assets.</td></tr>
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr><td><strong>Total Assets</strong></td>
+                            <td class="text-end"><strong th:text="${'₹' + @inr.fmt(bs.assetTotal)}"></strong></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        <!-- LIABILITIES + EQUITY -->
+        <div class="col-md-6 mb-3">
+            <div class="card border-danger mb-3">
+                <div class="card-header bg-danger text-white">
+                    <strong>What you owe (Liabilities)</strong>
+                </div>
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr th:each="row : ${bs.liabilities}">
+                            <td th:text="${row.account.accountHolderName}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                        </tr>
+                        <tr th:if="${bs.liabilities.empty}"><td colspan="2" class="text-muted text-center">No liabilities.</td></tr>
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr><td><strong>Total Liabilities</strong></td>
+                            <td class="text-end"><strong th:text="${'₹' + @inr.fmt(bs.liabilityTotal)}"></strong></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="card border-success">
+                <div class="card-header bg-success text-white">
+                    <strong>What's yours (Equity / Net Worth)</strong>
+                </div>
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr th:each="row : ${bs.equity}">
+                            <td th:text="${row.account.accountHolderName}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                        </tr>
+                        <tr><td>Current period profit</td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(bs.currentPeriodProfit)}"></td></tr>
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr><td><strong>Net Worth</strong></td>
+                            <td class="text-end"><strong th:text="${'₹' + @inr.fmt(bs.netWorth)}"></strong></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <p class="text-muted small">
+        Assets = Liabilities + Net Worth. If these don't match, your books don't balance.
+    </p>
+</div>
+</body>
+</html>

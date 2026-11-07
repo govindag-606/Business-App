@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "bookkeeping": {
+      "source": "Receiptor-AI/bookkeeping-skills",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "3ee1ed817f67b6934b86a976e0fe8b8e19c8517d0d34f54cb2176faa5a19d01e"
+    },
     "find-skills": {
       "source": "vercel-labs/skills",
       "sourceType": "github",

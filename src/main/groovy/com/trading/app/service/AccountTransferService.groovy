@@ -2,9 +2,12 @@ package com.trading.app.service
 
 import com.trading.app.entity.account.AccountTransfer
 import com.trading.app.entity.ReconciliationStatus
+import com.trading.app.entity.ledger.VoucherType
 import com.trading.app.repository.AccountTransferRepository
 import com.trading.app.repository.AccountRepository
 import groovy.transform.PackageScope
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.Date
@@ -13,13 +16,18 @@ import java.time.LocalDate
 @Service
 class AccountTransferService {
 
+    private static final Logger log = LoggerFactory.getLogger(AccountTransferService.class)
+
     @PackageScope final AccountTransferRepository transferRepository
     @PackageScope final AccountRepository accountRepository
+    @PackageScope final JournalService journalService
 
     AccountTransferService(AccountTransferRepository transferRepository,
-                          AccountRepository accountRepository) {
+                          AccountRepository accountRepository,
+                          JournalService journalService) {
         this.transferRepository = transferRepository
         this.accountRepository = accountRepository
+        this.journalService = journalService
     }
 
     /**
@@ -46,7 +54,33 @@ class AccountTransferService {
             reconciliationStatus: ReconciliationStatus.PENDING
         )
 
-        return transferRepository.save(transfer)
+        def saved = transferRepository.save(transfer)
+        postJournalForTransfer(saved)
+        return saved
+    }
+
+    // Phase 1b dual-write: mirror the transfer as a balanced JournalEntry.
+    //   Dr toAccount / Cr fromAccount — single shape for:
+    //     • CASH ↔ BANK  (contra)
+    //     • BANK → LIABILITY (loan repayment: loan owed decreases)
+    //     • LIABILITY → BANK (fresh borrowing:  loan owed increases)
+    //
+    // The LIABILITY sign is handled naturally by the category semantics (Dr increases
+    // Asset, Dr decreases Liability) — no sign flipping needed at post time.
+    private void postJournalForTransfer(AccountTransfer transfer) {
+        def lines = [
+            journalService.debit (transfer.toAccount,   transfer.amount),
+            journalService.credit(transfer.fromAccount, transfer.amount)
+        ]
+        journalService.post(
+            VoucherType.CONTRA,
+            transfer.transferDate,
+            transfer.description ?: "Transfer: ${transfer.fromAccount.accountHolderName} → ${transfer.toAccount.accountHolderName}",
+            lines,
+            null,
+            "accountTransfer:${transfer.id}" as String,
+            null
+        )
     }
 
     /**

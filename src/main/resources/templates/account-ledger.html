@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='Account Ledger', content=~{::.content})}">
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-journal"></i>
+            <span th:text="${ledger.account.accountHolderName}"></span>
+            <small class="text-muted" th:text="${ledger.account.category}"></small>
+        </h3>
+        <form method="get" class="d-flex gap-2">
+            <input type="date" name="from" class="form-control" th:value="${ledger.from}">
+            <input type="date" name="to"   class="form-control" th:value="${ledger.to}">
+            <button type="submit" class="btn btn-primary">Show</button>
+        </form>
+    </div>
+
+    <table class="table table-sm table-bordered">
+        <thead class="table-dark">
+            <tr><th>Date</th><th>Voucher</th><th>Narration</th><th class="text-end">Dr</th><th class="text-end">Cr</th><th class="text-end">Balance</th></tr>
+        </thead>
+        <tbody>
+            <tr class="table-light">
+                <td colspan="5"><em>Opening balance</em></td>
+                <td class="text-end" th:text="${'₹' + @inr.fmt(ledger.openingNatural)}"></td>
+            </tr>
+            <tr th:each="row : ${ledger.rows}">
+                <td th:text="${row.line.journalEntry.entryDate}"></td>
+                <td th:text="${row.line.journalEntry.voucherType}"></td>
+                <td th:text="${row.line.journalEntry.narration}"></td>
+                <td class="text-end" th:text="${row.line.debit.signum() > 0 ? '₹' + @inr.fmt(row.line.debit) : ''}"></td>
+                <td class="text-end" th:text="${row.line.credit.signum() > 0 ? '₹' + @inr.fmt(row.line.credit) : ''}"></td>
+                <td class="text-end" th:text="${'₹' + @inr.fmt(row.running)}"></td>
+            </tr>
+            <tr class="table-light">
+                <td colspan="5"><strong>Closing balance</strong></td>
+                <td class="text-end"><strong th:text="${'₹' + @inr.fmt(ledger.closingNatural)}"></strong></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

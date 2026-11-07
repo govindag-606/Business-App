@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='Trial Balance', content=~{::.content})}">
+<body>
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-list-check"></i> Trial Balance</h3>
+        <form method="get" class="d-flex gap-2">
+            <input type="date" name="asOf" class="form-control" th:value="${tb.asOf}">
+            <button type="submit" class="btn btn-primary">As of</button>
+        </form>
+    </div>
+
+    <div class="alert" th:classappend="${tb.balanced} ? 'alert-success' : 'alert-danger'">
+        <i class="bi" th:classappend="${tb.balanced} ? 'bi-check-circle' : 'bi-exclamation-triangle'"></i>
+        <span th:if="${tb.balanced}">Books balance — every Dr has a matching Cr.</span>
+        <span th:unless="${tb.balanced}">
+            Books are off by
+            <strong th:text="${'₹' + @inr.fmt((tb.drTotal - tb.crTotal).abs())}"></strong>
+            — a journal entry didn't balance.
+        </span>
+    </div>
+
+    <table class="table table-sm table-bordered">
+        <thead class="table-dark">
+            <tr><th>Account</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr>
+        </thead>
+        <tbody>
+            <tr th:each="row : ${tb.rows}">
+                <td>
+                    <small class="text-muted" th:text="${row.account.category}"></small>
+                    <br/><a th:href="@{'/account-ledger/' + ${row.account.id}}" th:text="${row.account.accountHolderName}"></a>
+                </td>
+                <td class="text-end" th:text="${row.dr.signum() > 0 ? '₹' + @inr.fmt(row.dr) : ''}"></td>
+                <td class="text-end" th:text="${row.cr.signum() > 0 ? '₹' + @inr.fmt(row.cr) : ''}"></td>
+            </tr>
+            <tr th:if="${tb.rows.empty}"><td colspan="3" class="text-muted text-center">No account activity yet.</td></tr>
+        </tbody>
+        <tfoot class="table-light">
+            <tr>
+                <th>Totals</th>
+                <th class="text-end" th:text="${'₹' + @inr.fmt(tb.drTotal)}"></th>
+                <th class="text-end" th:text="${'₹' + @inr.fmt(tb.crTotal)}"></th>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+</body>
+</html>

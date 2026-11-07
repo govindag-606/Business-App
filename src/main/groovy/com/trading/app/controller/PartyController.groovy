@@ -1,6 +1,8 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.party.Party
+import com.trading.app.repository.AccountRepository
+import com.trading.app.service.LedgerReportService
 import com.trading.app.service.PartyService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -22,15 +24,28 @@ class PartyController {
 
     private final PartyService partyService
     private final InputValidator inputValidator
+    private final AccountRepository accountRepository
+    private final LedgerReportService ledgerReportService
 
-    PartyController(PartyService partyService, InputValidator inputValidator) {
+    PartyController(PartyService partyService, InputValidator inputValidator,
+                    AccountRepository accountRepository, LedgerReportService ledgerReportService) {
         this.partyService = partyService
         this.inputValidator = inputValidator
+        this.accountRepository = accountRepository
+        this.ledgerReportService = ledgerReportService
     }
 
     @GetMapping
     String parties(Model model) {
         model.addAttribute("parties", partyService.getAllPartiesWithRefreshedBalances())
+        // Proprietor party-ledger is always 0 (no SALE/PURCHASE touches it). Owner equity
+        // actually lives in the Capital A/c system account. Pass the Capital balance so the
+        // Proprietor row can show the owner's real stake rather than a misleading "Settled".
+        def capital = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Capital A/c" }
+        BigDecimal capitalBalance = capital != null
+            ? ledgerReportService.accountBalance(capital, java.time.LocalDate.of(1900,1,1), java.time.LocalDate.now())
+            : 0.0G
+        model.addAttribute("proprietorCapital", capitalBalance)
         return "parties"
     }
 
@@ -39,7 +54,7 @@ class PartyController {
         def party = new Party()
         party.category = com.trading.app.entity.party.PartyCategory.BUSINESS
         party.type = com.trading.app.entity.party.PartyType.BUYER
-        party.maxTransactionAmount = 200000.0G
+        // maxTransactionAmount intentionally left NULL — user opts in to a cap explicitly.
         party.openingBalanceDate = LocalDate.now()
         model.addAttribute("party", party)
         model.addAttribute("hasOpening", false)

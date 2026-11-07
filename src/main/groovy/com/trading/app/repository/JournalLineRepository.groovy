@@ -1,0 +1,36 @@
+package com.trading.app.repository
+
+import com.trading.app.entity.ledger.JournalLine
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+import org.springframework.stereotype.Repository
+
+import java.time.LocalDate
+
+@Repository
+interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
+
+    // Running balance for one account between dates: sum(debit - credit).
+    // Caller interprets sign by Account.category (asset/expense natural Dr, others natural Cr).
+    @Query("""
+        SELECT COALESCE(SUM(jl.debit - jl.credit), 0)
+          FROM JournalLine jl
+         WHERE jl.account.id = :accountId
+           AND jl.journalEntry.entryDate BETWEEN :from AND :to
+    """)
+    BigDecimal sumSignedBalance(@Param("accountId") Long accountId,
+                                @Param("from")      LocalDate from,
+                                @Param("to")        LocalDate to)
+
+    // All lines for one account in a date range, newest first — used by Ledger page.
+    @Query("""
+        SELECT jl FROM JournalLine jl
+         WHERE jl.account.id = :accountId
+           AND jl.journalEntry.entryDate BETWEEN :from AND :to
+         ORDER BY jl.journalEntry.entryDate DESC, jl.journalEntry.id DESC
+    """)
+    List<JournalLine> findForAccount(@Param("accountId") Long accountId,
+                                     @Param("from")      LocalDate from,
+                                     @Param("to")        LocalDate to)
+}

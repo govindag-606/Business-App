@@ -20,67 +20,49 @@
             <a th:href="@{/settings}" class="btn btn-sm btn-warning ms-3 flex-shrink-0">Complete Settings</a>
         </div>
 
-        <!-- Stats Cards -->
+        <!-- Position tiles — accounting equation in plain English -->
         <div class="row mb-4">
             <div class="col-md-3">
-                <div class="card stat-card text-white bg-primary">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <h4 th:text="${totalParties}">0</h4>
-                                <p class="mb-0">Total Parties</p>
-                            </div>
-                            <div class="align-self-center">
-                                <i class="bi bi-people fs-1"></i>
-                            </div>
+                <a th:href="@{/balance-sheet}" class="text-decoration-none">
+                    <div class="card stat-card text-white bg-primary">
+                        <div class="card-body">
+                            <h6 class="mb-1 text-white-50">What you have (Assets)</h6>
+                            <h3 class="mb-0" th:text="${'₹' + @inr.fmt(bs.assetTotal)}">₹0</h3>
                         </div>
                     </div>
-                </div>
+                </a>
             </div>
             <div class="col-md-3">
-                <div class="card stat-card text-white bg-success">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <h4 th:text="${'₹' + @inr.fmt(totalStockValue)}">₹0</h4>
-                                <p class="mb-0">Stock Value</p>
-                            </div>
-                            <div class="align-self-center">
-                                <i class="bi bi-box fs-1"></i>
-                            </div>
+                <a th:href="@{/balance-sheet}" class="text-decoration-none">
+                    <div class="card stat-card text-white bg-danger">
+                        <div class="card-body">
+                            <h6 class="mb-1 text-white-50">What you owe (Liabilities)</h6>
+                            <h3 class="mb-0" th:text="${'₹' + @inr.fmt(bs.liabilityTotal)}">₹0</h3>
                         </div>
                     </div>
-                </div>
+                </a>
             </div>
             <div class="col-md-3">
-                <div class="card stat-card text-white bg-warning">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <h4 th:text="${totalProducts}">0</h4>
-                                <p class="mb-0">Products</p>
-                            </div>
-                            <div class="align-self-center">
-                                <i class="bi bi-tags fs-1"></i>
-                            </div>
+                <a th:href="@{/balance-sheet}" class="text-decoration-none">
+                    <div class="card stat-card text-white bg-success">
+                        <div class="card-body">
+                            <h6 class="mb-1 text-white-50">What's yours (Net Worth)</h6>
+                            <h3 class="mb-0" th:text="${'₹' + @inr.fmt(bs.netWorth)}">₹0</h3>
                         </div>
                     </div>
-                </div>
+                </a>
             </div>
             <div class="col-md-3">
-                <div class="card stat-card text-white bg-info">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <div>
-                                <h4 th:text="${todayTransactions}">0</h4>
-                                <p class="mb-0">Today's Transactions</p>
-                            </div>
-                            <div class="align-self-center">
-                                <i class="bi bi-arrow-left-right fs-1"></i>
-                            </div>
+                <a th:href="@{/pnl}" class="text-decoration-none">
+                    <div class="card stat-card text-white"
+                         th:classappend="${bs.currentPeriodProfit >= 0} ? 'bg-info' : 'bg-warning'">
+                        <div class="card-body">
+                            <h6 class="mb-1 text-white-50"
+                                th:text="${bs.currentPeriodProfit >= 0} ? 'Profit this FY' : 'Loss this FY'">Profit</h6>
+                            <h3 class="mb-0" th:text="${'₹' + @inr.fmt(bs.currentPeriodProfit.abs())}">₹0</h3>
                         </div>
                     </div>
-                </div>
+                </a>
             </div>
         </div>
 
@@ -165,6 +147,7 @@
                         <h5 class="card-title mb-0">Quick Actions</h5>
                     </div>
                     <div class="card-body">
+                        <!-- Row 1: common day-to-day actions -->
                         <div class="row">
                             <div class="col-md-3 mb-2">
                                 <a th:href="@{/parties/new}" class="btn btn-outline-primary w-100">
@@ -178,12 +161,39 @@
                             </div>
                             <div class="col-md-3 mb-2">
                                 <a th:href="@{/transactions/new}" class="btn btn-outline-info w-100">
-                                    <i class="bi bi-arrow-left-right"></i> New Transaction
+                                    <i class="bi bi-arrow-left-right"></i> New Sale / Purchase
                                 </a>
                             </div>
                             <div class="col-md-3 mb-2">
-                                <a th:href="@{/inventory}" class="btn btn-outline-warning w-100">
-                                    <i class="bi bi-clipboard-data"></i> Check Stock
+                                <a th:href="@{/cash-payments/new}" class="btn btn-outline-dark w-100">
+                                    <i class="bi bi-cash-coin"></i> Record Payment
+                                </a>
+                            </div>
+                        </div>
+                        <!-- Row 2: specialised money moves -->
+                        <div class="row mt-2">
+                            <div class="col-md-3 mb-2">
+                                <a th:href="@{/transfers/new}" class="btn btn-outline-secondary w-100"
+                                   title="Loan from bank or hand loan — adds to a liability account">
+                                    <i class="bi bi-cash-stack"></i> Loan Received
+                                </a>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <a th:href="@{/loan-repay}" class="btn btn-outline-secondary w-100"
+                                   title="EMI with principal and interest split — reduces liability, interest hits P&amp;L">
+                                    <i class="bi bi-cash-stack"></i> Loan Repaid
+                                </a>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <a th:href="@{/income/new(category='OWNER_CAPITAL')}" class="btn btn-outline-success w-100"
+                                   title="Capital you put into the business from personal funds">
+                                    <i class="bi bi-wallet2"></i> Owner Introduced
+                                </a>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <a th:href="@{/expenses/new(category='OWNER_DRAWING')}" class="btn btn-outline-danger w-100"
+                                   title="Money you took out of business for personal use">
+                                    <i class="bi bi-wallet2"></i> Owner Took Money
                                 </a>
                             </div>
                         </div>

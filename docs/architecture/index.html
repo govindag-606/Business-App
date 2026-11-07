@@ -10,10 +10,40 @@
   <span class="here">index</span>
   <a href="data-model.html">data-model</a>
   <a href="glossary.html">glossary</a>
+  <a href="accounting-refactor.md">accounting-refactor</a>
 </nav>
 
 <h1>Trading App — As-built architecture</h1>
 <p class="lede">Reality-based reference. Spring Boot 3 + Groovy monolith, Hibernate/JPA on H2, Thymeleaf MVC, Spring Security, Caffeine cache. Multi-tenant via <code>@TenantId</code>. One canonical place per fact; everything else links.</p>
+
+<h2>System in one page</h2>
+<p>Single-tenant-per-user Spring Boot 3.2 / Groovy 4 app for Indian trading firms. H2 file DB, Thymeleaf UI, bound to 127.0.0.1. Isolation via Hibernate <code>@TenantId = owner_user_id</code>.</p>
+
+<h3>Core flow</h3>
+<ol>
+  <li><strong>FirmSettings</strong> (one per user) sets FY start, GST, default bank.</li>
+  <li><strong>Party</strong> (SUPPLIER/BUYER/BOTH/PROPRIETOR type, category INDIVIDUAL=B2C/BUSINESS=B2B — category hidden on PROPRIETOR since the owner isn't a customer segment) holds signed <code>currentBalance</code> and non-negative <code>advanceReceived</code> / <code>advanceGiven</code>. <code>maxTransactionAmount</code>: NULL = no cap, 0 = zero cap (blocks any positive txn), X = cap at ₹X.</li>
+  <li><strong>Transaction</strong> (SALE/PURCHASE, STOCK/CASH_ONLY) is the invoice. <code>paidAmount</code> and <code>dueAmount</code> are <code>@Formula</code> columns off <code>PaymentHistory</code> children. <code>fySequence</code> is monotonic per FY. <code>closedAt</code> makes it immutable.</li>
+  <li><strong>PaymentHistory</strong> modes: <code>CASH</code> (real money, hits an Account), <code>ADVANCE</code> (consumes party advance pool), <code>OPENING</code> (historical).</li>
+  <li><strong>CashPayment</strong> = top-level cash not tied to an invoice (opening balances, standalone receipts).</li>
+  <li><strong>TransactionService.createTransaction</strong> = reload-managed → validate → compute amount → allocate FY+seq → initial payment → advance apply → inventory recalc → party balance recalc, all inside one <code>@Transactional</code> with <code>PESSIMISTIC_WRITE</code> on Party and Transaction.</li>
+</ol>
+
+<h3>Accounting layer (added 2026-10-17 — see <a href="accounting-refactor.md">accounting-refactor.md</a>)</h3>
+<p>Standard double-entry runs underneath the party-centric flow above. Every save path (Transaction, CashPayment, Expense, Income, AccountTransfer, Asset) <em>dual-writes</em> a balanced <code>JournalEntry</code> with ≥2 <code>JournalLine</code> rows. <code>SUM(Dr) == SUM(Cr)</code> is enforced in <code>JournalService.post()</code>.</p>
+<ul>
+  <li><strong>Chart of accounts</strong>: 23 system accounts seeded per firm (Debtors, Creditors, Capital, Drawings, Retained Earnings, Sales, Purchases, <strong>Cost of Goods Sold</strong>, Rent, Salary, Depreciation, Interest Paid, <strong>GST Output</strong>, <strong>GST Input</strong>, …). <code>Account.category</code> ∈ {ASSET, LIABILITY, EQUITY, INCOME, EXPENSE} is the primary classifier. <code>Account.type</code> ∈ {CASH, BANK, LIABILITY} is the user-pickable sub-type for bank/cash/loan accounts — <strong>NULL</strong> on chart-of-accounts rows (Sales, Rent, Capital, etc.). Auto-seeded on first journal post for any tenant that pre-dates this feature.</li>
+  <li><strong>Party sub-accounts</strong>: lazily created under Debtors or Creditors control, one per party, linked via <code>Account.partyId</code>.</li>
+  <li><strong>Voucher types</strong>: SALE, PURCHASE, RECEIPT, PAYMENT, CONTRA, JOURNAL. Each save path chooses the right one; collapsed voucher shape bakes the initial payment into the Sale/Purchase entry (Tally-style).</li>
+  <li><strong>Reports</strong>: Balance Sheet, P&amp;L, Trial Balance, Day Book, per-Account Ledger — all computed as SQL formulas over <code>journal_line</code>. User sees "What you have / What you owe / What's yours / Profit this FY" tiles on the dashboard; raw Dr/Cr lives in a collapsed <em>Accountant Tools</em> section.</li>
+  <li><strong>Year-end close</strong>: on <code>closeFinancialYear</code>, I/E accounts roll into Retained Earnings, Drawings closes into Capital — equity carries forward across years.</li>
+  <li><strong>Opening balance = Capital</strong>: creating a Cash/Bank account with opening balance auto-posts <code>Dr Account / Cr Capital A/c</code> (owner funded the business). LIABILITY opening posts <code>Dr Capital / Cr Loan</code> (owner brought a loan). The field is <strong>immutable</strong> after creation — attempts to change it on edit are silently ignored. <code>LedgerReportService</code> reads balance purely from <code>journal_line</code>, no field-side arithmetic.</li>
+  <li><strong>GST voucher legs</strong>: multi-line invoices with per-line <code>gstAmount</code> post 3-line vouchers — <code>Dr Debtor (incl GST) / Cr Sales (net) / Cr GST Output (gst)</code>; mirror for purchases via <code>GST Input</code>. Single-line transactions (no <code>gstAmount</code> field today) still post 2 lines — gap flagged.</li>
+  <li><strong>Perpetual COGS</strong>: STOCK sales also post <code>Dr Cost of Goods Sold / Cr Inventory</code> at <code>Product.costPrice × qty</code>. Separate from Purchases to avoid double-count.</li>
+  <li><strong>Strict dual-write</strong>: journal failures propagate (no silent try/catch) — the source save rolls back. Admin page <code>/admin/accounting/reconciliation</code> surfaces any historical gap (source rows vs journal entries per <code>sourceRef</code> prefix) with a one-click re-run of <code>JournalBackfillService.replayAll</code>.</li>
+  <li><strong>Delete + edit lifecycle</strong>: every source delete (Expense, Income, Asset, Payment, Transaction) calls <code>JournalService.deleteBySourceRef</code> first; every edit deletes the old entry and re-posts. No stale journal entries survive.</li>
+  <li><strong>Backfill auto-run on boot</strong>: <code>StartupSeed</code> invokes <code>JournalBackfillService.replayAll()</code> after chart seeding — idempotent via <code>sourceRef</code>, catches any legacy row that pre-dates dual-write.</li>
+</ul>
 
 <h2>How to read this</h2>
 <ul>
@@ -22,6 +52,58 @@
   <li><strong>Modules</strong> — grouped by domain. Depth badge reflects code complexity, not symmetry.</li>
   <li><strong>Cross-module flows</strong> — only when 3+ modules collaborate on one operation.</li>
 </ul>
+
+<h2>Memory map</h2>
+<div style="border: 1px solid #ddd; padding: 20px; background: #f9f9f9; margin-bottom: 30px; border-radius: 4px;">
+  <h3 style="margin-top: 0;">Architecture layers</h3>
+  <pre style="overflow-x: auto; font-size: 12px; line-height: 1.4;">
+┌─────────────────────────────────────────────────────────────────────┐
+│ HTTP Request Layer                                                  │
+│ ├─ @RequestMapping endpoints (31 Controllers)                       │
+│ └─ Request/Response DTOs + validation                              │
+├─────────────────────────────────────────────────────────────────────┤
+│ Business Logic Layer                                                │
+│ ├─ Domain Services (48 services)                                    │
+│ │  ├─ TransactionService (core: create + balance + journal)        │
+│ │  ├─ PaymentService, AdvanceService (payment flows)               │
+│ │  ├─ AccountService, InventoryService (asset side)                │
+│ │  ├─ JournalService (accounting dual-write)                       │
+│ │  ├─ BillImportService (PDF parse + validation)                   │
+│ │  ├─ FirmSettingsService, FinancialYearService (config + FY)     │
+│ │  ├─ PartyService, ProductService (master data)                   │
+│ │  ├─ LedgerReportService (financial reports)                      │
+│ │  └─ ...asset, income, expense, reconciliation services           │
+│ ├─ Calculators (AdvanceBalanceCalculator, GstCalculator, etc.)     │
+│ ├─ Factories (CashPaymentFactory)                                   │
+│ ├─ Validators (TransactionValidator, ImportValidationService)      │
+│ └─ Parsers (BillTextParser, BankStatementParser)                   │
+├─────────────────────────────────────────────────────────────────────┤
+│ Data Access Layer                                                   │
+│ ├─ Repositories (20 repositories)                                   │
+│ │  ├─ TransactionRepository, PartyRepository, AccountRepository    │
+│ │  ├─ PaymentHistoryRepository, InventoryRepository                │
+│ │  ├─ JournalEntryRepository, DocumentRepository                   │
+│ │  └─ ...user, product, expense, income, transfer repos            │
+│ └─ Tenant isolation: @TenantId on every entity                      │
+├─────────────────────────────────────────────────────────────────────┤
+│ Domain Model Layer (35 entities)                                    │
+│ ├─ Core: Transaction, Party, PaymentHistory, Account               │
+│ ├─ Accounting: JournalEntry, JournalLine, VoucherType              │
+│ ├─ Inventory: Product, Inventory (stock on-hand)                   │
+│ ├─ Finance: Expense, Income, Asset, CashPayment                    │
+│ ├─ Settings: FirmSettings, User, Document                          │
+│ └─ Enums: PartyType, AccountType, TransactionType, etc.            │
+└─────────────────────────────────────────────────────────────────────┘
+
+Key dependencies:
+ Transactions → Parties (counterparty)
+ Transactions → Inventory (stock moves)
+ Transactions → PaymentHistory (payment terms)
+ PaymentHistory → Accounts (cash/bank)
+ All saves → JournalEntry (accounting dual-write)
+ All financial queries → LedgerReportService (computed from journal)
+  </pre>
+</div>
 
 <h2>Modules</h2>
 <div class="grid">
@@ -43,8 +125,14 @@
     <div class="meta">Master data: opening stock, GST rate, HSN, min level.</div></div>
   <div class="card"><a href="modules/reports.html">Reports <span class="badge short">short</span></a>
     <div class="meta">Dashboard, financial summary, daily ledger, accounting DTOs.</div></div>
+  <div class="card"><a href="accounting-refactor.md">Accounting / Ledger <span class="badge deep">deep</span></a>
+    <div class="meta">Double-entry journal, 5-category chart of accounts, Balance Sheet / P&amp;L / Trial Balance / Day Book, year-end close. Dual-write under every save path.</div></div>
   <div class="card"><a href="modules/expenses.html">Expenses <span class="badge short">short</span></a>
     <div class="meta">Business expenses debited from an Account. FY-locked.</div></div>
+  <div class="card"><a href="modules/assets.html">Assets <span class="badge short">short</span></a>
+    <div class="meta">Fixed/current asset CRUD. Depreciation, salvage, disposal. Posts journal entries.</div></div>
+  <div class="card"><a href="modules/income.html">Income <span class="badge short">short</span></a>
+    <div class="meta">Non-COGS income (interest, rental, misc). FY-locked. Posts journal entries.</div></div>
   <div class="card"><a href="modules/firm-settings.html">Firm settings <span class="badge short">short</span></a>
     <div class="meta">Tenant config: identity, GSTIN, FY start, bank defaults.</div></div>
   <div class="card"><a href="modules/financial-year.html">Financial year <span class="badge short">short</span></a>
@@ -82,7 +170,13 @@
 <tr><td><code>/cash-payments</code></td><td>CashPaymentController</td><td><a href="modules/payments.html">CashPaymentService</a>, CashPaymentFactory</td><td><a href="data-model.html#cashpayment">CashPayment</a></td></tr>
 <tr><td><code>/reconciliation</code></td><td>ReconciliationController</td><td><a href="modules/reconciliation.html">ReconciliationService</a>, BankStatementParser</td><td><a href="data-model.html#transactionreconciliation">TransactionReconciliation</a></td></tr>
 <tr><td><code>/expenses</code></td><td>ExpenseController</td><td><a href="modules/expenses.html">ExpenseService</a></td><td><a href="data-model.html#expense">Expense</a></td></tr>
-<tr><td><code>/reports</code>, <code>/daily-ledger</code>, <code>/</code></td><td>ReportController, DailyLedgerController, DashboardController</td><td><a href="modules/reports.html">ReportService</a>, AccountingReportService, PartyRankingService</td><td>— (read-only aggregations)</td></tr>
+<tr><td><code>/assets</code></td><td>AssetController</td><td><a href="modules/assets.html">AssetService</a></td><td><a href="data-model.html#asset">Asset</a></td></tr>
+<tr><td><code>/income</code></td><td>IncomeController</td><td><a href="modules/income.html">IncomeService</a></td><td><a href="data-model.html#income">Income</a></td></tr>
+<tr><td><code>/reports</code>, <code>/daily-ledger</code>, <code>/</code></td><td>ReportController, DailyLedgerController, DashboardController</td><td><a href="modules/reports.html">ReportService</a>, AccountingReportService, LedgerReportService, PartyRankingService</td><td>— (read-only aggregations)</td></tr>
+<tr><td><code>/balance-sheet</code>, <code>/pnl</code>, <code>/trial-balance</code>, <code>/day-book</code>, <code>/account-ledger/{id}</code></td><td>LedgerReportController</td><td><a href="accounting-refactor.md">LedgerReportService</a></td><td><a href="data-model.html#journalentry">JournalEntry</a>, <a href="data-model.html#journalline">JournalLine</a> (read)</td></tr>
+<tr><td><code>/loan-repay</code></td><td>LoanRepaymentController</td><td>JournalService</td><td><a href="data-model.html#journalentry">JournalEntry</a> (direct)</td></tr>
+<tr><td><code>/admin/accounting/backfill</code></td><td>AdminController</td><td>JournalBackfillService</td><td>Replay historical rows → JournalEntry</td></tr>
+<tr><td><code>/admin/accounting/reconciliation</code></td><td>AdminController</td><td>JournalReconciliationService</td><td>Source vs journal row counts per sourceRef prefix</td></tr>
 <tr><td><code>/settings</code></td><td>SettingsController</td><td><a href="modules/firm-settings.html">FirmSettingsService</a></td><td><a href="data-model.html#firmsettings">FirmSettings</a></td></tr>
 <tr><td><code>/admin</code>, <code>/admin/users</code>, <code>/login</code>, <code>/backup</code></td><td>AdminController, AdminUserController, LoginController, BackupController</td><td><a href="modules/admin-auth.html">UserService</a>, <a href="modules/backup.html">BackupSchedulerService</a>, DataPortabilityService</td><td><a href="data-model.html#user">User</a></td></tr>
 <tr><td><code>/documents</code></td><td>DocumentController</td><td><a href="modules/documents.html">DocumentService</a></td><td><a href="data-model.html#document">Document</a></td></tr>
@@ -90,7 +184,7 @@
 </table>
 
 <footer>
-Snapshot of <code>main @ 178b631</code> · 2026-08-03 · Spring Boot 3 + Groovy monolith · 27 controllers · 39 services · 15 repositories · 20+ entities · 37 templates
+Snapshot of <code>feature/standardise</code> · 2026-11-07 · Spring Boot 3 + Groovy monolith · 31 controllers · 48 services · 20 repositories · 35 entities · double-entry journal live · asset + income modules
 </footer>
 </body>
 </html>

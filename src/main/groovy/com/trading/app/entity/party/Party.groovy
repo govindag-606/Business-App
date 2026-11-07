@@ -81,9 +81,12 @@ class Party {
     }
 
     @DecimalMin(value = "0", message = "Max transaction amount must be non-negative")
-    BigDecimal maxTransactionAmount = 0.0  // Per-party sanity cap. 0 = no cap. Blocks accidental
-                                            // ₹10 Cr instead of ₹10 L on any transaction / cash
-                                            // payment against this party.
+    BigDecimal maxTransactionAmount          // Per-party sanity cap.
+                                              //   NULL = no cap (unlimited)
+                                              //   0    = literal zero cap (blocks any positive txn)
+                                              //   X    = block anything above ₹X
+                                              // Catches accidental ₹10 Cr instead of ₹10 L. Default NULL
+                                              // on new parties — user opts in explicitly.
 
     @Column(length = 15)
     String gstNumber                       // Optional: party's GSTIN (15 chars); null if not GST-registered
@@ -118,8 +121,10 @@ class Party {
     }
 
     /** Per-party single-transaction amount cap. 0 means no cap. */
+    // NULL cap → unlimited (no restriction). 0 cap → literal zero (blocks any positive amount).
+    // Positive cap → amount must be ≤ cap.
     boolean isWithinMaxTransactionAmount(BigDecimal amount) {
-        if (maxTransactionAmount == null || maxTransactionAmount == 0.0G) return true
+        if (maxTransactionAmount == null) return true
         return (amount ?: 0.0G) <= maxTransactionAmount
     }
 }

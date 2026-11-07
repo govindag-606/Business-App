@@ -3,6 +3,8 @@ package com.trading.app.config
 import com.trading.app.entity.User
 import com.trading.app.repository.*
 import com.trading.app.service.AccountService
+import com.trading.app.service.ChartOfAccountsSeeder
+import com.trading.app.service.JournalBackfillService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -32,6 +34,8 @@ class StartupSeed implements CommandLineRunner {
     @Autowired UserRepository           userRepository
     @Autowired PasswordEncoder          passwordEncoder
     @Autowired JdbcTemplate             jdbc
+    @Autowired ChartOfAccountsSeeder    chartOfAccountsSeeder
+    @Autowired JournalBackfillService   journalBackfillService
 
     @Value('${app.admin.username:admin}')  String adminUsername
     @Value('${app.admin.password:}')       String adminPassword
@@ -42,7 +46,59 @@ class StartupSeed implements CommandLineRunner {
         // firm user is created — no startup-time cash seed needed.
         seedAdminIfMissing()
         relaxEnumCheckConstraints()
+        backfillAccountCategory()
+        migrateLedgerTypeToNull()
+        chartOfAccountsSeeder.seedForAllFirmUsers()
+        try {
+            // Idempotent — each source is keyed on sourceRef; replays only missing rows.
+            def stats = journalBackfillService.replayAll()
+            log.info("Journal backfill stats on startup: {}", stats)
+        } catch (Exception e) {
+            log.warn("Journal backfill on startup failed: {}", e.message)
+        }
         logRowCounts()
+    }
+
+    // Phase 1a transition: the old AccountType.LEDGER value was a placeholder for chart-of-
+    // accounts rows while Account.type was @NotNull. Those rows now carry type=NULL and
+    // are classified by `category` alone. This UPDATE cleans up any surviving LEDGER rows
+    // from the transitional period. Idempotent — once no rows match, the enum value can
+    // be deleted entirely.
+    private void migrateLedgerTypeToNull() {
+        try {
+            int rows = jdbc.update("UPDATE account SET type = NULL WHERE type = 'LEDGER'")
+            if (rows > 0) log.info("Migrated {} chart-of-accounts rows from type=LEDGER to NULL", rows)
+        } catch (Exception e) {
+            log.warn("LEDGER→NULL migration skipped: {}", e.message)
+        }
+    }
+
+    // Phase 0 of the accounting refactor: existing Account rows pre-date the
+    // `category` column (ASSET/LIABILITY/EQUITY/INCOME/EXPENSE). Map the legacy
+    // `type` enum (CASH/BANK/LIABILITY) to the standard 5-category classification
+    // so journal postings have a correct side to settle on. Idempotent — the
+    // WHERE category IS NULL guard makes repeat runs a no-op.
+    //
+    // ponytail: inline UPDATE instead of a repository/migration framework. One-time
+    // backfill, zero config. Upgrade path = Flyway when schema changes get adversarial.
+    private void backfillAccountCategory() {
+        try {
+            int cashBank = jdbc.update(
+                "UPDATE account SET category = 'ASSET' " +
+                "WHERE category IS NULL AND type IN ('CASH','BANK')"
+            )
+            int liab = jdbc.update(
+                "UPDATE account SET category = 'LIABILITY' " +
+                "WHERE category IS NULL AND type = 'LIABILITY'"
+            )
+            if (cashBank + liab > 0) {
+                log.info("Backfilled Account.category: {} ASSET (CASH/BANK), {} LIABILITY", cashBank, liab)
+            }
+        } catch (Exception e) {
+            // Table or column missing on a fresh DB where ddl-auto hasn't run yet is harmless —
+            // Hibernate creates the column on the first @Entity load; the next startup backfills.
+            log.warn("Account.category backfill skipped: {}", e.message)
+        }
     }
 
     // ddl-auto=update on H2 does NOT widen check constraints Hibernate once wrote

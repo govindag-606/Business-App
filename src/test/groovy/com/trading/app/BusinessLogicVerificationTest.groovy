@@ -47,6 +47,8 @@ class BusinessLogicVerificationTest {
         new TransactionTemplate(transactionManager).execute { _ ->
             TenantContext.setUserId(1L)
             em.createNativeQuery("DELETE FROM payment_history").executeUpdate()
+            em.createNativeQuery("DELETE FROM journal_line").executeUpdate()
+            em.createNativeQuery("DELETE FROM journal_entry").executeUpdate()
             em.createNativeQuery("DELETE FROM transaction").executeUpdate()
             em.createNativeQuery("DELETE FROM cash_payment").executeUpdate()
             em.createNativeQuery("DELETE FROM party").executeUpdate()
@@ -398,9 +400,10 @@ class BusinessLogicVerificationTest {
         // Max advance calculation should never go negative
         def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
 
-        // Party receives 50000 advance via proper service
+        // Party receives 50000 advance via proper service.
+        // CASH mode needs a bank/cash account so the journal post can balance.
         def advance = new CashPayment(party: b, type: PaymentType.RECEIVED,
-            paymentMode: PaymentMode.CASH, amount: 50000.0,
+            paymentMode: PaymentMode.CASH, amount: 50000.0, account: account,
             paymentDate: LocalDate.now(), description: "Test advance")
         cashPaymentService.createCashPaymentWithAdvanceUpdate(advance, b)
 
