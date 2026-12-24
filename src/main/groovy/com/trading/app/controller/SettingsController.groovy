@@ -2,6 +2,7 @@ package com.trading.app.controller
 
 import com.trading.app.entity.account.AccountType
 import com.trading.app.repository.AccountRepository
+import com.trading.app.service.FinancialYearService
 import com.trading.app.service.FirmSettingsService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -22,18 +23,38 @@ class SettingsController {
     private final FirmSettingsService firmSettingsService
     private final InputValidator inputValidator
     private final AccountRepository accountRepository
+    private final FinancialYearService financialYearService
 
-    SettingsController(FirmSettingsService firmSettingsService, InputValidator inputValidator, AccountRepository accountRepository) {
+    SettingsController(FirmSettingsService firmSettingsService, InputValidator inputValidator,
+                       AccountRepository accountRepository, FinancialYearService financialYearService) {
         this.firmSettingsService = firmSettingsService
         this.inputValidator = inputValidator
         this.accountRepository = accountRepository
+        this.financialYearService = financialYearService
     }
 
     @GetMapping
     String firmSettings(Model model) {
         model.addAttribute("settings", firmSettingsService.getSettings())
         model.addAttribute("bankAccounts", accountRepository.findByTypeAndActiveTrueOrderByAccountHolderNameAsc(AccountType.BANK))
+        model.addAttribute("closedYears", financialYearService.getClosedFinancialYears())
+        model.addAttribute("closableYears", financialYearService.getClosableFinancialYears())
         return "firm-settings-form"
+    }
+
+    // Locks every transaction, expense and income row of the year and posts the closing journals
+    // (profit to Retained Earnings, Drawings into Capital). FinancialYearService validates the
+    // format, that the year has ended, is not closed already, and that the caller is a FIRM user.
+    @PostMapping("/close-fy")
+    String closeFinancialYear(@RequestParam("financialYear") String financialYear, RedirectAttributes redirectAttributes) {
+        try {
+            financialYearService.closeFinancialYear(financialYear?.trim() ?: "")
+            redirectAttributes.addFlashAttribute("success", "Financial year ${financialYear} closed. Its entries are now locked.".toString())
+        } catch (RuntimeException e) {
+            log.warn("Closing financial year {} failed: {}", financialYear, e.message)
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/settings"
     }
 
     // Simple optional text fields bound from the form; validated for length only.

@@ -16,6 +16,8 @@ import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -32,6 +34,7 @@ class FinancialYearService {
     @Autowired com.trading.app.repository.AccountRepository accountRepository
     @Autowired JournalService journalService
     @Autowired LedgerReportService ledgerReportService
+    @Autowired org.springframework.cache.CacheManager cacheManager
 
     /**
      * Calculate financial year (FY) from a given date.
@@ -79,16 +82,18 @@ class FinancialYearService {
         if (!financialYear.matches(/\d{4}-\d{2}/)) {
             throw new IllegalArgumentException("Invalid financial year format: $financialYear. Expected format: YYYY-YY")
         }
+        int startYear = Integer.parseInt(financialYear.substring(0, 4))
+        String expectedLabel = "${startYear}-${String.format('%02d', (startYear + 1) % 100)}"
+        if (financialYear != expectedLabel) {
+            throw new IllegalArgumentException("Invalid financial year: $financialYear. Did you mean $expectedLabel?")
+        }
 
         // Parse FY to check it's not in future
-        String[] parts = financialYear.split('-')
-        int fyStartYear = Integer.parseInt(parts[0])
-        int fyEndYear = Integer.parseInt('20' + parts[1])
-
+        // FY end follows the firm's configured start (default 1 April), like calculateFinancialYear.
         LocalDate today = LocalDate.now()
-        LocalDate fyEndDate = LocalDate.of(fyEndYear, 3, 31)  // FY ends on 31 March
-        if (today.isBefore(fyEndDate)) {
-            throw new IllegalArgumentException("Cannot close future financial year $financialYear. Current date: $today")
+        LocalDate fyEndDate = fyEnd(financialYear)
+        if (!today.isAfter(fyEndDate)) {
+            throw new IllegalArgumentException("Cannot close financial year $financialYear before it ends on $fyEndDate. Current date: $today")
         }
 
         // Check if already closed (use cached list)
@@ -113,9 +118,22 @@ class FinancialYearService {
         // close Drawings into Capital. After this, I/E accounts show zero balance for
         // the closed FY, equity accounts carry forward.
         postClosingJournals(financialYear, fyEndDate)
+        evictClosedYearsAfterCommit()
+    }
 
-        // Invalidate cache since closed years list changed
-        clearClosedYearsCache()
+    // Clear the closed-years cache only once the close is committed: evicting earlier (or via
+    // clearClosedYearsCache(), whose @CacheEvict is skipped on a call from inside this bean) lets a
+    // concurrent read re-cache the pre-close list, and writes into the closed year would pass.
+    private void evictClosedYearsAfterCommit() {
+        Closure evict = { cacheManager.getCache("closedFinancialYears")?.clear() }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                void afterCommit() { evict() }
+            })
+        } else {
+            evict()
+        }
     }
 
     // Phase 5 — year-end close journals.
@@ -177,6 +195,10 @@ class FinancialYearService {
         }
     }
 
+    private LocalDate fyEnd(String fy) {
+        return fyStart(fy).plusYears(1).minusDays(1)
+    }
+
     private LocalDate fyStart(String fy) {
         int startYear = Integer.parseInt(fy.split('-')[0])
         FirmSettings firm = firmSettingsService.getSettings()
@@ -228,7 +250,10 @@ class FinancialYearService {
             invoiceNumber: "ADJ-${financialYear}-${System.currentTimeMillis().toString()[-6..-1]}",
             party: party,  // Required: the party this adjustment affects
             type: com.trading.app.entity.ledger.TransactionType.PURCHASE,  // Correction type: debits reduce revenue
-            transactionCategory: com.trading.app.entity.TransactionCategory.CASH_ONLY,
+            transactionCategory: com.trading.app.entity.ledger.TransactionCategory.CASH_ONLY,
+            // Transaction derives amount from quantity × rate on save, so book it as 1 × amount.
+            quantity: 1.0G,
+            rate: amount,
             amount: amount,
             remarks: "ADJUSTMENT (FY ${financialYear}): ${trimmedDesc}",
             financialYear: financialYear,
@@ -242,29 +267,31 @@ class FinancialYearService {
      * List all closed financial years (sorted newest first).
      * Cached to avoid repeated full-table scans. Invalidated when FY is closed.
      */
-    @Cacheable(value = "closedFinancialYears")
+    // Keyed per firm: without a key every tenant shared one cached list, so one firm's closed
+    // years blocked (or failed to block) entries in another firm's books.
+    @Cacheable(value = "closedFinancialYears",
+               key = "T(java.util.Objects).toString(T(com.trading.app.security.TenantContext).getUserId())")
     List<String> getClosedFinancialYears() {
-        Set<String> closedYears = new LinkedHashSet<>()
+        return financialYearStates().findAll { it.value }.keySet().sort().reverse()
+    }
 
-        transactionRepository.findAll()
-            .findAll { it.closedAt != null && it.financialYear != null }
-            .collect { it.financialYear }
-            .unique()
-            .each { closedYears.add(it) }
+    /** Financial years that have data, have fully ended and are not closed yet — oldest first. */
+    @Transactional(readOnly = true)
+    List<String> getClosableFinancialYears() {
+        LocalDate today = LocalDate.now()
+        return financialYearStates().findAll { !it.value && today.isAfter(fyEnd(it.key)) }.keySet().sort()
+    }
 
-        expenseRepository.findAll()
-            .findAll { it.closedAt != null && it.financialYear != null }
-            .collect { it.financialYear }
-            .unique()
-            .each { closedYears.add(it) }
-
-        incomeRepository.findAll()
-            .findAll { it.closedAt != null && it.financialYear != null }
-            .collect { it.financialYear }
-            .unique()
-            .each { closedYears.add(it) }
-
-        return closedYears.sort().reverse()
+    /** financialYear → true if any transaction, expense or income row of that year is closed. */
+    private Map<String, Boolean> financialYearStates() {
+        Map<String, Boolean> closedByYear = [:]
+        [transactionRepository, expenseRepository, incomeRepository].each { repo ->
+            repo.findFinancialYearClosedFlags().each { Object[] row ->
+                String fy = row[0] as String
+                closedByYear[fy] = (closedByYear[fy] ?: false) || (row[1] as Boolean)
+            }
+        }
+        return closedByYear
     }
 
     @CacheEvict(value = "closedFinancialYears", allEntries = true)

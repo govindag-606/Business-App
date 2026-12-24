@@ -345,9 +345,15 @@ class JournalBackfillService {
         return posted
     }
 
+    // Same mapping as CashPaymentService.postJournalForCashPayment: a party-level cash payment is an
+    // advance, so it posts to Customer Advances (RECEIVED) or Supplier Advances (PAID) against the
+    // bank/cash account, or for OPENING against Opening Balance Equity (RECEIVED) / Capital A/c (PAID).
+    // Limitation: a PAID that repaid a received advance (live path: Customer Advances) cannot be told
+    // apart from a new advance given after the fact, so replay books every PAID to Supplier Advances.
     private int replayCashPayments() {
         int posted = 0
         Account capital       = findSystemAccount("Capital A/c")
+        Account openingEquity = findSystemAccount("Opening Balance Equity")
         Account custAdvances  = findSystemAccount("Customer Advances")
         Account supAdvances   = findSystemAccount("Supplier Advances")
         cashPaymentRepository.findAll().each { p ->
@@ -355,33 +361,16 @@ class JournalBackfillService {
             if (isAlreadyPosted(ref)) return
             if (p.party == null) return
 
-            List<JournalLine> lines
-            VoucherType vt
-            if (p.paymentMode == PaymentMode.OPENING) {
-                if (capital == null) return
-                def partyLedger = partyLedgerAccountService.getOrCreateForParty(p.party)
-                lines = (p.type == PaymentType.RECEIVED)
-                    ? [ journalService.debit (partyLedger, p.amount), journalService.credit(capital,    p.amount) ]
-                    : [ journalService.debit (capital,    p.amount),  journalService.credit(partyLedger, p.amount) ]
-                vt = VoucherType.JOURNAL
-            } else if (p.paymentMode == PaymentMode.ADVANCE) {
-                // ADVANCE: Dr/Cr Customer or Supplier Advances vs bank/cash account
-                if (p.account == null) return
-                def advanceLedger = (p.type == PaymentType.RECEIVED) ? custAdvances : supAdvances
-                if (advanceLedger == null) return
-                lines = (p.type == PaymentType.RECEIVED)
-                    ? [ journalService.debit (p.account,     p.amount), journalService.credit(advanceLedger, p.amount) ]
-                    : [ journalService.debit (advanceLedger, p.amount), journalService.credit(p.account,     p.amount) ]
-                vt = (p.type == PaymentType.RECEIVED ? VoucherType.RECEIPT : VoucherType.PAYMENT)
-            } else {
-                // CASH mode needs an account
-                if (p.account == null) return
-                def partyLedger = partyLedgerAccountService.getOrCreateForParty(p.party)
-                lines = (p.type == PaymentType.RECEIVED)
-                    ? [ journalService.debit (p.account,   p.amount), journalService.credit(partyLedger, p.amount) ]
-                    : [ journalService.debit (partyLedger, p.amount), journalService.credit(p.account,   p.amount) ]
-                vt = (p.type == PaymentType.RECEIVED ? VoucherType.RECEIPT : VoucherType.PAYMENT)
-            }
+            boolean received = p.type == PaymentType.RECEIVED
+            boolean opening = p.paymentMode == PaymentMode.OPENING
+            Account moneySide = opening ? (received ? openingEquity : capital) : p.account
+            Account advanceLedger = received ? custAdvances : supAdvances
+            if (moneySide == null || advanceLedger == null) return
+
+            List<JournalLine> lines = received
+                ? [ journalService.debit (moneySide,     p.amount), journalService.credit(advanceLedger, p.amount) ]
+                : [ journalService.debit (advanceLedger, p.amount), journalService.credit(moneySide,     p.amount) ]
+            VoucherType vt = opening ? VoucherType.JOURNAL : (received ? VoucherType.RECEIPT : VoucherType.PAYMENT)
 
             journalService.post(
                 vt, p.paymentDate,

@@ -65,4 +65,9 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
     @Modifying
     @Query("UPDATE Transaction t SET t.closedAt = CURRENT_TIMESTAMP WHERE t.financialYear = :financialYear AND t.closedAt IS NULL")
     int closeFinancialYear(@Param("financialYear") String financialYear)
+
+    // One row per (financial year, closed?) pair — lets FinancialYearService list closed and
+    // closable years without loading every row. Tenant filter applies (JPQL).
+    @Query("SELECT DISTINCT t.financialYear, CASE WHEN t.closedAt IS NULL THEN false ELSE true END FROM Transaction t WHERE t.financialYear IS NOT NULL")
+    List<Object[]> findFinancialYearClosedFlags()
 }

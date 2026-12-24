@@ -201,6 +201,38 @@
             </form>
         </div>
     </div>
+
+    <div class="card mt-4">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="bi bi-lock"></i> Close Financial Year</h5>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">
+                Closing a year locks all its sales, purchases, payments, expenses and income so they can no longer be
+                edited, and moves the year's profit or loss into Retained Earnings. This cannot be undone.
+            </p>
+            <p class="small mb-3" th:if="${closedYears != null and !closedYears.isEmpty()}">
+                Closed: <span th:each="fy, st : ${closedYears}"><span class="badge bg-secondary" th:text="${fy}">2024-25</span>
+                <span th:unless="${st.last}"> </span></span>
+            </p>
+            <form th:if="${closableYears != null and !closableYears.isEmpty()}" th:action="@{/settings/close-fy}" method="post"
+                  class="row g-2 align-items-end"
+                  onsubmit="return confirm('Close financial year ' + this.financialYear.value + '? All its entries will be locked. This cannot be undone.');">
+                <div class="col-md-4">
+                    <label for="closeFinancialYear" class="form-label">Financial year</label>
+                    <select class="form-select" id="closeFinancialYear" name="financialYear" required>
+                        <option th:each="fy : ${closableYears}" th:value="${fy}" th:text="${fy}">2024-25</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-lock"></i> Close Year</button>
+                </div>
+            </form>
+            <p class="small text-muted mb-0" th:if="${closableYears == null or closableYears.isEmpty()}">
+                No financial year is ready to close. A year can be closed after it has ended.
+            </p>
+        </div>
+    </div>
 </div>
         <script th:inline="none">
             function toggleStateCodeVisibility() {

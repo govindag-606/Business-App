@@ -28,4 +28,9 @@ interface IncomeRepository extends JpaRepository<Income, Long> {
     @Modifying
     @Query("UPDATE Income i SET i.closedAt = CURRENT_TIMESTAMP WHERE i.financialYear = :financialYear AND i.closedAt IS NULL")
     int closeFinancialYear(@Param("financialYear") String financialYear)
+
+    // One row per (financial year, closed?) pair — lets FinancialYearService list closed and
+    // closable years without loading every row. Tenant filter applies (JPQL).
+    @Query("SELECT DISTINCT i.financialYear, CASE WHEN i.closedAt IS NULL THEN false ELSE true END FROM Income i WHERE i.financialYear IS NOT NULL")
+    List<Object[]> findFinancialYearClosedFlags()
 }

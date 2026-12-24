@@ -17,8 +17,9 @@ import com.trading.app.repository.ExpenseRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.ProductRepository
 import com.trading.app.security.TenantContext
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.DisplayName
 import org.springframework.beans.factory.annotation.Autowired
@@ -35,7 +36,6 @@ import static org.junit.jupiter.api.Assertions.*
 @ActiveProfiles("test")
 @Transactional
 @DisplayName("Accounting Report Service Tests")
-@Disabled("AccountingReportService has no production caller; test setup needs reworking when service is wired up.")
 class AccountingReportServiceTest {
 
     @Autowired AccountingReportService accountingReportService
@@ -53,6 +53,18 @@ class AccountingReportServiceTest {
     Product product
     LocalDate testDate = LocalDate.of(2026, 7, 9)
 
+    // Tenant must be set before the test transaction opens its Hibernate session,
+    // which happens before @BeforeEach in a class-level @Transactional test.
+    @BeforeAll
+    static void setTenant() {
+        TenantContext.setUserId(1L)
+    }
+
+    @AfterAll
+    static void clearTenant() {
+        TenantContext.clear()
+    }
+
     @BeforeEach
     void setup() {
         Long tenantId = TenantContext.getUserId()
@@ -65,7 +77,7 @@ class AccountingReportServiceTest {
             openingBalance: 10000.0G,
             active: true
         )
-        accountRepository.save(cashAccount)
+        cashAccount = accountRepository.save(cashAccount)
 
         bankAccount = new Account(
             ownerUserId: tenantId,
@@ -76,7 +88,7 @@ class AccountingReportServiceTest {
             openingBalance: 50000.0G,
             active: true
         )
-        accountRepository.save(bankAccount)
+        bankAccount = accountRepository.save(bankAccount)
 
         // Setup parties
         buyer = new Party(
@@ -85,7 +97,7 @@ class AccountingReportServiceTest {
             type: PartyType.BUYER,
             category: PartyCategory.BUSINESS
         )
-        partyRepository.save(buyer)
+        buyer = partyRepository.save(buyer)
 
         supplier = new Party(
             ownerUserId: tenantId,
@@ -93,7 +105,7 @@ class AccountingReportServiceTest {
             type: PartyType.SUPPLIER,
             category: PartyCategory.BUSINESS
         )
-        partyRepository.save(supplier)
+        supplier = partyRepository.save(supplier)
 
         // Setup product
         product = new Product(
@@ -102,7 +114,7 @@ class AccountingReportServiceTest {
             unit: "KG",
             gstRate: 18.0G
         )
-        productRepository.save(product)
+        product = productRepository.save(product)
 
         entityManager.flush()
     }
@@ -121,8 +133,8 @@ class AccountingReportServiceTest {
 
         assertNotNull(cashBal)
         assertNotNull(bankBal)
-        assertEquals(10000.0G, cashBal.debit)
-        assertEquals(50000.0G, bankBal.debit)
+        assertAmount(10000.0G, cashBal.debit)
+        assertAmount(50000.0G, bankBal.debit)
     }
 
     @Test
@@ -145,11 +157,11 @@ class AccountingReportServiceTest {
 
         PnLDTO pnl = accountingReportService.getProfitAndLoss(testDate, testDate)
 
-        assertEquals(10000.0G, pnl.sales)
-        assertEquals(0.0G, pnl.cogs)
-        assertEquals(10000.0G, pnl.grossProfit)
-        assertEquals(0.0G, pnl.operatingExpenses)
-        assertEquals(10000.0G, pnl.netProfit)
+        assertAmount(10000.0G, pnl.sales)
+        assertAmount(0.0G, pnl.cogs)
+        assertAmount(10000.0G, pnl.grossProfit)
+        assertAmount(0.0G, pnl.operatingExpenses)
+        assertAmount(10000.0G, pnl.netProfit)
         assertTrue(pnl.grossMarginPercent == 100.0G)
     }
 
@@ -187,12 +199,12 @@ class AccountingReportServiceTest {
 
         PnLDTO pnl = accountingReportService.getProfitAndLoss(testDate, testDate)
 
-        assertEquals(10000.0G, pnl.sales)
-        assertEquals(6000.0G, pnl.cogs)
-        assertEquals(4000.0G, pnl.grossProfit)
-        assertEquals(0.0G, pnl.operatingExpenses)
-        assertEquals(4000.0G, pnl.netProfit)
-        assertEquals(40.0G, pnl.grossMarginPercent)
+        assertAmount(10000.0G, pnl.sales)
+        assertAmount(6000.0G, pnl.cogs)
+        assertAmount(4000.0G, pnl.grossProfit)
+        assertAmount(0.0G, pnl.operatingExpenses)
+        assertAmount(4000.0G, pnl.netProfit)
+        assertAmount(40.0G, pnl.grossMarginPercent)
     }
 
     @Test
@@ -232,19 +244,19 @@ class AccountingReportServiceTest {
             category: ExpenseCategory.RENT,
             amount: 1000.0G,
             description: "Office rent",
-            expenseDate: testDate.atStartOfDay()
+            expenseDate: testDate
         )
         expenseRepository.save(expense)
         entityManager.flush()
 
         PnLDTO pnl = accountingReportService.getProfitAndLoss(testDate, testDate)
 
-        assertEquals(10000.0G, pnl.sales)
-        assertEquals(6000.0G, pnl.cogs)
-        assertEquals(4000.0G, pnl.grossProfit)
-        assertEquals(1000.0G, pnl.operatingExpenses)
-        assertEquals(3000.0G, pnl.netProfit)
-        assertEquals(30.0G, pnl.netMarginPercent)
+        assertAmount(10000.0G, pnl.sales)
+        assertAmount(6000.0G, pnl.cogs)
+        assertAmount(4000.0G, pnl.grossProfit)
+        assertAmount(1000.0G, pnl.operatingExpenses)
+        assertAmount(3000.0G, pnl.netProfit)
+        assertAmount(30.0G, pnl.netMarginPercent)
     }
 
     @Test
@@ -270,15 +282,15 @@ class AccountingReportServiceTest {
 
         // Query for today only: should include the sale
         PnLDTO pnlToday = accountingReportService.getProfitAndLoss(testDate, testDate)
-        assertEquals(10000.0G, pnlToday.sales)
+        assertAmount(10000.0G, pnlToday.sales)
 
         // Query for yesterday only: should not include
         PnLDTO pnlYesterday = accountingReportService.getProfitAndLoss(yesterday, yesterday)
-        assertEquals(0.0G, pnlYesterday.sales)
+        assertAmount(0.0G, pnlYesterday.sales)
 
         // Query for range including today: should include
         PnLDTO pnlRange = accountingReportService.getProfitAndLoss(yesterday, tomorrow)
-        assertEquals(10000.0G, pnlRange.sales)
+        assertAmount(10000.0G, pnlRange.sales)
     }
 
     @Test
@@ -328,12 +340,12 @@ class AccountingReportServiceTest {
     void testPnLWithZeroRevenue() {
         PnLDTO pnl = accountingReportService.getProfitAndLoss(testDate, testDate)
 
-        assertEquals(0.0G, pnl.sales)
-        assertEquals(0.0G, pnl.cogs)
-        assertEquals(0.0G, pnl.grossProfit)
-        assertEquals(0.0G, pnl.netProfit)
-        assertEquals(0.0G, pnl.grossMarginPercent)
-        assertEquals(0.0G, pnl.netMarginPercent)
+        assertAmount(0.0G, pnl.sales)
+        assertAmount(0.0G, pnl.cogs)
+        assertAmount(0.0G, pnl.grossProfit)
+        assertAmount(0.0G, pnl.netProfit)
+        assertAmount(0.0G, pnl.grossMarginPercent)
+        assertAmount(0.0G, pnl.netMarginPercent)
     }
 
     @Test
@@ -355,5 +367,11 @@ class AccountingReportServiceTest {
         assertTrue(str.contains("Profit & Loss"))
         assertTrue(str.contains("Sales"))
         assertTrue(str.contains("Net Profit"))
+    }
+
+    // Amounts are compared by value: 0.0 and 0.00 are the same money.
+    private static void assertAmount(BigDecimal expected, BigDecimal actual) {
+        assertNotNull(actual)
+        assertEquals(0, expected.compareTo(actual), "expected ${expected} but was ${actual}")
     }
 }

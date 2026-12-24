@@ -63,37 +63,6 @@ class CashPaymentService {
     }
 
     /**
-     * Record a cash payment or opening balance entry.
-     * IMPORTANT: This method creates the payment record ONLY.
-     * It does NOT mutate party state — that is handled by PartyService.
-     * This breaks the circular dependency between services.
-     *
-     * Caller (PartyService) is responsible for:
-     * • Validating advance limits
-     * • Mutating party.advanceBalance
-     * • Saving the party
-     */
-    @Transactional
-    CashPayment createCashPayment(CashPayment payment) {
-        // Set tenant ID from current security context
-        Long currentUserId = TenantContext.getUserId()
-        if (currentUserId == null || currentUserId == -1L) {
-            throw new IllegalStateException("No tenant context available for cash payment creation")
-        }
-        payment.ownerUserId = currentUserId
-        if (payment.account?.type == com.trading.app.entity.account.AccountType.LIABILITY)
-            throw new com.trading.app.exception.ValidationException(
-                "Cash payments cannot be booked against a LIABILITY account ('${payment.account.accountHolderName}'). " +
-                "Repay loans via 'Transfer between my accounts' instead.")
-        inputValidator.validateAmount(payment.amount)
-        inputValidator.validateDescription(payment.description, "Description")
-        assertFyNotClosed(payment)
-        def saved = cashPaymentRepository.save(payment)
-        postJournalForCashPayment(saved)
-        return saved
-    }
-
-    /**
      * Record a cash payment with advance balance mutation.
      * Used internally by PartyService when creating opening balance.
      * Party mutation is handled atomically by caller within its transaction.
@@ -106,6 +75,10 @@ class CashPaymentService {
             throw new IllegalStateException("No tenant context available for cash payment creation")
         }
         payment.ownerUserId = currentUserId
+        if (payment.account?.type == com.trading.app.entity.account.AccountType.LIABILITY)
+            throw new ValidationException(
+                "Cash payments cannot be booked against a LIABILITY account ('${payment.account.accountHolderName}'). " +
+                "Repay loans via 'Transfer between my accounts' instead.")
         inputValidator.validateAmount(payment.amount)
         assertFyNotClosed(payment)
 
@@ -120,13 +93,19 @@ class CashPaymentService {
             )
         }
 
+        // The journal must hit the advance account this branch moves, decided here before the
+        // party fields change (refund vs new advance depends on advanceReceived *before* this payment).
+        String advanceAccountName
         if (payment.type == PaymentType.RECEIVED) {
             advanceBalanceCalculator.recordReceived(party, payment.amount)
+            advanceAccountName = CUSTOMER_ADVANCES
         } else if ((party.advanceReceived ?: 0.0G) > 0) {
             // PAID payment with outstanding received advance → repayment, not new advance given
             advanceBalanceCalculator.refundReceived(party, payment.amount)
+            advanceAccountName = CUSTOMER_ADVANCES
         } else {
             advanceBalanceCalculator.recordGiven(party, payment.amount)
+            advanceAccountName = SUPPLIER_ADVANCES
         }
 
         // Persist the updated party balance
@@ -134,7 +113,7 @@ class CashPaymentService {
 
         payment.party = party
         def saved = cashPaymentRepository.save(payment)
-        postJournalForCashPayment(saved)
+        postJournalForCashPayment(saved, advanceAccountName)
         return saved
     }
 
@@ -175,68 +154,45 @@ class CashPaymentService {
         return advanceBalanceCalculator.calculateAvailableAdvance(party, transactionType, dueAmount, existingAdvance)
     }
 
+    static final String CUSTOMER_ADVANCES = "Customer Advances"
+    static final String SUPPLIER_ADVANCES = "Supplier Advances"
+
     // Dual-write: mirror the CashPayment as a balanced JournalEntry.
     //
-    //   paymentMode = CASH, type = RECEIVED  →  Dr <account>            / Cr <party-ledger>
-    //   paymentMode = CASH, type = PAID      →  Dr <party-ledger>       / Cr <account>
-    //   paymentMode = OPENING, RECEIVED      →  Dr <party-ledger>       / Cr Capital A/c
-    //   paymentMode = OPENING, PAID          →  Dr Capital A/c          / Cr <party-ledger>
-    //   paymentMode = ADVANCE, RECEIVED      →  Dr <account>            / Cr Customer Advances (liability — we owe goods)
-    //   paymentMode = ADVANCE, PAID          →  Dr Supplier Advances    / Cr <account>        (asset — supplier owes us goods)
-    //
-    // ADVANCE is NOT booked against the party-ledger — it's a general liability/asset that
-    // gets reclassified when applied to a specific invoice (see AdvanceService.applyAdvanceToTransaction).
+    // A party-level cash payment (cash form, opening balance, reconciliation adjustment) is an
+    // advance in the business model, so its journal sits in the advance account the same business
+    // branch touched — the account AdvanceService draws from when the advance is applied to a bill:
+    //   RECEIVED                           →  Dr <money side>       / Cr Customer Advances
+    //   PAID, repaying a received advance  →  Dr Customer Advances  / Cr <money side>
+    //   PAID, new advance given            →  Dr Supplier Advances  / Cr <money side>
+    // Money side is the bank/cash account. An OPENING balance moves no money, so it mirrors
+    // AccountService.postOpeningCapitalJournal: owed goods (liability) → Opening Balance Equity,
+    // goods owed to us (asset) → Capital A/c.
     //
     // Errors propagate (no silent try/catch) — a journal post failure rolls back the
     // source save, surfacing dual-write bugs instead of hiding them.
-    private void postJournalForCashPayment(CashPayment payment) {
+    private void postJournalForCashPayment(CashPayment payment, String advanceAccountName) {
         chartOfAccountsSeeder.ensureSeededForCurrentTenant()
         BigDecimal amount = payment.amount
+        boolean received = payment.type == PaymentType.RECEIVED
+        boolean opening = payment.paymentMode == PaymentMode.OPENING
 
-        List<JournalLine> lines
-        VoucherType voucherType
-        if (payment.paymentMode == PaymentMode.OPENING) {
-            def partyLedger = partyLedgerAccountService.getOrCreateForParty(payment.party)
-            def capital = findSystemAccount("Capital A/c")
-            if (capital == null) {
-                throw new ValidationException(
-                    "Chart of accounts not seeded: 'Capital A/c' missing. Restart app to run ChartOfAccountsSeeder."
-                )
-            }
-            lines = (payment.type == PaymentType.RECEIVED)
-                ? [ journalService.debit (partyLedger, amount), journalService.credit(capital,    amount) ]
-                : [ journalService.debit (capital,    amount),  journalService.credit(partyLedger, amount) ]
-            voucherType = VoucherType.JOURNAL
-        } else if (payment.paymentMode == PaymentMode.ADVANCE) {
-            if (payment.account == null) {
-                throw new ValidationException(
-                    "Advance payment requires an account selection — balances cannot reconcile without it."
-                )
-            }
-            String advanceAccountName = (payment.type == PaymentType.RECEIVED) ? "Customer Advances" : "Supplier Advances"
-            def advanceLedger = findSystemAccount(advanceAccountName)
-            if (advanceLedger == null) {
-                throw new ValidationException(
-                    "Chart of accounts not seeded: '${advanceAccountName}' missing. Restart app to run ChartOfAccountsSeeder."
-                )
-            }
-            lines = (payment.type == PaymentType.RECEIVED)
-                ? [ journalService.debit (payment.account, amount), journalService.credit(advanceLedger,  amount) ]
-                : [ journalService.debit (advanceLedger,  amount),  journalService.credit(payment.account, amount) ]
-            voucherType = (payment.type == PaymentType.RECEIVED) ? VoucherType.RECEIPT : VoucherType.PAYMENT
-        } else {
-            // paymentMode = CASH — needs a real bank/cash account to balance against.
-            def partyLedger = partyLedgerAccountService.getOrCreateForParty(payment.party)
-            if (payment.account == null) {
-                throw new ValidationException(
-                    "Cash payment requires an account selection — balances cannot reconcile without it."
-                )
-            }
-            lines = (payment.type == PaymentType.RECEIVED)
-                ? [ journalService.debit (payment.account, amount), journalService.credit(partyLedger,    amount) ]
-                : [ journalService.debit (partyLedger,    amount),  journalService.credit(payment.account, amount) ]
-            voucherType = (payment.type == PaymentType.RECEIVED) ? VoucherType.RECEIPT : VoucherType.PAYMENT
+        def moneySide = opening
+            ? requireSystemAccount(received ? "Opening Balance Equity" : "Capital A/c")
+            : payment.account
+        if (moneySide == null) {
+            throw new ValidationException(
+                "Cash payment requires an account selection — balances cannot reconcile without it."
+            )
         }
+
+        def counterSide = requireSystemAccount(advanceAccountName)
+
+        List<JournalLine> lines = received
+            ? [ journalService.debit (moneySide,   amount), journalService.credit(counterSide, amount) ]
+            : [ journalService.debit (counterSide, amount), journalService.credit(moneySide,   amount) ]
+        VoucherType voucherType = opening ? VoucherType.JOURNAL
+            : (received ? VoucherType.RECEIPT : VoucherType.PAYMENT)
 
         journalService.post(
             voucherType,
@@ -247,6 +203,16 @@ class CashPaymentService {
             "cashPayment:${payment.id}" as String,
             null
         )
+    }
+
+    private com.trading.app.entity.account.Account requireSystemAccount(String name) {
+        def account = findSystemAccount(name)
+        if (account == null) {
+            throw new ValidationException(
+                "Chart of accounts not seeded: '${name}' missing. Restart app to run ChartOfAccountsSeeder."
+            )
+        }
+        return account
     }
 
     private com.trading.app.entity.account.Account findSystemAccount(String name) {

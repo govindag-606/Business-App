@@ -47,4 +47,9 @@ interface ExpenseRepository extends JpaRepository<Expense, Long> {
     @Modifying
     @Query("UPDATE Expense e SET e.closedAt = CURRENT_TIMESTAMP WHERE e.financialYear = :financialYear AND e.closedAt IS NULL")
     int closeFinancialYear(@Param("financialYear") String financialYear)
+
+    // One row per (financial year, closed?) pair — lets FinancialYearService list closed and
+    // closable years without loading every row. Tenant filter applies (JPQL).
+    @Query("SELECT DISTINCT e.financialYear, CASE WHEN e.closedAt IS NULL THEN false ELSE true END FROM Expense e WHERE e.financialYear IS NOT NULL")
+    List<Object[]> findFinancialYearClosedFlags()
 }
