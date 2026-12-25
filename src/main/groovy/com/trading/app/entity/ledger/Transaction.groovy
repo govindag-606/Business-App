@@ -104,7 +104,7 @@ class Transaction extends MoneyMovement {
     Date notesUpdatedAt
 
     // Financial year closing: marks which FY this txn belongs to (e.g. "2024-25")
-    // Set automatically when transaction is created based on transactionDate and FirmSettings.financialYearStart
+    // Set automatically when transaction is created from transactionDate (FY 1 April – 31 March)
     @Size(max = 10, message = "Financial year cannot exceed 10 characters")
     String financialYear  // e.g. "2024-25"
 
@@ -127,6 +127,20 @@ class Transaction extends MoneyMovement {
     List<InvoiceLineItem> lineItems = []
 
     // ===== AMOUNT + COMPUTED PAYMENT STATE =====
+
+    /**
+     * The one place single-line GST is set: product's HSN rate × (qty × rate − discount), 2 dp.
+     * Called explicitly at create and edit (never from @PreUpdate, so a later product-rate change
+     * does not silently rewrite an old invoice). Multi-line and product-less rows carry 0 here.
+     */
+    void applyProductGst() {
+        if (this.lineItems?.size() > 0 || this.product == null) {
+            this.gstAmount = 0.0G
+            return
+        }
+        BigDecimal taxable = ((this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G)).max(0.0G)
+        this.gstAmount = com.trading.app.service.GstCalculator.calculateGstAmount(taxable, this.product.gstRate)
+    }
 
     def calculateAmount() {
         if (this.lineItems?.size() > 0) {

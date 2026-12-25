@@ -66,7 +66,6 @@ class SettingsController {
     @PostMapping
     String saveFirmSettings(@RequestParam("firmName") String firmName,
                             @RequestParam(name = "ownerName", required = false) String ownerName,
-                            @RequestParam(name = "financialYearStart", required = false) String financialYearStart,
                             @RequestParam(name = "gstNumber", required = false) String gstNumber,
                             @RequestParam(name = "overdueThresholdDays", required = false) String overdueThresholdDays,
                             @RequestParam(name = "defaultBankAccountId", required = false) String defaultBankAccountId,
@@ -77,12 +76,11 @@ class SettingsController {
             inputValidator.validateStringLength(firmName, "Firm name", 255)
             inputValidator.validateStringLength(ownerName, "Owner name", 255)
 
-            LocalDate financialYear = financialYearStart ? inputValidator.validateLocalDate(financialYearStart) : LocalDate.now().withMonth(4).withDayOfMonth(1)
-
             def settings = firmSettingsService.getSettings()
             settings.firmName           = firmName
             settings.ownerName          = ownerName ?: ""
-            settings.financialYearStart = financialYear
+            // Informational only: the FY is fixed at 1 April – 31 March (util/FinancialYears).
+            settings.financialYearStart = com.trading.app.util.FinancialYears.startOf(LocalDate.now())
             settings.gstNumber          = inputValidator.validateGstin(gstNumber)
 
             // Parse and validate overdueThresholdDays (1-365)

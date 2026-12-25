@@ -33,9 +33,7 @@ class LedgerReportController {
     String profitAndLoss(@RequestParam(required = false) String from,
                          @RequestParam(required = false) String to, Model model) {
         LocalDate today = LocalDate.now()
-        LocalDate fy = LocalDate.of(today.year, 4, 1)
-        if (today.month.value < 4) fy = LocalDate.of(today.year - 1, 4, 1)
-        LocalDate f = from ? LocalDate.parse(from) : fy
+        LocalDate f = from ? LocalDate.parse(from) : com.trading.app.util.FinancialYears.startOf(today)
         LocalDate t = to   ? LocalDate.parse(to)   : today
         model.addAttribute("pnl", ledgerReports.getProfitAndLoss(f, t))
         return "pnl"

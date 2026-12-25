@@ -144,6 +144,7 @@ class PartyService {
         if (party.type != com.trading.app.entity.party.PartyType.PROPRIETOR && details.type == com.trading.app.entity.party.PartyType.PROPRIETOR) {
             throw new ValidationException("Cannot promote an existing party to PROPRIETOR. The proprietor is auto-created from firm settings.")
         }
+        assertTypeChangeKeepsBalanceAccounts(party, details.type)
 
         party.name                 = details.name
         party.contactPerson        = details.contactPerson
@@ -201,9 +202,22 @@ class PartyService {
 
     // ─── HELPERS ─────────────────────────────────────────────────────────────
 
+    // A party's balances sit in journal accounts chosen by its type (PartyLedgerAccountService.
+    // advanceBalanceAccount), and a used advance can come back later (payment deleted). Changing the
+    // type would leave those amounts in the wrong account, so it is allowed only before any history.
+    private void assertTypeChangeKeepsBalanceAccounts(Party party, com.trading.app.entity.party.PartyType newType) {
+        if (newType == null || newType == party.type) return
+        boolean hasHistory = !cashPaymentRepository.findByPartyId(party.id).isEmpty() ||
+            !balanceService.transactionRepository.findByPartyId(party.id).isEmpty()
+        if (hasHistory) {
+            throw new ValidationException(
+                "Cannot change '${party.name}' from ${party.type} to ${newType}: it already has transactions or " +
+                "cash payments (incl. an opening balance). Create a new party with the right type instead.")
+        }
+    }
+
     private void createOpeningAdvance(Party party, BigDecimal openingBal, LocalDate openingDate = null) {
-        LocalDate effectiveDate = openingDate ?:
-            (firmSettingsService.getSettings().financialYearStart ?: LocalDate.now())
+        LocalDate effectiveDate = openingDate ?: LocalDate.now()
         def payment = new CashPayment(
             party       : party,
             type        : openingBal > 0 ? PaymentType.RECEIVED : PaymentType.PAID,

@@ -7,6 +7,7 @@ import com.trading.app.entity.ledger.JournalLine
 import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.JournalEntryRepository
 import com.trading.app.repository.JournalLineRepository
+import com.trading.app.util.FinancialYears
 import groovy.transform.PackageScope
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -73,12 +74,13 @@ class LedgerReportService {
         BigDecimal liabilityTotal = liabilities.sum { it.balance } ?: 0.0G
         BigDecimal equityTotal    = equity     .sum { it.balance } ?: 0.0G
 
-        // Add current-period P&L to equity (net profit boosts owner's claim)
-        LocalDate fyStart = LocalDate.of(asOf.year, 4, 1)
-        if (asOf.month.value < 4) fyStart = LocalDate.of(asOf.year - 1, 4, 1)
-        def pnl = getProfitAndLoss(fyStart, asOf)
-        BigDecimal currentPeriodProfit = pnl.netProfit as BigDecimal
-        BigDecimal equityWithProfit = equityTotal + currentPeriodProfit
+        // Profit not yet moved to Capital belongs to the owner too (Tally's "Profit & Loss A/c"):
+        // this year's so far, plus earlier years that were never closed. Closing vouchers are
+        // counted here, so a closed year contributes 0 (its profit already sits in Capital).
+        LocalDate fyStart = FinancialYears.startOf(asOf)
+        BigDecimal currentPeriodProfit = unclosedProfit(fyStart, asOf)
+        BigDecimal priorPeriodProfit   = unclosedProfit(from, fyStart.minusDays(1))
+        BigDecimal equityWithProfit = equityTotal + priorPeriodProfit + currentPeriodProfit
 
         BigDecimal imbalance = assetTotal - (liabilityTotal + equityWithProfit)
         return [
@@ -90,6 +92,7 @@ class LedgerReportService {
             liabilityTotal      : liabilityTotal,
             equityTotal         : equityTotal,
             currentPeriodProfit : currentPeriodProfit,
+            priorPeriodProfit   : priorPeriodProfit,
             netWorth            : equityWithProfit,
             imbalance           : imbalance
         ]
@@ -193,8 +196,21 @@ class LedgerReportService {
         (c == AccountCategory.ASSET || c == AccountCategory.EXPENSE) ? signed : signed.negate()
     }
 
+    // P&L figures exclude year-end closing vouchers (see sumSignedBalanceExcludingClosing).
     private BigDecimal periodBalance(Account a, LocalDate from, LocalDate to) {
-        BigDecimal signed = journalLineRepository.sumSignedBalance(a.id, from, to) ?: 0.0G
+        BigDecimal signed = journalLineRepository.sumSignedBalanceExcludingClosing(a.id, from, to) ?: 0.0G
         return normaliseToNaturalSide(a.category, signed).setScale(2, RoundingMode.HALF_UP)
+    }
+
+    // Income − expense between dates, closing vouchers included: profit still sitting in I/E accounts.
+    private BigDecimal unclosedProfit(LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) return 0.0G
+        def accounts = accountRepository.findAll().findAll {
+            it.category == AccountCategory.INCOME || it.category == AccountCategory.EXPENSE
+        }
+        return (accounts.sum { Account a ->
+            BigDecimal bal = accountBalance(a, from, to)
+            a.category == AccountCategory.INCOME ? bal : bal.negate()
+        } ?: 0.0G) as BigDecimal
     }
 }

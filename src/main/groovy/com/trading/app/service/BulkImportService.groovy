@@ -242,6 +242,7 @@ class BulkImportService {
                             existing.rate = dto.rate ?: 0.0G
                             existing.discountAmount = dto.discountAmount ?: 0.0G
                             existing.remarks = dto.remarks?.trim()
+                            existing.applyProductGst()   // GST follows the new taxable value
                             existing.calculateAmount()
                             transactionRepository.save(existing)
                             imported++

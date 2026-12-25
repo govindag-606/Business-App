@@ -50,8 +50,11 @@ class TransactionPaymentController {
                       @RequestParam(name = "useAdvancePayment", required = false, defaultValue = "false") Boolean useAdvancePayment,
                       @RequestParam(name = "advanceAmountPayment", required = false, defaultValue = "0") BigDecimal advanceAmountPayment,
                       @RequestParam(name = "accountId", required = false) Long accountId,
+                      @RequestParam(name = "paymentDate", required = false) String paymentDate,
                       RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "transaction")
+        // validateLocalDate rejects malformed and future dates; blank means today.
+        java.time.LocalDate date = paymentDate?.trim() ? inputValidator.validateLocalDate(paymentDate) : java.time.LocalDate.now()
 
         def transaction = transactionService.getById(id)
         String derivedMode = "CASH"
@@ -68,7 +71,7 @@ class TransactionPaymentController {
         inputValidator.validateAmount(finalAmount)
         inputValidator.validateStringLength(finalRemarks, "Remarks", 500)
 
-        transactionService.addPaymentToTransaction(id, finalAmount, finalMode, referenceNumber ?: "", finalRemarks, finalAccountId)
+        transactionService.addPaymentToTransaction(id, finalAmount, finalMode, referenceNumber ?: "", finalRemarks, finalAccountId, date)
         redirectAttributes.addFlashAttribute("success", "Payment added successfully.")
         return "redirect:/transactions"
     }

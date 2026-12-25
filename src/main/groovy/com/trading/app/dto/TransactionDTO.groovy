@@ -24,6 +24,7 @@ class TransactionDTO implements Serializable {
     BigDecimal rate
     BigDecimal discountAmount
     BigDecimal amount
+    BigDecimal gstAmount       // single-line GST included in amount (Transaction.applyProductGst)
     TransactionType type
     TransactionCategory transactionCategory
     BigDecimal paidAmount
@@ -58,6 +59,7 @@ class TransactionDTO implements Serializable {
         this.rate = txn.rate
         this.discountAmount = txn.discountAmount ?: 0.0G
         this.amount = txn.amount
+        this.gstAmount = txn.gstAmount ?: 0.0G
         this.type = txn.type
         this.transactionCategory = txn.transactionCategory
         this.paidAmount = txn.paidAmount

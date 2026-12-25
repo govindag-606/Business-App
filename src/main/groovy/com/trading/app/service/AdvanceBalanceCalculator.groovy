@@ -69,6 +69,16 @@ class AdvanceBalanceCalculator {
         party.lastUpdated = new Date()
     }
 
+    /** Party paid back (part of) what they owed us (advanceGiven: opening receivable or our advance). */
+    void settleGiven(Party party, BigDecimal amount) {
+        if (!amount || amount <= 0) return
+        BigDecimal current = party.advanceGiven ?: 0.0G
+        if (amount > current) throw new ValidationException(
+            "Settlement amount (₹${amount}) exceeds what ${party.name} owes (₹${current}).")
+        party.advanceGiven = current - amount
+        party.lastUpdated = new Date()
+    }
+
     /** Refund part of received-advance (cash flowing back to party). */
     void refundReceived(Party party, BigDecimal amount) {
         if (!amount || amount <= 0) return

@@ -28,10 +28,11 @@ import java.time.LocalDate
 import static org.junit.jupiter.api.Assertions.assertEquals
 
 /**
- * Party-level cash payments (cash form, opening balance, reconciliation adjustment) are
- * advances in the business model (advanceReceived / advanceGiven). Their journal must
- * sit in Customer Advances / Supplier Advances, the same accounts AdvanceService draws
- * from when an advance is applied to an invoice.
+ * Party-level cash payments (cash form, opening balance, reconciliation adjustment) move a party's
+ * advanceReceived (we owe them) / advanceGiven (they owe us). Real advances sit in Customer /
+ * Supplier Advances — the accounts AdvanceService draws from — while a customer's old dues sit in
+ * its Debtors ledger and a supplier's payable in its Creditors ledger. Money first settles the
+ * balance owed the other way.
  */
 @SpringBootTest
 class AdvanceJournalTest {
@@ -80,11 +81,12 @@ class AdvanceJournalTest {
     }
 
     @Test
-    void openingPaidIsSupplierAdvanceAgainstCapital() {
+    void openingPaidToSupplierIsSupplierAdvanceAgainstOpeningEquity() {
         def supplier = newParty("Opening Supplier", PartyType.SUPPLIER, -3000.0G)   // − = we paid them advance
 
         assertBalance(3000.0G, system("Supplier Advances"))
-        assertBalance(3000.0G, system("Capital A/c"))
+        assertBalance(3000.0G, system("Opening Balance Equity"))
+        assertBalance(0.0G, system("Capital A/c"))
         assertBalance(0.0G, partyLedger(supplier))
         assertBalanced()
     }
@@ -134,7 +136,87 @@ class AdvanceJournalTest {
         assertBalanced()
     }
 
+    @Test
+    void buyerOldDuesSitInDebtorsAndReceiptClearsThem() {
+        def buyer = newParty("Dues Buyer", PartyType.BUYER, -5000.0G)   // − = they owe us
+
+        assertBalance(5000.0G, partyLedger(buyer))
+        assertBalance(0.0G, system("Supplier Advances"))
+
+        cashForm(buyer, PaymentType.RECEIVED, 5000.0G)
+
+        assertBalance(0.0G, partyLedger(buyer))
+        assertBalance(0.0G, system("Customer Advances"))
+        assertFields(buyer, 0.0G, 0.0G)
+        assertBalanced()
+    }
+
+    @Test
+    void supplierOpeningPayableSitsInCreditorsAndPaymentClearsIt() {
+        def supplier = newParty("Payable Supplier", PartyType.SUPPLIER, 4000.0G)   // + = we owe them
+
+        assertBalance(4000.0G, partyLedger(supplier))
+        assertBalance(0.0G, system("Customer Advances"))
+
+        cashForm(supplier, PaymentType.PAID, 4000.0G)
+
+        assertBalance(0.0G, partyLedger(supplier))
+        assertBalance(0.0G, system("Supplier Advances"))
+        assertFields(supplier, 0.0G, 0.0G)
+        assertBalanced()
+    }
+
+    @Test
+    void receiptAboveOldDuesClearsDuesAndKeepsOnlyTheRestAsAdvance() {
+        def buyer = newParty("Split Buyer", PartyType.BUYER, -1000.0G)
+        cashForm(buyer, PaymentType.RECEIVED, 1500.0G)
+
+        assertBalance(0.0G, partyLedger(buyer))
+        assertBalance(500.0G, system("Customer Advances"))
+        assertFields(buyer, 500.0G, 0.0G)
+        assertBalanced()
+    }
+
+    @Test
+    void refundAboveAdvanceLeavesOnlyTheExcessAsDues() {
+        def buyer = newParty("Over-refund Buyer", PartyType.BUYER)
+        cashForm(buyer, PaymentType.RECEIVED, 1000.0G)
+        cashForm(buyer, PaymentType.PAID, 1500.0G)   // used to throw; real books just net it
+
+        assertBalance(0.0G, system("Customer Advances"))
+        assertBalance(500.0G, partyLedger(buyer))
+        assertFields(buyer, 0.0G, 500.0G)
+        assertBalanced()
+    }
+
+    @Test
+    void typeChangeIsBlockedWhileBalanceSitsInTypeSpecificAccount() {
+        def buyer = newParty("Typed Buyer", PartyType.BUYER, -800.0G)   // dues in its Debtors ledger
+        def details = new Party(name: party(buyer).name, type: PartyType.BOTH)
+
+        org.junit.jupiter.api.Assertions.assertThrows(com.trading.app.exception.ValidationException) {
+            partyService.updateParty(buyer.id, details)
+        }
+    }
+
+    @Test
+    void typeChangeIsBlockedOnceThePartyHasAnInvoice() {
+        def buyer = newParty("Invoiced Buyer", PartyType.BUYER)
+        transactionService.createTransaction(new Transaction(party: party(buyer), type: TransactionType.SALE,
+            transactionCategory: TransactionCategory.CASH_ONLY, quantity: 1.0G, rate: 100.0G))
+
+        org.junit.jupiter.api.Assertions.assertThrows(com.trading.app.exception.ValidationException) {
+            partyService.updateParty(buyer.id, new Party(name: party(buyer).name, type: PartyType.BOTH))
+        }
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    private void assertFields(Party p, BigDecimal received, BigDecimal given) {
+        def fresh = party(p)
+        assertEquals(0, received.compareTo(fresh.advanceReceived ?: 0.0G), "advanceReceived")
+        assertEquals(0, given.compareTo(fresh.advanceGiven ?: 0.0G), "advanceGiven")
+    }
 
     private Party newParty(String name, PartyType type, BigDecimal opening = 0.0G) {
         def dto = partyService.createParty(new Party(name: "${name} ${System.nanoTime()}" as String, type: type,

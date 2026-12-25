@@ -41,7 +41,7 @@ class PartyController {
         // Proprietor party-ledger is always 0 (no SALE/PURCHASE touches it). Owner equity
         // actually lives in the Capital A/c system account. Pass the Capital balance so the
         // Proprietor row can show the owner's real stake rather than a misleading "Settled".
-        def capital = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Capital A/c" }
+        def capital = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
         BigDecimal capitalBalance = capital != null
             ? ledgerReportService.accountBalance(capital, java.time.LocalDate.of(1900,1,1), java.time.LocalDate.now())
             : 0.0G

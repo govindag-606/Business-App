@@ -66,9 +66,7 @@ class PartyLedgerAccountService {
         String parentName = (party.type == PartyType.SUPPLIER)
             ? "Creditors (Payables)"
             : "Debtors (Receivables)"
-        def parent = accountRepository.findAll().find {
-            it.isSystem && it.accountHolderName == parentName
-        }
+        def parent = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(parentName)
         if (parent == null) {
             throw new ValidationException(
                 "Chart of accounts not seeded: '${parentName}' control account missing. " +
@@ -88,5 +86,24 @@ class PartyLedgerAccountService {
             active:             true
         )
         return accountRepository.save(leaf)
+    }
+
+    /**
+     * Journal account that holds a party's advanceReceived (receivedSide = true: we owe them) or
+     * advanceGiven (false: they owe us) balance. The one rule for cash payments, opening balances,
+     * advance application and backfill:
+     *   advanceReceived → SUPPLIER: its own ledger (a payable)    · BUYER/BOTH/PROPRIETOR: Customer Advances
+     *   advanceGiven    → BUYER:    its own ledger (a receivable) · SUPPLIER/BOTH/PROPRIETOR: Supplier Advances
+     * Advance accounts hold only balances a sale (BUYER/BOTH) or purchase (SUPPLIER/BOTH) can consume.
+     */
+    Account advanceBalanceAccount(Party party, boolean receivedSide) {
+        if (receivedSide && party.type == PartyType.SUPPLIER) return getOrCreateForParty(party)
+        if (!receivedSide && party.type == PartyType.BUYER) return getOrCreateForParty(party)
+        String name = receivedSide ? "Customer Advances" : "Supplier Advances"
+        Account account = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(name)
+        if (account == null) {
+            throw new ValidationException("Chart of accounts not seeded: '${name}' missing. Restart app to run ChartOfAccountsSeeder.")
+        }
+        return account
     }
 }

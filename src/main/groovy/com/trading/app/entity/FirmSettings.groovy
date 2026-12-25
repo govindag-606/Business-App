@@ -26,8 +26,8 @@ class FirmSettings {
     String firmName  = "My Trading Firm"
     String ownerName = "Owner"
 
-    // Financial year start — used by reports to default date ranges
-    LocalDate financialYearStart = LocalDate.now().withMonth(4).withDayOfMonth(1)
+    // Start of the current FY when saved; informational only (FY is fixed 1 April – 31 March).
+    LocalDate financialYearStart = com.trading.app.util.FinancialYears.startOf(LocalDate.now())
 
     // ── Backup schedule (NONE = disabled). The scheduler runs hourly and triggers a backup
     //    whenever (now - lastAutoBackupAt) exceeds the chosen frequency's interval.

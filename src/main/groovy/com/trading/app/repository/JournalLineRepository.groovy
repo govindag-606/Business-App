@@ -23,6 +23,19 @@ interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
                                 @Param("from")      LocalDate from,
                                 @Param("to")        LocalDate to)
 
+    // Same, without year-end closing vouchers (sourceRef "fyClose:<FY>"), so a P&L for a closed
+    // year still shows its real income and expenses instead of zero.
+    @Query("""
+        SELECT COALESCE(SUM(jl.debit - jl.credit), 0)
+          FROM JournalLine jl
+         WHERE jl.account.id = :accountId
+           AND jl.journalEntry.entryDate BETWEEN :from AND :to
+           AND (jl.journalEntry.sourceRef IS NULL OR jl.journalEntry.sourceRef NOT LIKE 'fyClose:%')
+    """)
+    BigDecimal sumSignedBalanceExcludingClosing(@Param("accountId") Long accountId,
+                                                @Param("from")      LocalDate from,
+                                                @Param("to")        LocalDate to)
+
     // All lines for one account in a date range, newest first — used by Ledger page.
     @Query("""
         SELECT jl FROM JournalLine jl

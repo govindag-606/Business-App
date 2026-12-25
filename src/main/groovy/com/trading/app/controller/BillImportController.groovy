@@ -223,6 +223,7 @@ class BillImportController {
                 initialPayment: paidAmount,
                 remarks: lineDescription?.trim()?.take(500) ?: null
             )
+            txn.applyProductGst()
             txn.calculateAmount()
             if (paidAmount > 0.0G && paidAmount > txn.amount) {
                 throw new ValidationException("Initial payment (₹${paidAmount}) cannot exceed transaction amount (₹${txn.amount}).")

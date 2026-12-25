@@ -84,7 +84,7 @@ class GstCalculator {
      * Apply GST to a taxable amount and return the GST amount (in rupees).
      * taxableAmount = quantity * rate - discount
      */
-    BigDecimal calculateGstAmount(BigDecimal taxableAmount, BigDecimal gstRatePercent) {
+    static BigDecimal calculateGstAmount(BigDecimal taxableAmount, BigDecimal gstRatePercent) {
         if (taxableAmount == null || taxableAmount == 0.0G) return 0.0G
         if (gstRatePercent == null || gstRatePercent == 0.0G) return 0.0G
 

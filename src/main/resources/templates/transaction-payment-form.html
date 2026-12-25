@@ -139,14 +139,23 @@
                     </div>
 
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="paymentDate" class="form-label">Payment Date *</label>
+                                <input type="date" class="form-control" id="paymentDate" name="paymentDate" required
+                                       th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}"
+                                       th:attr="min=${#temporals.format(transaction.transactionDate, 'yyyy-MM-dd')},max=${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
+                                <small class="text-muted">Date the money actually came in / went out (cheque or bank date).</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="referenceNumber" class="form-label">Reference Number</label>
                                 <input type="text" class="form-control" id="referenceNumber" name="referenceNumber"
                                        placeholder="Cheque no, UPI ref, Transaction ID...">
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="remarks" class="form-label">Remarks</label>
                                 <input type="text" class="form-control" id="remarks" name="remarks"

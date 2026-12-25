@@ -15,7 +15,8 @@
 
         <div class="card">
             <div class="card-body">
-                <form id="transactionForm" th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post" th:object="${form}">
+                <form id="transactionForm" th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post" th:object="${form}"
+                      th:attr="data-orig-gst=${transaction.gstAmount},data-orig-qty=${transaction.quantity},data-orig-rate=${transaction.rate},data-orig-discount=${transaction.discountAmount},data-orig-product=${form.productId}">
                 <div id="validationErrors" style="display: none;"></div>
                     <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mb-4">
                         <i class="bi bi-exclamation-triangle"></i>
@@ -41,6 +42,7 @@
                                     <option value="">Select Product</option>
                                     <option th:each="product : ${products}"
                                             th:value="${product.id}"
+                                            th:attr="data-gst-rate=${product.gstRate ?: 0}"
                                             th:text="${product.name}"
                                             th:selected="${product.id == form.productId}">
                                     </option>
@@ -515,7 +517,16 @@ function hideStockInfo() {
     const quantity = parseFloat(document.getElementById('quantity').value) || 0;
     const rate = parseFloat(document.getElementById('rate').value) || 0;
     const discount = parseFloat(document.getElementById('discountAmount').value) || 0;
-    const totalAmount = Math.max(0, quantity * rate - discount);
+    const taxable = Math.max(0, quantity * rate - discount);
+    // Same rule as the server: GST is recomputed only when qty/rate/discount/product change,
+    // otherwise the invoice keeps the GST it was issued with (TransactionService.updateCoreFields).
+    const orig = document.getElementById('transactionForm').dataset;
+    const productId = document.getElementById('product').value;
+    const unchanged = quantity === parseFloat(orig.origQty) && rate === parseFloat(orig.origRate)
+        && discount === (parseFloat(orig.origDiscount) || 0) && productId === orig.origProduct;
+    const gstRate = parseFloat(document.getElementById('product').selectedOptions[0]?.dataset.gstRate) || 0;
+    const gst = unchanged ? (parseFloat(orig.origGst) || 0) : Math.round(taxable * gstRate) / 100;
+    const totalAmount = taxable + gst;
 
     const initialInput = parseFloat(document.getElementById('initialAmount').value) || 0;
     const useAdvance = document.getElementById('useAdvanceEdit').checked;
@@ -729,6 +740,7 @@ function hideStockInfo() {
                     const transactionType = document.getElementById('type').value;
                     const quantity = parseFloat(document.getElementById('quantity').value) || 0;
                     loadProductStockForEdit(this.value, transactionType, quantity);
+                    updateAmountDisplay();  // GST rate may differ for the new product
                 });
 
                 document.getElementById('type').addEventListener('change', function() {

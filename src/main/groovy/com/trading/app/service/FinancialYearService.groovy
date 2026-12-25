@@ -2,7 +2,6 @@ package com.trading.app.service
 
 import com.trading.app.entity.ledger.Transaction
 import com.trading.app.entity.Expense
-import com.trading.app.entity.FirmSettings
 import com.trading.app.entity.User
 import com.trading.app.entity.party.Party
 import com.trading.app.repository.TransactionRepository
@@ -18,6 +17,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
+import com.trading.app.util.FinancialYears
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -28,7 +28,6 @@ class FinancialYearService {
     @Autowired TransactionRepository transactionRepository
     @Autowired ExpenseRepository expenseRepository
     @Autowired FirmSettingsRepository firmSettingsRepository
-    @Autowired FirmSettingsService firmSettingsService
     @Autowired UserRepository userRepository
     @Autowired com.trading.app.repository.IncomeRepository incomeRepository
     @Autowired com.trading.app.repository.AccountRepository accountRepository
@@ -37,36 +36,14 @@ class FinancialYearService {
     @Autowired org.springframework.cache.CacheManager cacheManager
 
     /**
-     * Calculate financial year (FY) from a given date.
-     * FY = FirmSettings.financialYearStart month/day to next year's same month/day - 1.
-     * Example: FY start = 1 April → "2024-25" for dates 1 Apr 2024 - 31 Mar 2025.
-     * @throws IllegalStateException if FirmSettings not found, date is null, or FY start not configured
+     * Financial year label of a date: 1 April – 31 March (Indian income tax and GST), e.g. "2024-25".
+     * @throws IllegalStateException if date is null
      */
     String calculateFinancialYear(LocalDate date) {
         if (date == null) {
             throw new IllegalStateException("Cannot calculate financial year: date is null")
         }
-
-        FirmSettings firm = firmSettingsService.getSettings()
-        if (firm == null) {
-            throw new IllegalStateException("Cannot calculate financial year: FirmSettings not configured. Please set up firm settings first.")
-        }
-
-        LocalDate fyStart = firm.financialYearStart
-        if (fyStart == null) {
-            throw new IllegalStateException("Cannot calculate financial year: Financial Year Start not configured in firm settings. Please set it (typically 1 April).")
-        }
-
-        int startMonth = fyStart.monthValue
-        int startDay = fyStart.dayOfMonth
-
-        int year = date.year
-        if (date.monthValue < startMonth || (date.monthValue == startMonth && date.dayOfMonth < startDay)) {
-            year--
-        }
-
-        int nextYear = year + 1
-        return "${year}-${String.format('%02d', nextYear % 100)}"
+        return FinancialYears.labelOf(date)
     }
 
     /**
@@ -89,7 +66,6 @@ class FinancialYearService {
         }
 
         // Parse FY to check it's not in future
-        // FY end follows the firm's configured start (default 1 April), like calculateFinancialYear.
         LocalDate today = LocalDate.now()
         LocalDate fyEndDate = fyEnd(financialYear)
         if (!today.isAfter(fyEndDate)) {
@@ -114,7 +90,7 @@ class FinancialYearService {
         // historical P&L — IncomeService already respects closedAt, so this flips the switch).
         int incomesClosed = incomeRepository.closeFinancialYear(financialYear)
 
-        // Phase 5: post closing journals that roll the P&L into Retained Earnings and
+        // Phase 5: post closing journals that roll the P&L into Capital A/c and
         // close Drawings into Capital. After this, I/E accounts show zero balance for
         // the closed FY, equity accounts carry forward.
         postClosingJournals(financialYear, fyEndDate)
@@ -139,11 +115,11 @@ class FinancialYearService {
     // Phase 5 — year-end close journals.
     //
     // After I/E are frozen, post two closing entries:
-    //   1. Transfer net profit (Income − Expense) to Retained Earnings:
+    //   1. Transfer net profit (Income − Expense) to Capital A/c:
     //        Dr Income accounts (each balance)      ─┐
     //                                                ├─ Dr sum = net income
     //        Cr Expense accounts (each balance)     ─┘
-    //        Cr Retained Earnings (net profit, if positive) / Dr if net loss
+    //        Cr Capital A/c (net profit, if positive) / Dr if net loss
     //   2. Close Drawings into Capital:
     //        Dr Capital A/c
     //        Cr Drawings A/c
@@ -151,31 +127,31 @@ class FinancialYearService {
     // Idempotent via sourceRef "fyClose:${fy}" and "fyDrawings:${fy}".
     private void postClosingJournals(String financialYear, LocalDate fyEndDate) {
         def pnl = ledgerReportService.getProfitAndLoss(fyStart(financialYear), fyEndDate)
-        def retained = findSystemAccount("Retained Earnings")
-        def capital  = findSystemAccount("Capital A/c")
-        def drawings = findSystemAccount("Drawings A/c")
-        if (retained == null || capital == null || drawings == null) {
+        def capital  = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
+        def drawings = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Drawings A/c")
+        if (capital == null || drawings == null) {
             throw new IllegalStateException(
-                "Cannot close FY ${financialYear}: chart of accounts missing Retained Earnings / Capital A/c / Drawings A/c. " +
+                "Cannot close FY ${financialYear}: chart of accounts missing Capital A/c / Drawings A/c. " +
                 "Seed the chart of accounts and retry."
             )
         }
 
-        // 1. Close I/E into Retained Earnings
+        // 1. Close I/E into the proprietor's Capital A/c (Indian proprietorship practice;
+        //    Retained Earnings is a company concept)
         def closingLines = []
         pnl.income  .each { closingLines << journalService.debit (it.account, it.balance) }
         pnl.expenses.each { closingLines << journalService.credit(it.account, it.balance) }
         BigDecimal netProfit = pnl.netProfit as BigDecimal
         if (netProfit.signum() > 0) {
-            closingLines << journalService.credit(retained, netProfit)
+            closingLines << journalService.credit(capital, netProfit)
         } else if (netProfit.signum() < 0) {
-            closingLines << journalService.debit(retained, netProfit.abs())
+            closingLines << journalService.debit(capital, netProfit.abs())
         }
         if (closingLines.size() >= 2) {
             journalService.post(
                 com.trading.app.entity.ledger.VoucherType.JOURNAL,
                 fyEndDate,
-                "FY ${financialYear} closing: P&L → Retained Earnings",
+                "FY ${financialYear} closing: P&L → Capital A/c",
                 closingLines, null, "fyClose:${financialYear}" as String, financialYear
             )
         }
@@ -195,19 +171,12 @@ class FinancialYearService {
         }
     }
 
-    private LocalDate fyEnd(String fy) {
-        return fyStart(fy).plusYears(1).minusDays(1)
+    private static LocalDate fyEnd(String fy) {
+        return FinancialYears.endOf(fy)
     }
 
-    private LocalDate fyStart(String fy) {
-        int startYear = Integer.parseInt(fy.split('-')[0])
-        FirmSettings firm = firmSettingsService.getSettings()
-        LocalDate configStart = firm?.financialYearStart ?: LocalDate.of(startYear, 4, 1)
-        return LocalDate.of(startYear, configStart.monthValue, configStart.dayOfMonth)
-    }
-
-    private com.trading.app.entity.account.Account findSystemAccount(String name) {
-        accountRepository.findAll().find { it.isSystem && it.accountHolderName == name }
+    private static LocalDate fyStart(String fy) {
+        return FinancialYears.startOf(fy)
     }
 
     /**

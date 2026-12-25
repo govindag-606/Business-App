@@ -131,16 +131,16 @@
                         </div>
                     </div>
 
-                    <!-- Opening Balance — purely an advance position, NOT tied to any cash/bank
-                         account. Immutable after creation; edit screen disables it. -->
+                    <!-- Opening Balance — the party's position when the books start, NOT tied to any
+                         cash/bank account. Immutable after creation; edit screen disables it. -->
                     <div class="row" th:if="${party.id == null}">
                         <div class="col-md-4">
                             <div class="mb-3">
-                                <label for="openingType" class="form-label">Opening Advance Type</label>
+                                <label for="openingType" class="form-label">Opening Balance Type</label>
                                 <select class="form-control" id="openingType" name="openingType">
                                     <option value="">— None —</option>
-                                    <option value="RECEIVED" th:selected="${defaultOpeningType == 'RECEIVED'}">Received (they paid us advance)</option>
-                                    <option value="PAID" th:selected="${defaultOpeningType == 'PAID'}">Paid (we paid them advance)</option>
+                                    <option value="RECEIVED" th:selected="${defaultOpeningType == 'RECEIVED'}">We owe them (our payable, or advance they paid us)</option>
+                                    <option value="PAID" th:selected="${defaultOpeningType == 'PAID'}">They owe us (old dues, or advance we paid them)</option>
                                 </select>
                             </div>
                         </div>
@@ -157,12 +157,12 @@
                                 <input type="date" class="form-control" id="openingBalanceDate"
                                        th:field="*{openingBalanceDate}"
                                        th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
-                                <div class="form-text">Defaults to financial year start if blank.</div>
+                                <div class="form-text">Date the balance stood at (usually when you start using the app). Defaults to today.</div>
                             </div>
                         </div>
                         <div class="col-12">
                             <div class="form-text">
-                                <em class="text-info">💡 Historical balance from before you started using this app. Same convention as Cash Payments. Record-keeping only — no bank transaction created.</em>
+                                <em class="text-info">💡 Balance from before you started using this app. A customer's old dues go to their Debtors ledger, a supplier's to Creditors; a later cash receipt/payment settles it first. No bank transaction created.</em>
                             </div>
                         </div>
                     </div>
@@ -172,8 +172,8 @@
                         <div class="alert alert-secondary mb-0 py-2 small" th:if="${hasOpening}">
                             <i class="bi bi-lock"></i>
                             <strong>
-                                <span th:if="${openingBalanceAmount != null and openingBalanceAmount > 0}">We paid them ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount, 1, 2)}">0.00</span> in advance</span>
-                                <span th:if="${openingBalanceAmount != null and openingBalanceAmount < 0}">They paid us ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount.abs(), 1, 2)}">0.00</span> in advance</span>
+                                <span th:if="${openingBalanceAmount != null and openingBalanceAmount > 0}">They owed us ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount, 1, 2)}">0.00</span></span>
+                                <span th:if="${openingBalanceAmount != null and openingBalanceAmount < 0}">We owed them ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount.abs(), 1, 2)}">0.00</span></span>
                             </strong>
                             — locked after creation. To correct it, post a normal cash payment in the opposite direction.
                         </div>

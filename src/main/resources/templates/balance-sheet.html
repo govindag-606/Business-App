@@ -69,6 +69,8 @@
                             <td th:text="${row.account.accountHolderName}"></td>
                             <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
                         </tr>
+                        <tr th:if="${bs.priorPeriodProfit != 0}"><td>Profit of earlier years (not yet closed)</td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(bs.priorPeriodProfit)}"></td></tr>
                         <tr><td>Current period profit</td>
                             <td class="text-end" th:text="${'₹' + @inr.fmt(bs.currentPeriodProfit)}"></td></tr>
                     </tbody>

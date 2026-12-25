@@ -112,8 +112,8 @@ class InventoryService {
         if (value.signum() <= 0) return
         def ref = "openingStock:${product.id}" as String
         if (!journalEntryRepository.findBySourceRef(ref).isEmpty()) return
-        Account inventory = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Inventory" }
-        Account capital   = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Capital A/c" }
+        Account inventory = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
+        Account capital   = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
         if (inventory == null || capital == null) return   // chart not seeded yet; backfill catches it
         journalService.post(
             VoucherType.JOURNAL,

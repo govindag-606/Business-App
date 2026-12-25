@@ -46,7 +46,7 @@ class FirmSettingsService {
         return new FirmSettings(
             firmName           : user?.firmName,
             ownerName          : "Owner",
-            financialYearStart : LocalDate.now().withMonth(4).withDayOfMonth(1)
+            financialYearStart : com.trading.app.util.FinancialYears.startOf(LocalDate.now())
         )
     }
 

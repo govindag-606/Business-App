@@ -33,7 +33,9 @@ import static org.junit.jupiter.api.Assertions.*
 @SpringBootTest
 class FinancialYearCloseTest {
 
-    static final String PAST_FY = "2024-25"   // default FY start 1 April → 1 Apr 2024 – 31 Mar 2025
+    static final String PAST_FY = "2024-25"   // FY is 1 April – 31 March → 1 Apr 2024 – 31 Mar 2025
+    static final LocalDate PAST_FY_START = LocalDate.of(2024, 4, 1)
+    static final LocalDate PAST_FY_END = LocalDate.of(2025, 3, 31)
 
     @Autowired FinancialYearService financialYearService
     @Autowired TransactionService transactionService
@@ -43,6 +45,8 @@ class FinancialYearCloseTest {
     @Autowired PartyRepository partyRepository
     @Autowired TransactionRepository transactionRepository
     @Autowired JournalEntryRepository journalEntryRepository
+    @Autowired LedgerReportService ledgerReportService
+    @Autowired com.trading.app.repository.AccountRepository accountRepository
     @Autowired EntityManager em
     @Autowired PlatformTransactionManager transactionManager
 
@@ -129,5 +133,59 @@ class FinancialYearCloseTest {
 
         assertEquals(TransactionCategory.CASH_ONLY, adj.transactionCategory)
         assertNotNull(adj.closedAt)
+    }
+
+    @Test
+    void closingMovesProfitToCapitalAndClosedYearPnlStillShowsItsFigures() {
+        financialYearService.closeFinancialYear(PAST_FY)
+
+        // Proprietorship: the year's profit (₹1,000 sale, no cost) lands in Capital A/c, not Retained Earnings.
+        assertAmount(1000.0G, balance("Capital A/c"))
+        assertAmount(0.0G, balance("Retained Earnings"))
+        // The closing voucher must not wipe the closed year's own P&L report.
+        assertAmount(1000.0G, ledgerReportService.getProfitAndLoss(PAST_FY_START, PAST_FY_END).netProfit as BigDecimal)
+        def bs = ledgerReportService.getBalanceSheet(LocalDate.now())
+        assertAmount(0.0G, bs.priorPeriodProfit as BigDecimal)
+        assertAmount(0.0G, bs.imbalance as BigDecimal)
+    }
+
+    @Test
+    void balanceSheetCountsProfitOfEarlierYearsThatWereNeverClosed() {
+        def bs = ledgerReportService.getBalanceSheet(LocalDate.now())
+
+        assertAmount(1000.0G, bs.priorPeriodProfit as BigDecimal)
+        assertAmount(0.0G, bs.imbalance as BigDecimal)
+    }
+
+    @Test
+    void closedYearInvoiceCanBePaidThisYearButNotWithADateInsideTheClosedYear() {
+        financialYearService.closeFinancialYear(PAST_FY)
+        long ts = System.nanoTime()
+        def bank = accountRepository.save(new com.trading.app.entity.account.Account(accountHolderName: "FY Bank ${ts}",
+            type: com.trading.app.entity.account.AccountType.BANK, category: com.trading.app.entity.account.AccountCategory.ASSET,
+            bankName: "SBI", accountNumber: "FY${ts}", active: true))
+
+        assertThrows(com.trading.app.exception.ValidationException) {
+            transactionService.addPaymentToTransaction(sale.id, 100.0G, "BANK_TRANSFER", "", "late", bank.id, LocalDate.of(2025, 3, 1))
+        }
+        transactionService.addPaymentToTransaction(sale.id, 400.0G, "BANK_TRANSFER", "", "collected", bank.id, LocalDate.now())
+
+        def voucher = journalEntryRepository.findAll().find { it.sourceRef?.startsWith("payment:") }
+        assertEquals(LocalDate.now(), voucher.entryDate)
+        assertEquals(financialYearService.calculateFinancialYear(LocalDate.now()), voucher.financialYear)
+
+        // This year's payment on the closed invoice can still be deleted (locked by its own date).
+        Long paymentId = voucher.sourceRef.substring("payment:".length()) as Long
+        transactionService.deletePayment(sale.id, paymentId)
+        assertTrue(journalEntryRepository.findBySourceRef(voucher.sourceRef).isEmpty())
+    }
+
+    private BigDecimal balance(String systemAccount) {
+        def account = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(systemAccount)
+        return ledgerReportService.accountBalance(account, LocalDate.of(1900, 1, 1), LocalDate.now())
+    }
+
+    private static void assertAmount(BigDecimal expected, BigDecimal actual) {
+        assertEquals(0, expected.compareTo(actual), "expected ${expected} but was ${actual}")
     }
 }

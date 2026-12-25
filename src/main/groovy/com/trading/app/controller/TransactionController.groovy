@@ -154,6 +154,7 @@ class TransactionController {
 
         inputValidator.validateTransaction(transaction)
         transactionValidator.validateInitialPayment(paidAmount, 0.0)
+        transaction.applyProductGst()
         transaction.calculateAmount()
 
         BigDecimal advance = 0.0
@@ -352,10 +353,18 @@ class TransactionController {
         // amount is already net of discount (calculateAmount subtracts it). Gross = qty * rate.
         def gross = (transaction.quantity ?: 0.0G) * (transaction.rate ?: 0.0G)
         def discount = transaction.discountAmount ?: 0.0G
-        def taxable = transaction.amount ?: 0.0G          // == gross - discount
-        def gstRate = product.gstRate ?: 0.0G             // Product-level, HSN-driven; 0 = no GST
-        def tax = taxable * gstRate / 100
-        def grandRaw = taxable + tax
+        // GST is the amount stored on the transaction (Transaction.applyProductGst) — the same figure
+        // the journal posted — so the printed invoice always agrees with the books.
+        def tax = transaction.gstAmount ?: 0.0G
+        def taxable = (transaction.amount ?: 0.0G) - tax  // == gross - discount
+        // Rate printed must match the stored tax: the product's rate unless it changed after the invoice
+        // was issued, in which case the rate implied by the stored tax.
+        def productRate = product.gstRate ?: 0.0G
+        def gstRate = tax <= 0 || taxable <= 0 ? 0.0G
+            : (com.trading.app.service.GstCalculator.calculateGstAmount(taxable, productRate).compareTo(tax) == 0
+                ? productRate
+                : (tax * 100 / taxable).setScale(2, java.math.RoundingMode.HALF_UP))
+        def grandRaw = transaction.amount ?: 0.0G
         def grandRounded = grandRaw.setScale(0, java.math.RoundingMode.HALF_UP)
         def roundOff = grandRounded - grandRaw
 
@@ -364,7 +373,8 @@ class TransactionController {
         // override param when a real B2C inter-state case comes up.
         def buyerStateCode = party.gstNumber?.take(2)
         def isInterState = buyerStateCode && firm.stateCode && buyerStateCode != firm.stateCode
-        def halfTax = tax / 2
+        def cgstAmount = (tax / 2).setScale(2, java.math.RoundingMode.HALF_UP)
+        def sgstAmount = tax - cgstAmount                 // CGST + SGST always add up to the GST posted
         def isB2B = party.gstNumber as boolean
 
         model.addAttribute("transaction", transaction)
@@ -378,7 +388,8 @@ class TransactionController {
         def invoiceSequence = transaction.fySequence ?: transactionService.countTransactionsForUser()
         model.addAttribute("invoice", [
             // Sequential invoice number: FY-label/sequence (e.g. 2026-27/1)
-            invoiceNumber: "${fyLabel(transaction.transactionDate.toLocalDate())}/${invoiceSequence}",
+            // FY stored at creation (1 April – 31 March); computed only for rows saved before that field existed.
+            invoiceNumber: "${transaction.financialYear ?: financialYearService.calculateFinancialYear(transaction.transactionDate.toLocalDate())}/${invoiceSequence}",
             copyLabel: COPY_LABELS[copy?.toLowerCase()] ?: COPY_LABELS.original,
             placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,
             buyerType: isB2B ? 'B2B' : 'B2C',
@@ -398,9 +409,9 @@ class TransactionController {
             isInterState: isInterState,
             // CGST/SGST populated for intra-state; IGST for inter-state. The other side is 0.
             cgstRateFormatted: String.format("%.1f", gstRate / 2),
-            cgstAmountFormatted: String.format("%.2f", isInterState ? 0.0G : halfTax),
+            cgstAmountFormatted: String.format("%.2f", isInterState ? 0.0G : cgstAmount),
             sgstRateFormatted: String.format("%.1f", gstRate / 2),
-            sgstAmountFormatted: String.format("%.2f", isInterState ? 0.0G : halfTax),
+            sgstAmountFormatted: String.format("%.2f", isInterState ? 0.0G : sgstAmount),
             igstAmountFormatted: String.format("%.2f", isInterState ? tax : 0.0G)
         ])
         return "invoice"
@@ -419,11 +430,6 @@ class TransactionController {
         ))
     }
 
-    // Indian financial-year label, e.g. 2026-27 for dates Apr 2026 – Mar 2027
-    private static String fyLabel(LocalDate date) {
-        int startYear = date.monthValue >= 4 ? date.year : date.year - 1
-        return "${startYear}-${String.format('%02d', (startYear + 1) % 100)}"
-    }
 
     private static final String[] ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven",
         "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",

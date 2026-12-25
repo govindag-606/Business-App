@@ -93,19 +93,21 @@ class CashPaymentService {
             )
         }
 
-        // The journal must hit the advance account this branch moves, decided here before the
-        // party fields change (refund vs new advance depends on advanceReceived *before* this payment).
-        String advanceAccountName
-        if (payment.type == PaymentType.RECEIVED) {
-            advanceBalanceCalculator.recordReceived(party, payment.amount)
-            advanceAccountName = CUSTOMER_ADVANCES
-        } else if ((party.advanceReceived ?: 0.0G) > 0) {
-            // PAID payment with outstanding received advance → repayment, not new advance given
-            advanceBalanceCalculator.refundReceived(party, payment.amount)
-            advanceAccountName = CUSTOMER_ADVANCES
+        // One running balance per party, as in real books: money first clears what is owed the
+        // other way, only the rest becomes a new balance.
+        //   RECEIVED: first settles advanceGiven (they owed us), rest → advanceReceived (we owe them)
+        //   PAID:     first refunds advanceReceived (we owed them), rest → advanceGiven (they owe us)
+        // Split decided on the balances *before* this payment; the journal mirrors the same split.
+        boolean received = payment.type == PaymentType.RECEIVED
+        BigDecimal opposite = (received ? party.advanceGiven : party.advanceReceived) ?: 0.0G
+        BigDecimal settled = [payment.amount, opposite].min()
+        BigDecimal fresh = payment.amount - settled
+        if (received) {
+            advanceBalanceCalculator.settleGiven(party, settled)
+            advanceBalanceCalculator.recordReceived(party, fresh)
         } else {
-            advanceBalanceCalculator.recordGiven(party, payment.amount)
-            advanceAccountName = SUPPLIER_ADVANCES
+            advanceBalanceCalculator.refundReceived(party, settled)
+            advanceBalanceCalculator.recordGiven(party, fresh)
         }
 
         // Persist the updated party balance
@@ -113,7 +115,7 @@ class CashPaymentService {
 
         payment.party = party
         def saved = cashPaymentRepository.save(payment)
-        postJournalForCashPayment(saved, advanceAccountName)
+        postJournalForCashPayment(saved, settled, fresh)
         return saved
     }
 
@@ -154,50 +156,51 @@ class CashPaymentService {
         return advanceBalanceCalculator.calculateAvailableAdvance(party, transactionType, dueAmount, existingAdvance)
     }
 
-    static final String CUSTOMER_ADVANCES = "Customer Advances"
-    static final String SUPPLIER_ADVANCES = "Supplier Advances"
-
     // Dual-write: mirror the CashPayment as a balanced JournalEntry.
     //
-    // A party-level cash payment (cash form, opening balance, reconciliation adjustment) is an
-    // advance in the business model, so its journal sits in the advance account the same business
-    // branch touched — the account AdvanceService draws from when the advance is applied to a bill:
-    //   RECEIVED                           →  Dr <money side>       / Cr Customer Advances
-    //   PAID, repaying a received advance  →  Dr Customer Advances  / Cr <money side>
-    //   PAID, new advance given            →  Dr Supplier Advances  / Cr <money side>
-    // Money side is the bank/cash account. An OPENING balance moves no money, so it mirrors
-    // AccountService.postOpeningCapitalJournal: owed goods (liability) → Opening Balance Equity,
-    // goods owed to us (asset) → Capital A/c.
+    // A party's two balances live in fixed journal accounts (PartyLedgerAccountService.advanceBalanceAccount):
+    // a customer's old dues sit under Debtors, a supplier's under Creditors, true advances in the
+    // advance accounts that AdvanceService consumes.
+    //   RECEIVED: Dr <money side> / Cr given-account (settled) + Cr received-account (fresh)
+    //   PAID:     Dr received-account (settled) + Dr given-account (fresh) / Cr <money side>
+    // Money side is the bank/cash account; an OPENING balance moves no money, so its money side is
+    // Opening Balance Equity in both directions.
     //
     // Errors propagate (no silent try/catch) — a journal post failure rolls back the
     // source save, surfacing dual-write bugs instead of hiding them.
-    private void postJournalForCashPayment(CashPayment payment, String advanceAccountName) {
+    private void postJournalForCashPayment(CashPayment payment, BigDecimal settled, BigDecimal fresh) {
         chartOfAccountsSeeder.ensureSeededForCurrentTenant()
         BigDecimal amount = payment.amount
         boolean received = payment.type == PaymentType.RECEIVED
         boolean opening = payment.paymentMode == PaymentMode.OPENING
 
-        def moneySide = opening
-            ? requireSystemAccount(received ? "Opening Balance Equity" : "Capital A/c")
-            : payment.account
+        def moneySide = opening ? requireSystemAccount("Opening Balance Equity") : payment.account
         if (moneySide == null) {
             throw new ValidationException(
                 "Cash payment requires an account selection — balances cannot reconcile without it."
             )
         }
 
-        def counterSide = requireSystemAccount(advanceAccountName)
-
-        List<JournalLine> lines = received
-            ? [ journalService.debit (moneySide,   amount), journalService.credit(counterSide, amount) ]
-            : [ journalService.debit (counterSide, amount), journalService.credit(moneySide,   amount) ]
+        Party party = payment.party
+        def receivedAccount = partyLedgerAccountService.advanceBalanceAccount(party, true)
+        def givenAccount    = partyLedgerAccountService.advanceBalanceAccount(party, false)
+        List<JournalLine> lines = []
+        if (received) {
+            lines << journalService.debit(moneySide, amount)
+            if (settled > 0) lines << journalService.credit(givenAccount, settled)
+            if (fresh > 0)   lines << journalService.credit(receivedAccount, fresh)
+        } else {
+            if (settled > 0) lines << journalService.debit(receivedAccount, settled)
+            if (fresh > 0)   lines << journalService.debit(givenAccount, fresh)
+            lines << journalService.credit(moneySide, amount)
+        }
         VoucherType voucherType = opening ? VoucherType.JOURNAL
             : (received ? VoucherType.RECEIPT : VoucherType.PAYMENT)
 
         journalService.post(
             voucherType,
             payment.paymentDate,
-            payment.description ?: "${payment.paymentMode.name()} ${payment.type.name().toLowerCase()} — ${payment.party.name}",
+            payment.description ?: "${payment.paymentMode.name()} ${payment.type.name().toLowerCase()} — ${party.name}",
             lines,
             null,
             "cashPayment:${payment.id}" as String,
@@ -206,7 +209,7 @@ class CashPaymentService {
     }
 
     private com.trading.app.entity.account.Account requireSystemAccount(String name) {
-        def account = findSystemAccount(name)
+        def account = partyLedgerAccountService.accountRepository.findFirstByIsSystemTrueAndAccountHolderName(name)
         if (account == null) {
             throw new ValidationException(
                 "Chart of accounts not seeded: '${name}' missing. Restart app to run ChartOfAccountsSeeder."
@@ -215,12 +218,5 @@ class CashPaymentService {
         return account
     }
 
-    private com.trading.app.entity.account.Account findSystemAccount(String name) {
-        // Package-level access to AccountRepository is via PartyLedgerAccountService —
-        // but we need findAll here; inject AccountRepository directly to keep this O(1)-ish.
-        partyLedgerAccountService.accountRepository.findAll().find {
-            it.isSystem && it.accountHolderName == name
-        }
-    }
 
 }

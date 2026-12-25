@@ -80,12 +80,8 @@ class AccountService {
     private void postOpeningCapitalJournal(Account account) {
         BigDecimal opening = account.openingBalance ?: 0.0G
         if (opening.signum() <= 0) return
-        def capital = accountRepository.findAll().find {
-            it.isSystem && it.accountHolderName == "Capital A/c"
-        }
-        def openingEquity = accountRepository.findAll().find {
-            it.isSystem && it.accountHolderName == "Opening Balance Equity"
-        }
+        def capital = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
+        def openingEquity = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Opening Balance Equity")
         if (capital == null) return   // chart not seeded yet; backfill will catch it later
 
         def lines
@@ -234,6 +230,12 @@ class AccountService {
         findDefaultCashAccount().orElseThrow {
             new ValidationException("No CASH account configured. Create one on the Accounts page.")
         }
+    }
+
+    /** Active chart-of-accounts (system) account by name for the current firm, or null — for controllers. */
+    Account findSystemAccount(String name) {
+        Account account = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(name)
+        return account?.active != false ? account : null
     }
 
     // Returns all active accounts sorted: CASH first, then BANK, then LIABILITY, then by name

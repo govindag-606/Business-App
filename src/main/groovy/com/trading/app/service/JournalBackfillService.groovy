@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.entity.party.PartyType
 import com.trading.app.entity.account.Account
 import com.trading.app.entity.account.AccountCategory
 import com.trading.app.entity.ledger.JournalLine
@@ -165,11 +166,15 @@ class JournalBackfillService {
     // ponytail: logs the drift; add a scheduled job + /admin/reconcile endpoint if drift becomes routine.
     @PackageScope int reconcilePartyBalances() {
         int drifted = 0
-        Account debtors   = findSystemAccount("Debtors (Receivables)")
-        Account creditors = findSystemAccount("Creditors (Payables)")
+        Account debtors   = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Debtors (Receivables)")
+        Account creditors = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Creditors (Payables)")
         if (debtors == null || creditors == null) return 0
         partyRepository.findAll().each { p ->
-            BigDecimal cached = p.currentBalance ?: 0.0G
+            // Invoice dues plus the party balances that live in the party's own ledger
+            // (advanceBalanceAccount): a BUYER's old dues (+), a SUPPLIER's payable (−).
+            BigDecimal cached = (p.currentBalance ?: 0.0G) +
+                (p.type == PartyType.BUYER    ? (p.advanceGiven ?: 0.0G)    : 0.0G) -
+                (p.type == PartyType.SUPPLIER ? (p.advanceReceived ?: 0.0G) : 0.0G)
             def partyLedger = accountRepository.findAll().find { it.partyId == p.id }
             if (partyLedger == null) {
                 if (cached.signum() != 0) {
@@ -203,8 +208,8 @@ class JournalBackfillService {
     // Mirrors AccountService.postOpeningCapitalJournal. Idempotent via accountOpening:${id}.
     private int replayAccountOpenings() {
         int posted = 0
-        Account capital       = findSystemAccount("Capital A/c")
-        Account openingEquity = findSystemAccount("Opening Balance Equity")
+        Account capital       = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
+        Account openingEquity = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Opening Balance Equity")
         if (capital == null) return 0
         accountRepository.findAll().each { Account a ->
             BigDecimal opening = a.openingBalance ?: 0.0G
@@ -241,7 +246,7 @@ class JournalBackfillService {
     private int postOpeningBalanceJournal() {
         if (!journalEntryRepository.findBySourceRef(OPENING_BALANCE_SOURCE_REF).isEmpty()) return 0
 
-        Account capital = findSystemAccount("Capital A/c")
+        Account capital = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
         if (capital == null) return 0
 
         List<JournalLine> lines = []
@@ -299,7 +304,7 @@ class JournalBackfillService {
             if (isAlreadyPosted(ref)) return
 
             def controlName = (tx.type == TransactionType.SALE) ? "Sales" : "Purchases"
-            Account control = findSystemAccount(controlName)
+            Account control = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(controlName)
             if (control == null) return
             def partyLedger = partyLedgerAccountService.getOrCreateForParty(tx.party)
             BigDecimal amount = tx.amount ?: 0.0G
@@ -313,7 +318,7 @@ class JournalBackfillService {
             BigDecimal netAmount = amount - gstTotal
             Account gstLedger = null
             if (gstTotal.signum() > 0) {
-                gstLedger = findSystemAccount(tx.type == TransactionType.SALE ? "GST Output" : "GST Input")
+                gstLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(tx.type == TransactionType.SALE ? "GST Output" : "GST Input")
                 if (gstLedger == null) {
                     // Chart not seeded → fold GST back into net to keep entry balanced.
                     gstTotal = 0.0G
@@ -345,17 +350,13 @@ class JournalBackfillService {
         return posted
     }
 
-    // Same mapping as CashPaymentService.postJournalForCashPayment: a party-level cash payment is an
-    // advance, so it posts to Customer Advances (RECEIVED) or Supplier Advances (PAID) against the
-    // bank/cash account, or for OPENING against Opening Balance Equity (RECEIVED) / Capital A/c (PAID).
-    // Limitation: a PAID that repaid a received advance (live path: Customer Advances) cannot be told
-    // apart from a new advance given after the fact, so replay books every PAID to Supplier Advances.
+    // Same accounts as CashPaymentService.postJournalForCashPayment (PartyLedgerAccountService.
+    // advanceBalanceAccount) against the bank/cash account, or Opening Balance Equity for OPENING.
+    // Limitation: the live settle-first split (a receipt clearing old dues, a payment refunding an
+    // advance) can't be rebuilt from history, so each replayed payment goes to its direction's account.
     private int replayCashPayments() {
         int posted = 0
-        Account capital       = findSystemAccount("Capital A/c")
-        Account openingEquity = findSystemAccount("Opening Balance Equity")
-        Account custAdvances  = findSystemAccount("Customer Advances")
-        Account supAdvances   = findSystemAccount("Supplier Advances")
+        Account openingEquity = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Opening Balance Equity")
         cashPaymentRepository.findAll().each { p ->
             def ref = "cashPayment:${p.id}" as String
             if (isAlreadyPosted(ref)) return
@@ -363,9 +364,11 @@ class JournalBackfillService {
 
             boolean received = p.type == PaymentType.RECEIVED
             boolean opening = p.paymentMode == PaymentMode.OPENING
-            Account moneySide = opening ? (received ? openingEquity : capital) : p.account
-            Account advanceLedger = received ? custAdvances : supAdvances
-            if (moneySide == null || advanceLedger == null) return
+            Account moneySide = opening ? openingEquity : p.account
+            // Same account rule as live posting; the live settle-first split can't be rebuilt from
+            // history, so a replayed payment goes wholly to its direction's account.
+            Account advanceLedger = partyLedgerAccountService.advanceBalanceAccount(p.party, received)
+            if (moneySide == null) return
 
             List<JournalLine> lines = received
                 ? [ journalService.debit (moneySide,     p.amount), journalService.credit(advanceLedger, p.amount) ]
@@ -387,24 +390,23 @@ class JournalBackfillService {
     // is unique. Posts Dr/Cr Customer/Supplier Advances vs party-ledger.
     private int replayAdvanceApplications() {
         int posted = 0
-        Account custAdvances = findSystemAccount("Customer Advances")
-        Account supAdvances  = findSystemAccount("Supplier Advances")
         transactionRepository.findAll().each { tx ->
             def advancePmt = tx.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }
             if (advancePmt == null) return
             if (advancePmt.amount == null || advancePmt.amount.signum() <= 0) return
             def ref = "advance:${tx.id}" as String
             if (isAlreadyPosted(ref)) return
-            def advanceLedger = (tx.type == TransactionType.SALE) ? custAdvances : supAdvances
-            if (advanceLedger == null) return
+            def advanceLedger = partyLedgerAccountService.advanceBalanceAccount(tx.party, tx.type == TransactionType.SALE)
             def partyLedger = partyLedgerAccountService.getOrCreateForParty(tx.party)
             def lines = (tx.type == TransactionType.SALE)
                 ? [ journalService.debit (advanceLedger, advancePmt.amount), journalService.credit(partyLedger,   advancePmt.amount) ]
                 : [ journalService.debit (partyLedger,  advancePmt.amount),  journalService.credit(advanceLedger, advancePmt.amount) ]
+            // Dated when the advance was applied, like live posting (AdvanceService).
+            java.time.LocalDate appliedOn = advancePmt.paymentDate ?: tx.transactionDate.toLocalDate()
             journalService.post(
-                VoucherType.JOURNAL, tx.transactionDate.toLocalDate(),
+                VoucherType.JOURNAL, appliedOn,
                 "Advance applied to ${tx.invoiceNumber ?: ('#' + tx.id)} — ${tx.party.name}",
-                lines, null, ref, tx.financialYear
+                lines, null, ref, com.trading.app.util.FinancialYears.labelOf(appliedOn)
             )
             posted++
         }
@@ -424,7 +426,7 @@ class JournalBackfillService {
             def ref = "expense:${e.id}" as String
             if (isAlreadyPosted(ref)) return
             if (e.account == null) return
-            Account target = findSystemAccount(map[e.category])
+            Account target = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(map[e.category])
             if (target == null) return
             journalService.post(
                 VoucherType.PAYMENT, e.expenseDate, e.description ?: e.category.name(),
@@ -450,7 +452,7 @@ class JournalBackfillService {
             def ref = "income:${i.id}" as String
             if (isAlreadyPosted(ref)) return
             if (i.account == null) return
-            Account source = findSystemAccount(map[i.category])
+            Account source = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(map[i.category])
             if (source == null) return
             journalService.post(
                 VoucherType.RECEIPT, i.incomeDate, i.description ?: i.category.name(),
@@ -484,8 +486,8 @@ class JournalBackfillService {
     // InventoryService.postOpeningStockJournal. Idempotent via openingStock:${id}.
     private int replayOpeningStocks() {
         int posted = 0
-        Account inventory = findSystemAccount("Inventory")
-        Account capital   = findSystemAccount("Capital A/c")
+        Account inventory = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
+        Account capital   = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
         if (inventory == null || capital == null) return 0
         productRepository.findAll().each { p ->
             BigDecimal qty  = p.openingStock ?: 0.0G
@@ -511,8 +513,8 @@ class JournalBackfillService {
     // Mirrors TransactionService.postJournalForNewTransaction. Idempotent via inventoryIn:${id}.
     private int replayInventoryInForPurchases() {
         int posted = 0
-        Account inventory = findSystemAccount("Inventory")
-        Account purchases = findSystemAccount("Purchases")
+        Account inventory = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
+        Account purchases = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Purchases")
         if (inventory == null || purchases == null) return 0
         transactionRepository.findAll().each { tx ->
             if (tx.type != TransactionType.PURCHASE) return
@@ -537,8 +539,8 @@ class JournalBackfillService {
 
     private int replayAssets() {
         int posted = 0
-        Account fixedAssets = findSystemAccount("Fixed Assets")
-        Account capital     = findSystemAccount("Capital A/c")
+        Account fixedAssets = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Fixed Assets")
+        Account capital     = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
         if (fixedAssets == null || capital == null) return 0
         assetRepository.findAll().each { a ->
             def ref = "asset:${a.id}" as String
@@ -560,8 +562,4 @@ class JournalBackfillService {
         !journalEntryRepository.findBySourceRef(sourceRef).isEmpty()
     }
 
-    private Account findSystemAccount(String name) {
-        if (name == null) return null
-        accountRepository.findAll().find { it.isSystem && it.accountHolderName == name }
-    }
 }

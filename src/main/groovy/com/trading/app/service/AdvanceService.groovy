@@ -110,29 +110,26 @@ class AdvanceService {
      * at PaymentService.addPaymentToTransaction and by payment-history validation).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    void postAdvanceApplicationJournal(Transaction transaction, BigDecimal amount) {
+    // date: when the advance was applied — the invoice date at creation, the payment date when applied later.
+    void postAdvanceApplicationJournal(Transaction transaction, BigDecimal amount, LocalDate date = null) {
+        LocalDate entryDate = date ?: transaction.transactionDate.toLocalDate()
         if (amount == null || amount.signum() <= 0) return
         def ref = "advance:${transaction.id}" as String
         if (!journalEntryRepository.findBySourceRef(ref).isEmpty()) return   // idempotent
         def partyLedger = partyLedgerAccountService.getOrCreateForParty(transaction.party)
-        String advanceAccountName = (transaction.type == TransactionType.SALE) ? "Customer Advances" : "Supplier Advances"
-        def advanceLedger = accountRepository.findAll().find { it.isSystem && it.accountHolderName == advanceAccountName }
-        if (advanceLedger == null) {
-            throw new ValidationException(
-                "Chart of accounts not seeded: '${advanceAccountName}' missing. Restart app to run ChartOfAccountsSeeder."
-            )
-        }
+        // A sale consumes advanceReceived, a purchase advanceGiven — same account the cash payment credited/debited.
+        def advanceLedger = partyLedgerAccountService.advanceBalanceAccount(transaction.party, transaction.type == TransactionType.SALE)
         def lines = (transaction.type == TransactionType.SALE)
             ? [ journalService.debit (advanceLedger, amount), journalService.credit(partyLedger,   amount) ]
             : [ journalService.debit (partyLedger,  amount),  journalService.credit(advanceLedger, amount) ]
         journalService.post(
             VoucherType.JOURNAL,
-            transaction.transactionDate.toLocalDate(),
+            entryDate,
             "Advance applied to ${transaction.invoiceNumber ?: ('#' + transaction.id)} — ${transaction.party.name}",
             lines,
             null,
             ref,
-            transaction.financialYear
+            com.trading.app.util.FinancialYears.labelOf(entryDate)
         )
     }
 

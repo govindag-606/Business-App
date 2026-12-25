@@ -99,6 +99,7 @@ class TransactionService {
 
         // Party type validation is done via validatePartyType() helper and Transaction.validatePartyTypeConstraints()
 
+        transaction.applyProductGst()
         transaction.calculateAmount()
 
         // Per-party transaction amount cap (sanity check against ₹10 Cr vs ₹10 L typos). 0 = no cap.
@@ -128,7 +129,8 @@ class TransactionService {
             if (initialPaymentAccountId == null)
                 throw new ValidationException("Initial payment requires an account selection.")
             initialPaymentAccount = accountService.getById(initialPaymentAccountId)
-            paymentService.addPaymentRecord(transaction, initialPayment, LocalDate.now(), "CASH", null, INITIAL_PAYMENT_REMARK, initialPaymentAccount)
+            // Paid at the time of the invoice, so it carries the invoice date (bill import can back-date).
+            paymentService.addPaymentRecord(transaction, initialPayment, transaction.transactionDate.toLocalDate(), "CASH", null, INITIAL_PAYMENT_REMARK, initialPaymentAccount)
             transaction.initialPayment = 0.0G  // materialized into PaymentHistory; drop the carrier
         }
 
@@ -181,9 +183,7 @@ class TransactionService {
     // calls this method again — stale journals are no longer a concern.
     private void postJournalForNewTransaction(Transaction tx, BigDecimal initialPayment, Account initialPaymentAccount) {
         String controlName = (tx.type == TransactionType.SALE) ? "Sales" : "Purchases"
-            Account controlLedger = accountRepository.findAll().find {
-                it.isSystem && it.accountHolderName == controlName
-            }
+            Account controlLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(controlName)
             if (controlLedger == null) {
                 throw new IllegalStateException("Chart account '${controlName}' not seeded; cannot post journal for ${tx.type} tx ${tx.id}")
             }
@@ -204,7 +204,7 @@ class TransactionService {
             Account gstLedger = null
             if (gstTotal.signum() > 0) {
                 String gstName = (tx.type == TransactionType.SALE) ? "GST Output" : "GST Input"
-                gstLedger = accountRepository.findAll().find { it.isSystem && it.accountHolderName == gstName }
+                gstLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(gstName)
                 if (gstLedger == null) {
                     throw new IllegalStateException("Chart account '${gstName}' not seeded; cannot post GST journal for ${tx.type} tx ${tx.id}")
                 }
@@ -241,8 +241,8 @@ class TransactionService {
                 && tx.product != null && tx.quantity != null && tx.quantity.signum() > 0) {
                 def inv = inventoryService.getByProduct(tx.product)
                 if (inv != null && inv.averagePrice != null && inv.averagePrice.signum() > 0) {
-                    Account cogs      = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Cost of Goods Sold" }
-                    Account invAcct   = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Inventory" }
+                    Account cogs      = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Cost of Goods Sold")
+                    Account invAcct   = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
                     if (cogs != null && invAcct != null) {
                         BigDecimal cogsAmount = inv.averagePrice.multiply(tx.quantity).setScale(2, java.math.RoundingMode.HALF_UP)
                         if (cogsAmount.signum() > 0) {
@@ -269,7 +269,7 @@ class TransactionService {
                 && tx.transactionCategory == TransactionCategory.STOCK
                 && tx.quantity != null && tx.quantity.signum() > 0
                 && tx.rate != null && tx.rate.signum() > 0) {
-                Account inventory = accountRepository.findAll().find { it.isSystem && it.accountHolderName == "Inventory" }
+                Account inventory = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
                 if (inventory != null) {
                     BigDecimal inventoryValue = tx.quantity.multiply(tx.rate).setScale(2, java.math.RoundingMode.HALF_UP)
                     if (inventoryValue.signum() > 0) {
@@ -341,7 +341,7 @@ class TransactionService {
         // Re-post advance-application journal if this transaction carries an ADVANCE payment.
         def advancePmt = saved.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }
         if (advancePmt != null && advancePmt.amount != null && advancePmt.amount.signum() > 0) {
-            advanceService.postAdvanceApplicationJournal(saved, advancePmt.amount)
+            advanceService.postAdvanceApplicationJournal(saved, advancePmt.amount, advancePmt.paymentDate)
         }
         return saved
     }
@@ -408,15 +408,21 @@ class TransactionService {
     }
 
     private void updateCoreFields(Transaction transaction, Transaction details, Map context) {
+        BigDecimal newDiscount = details.discountAmount ?: 0.0G
+        boolean taxableChanged = context.productChanged ||
+            transaction.quantity?.compareTo(details.quantity) != 0 ||
+            transaction.rate?.compareTo(details.rate) != 0 ||
+            (transaction.discountAmount ?: 0.0G).compareTo(newDiscount) != 0
         transaction.quantity = details.quantity
         transaction.rate = details.rate
-        transaction.discountAmount = details.discountAmount ?: 0.0G
+        transaction.discountAmount = newDiscount
         transaction.type = details.type
-        // Recompute amount so we can enforce the per-party cap before mutating further.
-        BigDecimal newAmount = (transaction.lineItems?.size() > 0)
-            ? (transaction.lineItems.sum { (it.lineAmount ?: 0.0G) + (it.gstAmount ?: 0.0G) } ?: 0.0G)
-            : ((details.quantity ?: 0.0G) * (details.rate ?: 0.0G) - (details.discountAmount ?: 0.0G))
-        if (!transaction.party.isWithinMaxTransactionAmount(newAmount.setScale(2, java.math.RoundingMode.HALF_UP))) {
+        if (context.productChanged) transaction.product = details.product
+        // GST is recomputed only when the taxable value or product changes, so editing remarks on an
+        // old invoice keeps the GST it was issued with even if the product's rate changed since.
+        if (taxableChanged) transaction.applyProductGst()
+        BigDecimal newAmount = transaction.calculateAmount() as BigDecimal
+        if (!transaction.party.isWithinMaxTransactionAmount(newAmount)) {
             throw new ValidationException(
                 "Updated amount ₹${newAmount} exceeds the cap for '${transaction.party.name}' " +
                 "(₹${transaction.party.maxTransactionAmount}). Raise the cap on the party edit page if intentional."
@@ -431,7 +437,6 @@ class TransactionService {
             transaction.notes = details.notes
             transaction.notesUpdatedAt = details.notesUpdatedAt ?: new Date()
         }
-        if (context.productChanged) transaction.product = details.product
         transaction.calculateAmount()
     }
 
@@ -450,7 +455,7 @@ class TransactionService {
             if (finalInitial > 0) {
                 def acct = initialPaymentAccountId ? accountService.getById(initialPaymentAccountId) : existingInitialAccount
                 if (acct == null) throw new ValidationException("Initial payment requires an account selection.")
-                paymentService.addPaymentRecord(transaction, finalInitial, LocalDate.now(), "CASH", null, INITIAL_PAYMENT_REMARK, acct)
+                paymentService.addPaymentRecord(transaction, finalInitial, transaction.transactionDate.toLocalDate(), "CASH", null, INITIAL_PAYMENT_REMARK, acct)
             }
         }
     }
@@ -500,8 +505,9 @@ class TransactionService {
                                         String mode = "CASH",
                                         String referenceNumber = "",
                                         String remarks = "",
-                                        Long accountId = null) {
-        return paymentService.addPaymentToTransaction(transactionId, amount, mode, referenceNumber, remarks, accountId)
+                                        Long accountId = null,
+                                        LocalDate paymentDate = null) {
+        return paymentService.addPaymentToTransaction(transactionId, amount, mode, referenceNumber, remarks, accountId, paymentDate)
     }
 
     /**

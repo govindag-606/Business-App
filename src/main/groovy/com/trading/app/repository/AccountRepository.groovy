@@ -13,6 +13,10 @@ interface AccountRepository extends JpaRepository<Account, Long> {
     // Active accounts of a given type (BANK/CASH), name-sorted — for pick-lists.
     List<Account> findByTypeAndActiveTrueOrderByAccountHolderNameAsc(AccountType type)
 
+    // The current firm's chart-of-accounts (system) account with this name, or null if not seeded.
+    // The one shared lookup for "Capital A/c", "Sales", "Customer Advances", ... (tenant filter applies).
+    Account findFirstByIsSystemTrueAndAccountHolderName(String accountHolderName)
+
     /**
      * Sum of all CashPayments RECEIVED into a specific account
      */

@@ -63,7 +63,7 @@ class LoanRepaymentController {
             if (loan.type != AccountType.LIABILITY)
                 throw new ValidationException("Selected loan account is not a LIABILITY account.")
 
-            def interestLedger = accountService.getAllAccounts().find { it.isSystem && it.accountHolderName == "Interest Paid" }
+            def interestLedger = accountService.findSystemAccount("Interest Paid")
             if (interest.signum() > 0 && interestLedger == null)
                 throw new ValidationException("Interest Paid chart account missing — restart app to seed.")
 

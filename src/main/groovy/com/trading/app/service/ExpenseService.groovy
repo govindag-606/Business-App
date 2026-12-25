@@ -89,9 +89,7 @@ class ExpenseService {
         if (ledgerName == null) {
             throw new ValidationException("Unmapped expense category: ${expense.category}")
         }
-        Account targetLedger = accountRepository.findAll().find {
-            it.isSystem && it.accountHolderName == ledgerName
-        }
+        Account targetLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(ledgerName)
         if (targetLedger == null) {
             throw new ValidationException(
                 "Chart account '${ledgerName}' not seeded. Restart app to run ChartOfAccountsSeeder."

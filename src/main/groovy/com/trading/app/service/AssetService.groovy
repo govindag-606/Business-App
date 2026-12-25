@@ -58,7 +58,7 @@ class AssetService {
     //   paidFromAccountId provided → Dr Fixed Assets / Cr <bank-or-cash>  (real cash purchase)
     //   null                        → Dr Fixed Assets / Cr Capital A/c    (owner contributed in kind)
     private void postJournalForAssetCreate(Asset asset, Long paidFromAccountId) {
-        Account fixedAssets = findSystemAccount("Fixed Assets")
+        Account fixedAssets = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Fixed Assets")
         if (fixedAssets == null) {
             throw new ValidationException("Chart account 'Fixed Assets' not seeded. Restart app to run ChartOfAccountsSeeder.")
         }
@@ -66,10 +66,10 @@ class AssetService {
         if (paidFromAccountId != null) {
             creditSide = accountRepository.findById(paidFromAccountId).orElse(null)
             if (creditSide == null) {
-                creditSide = findSystemAccount("Capital A/c")
+                creditSide = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
             }
         } else {
-            creditSide = findSystemAccount("Capital A/c")
+            creditSide = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
         }
         if (creditSide == null) {
             throw new ValidationException("Capital A/c not seeded. Restart app to run ChartOfAccountsSeeder.")
@@ -100,8 +100,8 @@ class AssetService {
     int recordDepreciationForCurrentMonth() {
         LocalDate today = LocalDate.now()
         String tag = String.format("%04d-%02d", today.year, today.monthValue)
-        Account fixedAssets = findSystemAccount("Fixed Assets")
-        Account depExpense  = findSystemAccount("Depreciation")
+        Account fixedAssets = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Fixed Assets")
+        Account depExpense  = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Depreciation")
         if (fixedAssets == null || depExpense == null) return 0
 
         int posted = 0
@@ -131,10 +131,6 @@ class AssetService {
         // reuse journalService's underlying repo via its package-scope field would be cleaner,
         // but to keep this file self-contained we delegate through a tiny shim.
         return journalService.journalEntryRepository.findBySourceRef(ref)
-    }
-
-    private Account findSystemAccount(String name) {
-        accountRepository.findAll().find { it.isSystem && it.accountHolderName == name }
     }
 
     Asset update(Long id, Asset details) {
@@ -198,9 +194,9 @@ class AssetService {
             }
         }
 
-        Account fixedAssets = findSystemAccount("Fixed Assets")
-        Account gainAcc     = findSystemAccount("Gain on Sale of Assets")
-        Account lossAcc     = findSystemAccount("Loss on Sale of Assets")
+        Account fixedAssets = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Fixed Assets")
+        Account gainAcc     = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Gain on Sale of Assets")
+        Account lossAcc     = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Loss on Sale of Assets")
         if (fixedAssets == null || gainAcc == null || lossAcc == null) {
             throw new ValidationException(
                 "Chart of accounts not seeded: Fixed Assets / Gain on Sale / Loss on Sale missing. " +

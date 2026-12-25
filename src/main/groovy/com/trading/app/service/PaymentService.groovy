@@ -47,6 +47,7 @@ class PaymentService {
     // @Lazy breaks the AdvanceService → PaymentService → AdvanceService cycle;
     // the proxy is only resolved on first call, by which time Spring has wired both.
     @Autowired @Lazy AdvanceService advanceService
+    @Autowired @Lazy FinancialYearService financialYearService
 
     PaymentService(TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, PartyRepository partyRepository, AccountService accountService, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator, JournalService journalService, PartyLedgerAccountService partyLedgerAccountService) {
         this.transactionRepository = transactionRepository
@@ -73,7 +74,8 @@ class PaymentService {
                                         String mode = "CASH",
                                         String referenceNumber = "",
                                         String remarks = "",
-                                        Long accountId = null) {
+                                        Long accountId = null,
+                                        LocalDate paymentDate = null) {
         // Pessimistic write lock — prevents lost updates from concurrent payment writes.
         // CRITICAL: Lock Party FIRST, then Transaction to prevent deadlock.
         // (TransactionService.createTransaction() locks Party→Transaction; we must match that order.)
@@ -88,8 +90,9 @@ class PaymentService {
         def lockedTransaction = transactionRepository.findByIdWithPaymentsForUpdate(transactionId)
             .orElseThrow { new InvalidTransactionException("Transaction not found") }
 
-        if (lockedTransaction.closedAt != null)
-            throw new InvalidTransactionException("Cannot add payment to closed transaction. Financial year has been locked.")
+        // An invoice from a closed year can still be paid: the payment is its own voucher in the
+        // year it is made (last year's dues collected this year). Only the payment date's FY must be open.
+        LocalDate date = validatePaymentDate(paymentDate ?: LocalDate.now(), lockedTransaction)
 
         inputValidator.validateAmount(amount)
         if (!VALID_PAYMENT_MODES.contains(mode))
@@ -126,7 +129,7 @@ class PaymentService {
         def payment = new PaymentHistory(
             transaction    : lockedTransaction,
             amount         : amount,
-            paymentDate    : LocalDate.now(),
+            paymentDate    : date,
             paymentMode    : mode,
             referenceNumber: referenceNumber,
             remarks        : remarks ?: "Additional payment",
@@ -151,8 +154,22 @@ class PaymentService {
         // Pass the just-added PaymentHistory id so the journal sourceRef is per-payment,
         // allowing deletePayment to clean exactly that entry without touching the Sale voucher.
         Long newPaymentId = payment.id
-        postJournalForAdditionalPayment(savedTxn, amount, mode, selectedAccount, newPaymentId)
+        postJournalForAdditionalPayment(savedTxn, amount, mode, selectedAccount, newPaymentId, date)
         return savedTxn
+    }
+
+    // The date money actually moved (cheque / bank date), not the day it was typed in: never in the
+    // future, never before the invoice, never inside a financial year that is already closed.
+    private LocalDate validatePaymentDate(LocalDate date, Transaction tx) {
+        if (date.isAfter(LocalDate.now()))
+            throw new ValidationException("Payment date ${date} cannot be in the future.")
+        LocalDate invoiceDate = tx.transactionDate?.toLocalDate()
+        if (invoiceDate != null && date.isBefore(invoiceDate))
+            throw new ValidationException("Payment date ${date} cannot be before the invoice date ${invoiceDate}.")
+        String fy = financialYearService.calculateFinancialYear(date)
+        if (financialYearService.getClosedFinancialYears().contains(fy))
+            throw new ValidationException("Payment date ${date} falls in closed financial year ${fy}.")
+        return date
     }
 
     // Dual-write: mirror an additional (non-initial) payment on an existing invoice as
@@ -162,9 +179,9 @@ class PaymentService {
     //   PURCHASE payment → Dr Creditor(party)  / Cr <bank-or-cash>
     //   ADVANCE mode     → delegates to AdvanceService (Dr/Cr Customer/Supplier Advances
     //                      vs party ledger; sourceRef = "advance:${txId}")
-    private void postJournalForAdditionalPayment(Transaction tx, BigDecimal amount, String mode, Account account, Long paymentId) {
+    private void postJournalForAdditionalPayment(Transaction tx, BigDecimal amount, String mode, Account account, Long paymentId, LocalDate date) {
         if ("ADVANCE" == mode) {
-            advanceService.postAdvanceApplicationJournal(tx, amount)
+            advanceService.postAdvanceApplicationJournal(tx, amount, date)
             return
         }
         if (account == null) return
@@ -176,12 +193,12 @@ class PaymentService {
                 journalService.credit(account,     amount) ]
         journalService.post(
             VoucherType.PAYMENT,
-            LocalDate.now(),
+            date,
             "Payment on ${tx.invoiceNumber ?: ('#' + tx.id)} — ${tx.party.name}",
             lines,
             null,
             "payment:${paymentId}" as String,
-            tx.financialYear
+            com.trading.app.util.FinancialYears.labelOf(date)   // a payment belongs to the FY it was made in
         )
     }
 
@@ -197,13 +214,17 @@ class PaymentService {
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new InvalidTransactionException("Transaction not found") }
 
-        if (transaction.closedAt != null)
-            throw new InvalidTransactionException("Cannot delete payment from closed transaction. Financial year has been locked.")
-
         def payment = paymentHistoryRepository.findById(paymentId)
             .orElseThrow { new InvalidTransactionException("Payment not found") }
         if (payment.transaction?.id != transactionId)
             throw new ValidationException("Payment ${paymentId} does not belong to transaction ${transactionId}")
+        // A payment is locked by the year it was made in, not by its invoice's year.
+        LocalDate lockDate = payment.paymentDate ?: transaction.transactionDate?.toLocalDate()
+        if (lockDate != null) {
+            String fy = financialYearService.calculateFinancialYear(lockDate)
+            if (financialYearService.getClosedFinancialYears().contains(fy))
+                throw new InvalidTransactionException("Cannot delete a payment dated ${lockDate}: financial year ${fy} is closed.")
+        }
         def party = partyRepository.findById(transaction.party.id)
             .orElseThrow { new InvalidTransactionException("Party not found") }
 

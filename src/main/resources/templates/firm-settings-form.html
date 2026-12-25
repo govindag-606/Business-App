@@ -49,10 +49,9 @@
                 <div class="row">
                     <div class="col-md-3">
                         <div class="mb-3">
-                            <label for="financialYearStart" class="form-label">Financial Year Start</label>
-                            <input type="date" class="form-control" id="financialYearStart" name="financialYearStart"
-                                   th:value="${settings.financialYearStart}">
-                            <div class="form-text">Typically 1 April for Indian businesses.</div>
+                            <label for="financialYearFixed" class="form-label">Financial Year</label>
+                            <input type="text" class="form-control" id="financialYearFixed" value="1 April – 31 March" readonly disabled>
+                            <div class="form-text">Fixed by Indian income tax and GST law.</div>
                         </div>
                     </div>
                     <div class="col-md-3">

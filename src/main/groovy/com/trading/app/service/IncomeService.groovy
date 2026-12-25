@@ -91,9 +91,7 @@ class IncomeService {
         if (ledgerName == null) {
             throw new ValidationException("Unmapped income category: ${income.category}")
         }
-        Account sourceLedger = accountRepository.findAll().find {
-            it.isSystem && it.accountHolderName == ledgerName
-        }
+        Account sourceLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(ledgerName)
         if (sourceLedger == null) {
             throw new ValidationException(
                 "Chart account '${ledgerName}' not seeded. Restart app to run ChartOfAccountsSeeder."
