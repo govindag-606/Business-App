@@ -44,6 +44,8 @@ backups/
 
 # Real customer bills — keep out of git regardless of extension
 src/test/resources/bill-samples/
+# Asserts real values from those local-only bills
+src/test/groovy/com/trading/app/service/SampleInvoicesParseTest.groovy
 
 # Claude: local state ignored; the project skill and shared settings are tracked
 .claude/*

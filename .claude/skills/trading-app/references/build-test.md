@@ -24,7 +24,7 @@ Project rules: run tests after every code change; build must pass before a commi
 |---|---|---|
 | `AtomicDualWriteAuditTest` (3) | error | scaffold from 5069d30: passes `PartyDTO` where `Party` expected; runs without `TenantContext` (tenant 1 != -1) |
 | `IntensiveBusinessLogicTest.testCreateTransactionWithInitialPaymentAtCreation` | error | "Chart account 'Purchases' not seeded" — journal is fail-hard since 0775021 and this test does not seed the chart |
-| `SampleInvoicesParseTest` (2 of 4) | skipped | parser picks firm name / wrong invoice number on 2 real PDFs |
+| `SampleInvoicesParseTest` (2 of 4, local-only file, git-ignored since 2026-12-25: holds real bill values) | skipped | parser picks firm name / wrong invoice number on 2 real PDFs |
 
 ## Test map
 | Area | Tests (`src/test/groovy/com/trading/app/`) |
