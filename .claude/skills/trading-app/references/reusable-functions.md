@@ -1,0 +1,31 @@
+# Reusable functions — search here before writing new code (checked 2026-12-24)
+Paths are under `src/main/groovy/com/trading/app/`. Verify the name still exists before relying on it.
+
+| Need | Use |
+|---|---|
+| Validate input at a controller/service boundary | `util/InputValidator.validate*` — Amount, DecimalRange, IntRange, Quantity, Rate, Id, LocalDate, Required, StringLength, StringMinLength, Description (3-500), Phone, Gstin (trims + uppercases), PaymentMode, PaymentType, Party, Product, Account, Transaction |
+| Rounding / zero / scale | `util/AppConstants` — `ZERO`, `HUNDRED`, `DECIMAL_SCALE`, `CALCULATION_SCALE`, `DATA_EPOCH`, `END_OF_DAY_*`, `HISTORY_DAYS_30/90`. Money is BigDecimal, `setScale(2, HALF_UP)` |
+| Show rupees (en-IN 1,23,456.00) | `util/Inr.fmt` |
+| CSV out | `util/CsvEscaper.escape`/`row`, `util/LedgerCsvExporter.buildLedgerCsv`, `TransactionExportService` |
+| GST for a line / transaction | `service/GstCalculator.calculateGst`, `calculateGstAmount`, `calculateLineTotal`, `isExempt` |
+| Financial year of a date, FY lock | `FinancialYearService.calculateFinancialYear`, `isEditable`, `getClosedFinancialYears` (cached) |
+| FY dates / label (fixed 1 April – 31 March) | `util/FinancialYears.startOf(date)`, `labelOf(date)`, `startOf(label)`, `endOf(label)`. Never hard-code `LocalDate.of(y, 4, 1)` |
+| Single-line GST amount | `Transaction.applyProductGst()` (then `calculateAmount()`); formula `GstCalculator.calculateGstAmount` (static) |
+| Journal account of a party's advanceReceived / advanceGiven | `PartyLedgerAccountService.advanceBalanceAccount(party, receivedSide)` |
+| Next invoice number | `InvoiceSequenceService.nextForFinancialYear` (`peekNextForFinancialYear` for display) |
+| Post a double-entry voucher | `JournalService.post` (+ `debit`/`credit` line builders, `validate`) |
+| Ledger account for a party | `PartyLedgerAccountService.getOrCreateForParty` |
+| System (chart) account by name | `AccountRepository.findFirstByIsSystemTrueAndAccountHolderName(name)` (tenant-filtered, includes inactive); in controllers `AccountService.findSystemAccount(name)` (active only). Never `findAll().find { it.isSystem ... }` |
+| Closed / closable financial years | `FinancialYearService.getClosedFinancialYears` (cached per firm), `getClosableFinancialYears` |
+| Seed chart of accounts | `ChartOfAccountsSeeder.seedForAllFirmUsers` |
+| Account balance / default cash | `AccountService.computeBalance`, `getDefaultCashAccount`, `findDefaultCashAccount`, `getAllAccountsWithBalance`, `assertNotLiability`, `isAccountUnused`, `deactivateAccount` |
+| Party balances, ledger, summary | `PartyBalanceService.getPartyLedger`, `getPartySummary`, `getOpeningBalance`, `getAdvanceSummary`, `calculateNetPosition`, `recalculatePartyBalance` (PartyService delegates to these) |
+| Balance maths without DB | `BalanceCalculator.calculateBalancesByType`, `calculateNetPosition`, `calculateSettlementStatus`, `sumTransactionsDue` |
+| Advance usable / consume / reverse | `AdvanceBalanceCalculator.calculateAvailableAdvance`, `calculateUsableAdvance`, `consumeForTransaction`, `reverseConsumption`, `recordGiven`, `recordReceived`, `refundReceived`, `validateAdvanceAmount` |
+| Settle a party | `SettlementService.settleParty`, `getSettlementAnalysis` |
+| Stock on hand / for a sale | `InventoryService.getQuantity`, `availableForNewSale`, `availableForEditSale`, `recalculate`, `getAveragePrice`; low stock `StockAlertService.getLowStockAlerts` |
+| Filter transactions list | `TransactionFilterService.filter` with `dto/TransactionFilterCriteria` |
+| Firm settings (returns unsaved default if none) | `FirmSettingsService.getSettings`, `saveSettings` |
+| Bill / document files | `DocumentService.uploadDocument`, `uploadBillBytes`, `getPrimaryBill` |
+| Party/transaction lookups for update | repositories' `findByIdForUpdate` (pessimistic write lock) before changing balances |
+| Errors | `exception/*`: `ValidationException`, `BusinessRuleViolationException`, `InvalidTransactionException`, `InsufficientBalanceException`, `AdvanceBalanceException`, ...; `GlobalExceptionHandler` renders them |

@@ -1,0 +1,59 @@
+# Business rules (Indian trading firm) — checked against code 2026-12-24
+Code wins over this file; if they differ, fix this file. Paths under `src/main/groovy/com/trading/app/`.
+When unsure about Indian GST / commerce meaning, ask the owner instead of guessing.
+
+## GST
+- GST **rate** belongs only to `Product.gstRate` (HSN slab 0/5/12/18/28; default 0 = no GST). No rate fallback from party or firm.
+- Single-line GST amount is set in one place, `Transaction.applyProductGst()` (rate × (qty×rate − discount), 2 dp), called at create (controller, service, bill import, bulk import update) and on edit only when qty/rate/discount/product change. Stored in `Transaction.gstAmount`; `amount` includes it. Journal posts it to GST Output/Input; the invoice prints the stored figure (CGST = tax/2 rounded, SGST = rest). Forms show it read-only (JS mirror). 2026-12-25
+- Firm and party carry a GST **number** (GSTIN, 15 chars), `FirmSettings.gstNumber`, `Party.gstNumber`; validated and uppercased by `InputValidator.validateGstin`.
+- `InvoiceLineItem.gstRate` is copied from the product when the line is made (later product edits don't change old invoices).
+- Party category INDIVIDUAL = B2C (GSTIN optional, address shown), BUSINESS = B2B (GSTIN required). Line items carry CGST+SGST or IGST (`InvoiceLineItem.igstPercent` etc.).
+- Tax invoices only for SALE. e-Invoice eligibility depends on the firm's annual turnover, not one transaction's amount (logic lives on the `Transaction` entity).
+
+## Advances and opening balance
+- `Party.advanceReceived` (they paid us ahead, ≥0) and `Party.advanceGiven` (we paid them ahead, ≥0). `getAdvanceBalance()` = received − given (transient, for old readers). The old signed `advanceBalance` field is gone.
+- Cash payment (`CashPaymentService` ~L123): RECEIVED → `recordReceived`; PAID while `advanceReceived > 0` → `refundReceived` (repaying their advance); other PAID → `recordGiven`.
+- Usable advance (`AdvanceBalanceCalculator.calculateUsableAdvance`): SALE uses `advanceReceived`, PURCHASE uses `advanceGiven`.
+- Party ledger shows `advanceRemaining = |received − given|`, colour by sign (`PartyBalanceService.getPartyLedger`).
+- Advance can be applied at transaction create (`useAdvance`/`advanceAmount` → `TransactionService.createTransaction` → `AdvanceService.applyAdvanceToTransaction`) or later via POST `/transactions/{id}/add-payment` (`useAdvancePayment`/`advanceAmountPayment`).
+- Opening balance: `Party.openingBalance` is saved as 0; the amount and direction live in a `CashPayment` with `paymentMode=OPENING` (form: RECEIVED = "we owe them", PAID = "they owe us"). Contra is Opening Balance Equity both ways. Owner decision: not editable after creation.
+- One running balance per party (2026-12-25): a cash RECEIVED first settles `advanceGiven`, the rest raises `advanceReceived`; a PAID first refunds `advanceReceived`, the rest raises `advanceGiven` (`CashPaymentService.createCashPaymentWithAdvanceUpdate`). Journal account per side: `PartyLedgerAccountService.advanceBalanceAccount` — BUYER's dues and SUPPLIER's payable in the party's own ledger; true advances (BUYER/BOTH received, SUPPLIER/BOTH given) in Customer/Supplier Advances. Party type cannot change once it has any transaction or cash payment.
+- Open: a cash receipt does not settle open invoice dues (it becomes an advance to apply by hand); BOTH party's opening dues sit in Supplier Advances.
+- Party ledger rows are classified by a structural `entryKind`, never by matching description text (old "cash"/"Cashew" false match).
+
+## Payments and locking
+- `Transaction.paidAmount` and `dueAmount` are `@Formula` sums over `payment_history` (only `@Formula` fields in the app).
+- Later payment on an invoice carries a user-chosen date (`PaymentService.validatePaymentDate`): not future, not before the invoice, not in a closed FY. A closed-year invoice can be paid in an open year. Delete locks by the payment's own date FY; clear-all still blocked on closed invoices. Initial payment is dated with the invoice.
+- Before changing a party's balance, lock it: `PartyRepository.findByIdForUpdate` (PESSIMISTIC_WRITE). Used in AdvanceService, PaymentService, TransactionService, SettlementService, PartyReconciliationService, PartyBalanceService, PartyService. `CashPaymentService` gets the party from its caller.
+- Transaction type (SALE/PURCHASE) and party cannot change on edit (owner: expected).
+- Only one CASH account is allowed (owner: intentional). Payments, expenses etc. cannot be booked against a LIABILITY (loan) account; money to/from a loan goes through account transfer (`AccountService.assertNotLiability`).
+
+## Financial year
+- FY is fixed 1 April – 31 March (`util/FinancialYears`; settings field is read-only text). `FirmSettings.financialYearStart` is informational only.
+- Close: Settings page → "Close Financial Year" → POST `/settings/close-fy` → `FinancialYearService.closeFinancialYear` (FIRM user only; label must be a real FY like 2024-25; only after the FY end, which follows the firm's FY start). Batch `@Modifying` updates set `closedAt` on transactions, expenses, income, then closing journals move P&L and Drawings into Capital A/c (proprietorship; Retained Earnings unused). P&L reports exclude `fyClose:` vouchers, so a closed year still shows its figures; balance sheet adds profit of earlier unclosed years. Closed rows are read-only (`isEditable`). Irreversible.
+- `getClosedFinancialYears` is cached per firm (key = TenantContext user id); evicted after commit of a close. `getClosableFinancialYears` lists ended, unclosed years with data.
+- Open: credit / debit notes (Sec 34) do not exist; `createAdjustmentEntry` is the stub.
+- `createAdjustmentEntry` (no UI): always a PURCHASE, so works only for supplier parties, and posts no journal — owner decision needed before wiring.
+
+## Invoice numbers
+- `InvoiceSequenceService.nextForFinancialYear` uses a persistent `InvoiceCounter` per firm + FY. Owner decision: never reuse a number after delete; gaps are fine.
+
+## Bill import (PDF → draft → review → commit)
+- Needs the firm's GSTIN in Firm Settings (else `IllegalStateException`).
+- Direction (`BillTextParser.detectDirection`): our GSTIN absent → reject; only our GSTIN → SALE (B2C); ours before the other GSTIN → SALE (we are seller, top of bill); after → PURCHASE; positions unclear → SALE.
+- Firm-name check (`BillImportService.validateFirmName`): name on the line above our GSTIN, fuzzy match to `FirmSettings.firmName` (`normalizeName`: Shree↔Shri, Pvt Ltd↔Private Limited; `levenshteinDistance` ≤ max(2, 5% of shorter)). Result MATCH / MISMATCH / NOT_FOUND is a warning only; save is allowed.
+- Party name side: the fuzzy check only confirms which side is ours; the other GSTIN's block is the party.
+
+## Validation
+- Backend `InputValidator` is the source of truth; forms mirror it with plain HTML5 attributes (required, min, max, pattern, minlength, maxlength, step) — no heavy JS. Plan: `docs/VALIDATION_MASTER_PLAN.md`.
+- Phone: exactly 10 digits starting 6-9, optional `+91` with space/dash: `^(\+91[\s\-]?)?[6-9]\d{9}$` (InputValidator, party-form, firm-settings-form).
+- Description fields 3-500 chars (`validateDescription`).
+
+## Firm settings / dashboard
+- `FirmSettingsService.getSettings` returns an unsaved default when no row exists. Dashboard banner "complete firm settings" shows only while `firmSettings.id == null`; saving once (even with GST blank) dismisses it. Don't key it on GST being filled.
+- Bank fields (`bankName`, `accountNumber`, `ifscCode`, `bankBranch`) are nulled for CASH accounts, blanks → null (`AccountService.normalizeBankFields`).
+
+## UI conventions
+- Pages use `th:replace="~{layout :: html(title=..., content=~{::.content})}"`: a page's own `<head>` is discarded. Put assets in `layout.html` or inside `.content`; prefer native inputs (`<input type="date">`). `invoice.html`, `login.html` don't use the layout.
+- Pincode autocomplete is inline in `layout.html` (loads `/static/pincodes.json`, falls back to api.postalpincode.in for unknown 6-digit pins); bind with `[data-pincode]` inside `[data-address-block]`.
+- Owner prefers root-cause fixes over hiding symptoms (e.g. real `/.well-known/**` mapping, not log suppression).

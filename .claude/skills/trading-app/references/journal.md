@@ -1,0 +1,68 @@
+# Double-entry journal ("dual-write") — code map, checked 2026-12-24
+Design intent: `docs/architecture/accounting-refactor.md` (may lag). Paths under `src/main/groovy/com/trading/app/`.
+Every money event saves its business row AND a balanced `JournalEntry` (+ `JournalLine`s) in the same DB transaction.
+
+## JournalService
+- `post(VoucherType, LocalDate, narration, List<JournalLine>, voucherNumber?, sourceRef?, financialYear?)` — propagation REQUIRED (joins caller tx);
+  calls `ChartOfAccountsSeeder.ensureSeededForCurrentTenant()` first, then `validate`, rounds lines to 2 dp, saves.
+- `validate` throws `ValidationException`: null type/date, <2 lines, null account ("Line N: account is required."), negative, both/neither Dr+Cr, unbalanced.
+- `debit(account, amt, memo?)` / `credit(...)` build lines; `deleteBySourceRef(ref)` deletes by exact `sourceRef`.
+- Each voucher has a `sourceRef` naming its origin: `transaction:ID`, `cogs:ID`, `inventoryIn:ID`, `advance:txId`, `payment:paymentHistoryId`, `cashPayment:ID`,
+  `accountOpening:ID`, `openingStock:productId`, `expense:ID`, `income:ID`, `accountTransfer:ID`, `loanRepay:loanId:<millis>`, `asset:ID`,
+  `assetDep:ID:YYYY-MM`, `assetDispose:ID`, `fyClose:FY`, `fyDrawings:FY`.
+
+## Chart of accounts (`ChartOfAccountsSeeder`, 27 system accounts, `isSystem=true`, `type=null`)
+ASSET: Debtors (Receivables), Inventory, Fixed Assets, GST Input, Supplier Advances ·
+LIABILITY: Creditors (Payables), Customer Advances, GST Output ·
+EQUITY: Capital A/c, Drawings A/c, Retained Earnings, Opening Balance Equity ·
+INCOME: Sales, Discount Received, Interest Income, Other Income, Gain on Sale of Assets ·
+EXPENSE: Purchases, Cost of Goods Sold, Rent, Salary, Transport, Depreciation, Interest Paid, Discount Given, Misc Expenses, Loss on Sale of Assets.
+Seeded at startup for every FIRM user (`seedForAllFirmUsers` via `StartupSeed`), when admin creates a firm, and lazily on each post. Idempotent by name.
+Party ledgers: `PartyLedgerAccountService.getOrCreateForParty` makes a child account under Creditors (SUPPLIER) or Debtors (others) on first use.
+User-made accounts: `AccountType` CASH/BANK/LIABILITY(loan)/LEDGER.
+
+## Who posts what
+| Event | Method | Dr | Cr |
+|---|---|---|---|
+| Sale | `TransactionService.postJournalForNewTransaction` | party ledger (unpaid) + bank/cash (paid at create) | Sales (net) + GST Output |
+| Purchase | same | Purchases (net) + GST Input | party ledger (unpaid) + bank/cash (paid) |
+| Stock purchase, extra | same (`inventoryIn:`) | Inventory (qty×rate) | Purchases |
+| COGS on stock sale | same (`cogs:`) | Cost of Goods Sold (qty×avg price) | Inventory |
+| Later payment on invoice | `PaymentService.postJournalForAdditionalPayment` (payment date; FY label of that date) | SALE: bank/cash · PURCHASE: party | SALE: party · PURCHASE: bank/cash |
+| Advance applied to invoice | `AdvanceService.postAdvanceApplicationJournal` (dated when applied) | SALE: received-side account · PURCHASE: party | SALE: party · PURCHASE: given-side account |
+| Party-level cash payment (cash form, reconciliation adjustment) | `CashPaymentService.postJournalForCashPayment` (settled/fresh split from `createCashPaymentWithAdvanceUpdate`) | RECEIVED: bank/cash · PAID: received-side (settled) + given-side (fresh) | RECEIVED: given-side (settled) + received-side (fresh) · PAID: bank/cash |
+| Party opening balance (mode OPENING) | same, from `PartyService.createOpeningAdvance` | RECEIVED: Opening Balance Equity · PAID: given-side | RECEIVED: received-side · PAID: Opening Balance Equity |
+| Account opening balance | `AccountService.postOpeningCapitalJournal` | CASH/BANK: account · LIABILITY: Opening Balance Equity | CASH/BANK: Capital · LIABILITY: loan |
+| Opening stock | `InventoryService.postOpeningStockJournal` | Inventory | Capital |
+| Expense / drawings | `ExpenseService.postJournalForExpense` | category ledger / Drawings A/c | paying account |
+| Income / capital introduced | `IncomeService.postJournalForIncome` | receiving account | Interest/Other Income / Capital |
+| Account transfer, loan draw (CONTRA) | `AccountTransferService.postJournalForTransfer` | to-account | from-account |
+| Loan EMI | `LoanRepaymentController.submit` (journal only, no business row) | loan (principal) + Interest Paid | bank |
+| Asset buy / depreciation / disposal | `AssetService.postJournalForAssetCreate` / `recordDepreciationForCurrentMonth` (POST `/assets/record-depreciation`, manual) / `dispose` | Fixed Assets / Depreciation / bank + Loss | paid-from (else Capital) / Fixed Assets / Fixed Assets + Gain |
+| Year-end close | `FinancialYearService.postClosingJournals` | Income accounts (+Capital if loss); Capital for drawings | Expense accounts (+Capital if profit); Drawings |
+
+Received-side / given-side account = `PartyLedgerAccountService.advanceBalanceAccount(party, receivedSide)`: SUPPLIER received → own ledger, BUYER given → own ledger, else Customer / Supplier Advances.
+
+## Edit / delete
+- Transaction edit: `deleteJournalForTransaction` removes `transaction:`, `cogs:`, `inventoryIn:`, `advance:` (errors only logged), then re-posts. No transaction delete exists.
+- Payment delete / clear: deletes `payment:ID` (+ advance journal if ADVANCE).
+- Expense / income delete: delete their `expense:`/`income:` voucher. Asset edit re-posts (credit always Capital); asset delete removes `asset:` + `assetDispose:` but not `assetDep:*`.
+- Account opening edit re-posts only while account unused. No edit/delete for cash payments or transfers.
+
+## Reports
+- From journal (`LedgerReportService` via `JournalLineRepository.sumSignedBalance`/`findForAccount`): `/balance-sheet`, `/pnl`, `/trial-balance`, `/day-book`, `/account-ledger/{id}`, FY close, account balances, capital on party page.
+- From business tables: `ReportService` (`/reports`, daily ledger, dashboard) and `AccountingReportService` — called by `ReportController` (`/reports`), so the `@Disabled` reason in `AccountingReportServiceTest` ("no production caller") is wrong. `/reports` shows both kinds side by side and they can disagree.
+
+## Repair tools
+- `JournalBackfillService.replayAll` — runs at every startup and POST `/admin/accounting/backfill` (ADMIN); posts only missing `sourceRef`s; logs party drift.
+  Does not replay `payment:`, `cogs:`, `assetDispose:`, `assetDep:`; replayed sale/purchase drops the initial-payment leg.
+  `replayCashPayments` uses the advance mapping; it cannot tell a historic refund from a new advance, so every replayed PAID goes to Supplier Advances.
+- `JournalReconciliationService.report` — GET `/admin/accounting/reconciliation`; compares row counts vs distinct sourceRefs (no amounts; no payment/cogs/advance/opening).
+
+## Gaps found by code reading (not yet proven by a test; see open-issues.md)
+1. Silent skips (no error/log): COGS when no avg price/account; stock-in without Inventory account; account opening without Capital/OBE; opening stock; depreciation without chart; extra payment without account.
+2. FIXED 2026-12-24 (5847ff3): cash-form/opening payments now post to Customer/Supplier Advances (`AdvanceJournalTest`). Rows already in a DB keep the old party-ledger/Capital posting until re-posted (backfill skips posted refs).
+3. Deleting an initial payment (leg inside `transaction:ID`) leaves its bank leg in the journal; voucher not re-posted.
+4. Opening balance is still modelled as an advance (owner's form: "Opening Advance Type"); journal now matches that. Opening AR/AP as dues is a separate design question.
+5. Single-line transactions may miss the GST leg (flagged in accounting-refactor.md; not checked in code).
+6. `JournalBackfillService.replayForCurrentTenant` `@Transactional` is self-invoked (Spring proxy probably ignores it).

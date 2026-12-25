@@ -45,5 +45,10 @@ backups/
 # Real customer bills — keep out of git regardless of extension
 src/test/resources/bill-samples/
 
-# Agent worktree scratch
-.claude/
+# Claude: local state ignored; the project skill and shared settings are tracked
+.claude/*
+!.claude/settings.json
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/trading-app/
+.claude/skills/trading-app/**/*.local.md

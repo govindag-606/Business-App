@@ -46,14 +46,14 @@
       "Bash(./mvnw clean *)",
       "Bash(timeout 30 ./mvnw spring-boot:run -q)",
       "Bash(curl -s http://localhost:8080/)",
-      "Bash(timeout 35 ./mvnw spring-boot:run -q)",
-      "Bash(pkill -9 -f java)",
-      "Bash(pkill -9 -f mvn)",
-      "Bash(rm -rf \"/home/rxadmin/Downloads/Downloads2/Trading App/data/\"*)"
+      "Bash(timeout 35 ./mvnw spring-boot:run -q)"
     ],
     "deny": [
       "Read(./.env)",
-      "Read(./.env.*)"
+      "Read(./.env.*)",
+      "Bash(gh *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)"
     ]
   }
 }

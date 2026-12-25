@@ -1,0 +1,33 @@
+# Module map: symptom → where to look first (checked 2026-12-24)
+Paths under `src/main/groovy/com/trading/app/`, templates under `src/main/resources/templates/`.
+Most-changed files (last 200 commits): PartyBalanceService 36, TransactionController 35, TransactionService 26, party-history.html 20, party-form.html 18, Transaction 17, layout.html 16.
+
+| Symptom / area | Look first | Then |
+|---|---|---|
+| Party balance, outstanding, advance wrong | `service/PartyBalanceService` (`getPartyLedger`, `entryKind` routing) | `BalanceCalculator`, `AdvanceBalanceCalculator`, `AdvanceService`, `party-history.html`, `party-summary.html` |
+| Opening balance | `PartyService.createParty`/`updateParty`, `CashPaymentService` (mode OPENING) | `party-form.html` |
+| Sale/purchase create or edit fails / wrong total | `controller/TransactionController`, `service/TransactionService` | `TransactionValidator`, `entity/ledger/Transaction` (`calculateAmount`, invoice eligibility), `InvoiceLineItem`, `transaction-form.html`, `transaction-edit-form.html` |
+| Invoice page / number | `TransactionController` `/{id}/invoice`, `invoice.html` | `InvoiceSequenceService`, `InvoiceCounter`, `GstCalculator` |
+| Payment against a bill | `controller/TransactionPaymentController`, `service/PaymentService` | `transaction-payment-form.html`, `PaymentHistory` |
+| Party-level cash payment / advance | `CashPaymentController`, `CashPaymentService`, `CashPaymentFactory` | `AdvanceBalanceCalculator` |
+| Settlement / party reconciliation | `SettlementService`, `PartyReconciliationService` | `party-reconciliation.html` |
+| Reports wrong (P&L, BS, TB, day book, ledger) | `JournalService`, `LedgerReportService`, `controller/LedgerReportController` | see journal.md; `JournalReconciliationService`, `JournalBackfillService` |
+| "Chart account 'X' not seeded" | `ChartOfAccountsSeeder` | `StartupSeed`, test setup |
+| Dashboard numbers / reports page | `DashboardController`, `ReportService`, `PartyRankingService`, `StockAlertService` | `dashboard.html`, `reports.html` |
+| Stock wrong / low-stock alert | `InventoryService`, `StockAlertService` | `Inventory`, `Product.openingStock`, `inventory.html` |
+| Bill PDF import | `BillTextParser` (`detectDirection`, `findFirmNameAboveGstin`) | `BillImportService`, `ImportValidationService`, `bill-import-review.html`; flow `docs/architecture/flows/bill-import-to-ledger.html` |
+| GST amount | `GstCalculator` | `Product.gstRate`, `InvoiceLineItem` |
+| FY close / "cannot edit closed" | `FinancialYearService` | repositories' `closeFinancialYear` |
+| Accounts, transfers, loans | `AccountService`, `AccountTransferService`, `LoanRepaymentController` | `account-form.html`, `loan-repay-form.html` |
+| Expense / income / asset | `ExpenseService`, `IncomeService`, `AssetService` | their forms |
+| Bank statement reconciliation | `BankStatementParser`, `ReconciliationService` | `static/js/reconciliation.js`, `reconciliation*.html` |
+| Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService`, `BulkImportService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |
+| Login, users, wrong firm's data visible / missing | `config/SecurityConfig`, `security/TenantInterceptor`, `CurrentTenantResolver` | `UserService`, `AdminUserController` — security-sensitive, flag for review |
+| Form field ignored on save | the controller's POST handler (unbound `@RequestParam`) | DTO in `dto/` |
+| Form won't submit, no message | template HTML5 attrs + JS bounds initial values | `layout.html` (page `<head>` dropped) |
+| Page asset (CSS/JS) not loading | `layout.html` | known-patterns.md |
+| Boot fails: ConflictingBeanDefinition | stale `target/classes` | `scripts/check-stale-classes.sh`, `./mvnw clean` |
+| Search | `SearchService`, `SearchController` | `search.html` |
+| Documents attached to bills | `DocumentService`, `DocumentController` | `Document` |
+
+Per-module docs (may lag): `docs/architecture/modules/<module>.html`.

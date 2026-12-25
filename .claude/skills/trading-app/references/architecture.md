@@ -1,0 +1,59 @@
+# Architecture (checked 2026-12-24 on feature/standardise 4094c16)
+
+## Stack
+Spring Boot 3.2.11 · Java 17 · Groovy 4.0.22 (gmavenplus) · Thymeleaf · Spring Security (form login, BCrypt) · Spring Data JPA / Hibernate ·
+H2 file DB · Caffeine cache · PDFBox 3 (bill PDFs) · commons-csv. Only `src/main/java/com/trading/app/TradingApplication.java` is Java; everything else is Groovy.
+No new dependencies without the owner's approval.
+
+## Layers
+```
+browser ─▶ controller (31) ─▶ service (48) ─▶ repository (20) ─▶ H2 ./data/tradingdb
+                │                  └─▶ JournalService.post (same @Transactional) ─▶ journal_entry / journal_line
+                └─▶ Thymeleaf template (47, all wrapped by layout.html)
+```
+Packages under `src/main/groovy/com/trading/app/`: `config` (Security, Web, Hibernate, StartupSeed), `controller`, `service`, `repository`,
+`entity` (+ `entity/account`, `entity/ledger`, `entity/party`), `dto`, `exception`, `security` (tenant), `util`.
+Old event/saga pattern was removed in 08f3cd7; everything is plain ACID service calls + pessimistic locks.
+
+## Users, firms, tenancy
+- `User` (`app_user`): `role` = `ADMIN` or `FIRM`. One FIRM user = one firm (tenant). ADMIN only manages users/backups (`/admin/**`).
+- Tenant column `ownerUserId` with Hibernate `@TenantId` on almost every entity (Party, Product, Transaction, Account, JournalEntry/Line, FirmSettings, ...).
+- Per request: `TenantInterceptor` (registered in `WebConfig`) → `TenantContext.setUserId(user.id)` for FIRM, `-1` for ADMIN → `CurrentTenantResolver` gives Hibernate the id.
+- No context (tests, scheduler, admin) → tenant `-1` → firm rows invisible and inserts fail with
+  "assigned tenant id differs from current tenant id". Tests and jobs must call `TenantContext.setUserId(...)` and `clear()` after.
+- Raw SQL / H2 console ignore the tenant filter.
+
+## Security
+- `config/SecurityConfig.groovy`: everything authenticated except static, `/login`, `/.well-known/**`; `/admin/**` and `/h2-console/**` need ROLE_ADMIN.
+- CSRF disabled and `/admin/restore` runs SQL scripts: acceptable only because `server.address=127.0.0.1`. Exposing on LAN needs CSRF tokens in forms + review first.
+- Bootstrap admin `admin`; password from `app.admin.password` or generated once and printed at first startup (never print or store it).
+- Any change to auth, tenancy, backup/restore or user handling: flag for human review.
+
+## Config
+| File | Key facts |
+|---|---|
+| `application.properties` | H2 `jdbc:h2:file:./data/tradingdb`; `ddl-auto=${JPA_DDL_AUTO:update}` (never `create-drop`: wipes data on devtools restart); isolation READ_COMMITTED; lock timeout 5 s; Hikari 20; Caffeine 500/1h; locale `en-IN` fixed; port 8080 on 127.0.0.1; multipart 200 MB; logs WARN except `StartupSeed`, `BackupSchedulerService` |
+| `application-prod.properties` | `ddl-auto=validate`, H2 console off, datasource + admin password from env vars (`DB_URL`, `DB_USER`, others named in the file) |
+| `src/test/resources/application.properties` | in-memory H2, `create-drop` |
+| `messages.properties`, `messages_es.properties` | i18n strings |
+No Flyway/Liquibase: schema comes from Hibernate `ddl-auto=update`. `StartupSeed` runs data clean-ups and logs row counts at boot.
+
+## Data model (tables)
+| Area | Entity (table) |
+|---|---|
+| Firm | `User` (app_user), `FirmSettings` (firm_settings: firmName, ownerName, gstNumber=GSTIN, isRegistered, state/stateCode, financialYearStart, backupFrequency/RetentionCount/Directory, invoiceNotes/Terms, overdueThresholdDays, defaultBankAccountId) |
+| Parties | `Party` (party: openingBalance(+Date), currentBalance, advanceGiven, advanceReceived, getAdvanceBalance(), gstNumber, isRegistered, maxTransactionAmount), `SavedAddress`; enums `PartyType` SUPPLIER/BUYER/BOTH/PROPRIETOR, `PartyCategory` INDIVIDUAL(B2C)/BUSINESS(B2B) |
+| Products / stock | `Product` (gstRate, hsnCode, unit, openingStock, openingStockRate, minStockLevel; no costPrice field), `Inventory` |
+| Trading | `Transaction` (transaction; `TransactionType` SALE/PURCHASE, `TransactionCategory` STOCK/CASH_ONLY, `TransactionStatus` ACTIVE), `InvoiceLineItem`, `InvoiceCounter` |
+| Money | `PaymentHistory` (payments against a transaction; `PaymentMode` CASH/CHEQUE/ONLINE/BANK_TRANSFER/OPENING/ADVANCE), `CashPayment` (party-level RECEIVED/PAID, advances, opening), `Account` (`AccountType` CASH/BANK/LIABILITY/LEDGER, `AccountCategory`), `AccountTransfer` |
+| Ledger | `JournalEntry` (`VoucherType` SALE/PURCHASE/RECEIPT/PAYMENT/CONTRA/JOURNAL), `JournalLine` (Dr/Cr per account) |
+| Other books | `Expense` (`ExpenseCategory`), `Income` (`IncomeCategory`), `Asset` |
+| Bank recon | `TransactionReconciliation` (`ReconciliationStatus` PENDING/MATCHED/UNMATCHED/AMBIGUOUS/MANUAL_OVERRIDE) |
+| Files | `Document` (`DocumentKind` PRIMARY_BILL/SUPPORTING) |
+`MoneyMovement` is a shared non-entity helper type.
+
+## Repo documents (reference, may lag the code)
+- `docs/architecture/index.html` (+ `modules/*.html`, `flows/bill-import-to-ledger.html`, `data-model.html`, `glossary.html`), `docs/architecture/accounting-refactor.md`
+- `docs/issues/read.txt` (owner's decisions), `docs/issues/suggest.txt` (outside review), `docs/issues/index.html`
+- `docs/archive/2026-07-audits/` (`AUDIT_PARTY_CATEGORY.md`, `BUSINESS_QA_AUDIT.md`, 2026-07-08 audits, historical), `docs/VALIDATION_MASTER_PLAN.md` (form validation plan)
+- `.github/appmod/appcat/` is a one-off Azure migration scan (Feb 2026), not CI.

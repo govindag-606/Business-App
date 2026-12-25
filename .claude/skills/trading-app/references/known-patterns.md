@@ -1,0 +1,26 @@
+# Known patterns: symptom → cause → check
+Each row came from a real bug in this repo. Add a row when a new cause is found.
+
+| Symptom | Cause | Check / fix |
+|---|---|---|
+| "Transaction not found", "Party must be selected" right after editing a template | `ddl-auto=create-drop` wiped data on devtools restart | `application.properties` must say `update` (default via `JPA_DDL_AUTO`) |
+| `paidAmount`/`dueAmount` stays 0 in a test after saving a payment | `@Formula` evaluated at load; session returns cached entity | `flush()` + `entityManager.evict(txn)` before re-reading |
+| "assigned tenant id differs from current tenant id: X!=-1" | code ran without `TenantContext` (test, scheduler, admin) | `TenantContext.setUserId(firmUserId)` … `clear()` |
+| Admin sees empty lists on firm pages | by design: ADMIN gets tenant -1 | log in as the FIRM user |
+| "Chart account 'X' not seeded; cannot post journal" | journal posting is fail-hard (0775021); firm/test has no chart | run `ChartOfAccountsSeeder` for that firm; in tests seed in setup |
+| Form refuses to submit silently; console "An invalid form control is not focusable" | hidden input invalid because JS set `max=0` before AJAX bound arrived | seed JS bounds from a server-rendered model value |
+| HTML5 validation "not working" per user | browser extension/tooltip off-screen | prove with Playwright: `input.validity`, `form.reportValidity()` |
+| Page CSS/JS from its `<head>` never loads (e.g. unstyled flatpickr calendar) | `layout.html` keeps only `.content` | move asset into layout or `.content`; prefer native inputs |
+| Submitted field silently not saved (e.g. GST number, overdueThresholdDays) | POST handler had no `@RequestParam`/binding for it | check the controller handler and DTO |
+| Party ledger ignores cash rows | description text matching ("Payment" vs "payment", "Cashew" matching "cash") | classify by `entryKind`, never by description text |
+| Advance shown on wrong side | sign confusion between given/received | use `advanceGiven`/`advanceReceived`; SALE uses received, PURCHASE uses given |
+| ₹0.01 drift in totals | BigDecimal division without scale | `setScale(2, HALF_UP)`; `GstCalculator` halves with scale |
+| Boot: ConflictingBeanDefinitionException after rename/move | stale `.class` left by gmavenplus incremental build | `scripts/check-stale-classes.sh`; `./mvnw clean` |
+| Maven: "invalid flag: --release" | JDK 1.8 default | `JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` |
+| Slow party ranking / stock alerts | nested `findAll` (N+1, O(n²+)) | load once, group in memory (`InventoryRepository.findAllWithProducts` exists but has no caller) |
+| `@CacheEvict`/`@Transactional` on a method "does nothing" | called from inside the same bean: Spring proxy skipped | call through another bean, or evict explicitly (`TransactionSynchronization.afterCommit` + `CacheManager`) |
+| One firm sees another firm's cached result | `@Cacheable` without tenant in the key | key on `TenantContext.getUserId()` |
+| Journal debits an advance account nobody credited | party-level cash payment posted to party ledger | advances go to Customer/Supplier Advances (fixed 2026-12-24) |
+| Lost update on party balance under concurrent edits | no row lock | `PartyRepository.findByIdForUpdate` first |
+| Bill import says "Firm GSTIN required" | Firm Settings has no GSTIN | fill `/settings` GST number |
+| Bill import picks wrong party / invoice no. on some PDFs | parser heuristics (2 sample tests `@Disabled`) | `BillTextParser`, `SampleInvoicesParseTest` with `bill-samples/` |
