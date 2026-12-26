@@ -45,7 +45,7 @@
 <details>
 <summary>POST /transactions/import-bill → session-cached BillDraftDTO</summary>
 <div class="body">
-<p class="src">Entry: <code>BillImportController.uploadBill</code> → <code>BillImportController.groovy:71-87</code>. Service: <code>BillImportService.parseBill</code> → <code>BillImportService.groovy:44-70</code> (<code>@Transactional(readOnly=true)</code>).</p>
+<p class="src">Entry: <code>BillImportController.uploadBill</code> → <code>BillImportController.groovy-87</code>. Service: <code>BillImportService.parseBill</code> → <code>BillImportService.groovy:44-70</code> (<code>@Transactional(readOnly=true)</code>).</p>
 <pre class="mermaid">
 sequenceDiagram
   participant C as BillImportController
@@ -88,7 +88,7 @@ sequenceDiagram
 <details>
 <summary>GET /transactions/import-bill/{draftId}/review</summary>
 <div class="body">
-<p class="src">Entry: <code>BillImportController.reviewDraft</code> → <code>BillImportController.groovy:89-103</code>.</p>
+<p class="src">Entry: <code>BillImportController.reviewDraft</code> → <code>BillImportController.groovy-103</code>.</p>
 <p>Loads <code>BillDraftDTO</code> from session. Expired → flash error, redirect to upload. Otherwise renders <code>bill-import-review.html</code> with:</p>
 <ul>
   <li><code>draft</code> — the <code>BillDraftDTO</code> with pre-matched party/products and warnings</li>
@@ -101,7 +101,7 @@ sequenceDiagram
 <details>
 <summary>POST /transactions/import-bill/{draftId}/commit → redirect /transactions</summary>
 <div class="body">
-<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillImportController.groovy:105-248</code>.</p>
+<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillImportController.groovy-248</code>.</p>
 <pre class="mermaid">
 sequenceDiagram
   participant C as BillImportController
@@ -128,7 +128,8 @@ sequenceDiagram
   C->>TR: findByInvoiceNumberAndPartyId(invNo, partyId)  (duplicate warning)
   C->>PrS: getById(productId)
   C->>C: gst-mismatch warning (bill vs product master)
-  C->>C: build Transaction(party, product, qty, rate, type, invoiceNumber, initialPayment, remarks)
+  C->>C: build Transaction(party, product, qty, rate, type, invoiceNumber, initialPayment, remarks, transactionDate = bill date)
+  C->>C: txn.applyProductGst() + calculateAmount()
   C->>C: assert paidAmount ≤ txn.amount
   C->>AS: getDefaultCashAccount()  (if paidAmount > 0 and no acct selected)
   C->>TS: createTransaction(txn, 0, acctId)  (advance always 0 for bill import)
@@ -137,6 +138,8 @@ sequenceDiagram
   C->>Sess: removeAttribute("billDraft_" + draftId)
   C-->>C: flash success (with "N additional lines not imported" if draft had multi-line)
 </pre>
+<p>The transaction date is the bill date (form value, else parsed date, else now); an initial payment carries the same date.</p>
+<p><strong>Direction</strong> (<code>BillTextParser.detectDirection</code>): the firm GSTIN must be on the bill; alone → SALE (B2C); if it appears before the other GSTIN → SALE, after it → PURCHASE.</p>
 <h4>Guards (commit-only)</h4>
 <ul>
   <li>Hard gate: <code>verified=true</code> checkbox required</li>
@@ -167,7 +170,7 @@ sequenceDiagram
 <details>
 <summary>BankStatementParser.parse(csvContent) → List&lt;BankStatementRecord&gt;</summary>
 <div class="body">
-<p class="src">Service: <code>BankStatementParser.groovy:30</code>. Pure parser (no I/O beyond the string). Record class at <code>BankStatementParser.groovy:55</code>. Rejection throws <code>InvalidBankStatementException</code>.</p>
+<p class="src">Service: <code>BankStatementParser.groovy</code>. Pure parser (no I/O beyond the string). Record class at <code>BankStatementParser.groovy:55</code>. Rejection throws <code>InvalidBankStatementException</code>.</p>
 <p>Called by <code>ReconciliationController</code> on CSV upload. Rows then route into <a href="reconciliation.html">reconciliation</a> auto-match.</p>
 </div>
 </details>
@@ -191,8 +194,6 @@ sequenceDiagram
   <li><a href="documents.html">Documents</a> — PDF persisted as <code>PRIMARY_BILL</code> on commit (<a href="../glossary.html#inv-doc-bill-single">INV-DOC-BILL-SINGLE-01</a>)</li>
 </ul>
 
-<footer>
-Snapshot of <code>main</code> · 2026-10-11
-</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

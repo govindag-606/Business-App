@@ -8,7 +8,7 @@ description: Project knowledge for the Trading App (Spring Boot 3 + Groovy 4 boo
 All knowledge for this project lives in this folder (`.claude/skills/trading-app/`) inside the repo. Do not create or use
 any profile under `~/.claude/profiles/` or auto-memory for it, and do not load office skills, trackers or house style here.
 
-## Snapshot (checked 2026-12-25, branch feature/standardise 5aed875)
+## Snapshot (checked 2026-12-26, branch feature/standardise 48a6e3a)
 - Web app for one or more firms (each firm = a FIRM user, data split by Hibernate `@TenantId`): parties, products/stock,
   SALE/PURCHASE transactions with GST tax invoices, payments and advances, cash/bank/loan accounts, expenses, income, assets,
   bill-PDF import, bank reconciliation, FY close, backups/CSV export.

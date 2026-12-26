@@ -49,7 +49,7 @@
 <details>
 <summary>createTransaction(transaction, advanceAmount, initialPaymentAccountId) → Transaction</summary>
 <div class="body">
-<p class="src">Entry: <code>TransactionController.createTransaction</code> → <code>TransactionController.groovy:94-155</code>. Service: <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:60-122</code>. Transactional boundary: <code>@Transactional</code>.</p>
+<p class="src">Entry: <code>TransactionController.createTransaction</code> → <code>TransactionController</code>. Service: <code>TransactionService.createTransaction</code>. Transactional boundary: <code>@Transactional</code>.</p>
 <pre class="mermaid">
 sequenceDiagram
   participant C as TransactionController
@@ -69,11 +69,13 @@ sequenceDiagram
   S->>PS: getById(product.id)  (STOCK only)
   S->>IV: validateQuantity + validateRate  (STOCK only)
   S->>TV: validateStock(product, allowed, qty)  (SALE only)
-  S->>S: txn.calculateAmount()
+  S->>S: txn.applyProductGst() then calculateAmount()
+  S->>S: maxTransactionAmount cap
   S->>FY: calculateFinancialYear(txnDate)  (if blank)
+  S->>S: fySequence = InvoiceSequenceService.nextForFinancialYear(fy)
   S->>IV: validateAmount(initialPayment, allowZero=true)
   alt initialPayment > 0
-    S->>PmS: addPaymentRecord(txn, amt, today, "CASH", null, "Initial payment", acct)
+    S->>PmS: addPaymentRecord(txn, amt, invoice date, "CASH", null, "Initial payment", acct)
   end
   S->>TR: save(txn)
   alt advance > 0
@@ -84,6 +86,7 @@ sequenceDiagram
   S->>TR: findByPartyId(party.id)
   S->>BC: recalculatePartyBalance(party, txns)
   S->>PR: save(party)
+  S->>S: postJournalForNewTransaction (transaction:, cogs:, inventoryIn:)
 </pre>
 <h4>Guards</h4>
 <ul>
@@ -94,8 +97,10 @@ sequenceDiagram
   <li><a href="../glossary.html#inv-init-pmt-acct">INV-INIT-PMT-ACCT-01</a> — initial payment requires account</li>
   <li><a href="../glossary.html#inv-fy-stamp">INV-FY-STAMP-01</a> — FY auto-stamped</li>
 </ul>
+<p>An initial payment without an account is rejected. The create form has no date field, so the date is today (bill import keeps the bill date).</p>
 <h4>Side-effects</h4>
 <ul>
+  <li>INSERT journal entry and lines</li>
   <li>INSERT <a href="../data-model.html#transaction">Transaction</a></li>
   <li>INSERT 0..1 <a href="../data-model.html#paymenthistory">PaymentHistory</a> (initial)</li>
   <li>INSERT 0..1 <a href="../data-model.html#paymenthistory">PaymentHistory</a> (advance, mode ADVANCE)</li>
@@ -111,7 +116,7 @@ sequenceDiagram
 <details>
 <summary>updateTransaction(txnId, details, partyId, productId, newInitialAmount, useAdvance, newAdvanceAmount, initialPaymentAccountId) → Transaction</summary>
 <div class="body">
-<p class="src">Entry: <code>TransactionController.updateTransaction</code> → <code>TransactionController.groovy:198-252</code>. Service: <code>TransactionService.updateTransaction</code> → <code>TransactionService.groovy:148-172</code>.</p>
+<p class="src">Entry: <code>TransactionController.updateTransaction</code> → <code>TransactionController</code>. Service: <code>TransactionService.updateTransaction</code>.</p>
 <pre class="mermaid">
 sequenceDiagram
   participant S as TransactionService
@@ -126,7 +131,7 @@ sequenceDiagram
   S->>PR: findById(newPartyId)
   S->>S: detectChanges() [productChanged / partyChanged / typeChanged / needsAdvanceRecalc]
   S->>S: validateChanges() [type immutable, party immutable, stock, purchase-reduce]
-  S->>S: updateCoreFields() + calculateAmount
+  S->>S: updateCoreFields(): applyProductGst only if qty/rate/discount/product changed, then calculateAmount
   S->>PmS: addPaymentRecord()  (reconcile initial payment delta)
   alt advance was applied AND party-change OR type-change
     S->>AS: reverseAdvanceOnTransaction(oldParty, oldType, oldAdvance)
@@ -136,6 +141,7 @@ sequenceDiagram
   S->>BC: recalculatePartyBalance(newParty, txns)
   S->>PR: save(newParty)
   S->>TR: save(txn)
+  S->>S: delete old journal, post again
 </pre>
 <h4>Guards</h4>
 <ul>
@@ -144,14 +150,15 @@ sequenceDiagram
   <li><a href="../glossary.html#inv-stock-reduce-guard">INV-STOCK-REDUCE-GUARD-01</a> — purchase qty cannot drop below total sales</li>
   <li><a href="../glossary.html#inv-tx-partytype">INV-TX-PARTYTYPE-01</a> — re-validated after edit</li>
 </ul>
-<p>Advance-on-edit path: the <code>reconcileAdvancePayment</code> helper (<code>TransactionService.groovy:253</code>) <em>reverses only</em>; no re-apply from the edit form.</p>
+<p>Advance-on-edit path: the <code>reconcileAdvancePayment</code> helper <em>reverses only</em>; no re-apply from the edit form.</p>
+<p>There is no delete-transaction endpoint.</p>
 </div>
 </details>
 
 <details>
 <summary>viewInvoice(id, copy) → stored PDF OR generated "invoice" template</summary>
 <div class="body">
-<p class="src">Entry: <code>TransactionController.viewInvoice</code> → <code>TransactionController.groovy:292-379</code>.</p>
+<p class="src">Entry: <code>TransactionController.viewInvoice</code>.</p>
 <h4>Steps</h4>
 <ol>
   <li>Load txn via <code>TransactionService.getById</code>.</li>
@@ -160,9 +167,9 @@ sequenceDiagram
   <li>Otherwise render the generated template:
     <ul>
       <li>Resolve bank block: read <a href="../data-model.html#firmsettings">FirmSettings</a>.<code>defaultBankAccountId</code>; load the <a href="../data-model.html#account">Account</a> only when active + <code>type=BANK</code>.</li>
-      <li>Compute amounts: <code>gross = qty·rate</code>; <code>taxable = amount</code> (already discounted); <code>tax = taxable · product.gstRate / 100</code>; <code>grandRounded = round(grand, 0 HALF_UP)</code>; <code>roundOff = grandRounded − grand</code>.</li>
+      <li>Compute amounts: <code>gross = qty·rate</code>; <code>taxable = amount</code> (already discounted); <code>tax = transaction.gstAmount</code> (stored, the figure the journal posted); <code>grandRounded = round(grand, 0 HALF_UP)</code>; <code>roundOff = grandRounded − grand</code>.</li>
       <li>Determine inter-state: buyer GSTIN state code (first 2 digits) vs <code>firm.stateCode</code>. See <a href="../glossary.html#inv-gst-split">INV-GST-SPLIT-01</a>. B2C defaults to intra-state.</li>
-      <li>Build sequential invoice label <code>{fyLabel(txnDate)}/{fySequence or countTransactionsForUser()}</code>. See <a href="../glossary.html#inv-fy-invnum">INV-FY-INVNUM-01</a>.</li>
+      <li>Build sequential invoice label <code>{fyLabel(txnDate)}/{fySequence or countTransactionsForUser()}</code>. <code>fySequence</code> is stored at create from a per-firm, per-year counter and never reused; the count is only a fallback for rows without it. See <a href="../glossary.html#inv-fy-invnum">INV-FY-INVNUM-01</a>.</li>
       <li>Convert <code>grandRounded</code> to Indian-numbering words via local <code>amountInWords()</code>.</li>
       <li>Render <code>invoice.html</code> template (header: original/duplicate/triplicate per <code>?copy=</code>).</li>
     </ul>
@@ -175,7 +182,7 @@ sequenceDiagram
 <details>
 <summary>getAllTransactions() / findById / getById / findByDateRange — read paths</summary>
 <div class="body">
-<p class="src">Service: <code>TransactionService.getAllTransactions</code> → <code>TransactionService.groovy:337</code>, <code>getById</code> → <code>:355</code>, <code>findByDateRange</code> → <code>:367</code>.</p>
+<p class="src">Service: <code>TransactionService.getAllTransactions</code> → <code>TransactionService</code>, <code>getById</code> → <code>:578</code>, <code>findByDateRange</code> → <code>:592</code>.</p>
 <p>All read methods are <code>@Transactional(readOnly=true)</code> and force-load the LAZY <code>paymentHistory</code> + each payment's LAZY <code>account</code> because <code>spring.jpa.open-in-view=false</code>. Each txn then re-runs <code>updatePaymentState()</code> to refresh in-memory paid/due from the hydrated collection.</p>
 <p>Returns <code>TransactionDTO</code> (constructor at <code>dto/TransactionDTO.groovy</code>).</p>
 </div>
@@ -186,10 +193,10 @@ sequenceDiagram
 <div class="body">
 <p><code>TransactionService</code> keeps back-compat facades for callers that still invoke payments through it:</p>
 <ul>
-  <li><code>addPaymentToTransaction</code> → <code>TransactionService.groovy:292</code> → <code>PaymentService.addPaymentToTransaction</code></li>
-  <li><code>deletePayment</code> → <code>TransactionService.groovy:307</code> → <code>PaymentService.deletePayment</code> + <code>AdvanceService.reverseAdvanceOnTransaction</code> for reversed ADVANCE rows</li>
-  <li><code>clearAllPayments</code> → <code>TransactionService.groovy:320</code> → <code>PaymentService.clearAllPayments</code> + reversal loop</li>
-  <li><code>addPaymentRecord</code> → <code>TransactionService.groovy:328</code> → <code>PaymentService.addPaymentRecord</code></li>
+  <li><code>addPaymentToTransaction</code> → <code>PaymentService.addPaymentToTransaction</code></li>
+  <li><code>deletePayment</code> → <code>PaymentService.deletePayment</code> + <code>AdvanceService.reverseAdvanceOnTransaction</code> for reversed ADVANCE rows</li>
+  <li><code>clearAllPayments</code> → <code>PaymentService.clearAllPayments</code> + reversal loop</li>
+  <li><code>addPaymentRecord</code> → <code>PaymentService.addPaymentRecord</code></li>
 </ul>
 <p>Both wrappers are <code>@Transactional</code> so advance reversal runs in the same tx as payment deletion.</p>
 </div>
@@ -201,8 +208,7 @@ sequenceDiagram
 <p class="src">Service: <code>FinancialYearService.groovy</code> (whole class <code>@Transactional</code>).</p>
 <h4>calculateFinancialYear(date) → "YYYY-YY"</h4>
 <ul>
-  <li>Reads <a href="../data-model.html#firmsettings">FirmSettings</a>.<code>financialYearStart</code> (day/month). Throws if settings or FY start missing.</li>
-  <li>Format: <code>${year}-${(year+1) % 100 zero-padded}</code>. See <a href="../glossary.html#inv-fy-fmt">INV-FY-FMT-01</a>. Source: <code>FinancialYearService.groovy:33-58</code>.</li>
+  <li>Fixed 1 April – 31 March via <code>FinancialYears.labelOf</code>; throws only if date is null. See <a href="financial-year.html">financial-year</a>.</li>
 </ul>
 <h4>closeFinancialYear(fy)</h4>
 <pre class="mermaid">
@@ -210,27 +216,30 @@ sequenceDiagram
   participant S as FinancialYearService
   participant TR as TransactionRepository
   participant ER as ExpenseRepository
+  participant IR as IncomeRepository
   S->>S: validate FY regex \d{4}-\d{2}
   S->>S: today &gt;= fyEndYear-03-31  (reject if before)
   S->>S: closed-years cache lookup; reject if already closed
   S->>TR: closeFinancialYear(fy)  (batch UPDATE: closedAt=NOW WHERE financialYear=fy)
   S->>ER: closeFinancialYear(fy)  (batch UPDATE)
-  S->>S: @CacheEvict closedFinancialYears
+  S->>IR: closeFinancialYear(fy)
+  S->>S: post closing journals (P&L and Drawings to Capital)
+  S->>S: clear closedFinancialYears cache after commit
 </pre>
 <ul>
   <li><a href="../glossary.html#inv-fy-close-past">INV-FY-CLOSE-PAST-01</a>, <a href="../glossary.html#inv-fy-close-idempotent">INV-FY-CLOSE-IDEMPOTENT-01</a></li>
-  <li>Source: <code>FinancialYearService.groovy:68-104</code>. Batch update query: <code>ExpenseRepository.groovy:44</code>.</li>
+  <li>UI: <code>POST /settings/close-fy</code>, FIRM users only.</li>
 </ul>
 <h4>createAdjustmentEntry(fy, description, amount, party) → Transaction</h4>
 <ul>
   <li>Rejects null party, non-positive amount, amount &gt; 99_999_999, blank description, non-closed FY.</li>
   <li>Builds Transaction with <code>invoiceNumber=ADJ-{fy}-{last6digits-of-currentMs}</code>, <code>type=PURCHASE</code>, <code>transactionCategory=CASH_ONLY</code>, <code>closedAt=now</code>.</li>
-  <li><a href="../glossary.html#inv-fy-adj">INV-FY-ADJ-01</a>. Source: <code>FinancialYearService.groovy:114-154</code>.</li>
+  <li><a href="../glossary.html#inv-fy-adj">INV-FY-ADJ-01</a>. No caller, no UI, no journal.</li>
 </ul>
 <h4>getClosedFinancialYears() — cached list</h4>
-<p><code>@Cacheable("closedFinancialYears")</code> at <code>FinancialYearService.groovy:160</code>. Scans both Transaction and Expense for distinct <code>financialYear</code> where <code>closedAt != null</code>. Sorted newest first.</p>
+<p><code>@Cacheable("closedFinancialYears")</code>, keyed per firm. Scans Transaction, Expense and Income for distinct <code>financialYear</code> where <code>closedAt != null</code>. Sorted newest first.</p>
 <h4>getClosedYearSummary(fy) → ClosedYearSummaryDTO</h4>
-<p>Aggregates total sales, purchases, expenses, gross profit, net profit for the FY. Source: <code>FinancialYearService.groovy:201-226</code>.</p>
+<p>Aggregates total sales, purchases, expenses, gross profit, net profit for the FY.</p>
 </div>
 </details>
 
@@ -238,7 +247,7 @@ sequenceDiagram
 <summary>Export — exportTransactionsAsCsv / exportPaymentDetailsAsCsv</summary>
 <div class="body">
 <p class="src">Service: <code>TransactionExportService.groovy</code>. Controller: <code>TransactionExportController.groovy</code> endpoint <code>GET /transactions/export</code>.</p>
-<p>Formatters delegate numeric values via local <code>formatAmount</code> and CSV escape via local <code>escapeCsv</code> (<code>TransactionExportService.groovy:85, 93</code>). Date range validated by <code>TransactionExportValidator</code>.</p>
+<p>Formatters delegate numeric values via local <code>formatAmount</code> and CSV escape via local <code>escapeCsv</code> . Date range validated by <code>TransactionExportValidator</code>.</p>
 </div>
 </details>
 
@@ -252,9 +261,9 @@ sequenceDiagram
 <h2>State transitions</h2>
 <p><a href="../data-model.html#transactionstatus">TransactionStatus</a> enum has one value (<code>ACTIVE</code>). No status transitions. Life-cycle gates live on <code>closedAt</code>:</p>
 <table>
-<tr><th>closedAt</th><th>Editable?</th><th>Can add/delete/clear payment?</th><th>Entry mode</th></tr>
+<tr><th>closedAt</th><th>Editable?</th><th>Payments</th><th>Entry mode</th></tr>
 <tr><td>null</td><td>yes</td><td>yes</td><td>normal CRUD</td></tr>
-<tr><td>set</td><td>no</td><td>no</td><td>adjustment entries only (<a href="../glossary.html#term-adjustment">Adjustment Entry</a>)</td></tr>
+<tr><td>set</td><td>no</td><td>add: yes, if dated in an open year; delete: by the payment date's year; clear all: no</td><td>adjustment entries only (<a href="../glossary.html#term-adjustment">Adjustment Entry</a>)</td></tr>
 </table>
 
 <h2>Depends on</h2>
@@ -264,7 +273,7 @@ sequenceDiagram
   <li><a href="inventory.html">Inventory</a> — stock recalculation on write</li>
   <li><a href="accounts.html">Accounts</a> — initial-payment account resolution</li>
   <li><a href="payments.html">Payments</a> — all payment lifecycle operations</li>
-  <li><a href="firm-settings.html">Firm settings</a> — FY start date, GST state code, default bank account</li>
+  <li><a href="firm-settings.html">Firm settings</a> — GST state code, default bank account</li>
 </ul>
 
 <h2>Depended on by</h2>
@@ -274,8 +283,6 @@ sequenceDiagram
   <li><a href="reconciliation.html">Reconciliation</a> — matches bank statement lines to transactions</li>
 </ul>
 
-<footer>
-Snapshot of <code>main</code> · 2026-10-11
-</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

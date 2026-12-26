@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assets · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / assets</span>
+</nav>
+
+<h1>Assets <span class="badge short">short</span></h1>
+<p class="lede">Fixed assets (equipment, vehicles, furniture) with straight-line depreciation and disposal. Book value is computed on read by <code>Asset.valueAt(date)</code>.</p>
+<p class="src"><strong>Source:</strong> <code>service/AssetService.groovy</code>, <code>controller/AssetController.groovy</code>, <code>repository/AssetRepository.groovy</code>.</p>
+<h2>Owns</h2>
+<ul><li><a href="../data-model.html#asset">Asset</a></li></ul>
+<h2>Operations and journal</h2>
+<table>
+<tr><th>Operation</th><th>Journal</th></tr>
+<tr><td><code>create(asset, paidFromAccountId)</code></td><td>Dr Fixed Assets / Cr paid-from account, else Capital A/c (<code>asset:ID</code>)</td></tr>
+<tr><td><code>update(id, asset)</code></td><td>Old <code>asset:ID</code> voucher removed and re-posted; the credit is always Capital A/c</td></tr>
+<tr><td><code>delete(id)</code></td><td>Removes <code>asset:ID</code> and <code>assetDispose:ID</code>; monthly depreciation vouchers stay</td></tr>
+<tr><td><code>recordDepreciationForCurrentMonth()</code></td><td>Manual button: Dr Depreciation / Cr Fixed Assets, cost &times; rate / 1200, once per asset and month (<code>assetDep:ID:YYYY-MM</code>)</td></tr>
+<tr><td><code>dispose(id, date, proceeds, account)</code></td><td>Dr bank/cash (proceeds) and Loss, or Cr Gain; Cr Fixed Assets at book value (<code>assetDispose:ID</code>)</td></tr>
+</table>
+<p>Asset operations do not check the FY lock.</p>
+<h2>Controller</h2>
+<ul><li><code>GET /assets</code>, <code>GET /assets/new</code>, <code>POST /assets</code>, <code>GET /assets/{id}/edit</code>, <code>POST /assets/{id}</code>, <code>POST /assets/{id}/delete</code>, <code>POST /assets/record-depreciation</code>, <code>POST /assets/{id}/dispose</code></li></ul>
+<h2>Depends on / depended on by</h2>
+<p>Depends on <a href="accounts.html">Accounts</a> (paid-from and proceeds accounts).</p>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
+</body>
+</html>

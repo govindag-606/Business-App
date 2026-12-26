@@ -11,6 +11,7 @@
   <a href="data-model.html">data-model</a>
   <a href="glossary.html">glossary</a>
   <a href="accounting-refactor.md">accounting-refactor</a>
+  <a href="../issues/index.html">Open issues</a>
 </nav>
 
 <h1>Trading App — As-built architecture</h1>
@@ -21,27 +22,28 @@
 
 <h3>Core flow</h3>
 <ol>
-  <li><strong>FirmSettings</strong> (one per user) sets FY start, GST, default bank.</li>
+  <li><strong>FirmSettings</strong> (one per user) holds firm identity, GSTIN, default bank and backup schedule. The financial year is fixed 1 April &ndash; 31 March (<code>util/FinancialYears</code>); <code>financialYearStart</code> is informational only.</li>
   <li><strong>Party</strong> (SUPPLIER/BUYER/BOTH/PROPRIETOR type, category INDIVIDUAL=B2C/BUSINESS=B2B — category hidden on PROPRIETOR since the owner isn't a customer segment) holds signed <code>currentBalance</code> and non-negative <code>advanceReceived</code> / <code>advanceGiven</code>. <code>maxTransactionAmount</code>: NULL = no cap, 0 = zero cap (blocks any positive txn), X = cap at ₹X.</li>
-  <li><strong>Transaction</strong> (SALE/PURCHASE, STOCK/CASH_ONLY) is the invoice. <code>paidAmount</code> and <code>dueAmount</code> are <code>@Formula</code> columns off <code>PaymentHistory</code> children. <code>fySequence</code> is monotonic per FY. <code>closedAt</code> makes it immutable.</li>
-  <li><strong>PaymentHistory</strong> modes: <code>CASH</code> (real money, hits an Account), <code>ADVANCE</code> (consumes party advance pool), <code>OPENING</code> (historical).</li>
+  <li><strong>Transaction</strong> (SALE/PURCHASE, STOCK/CASH_ONLY) is the invoice. <code>paidAmount</code> and <code>dueAmount</code> are <code>@Formula</code> columns off <code>PaymentHistory</code> children. <code>gstAmount</code> is set by <code>applyProductGst()</code>; <code>fySequence</code> is monotonic per FY. <code>closedAt</code> makes it immutable (a later payment in an open year is still allowed).</li>
+  <li><strong>PaymentHistory</strong> modes: <code>CASH</code>, <code>CHEQUE</code>, <code>ONLINE</code>, <code>BANK_TRANSFER</code> (money, hits an Account) and <code>ADVANCE</code> (consumes the party advance pool). <code>OPENING</code> is used only on <code>CashPayment</code>. A later payment has a user-chosen date (<code>PaymentService.validatePaymentDate</code>: not future, not before the invoice, not in a closed FY).</li>
   <li><strong>CashPayment</strong> = top-level cash not tied to an invoice (opening balances, standalone receipts).</li>
-  <li><strong>TransactionService.createTransaction</strong> = reload-managed → validate → compute amount → allocate FY+seq → initial payment → advance apply → inventory recalc → party balance recalc, all inside one <code>@Transactional</code> with <code>PESSIMISTIC_WRITE</code> on Party and Transaction.</li>
+  <li><strong>TransactionService.createTransaction</strong> = lock party &rarr; validate &rarr; <code>applyProductGst</code> &rarr; amount + per-party cap &rarr; FY + sequence &rarr; initial payment (dated with the invoice) &rarr; advance apply &rarr; journal &rarr; inventory and party balance recalc, inside one <code>@Transactional</code>.</li>
 </ol>
 
 <h3>Accounting layer (added 2026-10-17 — see <a href="accounting-refactor.md">accounting-refactor.md</a>)</h3>
 <p>Standard double-entry runs underneath the party-centric flow above. Every save path (Transaction, CashPayment, Expense, Income, AccountTransfer, Asset) <em>dual-writes</em> a balanced <code>JournalEntry</code> with ≥2 <code>JournalLine</code> rows. <code>SUM(Dr) == SUM(Cr)</code> is enforced in <code>JournalService.post()</code>.</p>
 <ul>
-  <li><strong>Chart of accounts</strong>: 23 system accounts seeded per firm (Debtors, Creditors, Capital, Drawings, Retained Earnings, Sales, Purchases, <strong>Cost of Goods Sold</strong>, Rent, Salary, Depreciation, Interest Paid, <strong>GST Output</strong>, <strong>GST Input</strong>, …). <code>Account.category</code> ∈ {ASSET, LIABILITY, EQUITY, INCOME, EXPENSE} is the primary classifier. <code>Account.type</code> ∈ {CASH, BANK, LIABILITY} is the user-pickable sub-type for bank/cash/loan accounts — <strong>NULL</strong> on chart-of-accounts rows (Sales, Rent, Capital, etc.). Enforced via @PrePersist validation: system accounts with non-null type are rejected. Auto-seeded on first journal post for any tenant that pre-dates this feature.</li>
+  <li><strong>Chart of accounts</strong>: 27 system accounts seeded per firm (Debtors, Creditors, Customer / Supplier Advances, Capital, Drawings, Opening Balance Equity, Sales, Purchases, <strong>Cost of Goods Sold</strong>, <strong>GST Output</strong>, <strong>GST Input</strong>, expense and asset accounts, &hellip;). <code>Account.category</code> &isin; {ASSET, LIABILITY, EQUITY, INCOME, EXPENSE} is the primary classifier. <code>Account.type</code> &isin; {CASH, BANK, LIABILITY} (plus deprecated LEDGER) is the user-pickable sub-type &mdash; <strong>NULL</strong> on chart rows. Seeded at startup, on firm creation and lazily on journal post.</li>
   <li><strong>Party sub-accounts</strong>: lazily created under Debtors or Creditors control, one per party, linked via <code>Account.partyId</code>.</li>
   <li><strong>Voucher types</strong>: SALE, PURCHASE, RECEIPT, PAYMENT, CONTRA, JOURNAL. Each save path chooses the right one; collapsed voucher shape bakes the initial payment into the Sale/Purchase entry (Tally-style).</li>
   <li><strong>Reports</strong>: Balance Sheet, P&amp;L, Trial Balance, Day Book, per-Account Ledger — all computed as SQL formulas over <code>journal_line</code>. User sees "What you have / What you owe / What's yours / Profit this FY" tiles on the dashboard; raw Dr/Cr lives in a collapsed <em>Accountant Tools</em> section.</li>
-  <li><strong>Year-end close</strong>: on <code>closeFinancialYear</code>, I/E accounts roll into Retained Earnings, Drawings closes into Capital — equity carries forward across years.</li>
-  <li><strong>Opening balance = Capital</strong>: creating a Cash/Bank account with opening balance auto-posts <code>Dr Account / Cr Capital A/c</code> (owner funded the business). LIABILITY opening posts <code>Dr Capital / Cr Loan</code> (owner brought a loan). The field is <strong>immutable</strong> after creation — attempts to change it on edit are silently ignored. <code>LedgerReportService</code> reads balance purely from <code>journal_line</code>, no field-side arithmetic.</li>
-  <li><strong>GST voucher legs</strong>: multi-line invoices with per-line <code>gstAmount</code> post 3-line vouchers — <code>Dr Debtor (incl GST) / Cr Sales (net) / Cr GST Output (gst)</code>; mirror for purchases via <code>GST Input</code>. Single-line transactions (no <code>gstAmount</code> field today) still post 2 lines — gap flagged.</li>
+  <li><strong>Year-end close</strong>: Settings page &rarr; <code>POST /settings/close-fy</code>. Closing journals move P&amp;L and Drawings into <strong>Capital A/c</strong> (proprietorship; Retained Earnings is unused). P&amp;L excludes <code>fyClose:</code> vouchers so a closed year still shows its figures; the balance sheet adds profit of earlier unclosed years (<code>priorPeriodProfit</code>).</li>
+  <li><strong>Opening balances</strong>: Cash/Bank account opening posts <code>Dr Account / Cr Capital A/c</code>; LIABILITY opening posts <code>Dr Opening Balance Equity / Cr Loan</code>. Account opening is editable only while the account is unused (then re-posted), else rejected. Party opening balances use Opening Balance Equity as contra.</li>
+  <li><strong>GST voucher legs</strong>: <code>Dr Debtor (incl GST) / Cr Sales (net) / Cr GST Output</code>; mirror for purchases via <code>GST Input</code>. Single-line invoices use the stored <code>Transaction.gstAmount</code>, multi-line the per-line amounts.</li>
+  <li><strong>Party netting</strong>: one running balance per party &mdash; money received first settles <code>advanceGiven</code>, money paid first refunds <code>advanceReceived</code>. The journal account per side comes from <code>PartyLedgerAccountService.advanceBalanceAccount</code>. Party type is locked once the party has history.</li>
   <li><strong>Perpetual COGS</strong>: STOCK sales post <code>Dr Cost of Goods Sold / Cr Inventory</code> at <code>Inventory.averagePrice × qty</code> (weighted-average valuation, not drifting Product.costPrice). Separate from Purchases to avoid double-count.</li>
-  <li><strong>Strict dual-write atomicity</strong>: TransactionService.postJournalForNewTransaction() throws <code>IllegalStateException</code> if chart accounts missing (fail-hard). All save paths (@Transactional) ensure: journal posting failure = entire operation rolls back. No partial writes, no silent skips. Admin page <code>/admin/accounting/reconciliation</code> surfaces any historical gap (source rows vs journal entries per <code>sourceRef</code> prefix) with a one-click re-run of <code>JournalBackfillService.replayAll</code>.</li>
-  <li><strong>Delete + edit lifecycle</strong>: every source delete (Expense, Income, Asset, Payment, Transaction) calls <code>JournalService.deleteBySourceRef</code> first; every edit deletes the old entry and re-posts. No stale journal entries survive.</li>
+  <li><strong>Dual-write atomicity</strong>: the journal post joins the save transaction, so a posting error rolls everything back. Some paths still skip silently (COGS with no average price or account; account opening when chart accounts are missing). Admin page <code>/admin/accounting/reconciliation</code> compares source rows with journal entries; <code>POST /admin/accounting/backfill</code> re-runs the backfill.</li>
+  <li><strong>Delete + edit lifecycle</strong>: deleting an expense, income, asset or payment removes its voucher via <code>JournalService.deleteBySourceRef</code>; edits delete and re-post. There is no transaction delete.</li>
   <li><strong>Backfill auto-run on boot</strong>: <code>StartupSeed</code> invokes <code>JournalBackfillService.replayAll()</code> after chart seeding — idempotent via <code>sourceRef</code>, catches any legacy row that pre-dates dual-write.</li>
 </ul>
 
@@ -59,11 +61,11 @@
   <pre style="overflow-x: auto; font-size: 12px; line-height: 1.4;">
 ┌─────────────────────────────────────────────────────────────────────┐
 │ HTTP Request Layer                                                  │
-│ ├─ @RequestMapping endpoints (31 Controllers)                       │
+│ ├─ @RequestMapping endpoints (controllers)                             │
 │ └─ Request/Response DTOs + validation                              │
 ├─────────────────────────────────────────────────────────────────────┤
 │ Business Logic Layer                                                │
-│ ├─ Domain Services (48 services)                                    │
+│ ├─ Domain Services                                                    │
 │ │  ├─ TransactionService (core: create + balance + journal)        │
 │ │  ├─ PaymentService, AdvanceService (payment flows)               │
 │ │  ├─ AccountService, InventoryService (asset side)                │
@@ -79,14 +81,14 @@
 │ └─ Parsers (BillTextParser, BankStatementParser)                   │
 ├─────────────────────────────────────────────────────────────────────┤
 │ Data Access Layer                                                   │
-│ ├─ Repositories (20 repositories)                                   │
+│ ├─ Repositories                                                      │
 │ │  ├─ TransactionRepository, PartyRepository, AccountRepository    │
 │ │  ├─ PaymentHistoryRepository, InventoryRepository                │
 │ │  ├─ JournalEntryRepository, DocumentRepository                   │
 │ │  └─ ...user, product, expense, income, transfer repos            │
 │ └─ Tenant isolation: @TenantId on every entity                      │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Domain Model Layer (35 entities)                                    │
+│ Domain Model Layer                                                  │
 │ ├─ Core: Transaction, Party, PaymentHistory, Account               │
 │ ├─ Accounting: JournalEntry, JournalLine, VoucherType              │
 │ ├─ Inventory: Product, Inventory (stock on-hand)                   │
@@ -100,7 +102,8 @@ Key dependencies:
  Transactions → Inventory (stock moves) → on-hand qty derived
  Transactions → PaymentHistory (payment tracking) → paidAmount / dueAmount calculated
  PaymentHistory → Accounts (cash/bank) → balance updated
- Advances (PaymentHistory mode=ADVANCE) → Customer/Supplier Advances LIABILITY accounts
+ Advances &rarr; account chosen by PartyLedgerAccountService.advanceBalanceAccount
+   (SUPPLIER received / BUYER given: party ledger; else Customer/Supplier Advances)
  Account Transfers → CONTRA journal entries (Dr toAccount / Cr fromAccount)
  All operational saves → JournalEntry (dual-write atomicity — journal fail = entire op rolls back)
  All financial queries → LedgerReportService (authoritative source, computed from journal)
@@ -120,7 +123,7 @@ Key dependencies:
   <div class="card"><a href="modules/inventory.html">Inventory <span class="badge medium">medium</span></a>
     <div class="meta">On-hand stock derived from transactions on every write.</div></div>
   <div class="card"><a href="modules/accounts.html">Accounts <span class="badge medium">medium</span></a>
-    <div class="meta">Cash/bank containers + live balance + transfers.</div></div>
+    <div class="meta">Cash/bank/loan accounts + live balance + transfers.</div></div>
   <div class="card"><a href="modules/reconciliation.html">Reconciliation <span class="badge medium">medium</span></a>
     <div class="meta">Match payments to bank statement rows (auto / manual / override).</div></div>
   <div class="card"><a href="modules/products.html">Products <span class="badge short">short</span></a>
@@ -136,13 +139,13 @@ Key dependencies:
   <div class="card"><a href="modules/income.html">Income <span class="badge short">short</span></a>
     <div class="meta">Non-COGS income (interest, rental, misc). FY-locked. Posts journal entries.</div></div>
   <div class="card"><a href="modules/firm-settings.html">Firm settings <span class="badge short">short</span></a>
-    <div class="meta">Tenant config: identity, GSTIN, FY start, bank defaults.</div></div>
+    <div class="meta">Tenant config: identity, GSTIN, bank defaults; FY close button.</div></div>
   <div class="card"><a href="modules/financial-year.html">Financial year <span class="badge short">short</span></a>
-    <div class="meta">FY label derivation, bulk close, adjustment entries, summary.</div></div>
+    <div class="meta">Fixed April&ndash;March FY, close to Capital, adjustment entries, summary.</div></div>
   <div class="card"><a href="modules/admin-auth.html">Admin &amp; auth <span class="badge stub">stub</span></a>
     <div class="meta">Login, user CRUD, firm-data cascade delete.</div></div>
   <div class="card"><a href="modules/backup.html">Backup <span class="badge stub">stub</span></a>
-    <div class="meta">Hourly scheduler + CSV bundle + retention + restore.</div></div>
+    <div class="meta">Hourly scheduler: per-firm and all-firms bundles, retention, restore.</div></div>
   <div class="card"><a href="modules/documents.html">Documents</a>
     <div class="meta">PRIMARY_BILL (1 per txn) vs SUPPORTING attachments. View Invoice serves the stored PDF when present.</div></div>
   <div class="card"><a href="modules/search-dashboard.html">Search &amp; dashboard <span class="badge stub">stub</span></a>
@@ -186,7 +189,7 @@ Key dependencies:
 </table>
 
 <footer>
-Snapshot of <code>feature/standardise</code> · 2026-11-07 · Spring Boot 3 + Groovy monolith · 31 controllers · 48 services · 20 repositories · 35 entities · double-entry journal live · asset + income modules
+Snapshot of <code>feature/standardise @ 48a6e3a</code> &middot; 2026-12-26 &middot; Spring Boot 3 + Groovy monolith &middot; double-entry journal live
 </footer>
 </body>
 </html>

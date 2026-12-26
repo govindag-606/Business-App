@@ -43,8 +43,9 @@
 <details>
 <summary>createParty(party) → PartyDTO</summary>
 <div class="body">
-<p class="src"><code>PartyService.createParty</code> → <code>PartyService.groovy:46-69</code> (<code>@Transactional</code>).</p>
+<p class="src"><code>PartyService.createParty</code> → <code>PartyService.groovy</code> (<code>@Transactional</code>).</p>
 <ol>
+  <li>Reject type PROPRIETOR: that party is created automatically when <a href="firm-settings.html">firm settings</a> are saved.</li>
   <li>Stamp <code>ownerUserId</code> from <code>TenantContext</code>.</li>
   <li>Validate party via <code>InputValidator.validateParty</code>.</li>
   <li>Capture <code>openingBalance</code> + <code>openingBalanceDate</code>; validate date is past-or-present.</li>
@@ -60,14 +61,14 @@
 <details>
 <summary>updateParty(id, details) → PartyDTO</summary>
 <div class="body">
-<p class="src"><code>PartyService.updateParty</code> → <code>PartyService.groovy:115-149</code>. Pessimistic-lock, then overwrite name / contactPerson / phone / address / type / category / gstNumber. Rejects any attempt to set a non-zero <code>openingBalance</code>. Final step: <code>recalculatePartyBalance(id)</code>.</p>
+<p class="src"><code>PartyService.updateParty</code> → <code>PartyService.groovy</code>. Pessimistic-lock, then overwrite name / contactPerson / phone / address / type / category / gstNumber / maxTransactionAmount. Rejects any attempt to set a non-zero <code>openingBalance</code>. A type change is rejected once the party has transactions or cash payments (an opening balance counts). The PROPRIETOR type is fixed and cannot be assigned by hand. Final step: <code>recalculatePartyBalance(id)</code>.</p>
 </div>
 </details>
 
 <details>
 <summary>recalculatePartyBalance(partyId)</summary>
 <div class="body">
-<p class="src">Delegate: <code>PartyService.recalculatePartyBalance</code> → <code>PartyService.groovy:158</code>. Implementation: <code>PartyBalanceService.recalculatePartyBalance</code> → <code>PartyBalanceService.groovy:44-54</code>.</p>
+<p class="src">Delegate: <code>PartyService.recalculatePartyBalance</code> → <code>PartyService.groovy</code>. Implementation: <code>PartyBalanceService.recalculatePartyBalance</code> → <code>PartyBalanceService.groovy</code>.</p>
 <p>Pessimistic-lock party, load all transactions by partyId, delegate to <code>BalanceCalculator.recalculatePartyBalance(party, transactions)</code> — see formula at <a href="../glossary.html#inv-party-bal">INV-PARTY-BAL-01</a> — persist party.</p>
 </div>
 </details>
@@ -75,12 +76,12 @@
 <details>
 <summary>getPartySummary(partyId) → Map</summary>
 <div class="body">
-<p class="src"><code>PartyBalanceService.getPartySummary</code> → <code>PartyBalanceService.groovy:63-110</code>. Returns:</p>
+<p class="src"><code>PartyBalanceService.getPartySummary</code> → <code>PartyBalanceService.groovy</code>. Returns:</p>
 <pre><code>party, lastTransactionDate,
 totalSales, totalPurchases, salesDue, purchaseDue,
 advanceGiven, advanceReceived, openingBalance,
 finalPayable, finalReceivable, isSettled</code></pre>
-<p>Opening balance for display comes from the <a href="../data-model.html#cashpayment">CashPayment</a>(<code>paymentMode=OPENING</code>) row via <code>readOpeningCashPaymentAmount</code> at <code>PartyBalanceService.groovy:280</code>.</p>
+<p>Opening balance for display comes from the <a href="../data-model.html#cashpayment">CashPayment</a>(<code>paymentMode=OPENING</code>) row via <code>readOpeningCashPaymentAmount</code> at <code>PartyBalanceService.groovy</code>.</p>
 <p><strong>Net position</strong>: <code>salesDue − purchaseDue − (advanceReceived − advanceGiven)</code>. Positive → <code>finalReceivable</code>; negative → <code>finalPayable</code>.</p>
 </div>
 </details>
@@ -88,25 +89,25 @@ finalPayable, finalReceivable, isSettled</code></pre>
 <details>
 <summary>getPartyLedger(partyId) → Map(entries, summary)</summary>
 <div class="body">
-<p class="src"><code>PartyBalanceService.getPartyLedger</code> → <code>PartyBalanceService.groovy:112-275</code>. Builds a chronological ledger: Transactions interleaved with <a href="../data-model.html#paymenthistory">PaymentHistory</a> and <a href="../data-model.html#cashpayment">CashPayment</a> rows. Date formatting via <code>formatLedgerDate</code> at <code>PartyBalanceService.groovy:276</code>.</p>
+<p class="src"><code>PartyBalanceService.getPartyLedger</code> → <code>PartyBalanceService.groovy</code>. Builds a chronological ledger, classifying each row by <code>entryKind</code>: Transactions interleaved with <a href="../data-model.html#paymenthistory">PaymentHistory</a> and <a href="../data-model.html#cashpayment">CashPayment</a> rows. Date formatting via <code>formatLedgerDate</code> at <code>PartyBalanceService.groovy</code>.</p>
 </div>
 </details>
 
 <details>
 <summary>getAdvanceSummary(partyId, transactionType?) → Map</summary>
 <div class="body">
-<p class="src"><code>PartyBalanceService.getAdvanceSummary</code> → <code>PartyBalanceService.groovy:289</code>. Returns usable advance for the given type (via <a href="../glossary.html#inv-usable-adv">INV-USABLE-ADV-01</a>) plus net advance view.</p>
+<p class="src"><code>PartyBalanceService.getAdvanceSummary</code> → <code>PartyBalanceService.groovy</code>. Returns usable advance for the given type (via <a href="../glossary.html#inv-usable-adv">INV-USABLE-ADV-01</a>) plus net advance view.</p>
 </div>
 </details>
 
 <details>
 <summary>getReconciliationReport(partyId, claimedBalance?) → Map</summary>
 <div class="body">
-<p class="src"><code>PartyReconciliationService.getReconciliationReport</code> → <code>PartyReconciliationService.groovy:55-132</code>. Builds a single chronological event stream from transactions + cash payments, sorts once by date, accumulates running balance in true chronological order. Returns:</p>
+<p class="src"><code>PartyReconciliationService.getReconciliationReport</code> → <code>PartyReconciliationService.groovy</code>. Builds a single chronological event stream from transactions + cash payments, sorts once by date, accumulates running balance in true chronological order. Returns:</p>
 <ul>
   <li>Our calculated balance.</li>
   <li>External <em>claimedBalance</em> (nullable).</li>
-  <li>Variance (claimed − ours) and variance percent via <code>calculateVariancePercent</code> at <code>PartyReconciliationService.groovy:177</code>.</li>
+  <li>Variance (claimed − ours) and variance percent via <code>calculateVariancePercent</code> at <code>PartyReconciliationService.groovy</code>.</li>
   <li>Chronological entries with running balance per row.</li>
 </ul>
 </div>
@@ -115,7 +116,7 @@ finalPayable, finalReceivable, isSettled</code></pre>
 <details>
 <summary>adjustForReconciliation(partyId, variance, reason, accountId) → Map</summary>
 <div class="body">
-<p class="src"><code>PartyReconciliationService.adjustForReconciliation</code> → <code>PartyReconciliationService.groovy:134-175</code> (<code>@Transactional</code>).</p>
+<p class="src"><code>PartyReconciliationService.adjustForReconciliation</code> → <code>PartyReconciliationService.groovy</code> (<code>@Transactional</code>).</p>
 <p>Records a <a href="../data-model.html#cashpayment">CashPayment</a> on the given account to zero out the reconciliation variance. Direction determined by sign of variance.</p>
 </div>
 </details>
@@ -123,7 +124,7 @@ finalPayable, finalReceivable, isSettled</code></pre>
 <details>
 <summary>getAllParties() / getAllPartiesWithRefreshedBalances()</summary>
 <div class="body">
-<p class="src"><code>PartyService.groovy:88, 102</code>. Second variant recomputes each party's balance before returning — used by list pages where displayed balances must match transaction totals. First (cheaper) variant used for form dropdowns.</p>
+<p class="src"><code>PartyService.groovy</code>. Second variant recomputes each party's balance before returning — used by list pages where displayed balances must match transaction totals. First (cheaper) variant used for form dropdowns.</p>
 </div>
 </details>
 
@@ -137,7 +138,7 @@ finalPayable, finalReceivable, isSettled</code></pre>
   <li><code>getTopSalesCustomers(limit=10)</code> → <code>CustomerSalesDTO</code> list</li>
   <li><code>getPartyAdvances(limit=10)</code> → <code>AdvanceDTO</code> list (highest net advance holders)</li>
 </ul>
-<p>DTOs declared at <code>PartyRankingService.groovy:201-262</code>. No controller or service invokes these methods — scaffolded in isolation.</p>
+<p>DTOs declared at <code>PartyRankingService.groovy</code>. <code>DashboardController</code> calls the top debtors, creditors and sales customers (limit 5).</p>
 </div>
 </details>
 
@@ -146,16 +147,17 @@ finalPayable, finalReceivable, isSettled</code></pre>
 <ol>
   <li>Form captures <code>openingBalance</code> + optional <code>openingBalanceDate</code>.</li>
   <li><code>PartyService.createParty</code> zeros <code>party.openingBalance</code> before save.</li>
-  <li>Opening amount becomes a <a href="../data-model.html#cashpayment">CashPayment</a>(<code>paymentMode=OPENING</code>) via <code>createOpeningAdvance</code> → <code>PartyService.groovy:187</code>.</li>
-  <li>Direction: <code>openingBal &gt; 0</code> → <code>type=RECEIVED</code> (party owes nothing / they prepaid us); <code>openingBal &lt; 0</code> is implied by having <code>openingBalance.abs()</code> amount and <code>type=PAID</code>.</li>
-  <li><code>CashPaymentService.createCashPaymentWithAdvanceUpdate</code> mirrors the sign into <code>advanceReceived</code> / <code>advanceGiven</code>.</li>
+  <li>Opening amount becomes a <a href="../data-model.html#cashpayment">CashPayment</a>(<code>paymentMode=OPENING</code>) via <code>createOpeningAdvance</code> → <code>PartyService.groovy</code>.</li>
+  <li>Direction: positive → <code>type=RECEIVED</code>, form wording "We owe them" (our payable, or advance they paid us); negative → <code>type=PAID</code>, "They owe us". The amount is stored unsigned.</li>
+  <li><code>CashPaymentService.createCashPaymentWithAdvanceUpdate</code> updates <code>advanceReceived</code> / <code>advanceGiven</code> and posts the journal: Opening Balance Equity against the party's <code>advanceBalanceAccount</code>.</li>
 </ol>
+<p>A blank opening date means today.</p>
 <p>Edits are rejected if the form resubmits a non-zero <code>openingBalance</code> — see <a href="../glossary.html#inv-party-open">INV-PARTY-OPEN-01</a>.</p>
 
 <h2>Depends on</h2>
 <ul>
   <li><a href="payments.html">Payments</a> — opening balance mirror + advance ledger ops</li>
-  <li><a href="firm-settings.html">Firm settings</a> — FY start as default opening-balance date</li>
+  <li><a href="firm-settings.html">Firm settings</a> — proprietor party auto-creation</li>
   <li><a href="transactions.html">Transactions</a> — balance recompute reads <code>findByPartyId</code></li>
 </ul>
 
@@ -167,8 +169,6 @@ finalPayable, finalReceivable, isSettled</code></pre>
   <li><a href="bill-import.html">Bill import</a> — party resolution + new-party creation</li>
 </ul>
 
-<footer>
-Snapshot of <code>main @ 178b631</code> · 2026-08-03
-</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

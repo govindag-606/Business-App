@@ -11,185 +11,93 @@
   <a href="data-model.html">data-model</a>
   <span class="here">glossary</span>
 </nav>
-
 <h1>Glossary</h1>
 <p class="lede">Canonical reference. Business terms, invariants (<code>INV-xxx</code>) and formulas. Defined once; linked from every module page.</p>
-
 <h2>Terms</h2>
-<section id="term-firm">
-<h3>Firm</h3>
-<p>The tenant. One row in <a href="data-model.html#user">User</a> with role <code>FIRM</code>. One matching row in <a href="data-model.html#firmsettings">FirmSettings</a> keyed by <code>owner_user_id</code>. All business data filtered by Hibernate <code>@TenantId</code> — see <a href="#inv-tenant">INV-TENANT-01</a>.</p>
-</section>
-
-<section id="term-party">
-<h3>Party</h3>
-<p>Counterparty. Customer (<a href="data-model.html#partytype">PartyType</a>=BUYER), supplier (SUPPLIER), or both (BOTH). B2B when <code>gstNumber</code> set, else B2C.</p>
-</section>
-
-<section id="term-advance-received">
-<h3>Advance Received</h3>
-<p><a href="data-model.html#party">Party</a>.<code>advanceReceived</code> ≥ 0. Party paid us cash in advance; we owe them goods or refund. Consumed by SALE transactions.</p>
-</section>
-
-<section id="term-advance-given">
-<h3>Advance Given</h3>
-<p><a href="data-model.html#party">Party</a>.<code>advanceGiven</code> ≥ 0. We paid party cash in advance; they owe us goods. Consumed by PURCHASE transactions.</p>
-</section>
-
-<section id="term-advance-balance">
-<h3>Advance Balance (net)</h3>
-<p>Derived (<code>@Transient</code>): <code>advanceReceived − advanceGiven</code>. Positive = net received; negative = net given. See <a href="data-model.html#party">Party.getAdvanceBalance()</a> at <code>Party.groovy:79</code>.</p>
-</section>
-
-<section id="term-outstanding">
-<h3>Outstanding / Due</h3>
-<p>Per-transaction: <a href="data-model.html#transaction">Transaction</a>.<code>dueAmount</code> = max(0, amount − paidAmount). Per-party: aggregated via <a href="#inv-party-bal">INV-PARTY-BAL-01</a>.</p>
-</section>
-
-<section id="term-fy">
-<h3>Financial Year (FY)</h3>
-<p>Indian FY. Starts on <a href="data-model.html#firmsettings">FirmSettings</a>.<code>financialYearStart</code> (default Apr 1). Label format <code>YYYY-YY</code> (e.g. <code>2024-25</code>). Derived by <code>FinancialYearService.calculateFinancialYear(date)</code> at <code>FinancialYearService.groovy:33</code>. See <a href="#inv-fy-fmt">INV-FY-FMT-01</a>.</p>
-</section>
-
-<section id="term-fy-lock">
-<h3>FY Lock</h3>
-<p><code>closedAt</code> timestamp on <a href="data-model.html#transaction">Transaction</a> / <a href="data-model.html#expense">Expense</a>. Null = editable; set = locked. Enforced by <a href="#inv-tx-closedat">INV-TX-CLOSEDAT</a>.</p>
-</section>
-
-<section id="term-adjustment">
-<h3>Adjustment Entry</h3>
-<p>Correction posted into a closed FY. Created via <code>FinancialYearService.createAdjustmentEntry()</code> at <code>FinancialYearService.groovy:114</code>. Invoice number pattern <code>ADJ-{fy}-{suffix}</code>; <code>transactionCategory=CASH_ONLY</code>; <code>closedAt</code> stamped on insert.</p>
-</section>
-
-<section id="term-settlement">
-<h3>Settlement</h3>
-<p>Pay off all open <a href="data-model.html#transaction">Transaction</a> rows of a party in one go. Each unsettled txn gets a <code>PaymentHistory</code> row for its full <code>dueAmount</code>; no umbrella <code>CashPayment</code> (that path double-counts the inflow). Implemented by <code>SettlementService.settleParty()</code> at <code>SettlementService.groovy:61</code>.</p>
-</section>
-
-<section id="term-reconciliation">
-<h3>Reconciliation</h3>
-<p>Matching ledger payments (<a href="data-model.html#paymenthistory">PaymentHistory</a> / <a href="data-model.html#accounttransfer">AccountTransfer</a>) to bank statement lines. Status enum <a href="data-model.html#reconciliationstatus">ReconciliationStatus</a>. Auto-match rule: <a href="#inv-recon-automatch">INV-RECON-AUTOMATCH</a>.</p>
-</section>
-
-<section id="term-gst">
-<h3>GST / GSTIN</h3>
-<p>GSTIN = 15-char tax ID. Stored on <a href="data-model.html#firmsettings">FirmSettings</a>.<code>gstNumber</code> (firm) and <a href="data-model.html#party">Party</a>.<code>gstNumber</code> (counterparty). First 2 digits = state code.</p>
-</section>
-
-<section id="term-hsn">
-<h3>HSN</h3>
-<p>Harmonized System of Nomenclature. 4-8 digit product code on <a href="data-model.html#product">Product</a>.<code>hsnCode</code>. Snapshotted onto <a href="data-model.html#invoicelineitem">InvoiceLineItem</a>.<code>hsnCode</code> at creation.</p>
-</section>
-
-<section id="term-b2b-b2c">
-<h3>B2B / B2C</h3>
-<p>B2B: party has GSTIN (<code>Party.isRegistered()</code> at <code>Party.groovy:116</code>). B2C: no GSTIN. Also classified via <a href="data-model.html#partycategory">PartyCategory</a> (BUSINESS/INDIVIDUAL) by <code>GstCalculator</code>. See <a href="#inv-b2b">INV-B2B-01</a>.</p>
-</section>
-
-<section id="term-place-of-supply">
-<h3>Place of Supply</h3>
-<p>Firm's state (<a href="data-model.html#firmsettings">FirmSettings</a>.<code>state</code> + <code>stateCode</code>). Printed on invoice header. Inter-state vs intra-state tax split uses firm.stateCode vs party GSTIN state code (first 2 digits).</p>
-</section>
-
+<section id="term-firm"><h3>Firm</h3>
+<p>The tenant. One row in <a href="data-model.html#user">User</a> with role <code>FIRM</code>. One matching row in <a href="data-model.html#firmsettings">FirmSettings</a> keyed by <code>owner_user_id</code>. All business data filtered by Hibernate <code>@TenantId</code> — see <a href="#inv-tenant">INV-TENANT-01</a>.</p></section>
+<section id="term-party"><h3>Party</h3>
+<p>Counterparty. <a href="data-model.html#partytype">PartyType</a> BUYER, SUPPLIER, BOTH, or PROPRIETOR (the firm owner, auto-created from firm settings; no sales or purchases). B2B when <code>gstNumber</code> set, else B2C. The type is locked once the party has any transaction or cash payment.</p></section>
+<section id="term-advance-received"><h3>Advance Received</h3>
+<p><a href="data-model.html#party">Party</a>.<code>advanceReceived</code> ≥ 0. Party paid us cash in advance; we owe them goods or refund. Consumed by SALE transactions.</p></section>
+<section id="term-advance-given"><h3>Advance Given</h3>
+<p><a href="data-model.html#party">Party</a>.<code>advanceGiven</code> ≥ 0. We paid party cash in advance; they owe us goods. Consumed by PURCHASE transactions.</p></section>
+<section id="term-advance-balance"><h3>Advance Balance (net)</h3>
+<p>Derived (<code>@Transient</code>): <code>advanceReceived − advanceGiven</code>. Positive = net received; negative = net given. See <a href="data-model.html#party">Party.getAdvanceBalance()</a> at <code>Party.groovy:79</code>.</p></section>
+<section id="term-outstanding"><h3>Outstanding / Due</h3>
+<p>Per-transaction: <a href="data-model.html#transaction">Transaction</a>.<code>dueAmount</code> = max(0, amount − paidAmount). Per-party: aggregated via <a href="#inv-party-bal">INV-PARTY-BAL-01</a>.</p></section>
+<section id="term-fy"><h3>Financial Year (FY)</h3>
+<p>Indian FY, fixed 1 April – 31 March (<code>util/FinancialYears</code>). <code>FirmSettings.financialYearStart</code> is informational only. Label <code>YYYY-YY</code> (e.g. <code>2024-25</code>), derived by <code>FinancialYearService.calculateFinancialYear(date)</code> (<code>FinancialYearService.groovy:42</code>). See <a href="#inv-fy-fmt">INV-FY-FMT-01</a>.</p></section>
+<section id="inv-fy"><h3>INV-FY — fixed financial year</h3>
+<p><strong>Rule:</strong> every FY runs 1 April – 31 March; no setting changes it. See <a href="#term-fy">Financial Year</a>.</p></section>
+<section id="term-fy-lock"><h3>FY Lock</h3>
+<p><code>closedAt</code> timestamp on <a href="data-model.html#transaction">Transaction</a>, <a href="data-model.html#expense">Expense</a> and <a href="data-model.html#income">Income</a>. Null = editable; set = locked. See <a href="#inv-tx-closedat">INV-TX-CLOSEDAT</a>.</p></section>
+<section id="term-adjustment"><h3>Adjustment Entry</h3>
+<p>Correction posted into a closed FY. Created via <code>FinancialYearService.createAdjustmentEntry()</code> at <code>FinancialYearService.groovy:190</code>. Invoice number pattern <code>ADJ-{fy}-{suffix}</code>; <code>transactionCategory=CASH_ONLY</code>; <code>closedAt</code> stamped on insert.</p></section>
+<section id="term-settlement"><h3>Settlement</h3>
+<p>Pay off all open <a href="data-model.html#transaction">Transaction</a> rows of a party in one go. Each unsettled txn gets a <code>PaymentHistory</code> row for its full <code>dueAmount</code>; no umbrella <code>CashPayment</code> (that path double-counts the inflow). Implemented by <code>SettlementService.settleParty()</code> at <code>SettlementService.groovy:61</code>.</p></section>
+<section id="term-reconciliation"><h3>Reconciliation</h3>
+<p>Matching ledger payments (<a href="data-model.html#paymenthistory">PaymentHistory</a> / <a href="data-model.html#accounttransfer">AccountTransfer</a>) to bank statement lines. Status enum <a href="data-model.html#reconciliationstatus">ReconciliationStatus</a>. Auto-match rule: <a href="#inv-recon-automatch">INV-RECON-AUTOMATCH</a>.</p></section>
+<section id="term-gst"><h3>GST / GSTIN</h3>
+<p>GSTIN = 15-char tax ID. Stored on <a href="data-model.html#firmsettings">FirmSettings</a>.<code>gstNumber</code> (firm) and <a href="data-model.html#party">Party</a>.<code>gstNumber</code> (counterparty). First 2 digits = state code.</p></section>
+<section id="term-hsn"><h3>HSN</h3>
+<p>Harmonized System of Nomenclature. 4-8 digit product code on <a href="data-model.html#product">Product</a>.<code>hsnCode</code>. Snapshotted onto <a href="data-model.html#invoicelineitem">InvoiceLineItem</a>.<code>hsnCode</code> at creation.</p></section>
+<section id="term-b2b-b2c"><h3>B2B / B2C</h3>
+<p>B2B: party has GSTIN (<code>Party.isRegistered()</code> at <code>Party.groovy:119</code>). B2C: no GSTIN. Also classified via <a href="data-model.html#partycategory">PartyCategory</a> (BUSINESS/INDIVIDUAL) by <code>GstCalculator</code>. See <a href="#inv-b2b">INV-B2B-01</a>.</p></section>
+<section id="term-place-of-supply"><h3>Place of Supply</h3>
+<p>Firm's state (<a href="data-model.html#firmsettings">FirmSettings</a>.<code>state</code> + <code>stateCode</code>). Printed on invoice header. Inter-state vs intra-state tax split uses firm.stateCode vs party GSTIN state code (first 2 digits).</p></section>
 <hr>
-
 <h2>Invariants — Transaction</h2>
-
-<section id="inv-tx-amount">
-<h3>INV-TX-AMOUNT-01 — amount is derived</h3>
-<p><strong>Formula:</strong> <code>amount = lineItems ? Σ(line.lineAmount + line.gstAmount) : (qty·rate − discount)</code>, scale 2 HALF_UP, min 0.</p>
-<p><strong>Enforced-by:</strong> <code>Transaction.calculateAmount()</code> → <code>Transaction.groovy:120</code> runs in <code>@PrePersist</code>/<code>@PreUpdate</code>.</p>
-</section>
-
-<section id="inv-tx-paid">
-<h3>INV-TX-PAID-01 — paidAmount is a SQL formula</h3>
+<section id="inv-tx-amount"><h3>INV-TX-AMOUNT-01 — amount is derived</h3>
+<p><strong>Formula:</strong> <code>amount = lineItems ? Σ(line.lineAmount + line.gstAmount) : (qty·rate − discount) + gstAmount</code>, scale 2 HALF_UP.</p>
+<p><strong>Enforced-by:</strong> <code>Transaction.calculateAmount()</code> → <code>Transaction.groovy:145</code> runs in <code>@PrePersist</code>/<code>@PreUpdate</code>.</p></section>
+<section id="inv-tx-paid"><h3>INV-TX-PAID-01 — paidAmount is a SQL formula</h3>
 <p><strong>Formula:</strong> <code>paidAmount = SUM(payment_history.amount WHERE transaction_id=id)</code>.</p>
-<p><strong>Enforced-by:</strong> <code>@Formula</code> at <code>Transaction.groovy:64</code>; in-memory refresh via <code>Transaction.updatePaymentState()</code> at <code>Transaction.groovy:171</code> (needed after mutating <code>paymentHistory</code> within a session).</p>
-</section>
-
-<section id="inv-tx-due">
-<h3>INV-TX-DUE-01 — dueAmount never negative</h3>
+<p><strong>Enforced-by:</strong> <code>@Formula</code> at <code>Transaction.groovy</code>; in-memory refresh via <code>Transaction.updatePaymentState()</code> at <code>Transaction.groovy:197</code> (needed after mutating <code>paymentHistory</code> within a session).</p></section>
+<section id="inv-tx-due"><h3>INV-TX-DUE-01 — dueAmount never negative</h3>
 <p><strong>Formula:</strong> <code>dueAmount = max(0, amount − paidAmount)</code>.</p>
-<p><strong>Enforced-by:</strong> <code>@Formula</code> at <code>Transaction.groovy:67</code>; mirrored in <code>updatePaymentState()</code> at <code>Transaction.groovy:173</code>.</p>
-</section>
-
-<section id="inv-tx-status">
-<h3>INV-TX-STATUS-01 — new transactions must be ACTIVE</h3>
+<p><strong>Enforced-by:</strong> <code>@Formula</code> at <code>Transaction.groovy:67</code>; mirrored in <code>updatePaymentState()</code> at <code>Transaction.groovy:197</code>.</p></section>
+<section id="inv-tx-status"><h3>INV-TX-STATUS-01 — new transactions must be ACTIVE</h3>
 <p><strong>Rule:</strong> <a href="data-model.html#transactionstatus">TransactionStatus</a> enum has only one value (<code>ACTIVE</code>). Entity validator rejects anything else for new rows (<code>id == null</code>).</p>
-<p><strong>Enforced-by:</strong> <code>Transaction.validateStatusConstraints()</code> → <code>Transaction.groovy:232</code>.</p>
-</section>
-
-<section id="inv-tx-cashonly">
-<h3>INV-TX-CASHONLY-01 — CASH_ONLY must have null product</h3>
+<p><strong>Enforced-by:</strong> <code>Transaction.validateStatusConstraints()</code> → <code>Transaction.groovy:264</code>.</p></section>
+<section id="inv-tx-cashonly"><h3>INV-TX-CASHONLY-01 — CASH_ONLY must have null product</h3>
 <p><strong>Rule:</strong> <code>transactionCategory == CASH_ONLY ⇒ product == null</code> (no inventory movement).</p>
-<p><strong>Enforced-by:</strong> <code>Transaction.validateCashOnlyConstraints()</code> → <code>Transaction.groovy:193</code>. Create/update paths skip stock/quantity validators when CASH_ONLY — <code>TransactionService.createTransaction</code> at <code>TransactionService.groovy:78</code>.</p>
-</section>
-
-<section id="inv-tx-partytype">
-<h3>INV-TX-PARTYTYPE-01 — party type matches transaction type</h3>
+<p><strong>Enforced-by:</strong> <code>Transaction.validateCashOnlyConstraints()</code> → <code>Transaction.groovy:219</code>. Create/update paths skip stock/quantity validators when CASH_ONLY — <code>TransactionService.createTransaction</code> at <code>TransactionService.groovy:78</code>.</p></section>
+<section id="inv-tx-partytype"><h3>INV-TX-PARTYTYPE-01 — party type matches transaction type</h3>
 <p><strong>Rule:</strong> <code>PURCHASE</code> requires <code>party.type ∈ {SUPPLIER, BOTH}</code>; <code>SALE</code> requires <code>party.type ∈ {BUYER, BOTH}</code>.</p>
-<p><strong>Enforced-by:</strong> <code>Transaction.validatePartyTypeConstraints()</code> → <code>Transaction.groovy:214</code>. Bill-import softens to warning-only — <code>BillImportController.groovy:181</code>.</p>
-</section>
-
-<section id="inv-tx-xor">
-<h3>INV-TX-XOR-01 — single-line XOR multi-line</h3>
+<p><strong>Enforced-by:</strong> <code>Transaction.validatePartyTypeConstraints()</code> → <code>Transaction.groovy:240</code>. Bill-import softens to warning-only — <code>BillImportController.groovy:181</code>.</p></section>
+<section id="inv-tx-xor"><h3>INV-TX-XOR-01 — single-line XOR multi-line</h3>
 <p><strong>Rule:</strong> either <code>lineItems</code> populated OR <code>product != null OR quantity &gt; 0</code>; never both.</p>
-<p><strong>Enforced-by:</strong> <code>Transaction.validateLineItemsXorProductFields()</code> → <code>Transaction.groovy:259</code>.</p>
-</section>
-
-<section id="inv-tx-closedat">
-<h3>INV-TX-CLOSEDAT-01 — closedAt immutable; blocks edits</h3>
-<p><strong>Rule:</strong> once <code>closedAt</code> is set, the transaction is read-only. Edits, payments, deletions all blocked.</p>
+<p><strong>Enforced-by:</strong> <code>Transaction.validateLineItemsXorProductFields()</code> → <code>Transaction.groovy:291</code>.</p></section>
+<section id="inv-tx-closedat"><h3>INV-TX-CLOSEDAT-01 — closedAt immutable; blocks edits</h3>
+<p><strong>Rule:</strong> once <code>closedAt</code> is set the invoice cannot be edited. A later payment is still allowed if its payment date is in an open FY; deleting a payment is locked by the payment's own date; clear-all stays blocked on a closed invoice.</p>
 <p><strong>Enforced-by:</strong></p>
 <ul>
-  <li><code>TransactionService.validateNotClosed()</code> → <code>TransactionService.groovy:137</code> (edit path)</li>
-  <li><code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy:78</code> (add payment)</li>
-  <li><code>PaymentService.deletePayment</code> → <code>PaymentService.groovy:152</code> (delete payment)</li>
-  <li><code>PaymentService.clearAllPayments</code> → <code>PaymentService.groovy:194</code> (clear payments)</li>
-  <li><code>SettlementService.settleParty</code> excludes closed txns from the settlement set → <code>SettlementService.groovy:70</code></li>
-  <li><code>Transaction.validateClosedAtImmutable()</code> warns on second-write → <code>Transaction.groovy:156</code></li>
-</ul>
-</section>
-
-<section id="inv-tx-one-advance">
-<h3>INV-TX-ONE-ADVANCE-01 — at most one ADVANCE PaymentHistory per transaction</h3>
+  <li><code>TransactionService.validateNotClosed()</code> → <code>TransactionService.groovy:301</code> (edit)</li>
+  <li><code>PaymentService.validatePaymentDate</code> → <code>PaymentService.groovy:163</code> (add payment)</li>
+  <li><code>PaymentService.deletePayment</code> → <code>PaymentService.groovy:212</code></li>
+  <li><code>PaymentService.clearAllPayments</code> → <code>PaymentService.groovy:268</code></li>
+  <li><code>SettlementService.settleParty</code> excludes closed txns → <code>SettlementService.groovy:70</code></li>
+  <li><code>Transaction.validateClosedAtImmutable()</code> throws <code>IllegalStateException</code> → <code>Transaction.groovy:184</code></li>
+</ul></section>
+<section id="inv-tx-one-advance"><h3>INV-TX-ONE-ADVANCE-01 — at most one ADVANCE PaymentHistory per transaction</h3>
 <p><strong>Rule:</strong> cannot add a second ADVANCE-mode <code>PaymentHistory</code> row to the same <a href="data-model.html#transaction">Transaction</a>.</p>
-<p><strong>Enforced-by:</strong> <code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy:93</code>.</p>
-</section>
-
-<section id="inv-txn-type-immutable">
-<h3>INV-TXN-TYPE-IMMUTABLE-01 — type cannot change after create</h3>
-<p><strong>Enforced-by:</strong> <code>TransactionService.validateChanges()</code> → <code>TransactionService.groovy:193</code>.</p>
-</section>
-
-<section id="inv-txn-party-immutable">
-<h3>INV-TXN-PARTY-IMMUTABLE-01 — party cannot change after create</h3>
-<p><strong>Enforced-by:</strong> <code>TransactionService.validateChanges()</code> → <code>TransactionService.groovy:196</code>.</p>
-</section>
-
-<section id="inv-init-pmt-acct">
-<h3>INV-INIT-PMT-ACCT-01 — initial payment requires account</h3>
+<p><strong>Enforced-by:</strong> <code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy</code>.</p></section>
+<section id="inv-txn-type-immutable"><h3>INV-TXN-TYPE-IMMUTABLE-01 — type cannot change after create</h3>
+<p><strong>Enforced-by:</strong> <code>TransactionService.validateChanges()</code> → <code>TransactionService.groovy:381</code>.</p></section>
+<section id="inv-txn-party-immutable"><h3>INV-TXN-PARTY-IMMUTABLE-01 — party cannot change after create</h3>
+<p><strong>Enforced-by:</strong> <code>TransactionService.validateChanges()</code> → <code>TransactionService.groovy:381</code>.</p></section>
+<section id="inv-init-pmt-acct"><h3>INV-INIT-PMT-ACCT-01 — initial payment requires account</h3>
 <p><strong>Rule:</strong> any <code>initialPayment &gt; 0</code> must specify an <code>accountId</code>. Controller falls back to default CASH account if absent.</p>
-<p><strong>Enforced-by:</strong> <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:98</code>; controller fallback <code>TransactionController.groovy:151</code>.</p>
-</section>
-
-<section id="inv-tx-amount-range">
-<h3>INV-TX-AMOUNT-RANGE-01 — amount bounds</h3>
-<p><strong>Rule:</strong> <code>0.01 ≤ amount ≤ 999_999_999_999</code>. Enforced by <code>@DecimalMin</code>/<code>@DecimalMax</code> on <a href="data-model.html#moneymovement">MoneyMovement</a> at <code>MoneyMovement.groovy:20-23</code>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy</code>; controller fallback <code>TransactionController.groovy</code>.</p></section>
+<section id="inv-tx-amount-range"><h3>INV-TX-AMOUNT-RANGE-01 — amount bounds</h3>
+<p><strong>Rule:</strong> <code>0.01 ≤ amount ≤ 999_999_999_999</code>. Enforced by <code>@DecimalMin</code>/<code>@DecimalMax</code> on <a href="data-model.html#moneymovement">MoneyMovement</a> at <code>MoneyMovement.groovy:20-23</code>.</p></section>
 <hr>
-
 <h2>Invariants — InvoiceLineItem</h2>
-
-<section id="inv-line-amount">
-<h3>INV-LINE-AMOUNT-01 — line amount derived</h3>
+<section id="inv-line-amount"><h3>INV-LINE-AMOUNT-01 — line amount derived</h3>
 <p><strong>Formula:</strong> <code>lineAmount = max(0, qty·rate − discount)</code>, scale 2 HALF_UP.</p>
-<p><strong>Enforced-by:</strong> <code>InvoiceLineItem.calculateLineAmounts()</code> → <code>InvoiceLineItem.groovy:96</code>.</p>
-</section>
-
-<section id="inv-line-gst">
-<h3>INV-LINE-GST-01 — GST split preserved per-component</h3>
+<p><strong>Enforced-by:</strong> <code>InvoiceLineItem.calculateLineAmounts()</code> → <code>InvoiceLineItem.groovy:96</code>.</p></section>
+<section id="inv-line-gst"><h3>INV-LINE-GST-01 — GST split preserved per-component</h3>
 <p><strong>Formulas:</strong></p>
 <ul>
   <li><code>gstAmount    = lineAmount · (sgst + cgst + igst)/100</code></li>
@@ -197,86 +105,45 @@
   <li><code>cgstAmount   = lineAmount · cgstPercent/100</code></li>
   <li><code>igstAmount   = lineAmount · igstPercent/100</code></li>
 </ul>
-<p>All scale 2 HALF_UP. <code>InvoiceLineItem.groovy:102-108</code>.</p>
-</section>
-
-<section id="inv-line-total">
-<h3>INV-LINE-TOTAL-01 — line total</h3>
-<p><strong>Formula:</strong> <code>getLineTotal() = lineAmount + gstAmount</code>. <code>InvoiceLineItem.groovy:112</code>.</p>
-</section>
-
+<p>All scale 2 HALF_UP. <code>InvoiceLineItem.groovy:102-108</code>.</p></section>
+<section id="inv-line-total"><h3>INV-LINE-TOTAL-01 — line total</h3>
+<p><strong>Formula:</strong> <code>getLineTotal() = lineAmount + gstAmount</code>. <code>InvoiceLineItem.groovy:112</code>.</p></section>
 <hr>
-
 <h2>Invariants — Payment</h2>
-
-<section id="inv-ph-amount">
-<h3>INV-PH-AMOUNT-01 — amount &gt; 0.01</h3>
-<p>Enforced by <code>@DecimalMin("0.01")</code> on <a href="data-model.html#paymenthistory">PaymentHistory</a> at <code>PaymentHistory.groovy:31</code>, and <code>InputValidator.validateAmount()</code> at the service entry.</p>
-</section>
-
-<section id="inv-ph-adv-no-account">
-<h3>INV-PH-ADV-NO-ACCOUNT-01 — ADVANCE mode has null account</h3>
+<section id="inv-ph-amount"><h3>INV-PH-AMOUNT-01 — amount ≥ 1</h3>
+<p><code>@DecimalMin("1")</code> on <a href="data-model.html#paymenthistory">PaymentHistory</a> at <code>PaymentHistory.groovy:31</code>, and <code>InputValidator.validateAmount()</code> at the service entry.</p></section>
+<section id="inv-ph-adv-no-account"><h3>INV-PH-ADV-NO-ACCOUNT-01 — ADVANCE mode has null account</h3>
 <p><strong>Rule:</strong> no cash moves when consuming advance balance. Non-ADVANCE modes require <code>accountId</code>.</p>
-<p><strong>Enforced-by:</strong> <code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy:104, 114</code>.</p>
-</section>
-
-<section id="inv-ph-due-guard">
-<h3>INV-PH-DUE-GUARD-01 — payment ≤ due</h3>
+<p><strong>Enforced-by:</strong> <code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy, 114</code>.</p></section>
+<section id="inv-ph-due-guard"><h3>INV-PH-DUE-GUARD-01 — payment ≤ due</h3>
 <p><strong>Rule:</strong> any new payment amount cannot exceed the transaction's current <code>dueAmount</code>.</p>
-<p><strong>Enforced-by:</strong> <code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy:84</code>.</p>
-</section>
-
-<section id="inv-ph-b2b-cash">
-<h3>INV-PH-B2B-CASH-01 — no cash for B2B parties</h3>
-<p><strong>Rule:</strong> when adding a non-advance payment on a transaction whose party is GST-registered, derived mode <code>CASH</code> is rejected (tax compliance).</p>
-<p><strong>Enforced-by:</strong> <code>TransactionPaymentController.addPayment</code> → <code>TransactionPaymentController.groovy:67</code>.</p>
-</section>
-
-<section id="inv-cp-type">
-<h3>INV-CP-TYPE-01 — CashPayment direction</h3>
-<p><strong>Rule:</strong> <a href="data-model.html#paymenttype">PaymentType</a>=<code>RECEIVED</code> → party paid us (adds to <code>advanceReceived</code>); <code>PAID</code> → we paid party. If party already has <code>advanceReceived &gt; 0</code>, PAID is treated as refund of received-advance; otherwise it adds to <code>advanceGiven</code>.</p>
-<p><strong>Enforced-by:</strong> <code>CashPaymentService.createCashPaymentWithAdvanceUpdate</code> → <code>CashPaymentService.groovy:87-94</code>.</p>
-</section>
-
-<section id="inv-lock-order">
-<h3>INV-LOCK-ORDER-01 — Party before Transaction</h3>
+<p><strong>Enforced-by:</strong> <code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy</code>.</p></section>
+<section id="inv-ph-b2b-cash"><h3>INV-PH-B2B-CASH-01 — removed</h3>
+<p>No longer a rule: B2B parties may pay in cash. The payment mode is derived from the selected account type only (<code>TransactionPaymentController.groovy:60-63</code>).</p></section>
+<section id="inv-cp-type"><h3>INV-CP-TYPE-01 — CashPayment direction and netting</h3>
+<p><strong>Rule:</strong> <code>RECEIVED</code> first settles <code>advanceGiven</code>, the rest raises <code>advanceReceived</code>; <code>PAID</code> first refunds <code>advanceReceived</code>, the rest raises <code>advanceGiven</code>.</p>
+<p><strong>Enforced-by:</strong> <code>CashPaymentService.createCashPaymentWithAdvanceUpdate</code> → <code>CashPaymentService.groovy-111</code>.</p></section>
+<section id="inv-lock-order"><h3>INV-LOCK-ORDER-01 — Party before Transaction</h3>
 <p><strong>Rule:</strong> every write path takes a pessimistic lock on <a href="data-model.html#party">Party</a> first, then <a href="data-model.html#transaction">Transaction</a>, to prevent deadlock.</p>
 <p><strong>Enforced-by:</strong></p>
 <ul>
-  <li><code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:69</code></li>
-  <li><code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy:66-76</code></li>
+  <li><code>TransactionService.createTransaction</code> → <code>TransactionService.groovy</code></li>
+  <li><code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy-76</code></li>
   <li><code>SettlementService.settleParty</code> → <code>SettlementService.groovy:62</code></li>
-</ul>
-</section>
-
+</ul></section>
 <hr>
-
 <h2>Invariants — Party / Balance</h2>
-
-<section id="inv-party-name-uniq">
-<h3>INV-PARTY-NAME-UNIQ-01 — unique name per tenant</h3>
-<p><strong>Rule:</strong> <code>unique(owner_user_id, name)</code>. DB constraint <code>uk_party_owner_name</code> at <code>Party.groovy:14</code>.</p>
-</section>
-
-<section id="inv-party-open">
-<h3>INV-PARTY-OPEN-01 — opening balance immutable</h3>
-<p><strong>Rule:</strong> <a href="data-model.html#party">Party</a>.<code>openingBalance</code> never persisted on Party itself; mirrored as a <a href="data-model.html#cashpayment">CashPayment</a> row with <code>paymentMode=OPENING</code>. Updates with a non-zero opening-balance field are rejected.</p>
-<p><strong>Enforced-by:</strong> <code>PartyService.createParty</code> → <code>PartyService.groovy:61</code>; mirror at <code>PartyService.createOpeningAdvance</code> → <code>PartyService.groovy:187</code>; update guard at <code>PartyService.updateParty</code> → <code>PartyService.groovy:128</code>.</p>
-</section>
-
-<section id="inv-party-adv-nonneg">
-<h3>INV-PARTY-ADV-NONNEG-01 — advance fields non-negative</h3>
-<p><strong>Rule:</strong> <code>advanceReceived ≥ 0</code> AND <code>advanceGiven ≥ 0</code>. <code>@DecimalMin("0")</code> at <code>Party.groovy:71, 74</code>.</p>
-</section>
-
-<section id="inv-party-adv-limit">
-<h3>INV-PARTY-ADV-LIMIT-01 — advance received cap</h3>
-<p><strong>Rule:</strong> when <code>advanceLimit &gt; 0</code>, <code>advanceReceived + proposed ≤ advanceLimit</code>. 0 means unlimited.</p>
-<p><strong>Enforced-by:</strong> <code>Party.canAcceptMoreAdvance()</code> → <code>Party.groovy:119</code>; <code>CashPaymentService.createCashPaymentWithAdvanceUpdate</code> → <code>CashPaymentService.groovy:78</code>; <code>AdvanceBalanceCalculator.validateAdvanceAmount</code> → <code>AdvanceBalanceCalculator.groovy:117</code>.</p>
-</section>
-
-<section id="inv-party-bal">
-<h3>INV-PARTY-BAL-01 — current balance formula</h3>
+<section id="inv-party-name-uniq"><h3>INV-PARTY-NAME-UNIQ-01 — unique name per tenant</h3>
+<p><strong>Rule:</strong> <code>unique(owner_user_id, name)</code>. DB constraint <code>uk_party_owner_name</code> at <code>Party.groovy:14</code>.</p></section>
+<section id="inv-party-open"><h3>INV-PARTY-OPEN-01 — opening balance immutable</h3>
+<p><strong>Rule:</strong> <a href="data-model.html#party">Party</a>.<code>openingBalance</code> is saved as 0; the amount lives in a <a href="data-model.html#cashpayment">CashPayment</a> with <code>paymentMode=OPENING</code> (RECEIVED = we owe them, PAID = they owe us). Journal contra is Opening Balance Equity. Updates with a non-zero opening-balance field are rejected.</p>
+<p><strong>Enforced-by:</strong> <code>PartyService.createParty</code> (<code>:65</code>), <code>createOpeningAdvance</code> (<code>:219</code>), <code>updateParty</code> (<code>:132</code>) in <code>PartyService.groovy</code>.</p></section>
+<section id="inv-party-adv-nonneg"><h3>INV-PARTY-ADV-NONNEG-01 — advance fields non-negative</h3>
+<p><strong>Rule:</strong> <code>advanceReceived ≥ 0</code> AND <code>advanceGiven ≥ 0</code>. <code>@DecimalMin("0")</code> at <code>Party.groovy:71, 74</code>.</p></section>
+<section id="inv-party-adv-limit"><h3>INV-PARTY-ADV-LIMIT-01 — per-party amount cap</h3>
+<p><strong>Rule:</strong> <code>maxTransactionAmount</code> caps a transaction or advance amount: null = no cap, 0 = zero cap (any positive amount blocked).</p>
+<p><strong>Enforced-by:</strong> <code>Party.isWithinMaxTransactionAmount()</code> → <code>Party.groovy:126</code>; <code>TransactionService.groovy:106</code>; <code>AdvanceBalanceCalculator.validateAdvanceAmount</code> → <code>AdvanceBalanceCalculator.groovy:127</code>.</p></section>
+<section id="inv-party-bal"><h3>INV-PARTY-BAL-01 — current balance formula</h3>
 <p><strong>Formula:</strong></p>
 <ul>
   <li>SUPPLIER: <code>currentBalance = −purchaseDue</code></li>
@@ -284,227 +151,136 @@
   <li>BOTH:     <code>currentBalance = saleDue − purchaseDue</code></li>
 </ul>
 <p>where <code>purchaseDue = Σ dueAmount of PURCHASE</code> and <code>saleDue = Σ dueAmount of SALE</code>. Positive = they owe us; negative = we owe them.</p>
-<p><strong>Enforced-by:</strong> <code>BalanceCalculator.recalculatePartyBalance()</code> → <code>BalanceCalculator.groovy:18</code>. Called by every write path that touches a transaction/payment/settlement.</p>
-</section>
-
-<section id="inv-party-adv-apply">
-<h3>INV-PARTY-ADV-APPLY-01 — advance consumption by direction</h3>
+<p><strong>Enforced-by:</strong> <code>BalanceCalculator.recalculatePartyBalance()</code> → <code>BalanceCalculator.groovy:18</code>. Called by every write path that touches a transaction/payment/settlement.</p></section>
+<section id="inv-party-adv-apply"><h3>INV-PARTY-ADV-APPLY-01 — advance consumption by direction</h3>
 <p><strong>Rule:</strong></p>
 <ul>
   <li><code>SALE</code>     → <code>advanceReceived −= amount</code></li>
   <li><code>PURCHASE</code> → <code>advanceGiven    −= amount</code></li>
 </ul>
 <p>Over-consumption throws <code>ValidationException</code>.</p>
-<p><strong>Enforced-by:</strong> <code>AdvanceBalanceCalculator.consumeForTransaction()</code> → <code>AdvanceBalanceCalculator.groovy:45</code>. Reverse via <code>reverseConsumption()</code> at <code>AdvanceBalanceCalculator.groovy:62</code>.</p>
-</section>
-
-<section id="inv-party-adv-net">
-<h3>INV-PARTY-ADV-NET-01 — net advance view</h3>
-<p><strong>Formula:</strong> <code>Party.advanceBalance (@Transient) = advanceReceived − advanceGiven</code>. Backward-compat getter at <code>Party.groovy:79</code>.</p>
-</section>
-
-<section id="inv-usable-adv">
-<h3>INV-USABLE-ADV-01 — usable advance by transaction type</h3>
+<p><strong>Enforced-by:</strong> <code>AdvanceBalanceCalculator.consumeForTransaction()</code> → <code>AdvanceBalanceCalculator.groovy:45</code>. Reverse via <code>reverseConsumption()</code> at <code>AdvanceBalanceCalculator.groovy:62</code>.</p></section>
+<section id="inv-party-adv-net"><h3>INV-PARTY-ADV-NET-01 — net advance view</h3>
+<p><strong>Formula:</strong> <code>Party.advanceBalance (@Transient) = advanceReceived − advanceGiven</code>. Backward-compat getter at <code>Party.groovy:79</code>.</p></section>
+<section id="inv-usable-adv"><h3>INV-USABLE-ADV-01 — usable advance by transaction type</h3>
 <p><strong>Rule:</strong> <code>calculateUsableAdvance(party, "SALE")  = advanceReceived</code>; <code>calculateUsableAdvance(party, "PURCHASE") = advanceGiven</code>.</p>
-<p><strong>Enforced-by:</strong> <code>AdvanceBalanceCalculator.calculateUsableAdvance()</code> → <code>AdvanceBalanceCalculator.groovy:87</code>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>AdvanceBalanceCalculator.calculateUsableAdvance()</code> → <code>AdvanceBalanceCalculator.groovy:97</code>.</p></section>
 <hr>
-
 <h2>Invariants — Product / Inventory</h2>
-
-<section id="inv-prod-uniq">
-<h3>INV-PROD-UNIQ-01 — unique (name, unit) per tenant</h3>
-<p><strong>Rule:</strong> <code>unique(owner_user_id, name, unit)</code>. DB constraint <code>uk_product_key</code> at <code>Product.groovy:11-14</code>.</p>
-</section>
-
-<section id="inv-stock">
-<h3>INV-STOCK-01 — on-hand quantity derivation</h3>
+<section id="inv-prod-uniq"><h3>INV-PROD-UNIQ-01 — unique (name, unit) per tenant</h3>
+<p><strong>Rule:</strong> <code>unique(owner_user_id, name, unit)</code>. DB constraint <code>uk_product_key</code> at <code>Product.groovy:11-14</code>.</p></section>
+<section id="inv-stock"><h3>INV-STOCK-01 — on-hand quantity derivation</h3>
 <p><strong>Formula:</strong></p>
 <pre><code>quantity = max(0, openingStock
                  + Σ PURCHASE qty (single-line)   + Σ PURCHASE lineItem.qty
                  − Σ SALE qty    (single-line)   − Σ SALE lineItem.qty)</code></pre>
-<p><strong>Enforced-by:</strong> <code>InventoryService.recalculate()</code> → <code>InventoryService.groovy:31</code>. Scans single-line transactions by <code>product_id</code> + walks every transaction's <code>lineItems</code> for the product.</p>
-</section>
-
-<section id="inv-stock-avg">
-<h3>INV-STOCK-AVG-01 — weighted average cost</h3>
+<p><strong>Enforced-by:</strong> <code>InventoryService.recalculate()</code> → <code>InventoryService.groovy:48</code>. Scans single-line transactions by <code>product_id</code> + walks every transaction's <code>lineItems</code> for the product.</p></section>
+<section id="inv-stock-avg"><h3>INV-STOCK-AVG-01 — weighted average cost</h3>
 <p><strong>Formula:</strong> <code>averagePrice = (openingValue + Σ purchaseValue) / (openingQty + purchaseQty)</code> scale 2 HALF_UP, or 0 when denominator ≤ 0. Sales do not affect average cost.</p>
-<p><strong>Enforced-by:</strong> <code>InventoryService.recalculate()</code> → <code>InventoryService.groovy:65</code>.</p>
-</section>
-
-<section id="inv-stock-sale-guard">
-<h3>INV-STOCK-SALE-GUARD-01 — SALE cannot exceed stock</h3>
+<p><strong>Enforced-by:</strong> <code>InventoryService.recalculate()</code> → <code>InventoryService.groovy:48</code>.</p></section>
+<section id="inv-stock-sale-guard"><h3>INV-STOCK-SALE-GUARD-01 — SALE cannot exceed stock</h3>
 <p><strong>Rule:</strong></p>
 <ul>
   <li>New SALE: <code>qty ≤ availableForNewSale(product) = current Inventory.quantity</code>.</li>
   <li>Edit SALE: <code>qty ≤ availableForEditSale(product, excludeTxnId) = openingQty + Σ purchases − Σ other-sales</code>.</li>
 </ul>
-<p><strong>Enforced-by:</strong> <code>TransactionService.validateStock()</code> → <code>TransactionService.groovy:380</code> delegating to <code>InventoryService.availableForNewSale/availableForEditSale</code> at <code>InventoryService.groovy:99-114</code> and <code>TransactionValidator.validateStock</code> at <code>TransactionValidator.groovy:50</code>.</p>
-</section>
-
-<section id="inv-stock-reduce-guard">
-<h3>INV-STOCK-REDUCE-GUARD-01 — PURCHASE edit cannot invalidate past sales</h3>
+<p><strong>Enforced-by:</strong> <code>TransactionService.validateStock()</code> → <code>TransactionService.groovy:607</code> delegating to <code>InventoryService.availableForNewSale/availableForEditSale</code> at <code>InventoryService.groovy-114</code> and <code>TransactionValidator.validateStock</code> at <code>TransactionValidator.groovy:50</code>.</p></section>
+<section id="inv-stock-reduce-guard"><h3>INV-STOCK-REDUCE-GUARD-01 — PURCHASE edit cannot invalidate past sales</h3>
 <p><strong>Rule:</strong> on edit, if PURCHASE qty is reduced, <code>openingQty + Σ other-purchases + newQty ≥ Σ all-sales</code>.</p>
-<p><strong>Enforced-by:</strong> <code>TransactionService.validatePurchaseReduction()</code> → <code>TransactionService.groovy:206</code>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>TransactionService.validatePurchaseReduction()</code> → <code>TransactionService.groovy:395</code>.</p></section>
 <hr>
-
 <h2>Invariants — Account</h2>
-
-<section id="inv-acc-unique">
-<h3>INV-ACC-UNIQUE-01 — unique account number per tenant</h3>
-<p>DB constraint <code>uk_account_owner_number</code> at <code>Account.groovy:13</code>.</p>
-</section>
-
-<section id="inv-acc-cash-single">
-<h3>INV-ACC-CASH-SINGLE-01 — one active CASH account per tenant</h3>
+<section id="inv-acc-unique"><h3>INV-ACC-UNIQUE-01 — unique account number per tenant</h3>
+<p>DB constraint <code>uk_account_owner_number</code> at <code>Account.groovy:13</code>.</p></section>
+<section id="inv-acc-cash-single"><h3>INV-ACC-CASH-SINGLE-01 — one active CASH account per tenant</h3>
 <p><strong>Rule:</strong> create / update rejects a second active <code>type=CASH</code> account.</p>
-<p><strong>Enforced-by:</strong> <code>AccountService.createAccount</code> → <code>AccountService.groovy:49</code>; <code>updateAccount</code> → <code>AccountService.groovy:83</code>.</p>
-</section>
-
-<section id="inv-acc-bal">
-<h3>INV-ACC-BAL-01 — live account balance</h3>
-<p><strong>Formula:</strong></p>
+<p><strong>Enforced-by:</strong> <code>AccountService.createAccount</code> → <code>AccountService.groovy:49</code>; <code>updateAccount</code> → <code>AccountService.groovy</code>.</p></section>
+<section id="inv-acc-bal"><h3>INV-ACC-BAL-01 — live account balance</h3>
+<p><strong>Formula (CASH / BANK):</strong></p>
 <pre><code>balance = openingBalance
-        + Σ CashPayment.amount         WHERE account=X AND type=RECEIVED
-        − Σ CashPayment.amount         WHERE account=X AND type=PAID
-        + Σ PaymentHistory.amount      WHERE account=X AND txn.type=SALE
-        − Σ PaymentHistory.amount      WHERE account=X AND txn.type=PURCHASE
-        − Σ Expense.amount             WHERE account=X</code></pre>
-<p>Not persisted; computed per read.</p>
-<p><strong>Enforced-by:</strong> <code>AccountService.computeBalance()</code> → <code>AccountService.groovy:162</code>, backed by <code>AccountRepository</code> SUM queries at <code>AccountRepository.groovy:19-53</code>.</p>
-</section>
-
-<section id="inv-acc-deactivate">
-<h3>INV-ACC-DEACTIVATE-01 — deactivation blocked if referenced</h3>
-<p><strong>Rule:</strong> cannot soft-delete an account referenced by any <a href="data-model.html#cashpayment">CashPayment</a>, <a href="data-model.html#paymenthistory">PaymentHistory</a>, or <a href="data-model.html#expense">Expense</a>.</p>
-<p><strong>Enforced-by:</strong> <code>AccountService.deactivateAccount()</code> → <code>AccountService.groovy:191</code>.</p>
-</section>
-
-<section id="inv-acc-default-unlink">
-<h3>INV-ACC-DEFAULT-UNLINK-01 — firm default bank unlinked on deactivation</h3>
+        + Σ CashPayment RECEIVED − Σ CashPayment PAID
+        + Σ PaymentHistory (SALE) − Σ PaymentHistory (PURCHASE)
+        − Σ Expense + Σ Income
+        + Σ AccountTransfer in − Σ AccountTransfer out</code></pre>
+<p><strong>LIABILITY (amount still owed):</strong> <code>openingBalance − transfersIn + transfersOut</code>. Not persisted; computed per read.</p>
+<p><strong>Enforced-by:</strong> <code>AccountService.computeBalance()</code> → <code>AccountService.groovy:289</code>.</p></section>
+<section id="inv-acc-deactivate"><h3>INV-ACC-DEACTIVATE-01 — deactivation blocked if referenced</h3>
+<p><strong>Rule:</strong> cannot soft-delete an account referenced by a <a href="data-model.html#cashpayment">CashPayment</a>, <a href="data-model.html#paymenthistory">PaymentHistory</a>, <a href="data-model.html#expense">Expense</a>, <a href="data-model.html#income">Income</a> or <a href="data-model.html#accounttransfer">AccountTransfer</a>.</p>
+<p><strong>Enforced-by:</strong> <code>AccountService.deactivateAccount()</code> → <code>AccountService.groovy:327</code>.</p></section>
+<section id="inv-acc-default-unlink"><h3>INV-ACC-DEFAULT-UNLINK-01 — firm default bank unlinked on deactivation</h3>
 <p><strong>Rule:</strong> deactivating the account currently referenced by <code>FirmSettings.defaultBankAccountId</code> resets that FK to null (invoice loses bank block instead of rendering stale FK).</p>
-<p><strong>Enforced-by:</strong> <code>AccountService.deactivateAccount()</code> → <code>AccountService.groovy:224</code>.</p>
-</section>
-
-<section id="inv-transfer-diff">
-<h3>INV-TRANSFER-DIFF-01 — transfer accounts must differ</h3>
-<p><strong>Enforced-by:</strong> <code>AccountTransferService.createTransfer()</code> → <code>AccountTransferService.groovy:36</code>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>AccountService.deactivateAccount()</code> → <code>AccountService.groovy:327</code>.</p></section>
+<section id="inv-transfer-diff"><h3>INV-TRANSFER-DIFF-01 — transfer accounts must differ</h3>
+<p><strong>Enforced-by:</strong> <code>AccountTransferService.createTransfer()</code> → <code>AccountTransferService.groovy:38</code>.</p></section>
 <hr>
-
 <h2>Invariants — Financial Year</h2>
-
-<section id="inv-fy-fmt">
-<h3>INV-FY-FMT-01 — FY label format</h3>
+<section id="inv-fy-fmt"><h3>INV-FY-FMT-01 — FY label format</h3>
 <p><strong>Format:</strong> <code>YYYY-YY</code> (regex <code>\d{4}-\d{2}</code>). Example: <code>2024-25</code>.</p>
-<p><strong>Enforced-by:</strong> <code>FinancialYearService.calculateFinancialYear</code> → <code>FinancialYearService.groovy:33</code>; <code>closeFinancialYear</code> input regex at <code>FinancialYearService.groovy:70</code>.</p>
-</section>
-
-<section id="inv-fy-stamp">
-<h3>INV-FY-STAMP-01 — FY stamped on create</h3>
+<p><strong>Enforced-by:</strong> <code>FinancialYearService.calculateFinancialYear</code> → <code>FinancialYearService.groovy</code>; <code>closeFinancialYear</code> input regex at <code>FinancialYearService.groovy</code>.</p></section>
+<section id="inv-fy-stamp"><h3>INV-FY-STAMP-01 — FY stamped on create</h3>
 <p><strong>Rule:</strong> <a href="data-model.html#transaction">Transaction</a>.<code>financialYear</code> auto-set from <code>transactionDate</code> if blank.</p>
-<p><strong>Enforced-by:</strong> <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:89</code>.</p>
-</section>
-
-<section id="inv-fy-invnum">
-<h3>INV-FY-INVNUM-01 — invoice number sequencing</h3>
-<p><strong>Rule:</strong> rendered invoice number pattern <code>{fyLabel}/{count}</code> where <code>count = transactionRepository.count()</code> for the tenant. Computed at invoice-view time, not persisted.</p>
-<p><strong>Enforced-by:</strong> <code>TransactionController.viewInvoice</code> → <code>TransactionController.groovy:321</code> using <code>TransactionService.countTransactionsForUser</code> at <code>TransactionService.groovy:389</code> and local <code>fyLabel()</code> at <code>TransactionController.groovy:363</code>. Persisted field <code>Transaction.invoiceNumber</code> is user-supplied (optional).</p>
-</section>
-
-<section id="inv-fy-close-past">
-<h3>INV-FY-CLOSE-PAST-01 — cannot close FY before its end date</h3>
+<p><strong>Enforced-by:</strong> <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy</code>.</p></section>
+<section id="inv-fy-invnum"><h3>INV-FY-INVNUM-01 — invoice number sequencing</h3>
+<p><strong>Rule:</strong> invoice shows <code>{fy}/{fySequence}</code>. <code>fySequence</code> is persisted from a per-firm, per-FY <a href="data-model.html#invoicecounter">InvoiceCounter</a> and never reused (gaps are fine). Rows older than the field fall back to the current count. <code>Transaction.invoiceNumber</code> is separate, user-supplied text.</p>
+<p><strong>Enforced-by:</strong> <code>InvoiceSequenceService.nextForFinancialYear</code> → <code>InvoiceSequenceService.groovy:29</code>, called at <code>TransactionService.groovy:120</code>.</p></section>
+<section id="inv-fy-close-past"><h3>INV-FY-CLOSE-PAST-01 — cannot close FY before its end date</h3>
 <p><strong>Rule:</strong> <code>closeFinancialYear(fy)</code> rejects if <code>today &lt; (fyEndYear, 31 Mar)</code>.</p>
-<p><strong>Enforced-by:</strong> <code>FinancialYearService.closeFinancialYear</code> → <code>FinancialYearService.groovy:81</code>.</p>
-</section>
-
-<section id="inv-fy-close-idempotent">
-<h3>INV-FY-CLOSE-IDEMPOTENT-01 — cannot close an already-closed FY</h3>
-<p><strong>Enforced-by:</strong> <code>FinancialYearService.closeFinancialYear</code> → <code>FinancialYearService.groovy:87</code>; closed-years list is cached via <code>@Cacheable("closedFinancialYears")</code>, invalidated by <code>@CacheEvict</code> on close.</p>
-</section>
-
-<section id="inv-fy-adj">
-<h3>INV-FY-ADJ-01 — adjustment entry format</h3>
+<p><strong>Enforced-by:</strong> <code>FinancialYearService.closeFinancialYear</code> → <code>FinancialYearService.groovy</code>.</p></section>
+<section id="inv-fy-close-idempotent"><h3>INV-FY-CLOSE-IDEMPOTENT-01 — cannot close an already-closed FY</h3>
+<p><strong>Enforced-by:</strong> <code>FinancialYearService.closeFinancialYear</code> (<code>FinancialYearService.groovy:57</code>). The closed-years list is cached per firm and cleared after the close commits (<code>:103</code>).</p></section>
+<section id="inv-gst-amount"><h3>INV-GST-AMOUNT-01 — one place for single-line GST</h3>
+<p><strong>Rule:</strong> <code>Transaction.applyProductGst()</code> sets <code>gstAmount</code> = product GST rate × (qty·rate − discount). On edit it re-runs only when qty, rate, discount or product change. The invoice prints the stored figure (CGST = half rounded, SGST = the rest).</p>
+<p><strong>Enforced-by:</strong> <code>Transaction.groovy</code>; <code>TransactionService.groovy:102, 423</code>; <code>TransactionController.groovy:358</code>.</p></section>
+<section id="inv-payment-date"><h3>INV-PAYMENT-DATE-01 — payment date</h3>
+<p><strong>Rule:</strong> not in the future, not before the invoice date, not in a closed FY. A closed-year invoice can be paid in an open year. The initial payment is dated with the invoice.</p>
+<p><strong>Enforced-by:</strong> <code>PaymentService.validatePaymentDate</code> → <code>PaymentService.groovy:163</code>.</p></section>
+<section id="inv-fy-closing"><h3>INV-FY-CLOSING-01 — closing and reports</h3>
+<p><strong>Rule:</strong> FY close moves P&amp;L and Drawings into Capital A/c. P&amp;L excludes <code>fyClose:</code> vouchers; the balance sheet adds profit of earlier unclosed years (<code>priorPeriodProfit</code>).</p>
+<p><strong>Enforced-by:</strong> <code>FinancialYearService.postClosingJournals</code> (<code>:128</code>); <code>LedgerReportService</code>.</p></section>
+<section id="inv-party-ledger-account"><h3>INV-PARTY-LEDGER-ACCOUNT-01 — journal account per advance side</h3>
+<p><strong>Rule:</strong> SUPPLIER received and BUYER given post to the party's own ledger; other sides post to Customer Advances or Supplier Advances. Party type therefore cannot change once the party has history.</p>
+<p><strong>Enforced-by:</strong> <code>PartyLedgerAccountService.advanceBalanceAccount</code>; <code>PartyService.assertTypeChangeKeepsBalanceAccounts</code> (<code>:208</code>).</p></section>
+<section id="inv-fy-adj"><h3>INV-FY-ADJ-01 — adjustment entry format</h3>
 <p><strong>Rule:</strong> invoice number pattern <code>ADJ-{fy}-{6-char-suffix}</code>; <code>type=PURCHASE</code>, <code>transactionCategory=CASH_ONLY</code>, <code>closedAt=now</code>; party and amount mandatory.</p>
-<p><strong>Enforced-by:</strong> <code>FinancialYearService.createAdjustmentEntry</code> → <code>FinancialYearService.groovy:143</code>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>FinancialYearService.createAdjustmentEntry</code> → <code>FinancialYearService.groovy</code>.</p></section>
 <hr>
-
 <h2>Invariants — Reconciliation</h2>
-
-<section id="inv-recon-automatch">
-<h3>INV-RECON-AUTOMATCH-01 — exact amount, ±3-day window</h3>
+<section id="inv-recon-automatch"><h3>INV-RECON-AUTOMATCH-01 — exact amount, ±3-day window</h3>
 <p><strong>Rule:</strong> auto-match sets <code>MATCHED</code> when exactly one <a href="data-model.html#paymenthistory">PaymentHistory</a> has <code>amount == bankStatementAmount</code> AND <code>paymentDate</code> within <code>bankStatementDate ± 3 days</code>. Multiple matches → <code>AMBIGUOUS</code>. Zero matches with whole-transaction amount match → <code>MATCHED</code> on the transaction.</p>
-<p><strong>Enforced-by:</strong> <code>ReconciliationService.tryAutoMatch()</code> → <code>ReconciliationService.groovy:138</code> (constant <code>DATE_MATCH_WINDOW_DAYS=3</code> at <code>ReconciliationService.groovy:33</code>).</p>
-</section>
-
-<section id="inv-recon-initial">
-<h3>INV-RECON-INITIAL-01 — reconciliation status defaults to PENDING</h3>
-<p>Defaults on <a href="data-model.html#moneymovement">MoneyMovement</a>, <a href="data-model.html#paymenthistory">PaymentHistory</a>, <a href="data-model.html#transactionreconciliation">TransactionReconciliation</a>, <a href="data-model.html#accounttransfer">AccountTransfer</a>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>ReconciliationService.tryAutoMatch()</code> → <code>ReconciliationService.groovy:138</code> (constant <code>DATE_MATCH_WINDOW_DAYS=3</code> at <code>ReconciliationService.groovy:138</code>).</p></section>
+<section id="inv-recon-initial"><h3>INV-RECON-INITIAL-01 — reconciliation status defaults to PENDING</h3>
+<p>Defaults on <a href="data-model.html#moneymovement">MoneyMovement</a>, <a href="data-model.html#paymenthistory">PaymentHistory</a>, <a href="data-model.html#transactionreconciliation">TransactionReconciliation</a>, <a href="data-model.html#accounttransfer">AccountTransfer</a>.</p></section>
 <hr>
-
 <h2>Invariants — Bill Import</h2>
-
-<section id="inv-bill-firm-gst">
-<h3>INV-BILL-FIRM-GST-01 — firm GSTIN required</h3>
+<section id="inv-bill-firm-gst"><h3>INV-BILL-FIRM-GST-01 — firm GSTIN required</h3>
 <p><strong>Rule:</strong> parsing fails if <code>FirmSettings.gstNumber</code> is blank.</p>
-<p><strong>Enforced-by:</strong> <code>BillImportService.parseBill</code> → <code>BillImportService.groovy:48</code>.</p>
-</section>
-
-<section id="inv-bill-pdf-only">
-<h3>INV-BILL-PDF-ONLY-01 — PDF file constraints</h3>
+<p><strong>Enforced-by:</strong> <code>BillImportService.parseBill</code> → <code>BillImportService.groovy</code>.</p></section>
+<section id="inv-bill-pdf-only"><h3>INV-BILL-PDF-ONLY-01 — PDF file constraints</h3>
 <p><strong>Rule:</strong> content-type <code>application/pdf</code> OR filename ends <code>.pdf</code>; size ≤ 5MB; pages ≤ 10.</p>
-<p><strong>Enforced-by:</strong> <code>BillImportService.validateFile</code> → <code>BillImportService.groovy:96</code>; <code>extractText</code> → <code>BillImportService.groovy:110</code>.</p>
-</section>
-
-<section id="inv-bill-page1">
-<h3>INV-BILL-PAGE1-01 — only page 1 is parsed</h3>
+<p><strong>Enforced-by:</strong> <code>BillImportService.validateFile</code> → <code>BillImportService.groovy</code>; <code>extractText</code> → <code>BillImportService.groovy</code>.</p></section>
+<section id="inv-bill-page1"><h3>INV-BILL-PAGE1-01 — only page 1 is parsed</h3>
 <p><strong>Rule:</strong> GST invoices repeat original/duplicate/triplicate copies; parser restricts to page 1.</p>
-<p><strong>Enforced-by:</strong> <code>BillImportService.extractText</code> → <code>BillImportService.groovy:114</code>.</p>
-</section>
-
-<section id="inv-bill-party-match">
-<h3>INV-BILL-PARTY-MATCH-01 — party resolution priority</h3>
+<p><strong>Enforced-by:</strong> <code>BillImportService.extractText</code> → <code>BillImportService.groovy:114</code>.</p></section>
+<section id="inv-bill-party-match"><h3>INV-BILL-PARTY-MATCH-01 — party resolution priority</h3>
 <p><strong>Rule:</strong> GSTIN exact match wins (deterministic); otherwise case-insensitive, whitespace-normalised name match.</p>
-<p><strong>Enforced-by:</strong> <code>BillImportService.matchParty</code> → <code>BillImportService.groovy:173</code>.</p>
-</section>
-
-<section id="inv-bill-product-match">
-<h3>INV-BILL-PRODUCT-MATCH-01 — product resolution priority</h3>
+<p><strong>Enforced-by:</strong> <code>BillImportService.matchParty</code> → <code>BillImportService.groovy</code>.</p></section>
+<section id="inv-bill-product-match"><h3>INV-BILL-PRODUCT-MATCH-01 — product resolution priority</h3>
 <p><strong>Rule:</strong></p>
 <ol>
   <li>HSN exact match, single hit → use it.</li>
   <li>HSN match with multiple hits → first-word of raw name narrows; fallback to first.</li>
   <li>No HSN → case-insensitive full-name equality.</li>
 </ol>
-<p><strong>Enforced-by:</strong> <code>BillImportService.matchProducts</code> → <code>BillImportService.groovy:200</code>.</p>
-</section>
-
-<section id="inv-bill-dup-detect">
-<h3>INV-BILL-DUP-DETECT-01 — duplicate detection</h3>
+<p><strong>Enforced-by:</strong> <code>BillImportService.matchProducts</code> → <code>BillImportService.groovy</code>.</p></section>
+<section id="inv-bill-dup-detect"><h3>INV-BILL-DUP-DETECT-01 — duplicate detection</h3>
 <p><strong>Rule:</strong> parse-time: same <code>(invoiceNumber, partyId)</code> → <code>draft.duplicateOfTransactionId</code>; same <code>invoiceNumber</code> different party → warning. Commit-time: controller re-checks and emits non-blocking warning.</p>
-<p><strong>Enforced-by:</strong> <code>BillImportService.checkDuplicateTransaction</code> → <code>BillImportService.groovy:73</code>; commit re-check at <code>BillImportController.groovy:190</code>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>BillImportService.checkDuplicateTransaction</code> → <code>BillImportService.groovy</code>; commit re-check at <code>BillImportController.groovy</code>.</p></section>
 <hr>
-
 <h2>Invariants — GST</h2>
-
-<section id="inv-gst-source">
-<h3>INV-GST-SOURCE-01 — GST rate sourced from Product</h3>
+<section id="inv-gst-source"><h3>INV-GST-SOURCE-01 — GST rate sourced from Product</h3>
 <p><strong>Rule:</strong> taxable rate = <a href="data-model.html#product">Product</a>.<code>gstRate</code> (HSN-driven). <code>0</code> = exempt.</p>
-<p><strong>Enforced-by:</strong> <code>GstCalculator.calculateGst</code> → <code>GstCalculator.groovy:32</code>.</p>
-</section>
-
-<section id="inv-gst-split">
-<h3>INV-GST-SPLIT-01 — SGST+CGST vs IGST</h3>
+<p><strong>Enforced-by:</strong> <code>GstCalculator.calculateGst</code> → <code>GstCalculator.groovy:32</code>.</p></section>
+<section id="inv-gst-split"><h3>INV-GST-SPLIT-01 — SGST+CGST vs IGST</h3>
 <p><strong>Rule:</strong></p>
 <ul>
   <li>Exempt product → all 0.</li>
@@ -512,88 +288,50 @@
   <li>B2B intra-state (party state code == firm state code) → SGST+CGST equal split.</li>
   <li>B2B inter-state → IGST unified (SGST=CGST=0).</li>
 </ul>
-<p><strong>Enforced-by:</strong> <code>GstCalculator.calculateGst</code> → <code>GstCalculator.groovy:30-80</code>. B2B flag via <a href="data-model.html#partycategory">PartyCategory</a>=<code>BUSINESS</code>. State codes compared via GSTIN first-2-digits.</p>
-</section>
-
-<section id="inv-b2b">
-<h3>INV-B2B-01 — B2B definition</h3>
+<p><strong>Enforced-by:</strong> <code>GstCalculator.calculateGst</code> → <code>GstCalculator.groovy:30-80</code>. B2B flag via <a href="data-model.html#partycategory">PartyCategory</a>=<code>BUSINESS</code>. State codes compared via GSTIN first-2-digits.</p></section>
+<section id="inv-b2b"><h3>INV-B2B-01 — B2B definition</h3>
 <p><strong>Rule:</strong> <code>Party.isRegistered() ⇔ gstNumber not blank</code>; <code>Transaction.isB2B() = party.isRegistered()</code>.</p>
-<p><strong>Enforced-by:</strong> <code>Party.isRegistered</code> → <code>Party.groovy:116</code>; <code>Transaction.isB2B</code> → <code>Transaction.groovy:296</code>.</p>
-</section>
-
-<section id="inv-ewaybill">
-<h3>INV-EWAYBILL-01 — e-Way bill eligibility</h3>
+<p><strong>Enforced-by:</strong> <code>Party.isRegistered</code> → <code>Party.groovy</code>; <code>Transaction.isB2B</code> → <code>Transaction.groovy</code>.</p></section>
+<section id="inv-ewaybill"><h3>INV-EWAYBILL-01 — e-Way bill eligibility</h3>
 <p><strong>Rule:</strong> amount ≥ ₹50,000 AND <code>firmStateCode != buyerStateCode</code>.</p>
-<p><strong>Enforced-by:</strong> <code>Transaction.isEWayBillEligible()</code> → <code>Transaction.groovy:302</code>.</p>
-</section>
-
-<section id="inv-invoice-view">
-<h3>INV-INVOICE-VIEW-01 — invoice view resolution</h3>
+<p><strong>Enforced-by:</strong> <code>Transaction.isEWayBillEligible()</code> → <code>Transaction.groovy:334</code>.</p></section>
+<section id="inv-invoice-view"><h3>INV-INVOICE-VIEW-01 — invoice view resolution</h3>
 <p><strong>Rule:</strong> <code>GET /transactions/{id}/invoice</code> resolves in this order:</p>
 <ol>
   <li>If a <a href="data-model.html#document">Document</a> with <code>kind=PRIMARY_BILL</code> is attached → 302 redirect to <code>GET /documents/{bill.id}/view</code> (inline). The uploaded bill IS the invoice. Applies to SALE (B2C or B2B) and PURCHASE equally.</li>
   <li>No stored bill AND <code>type=SALE</code> AND party is not B2B → render the app-generated <code>invoice.html</code> template.</li>
   <li>Otherwise → <code>ValidationException</code> telling the user to upload the bill from the edit page.</li>
 </ol>
-<p><strong>Enforced-by:</strong> <code>TransactionController.viewInvoice</code> → <code>TransactionController.groovy:292-316</code>; template-fallback predicate <code>Transaction.isRegularInvoiceViewable</code> → <code>Transaction.groovy:317</code>; list-button visibility <code>TransactionDTO.isInvoiceViewable()</code>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>TransactionController.viewInvoice</code> → <code>TransactionController.groovy-316</code>; template-fallback predicate <code>Transaction.isRegularInvoiceViewable</code> → <code>Transaction.groovy</code>; list-button visibility <code>TransactionDTO.isInvoiceViewable()</code>.</p></section>
 <hr>
-
 <h2>Invariants — Multi-tenancy</h2>
-
-<section id="inv-tenant">
-<h3>INV-TENANT-01 — every entity scoped by owner_user_id</h3>
-<p><strong>Rule:</strong> every entity except <a href="data-model.html#user">User</a> carries <code>@TenantId</code> on <code>ownerUserId</code>. Hibernate <code>CurrentTenantIdentifierResolver</code> reads <code>TenantContext.getUserId()</code> from the current authenticated user and filters all queries + stamps all inserts.</p>
-<p><strong>Enforced-by:</strong> <code>@TenantId</code> on each entity (<code>Transaction.groovy</code>, <code>Party.groovy</code>, <code>Account.groovy</code>, <code>Product.groovy</code>, <code>Inventory.groovy</code>, <code>Expense.groovy</code>, <code>FirmSettings.groovy</code>, <code>CashPayment.groovy</code>, <code>PaymentHistory.groovy</code>, <code>InvoiceLineItem.groovy</code>, <code>TransactionReconciliation.groovy</code>, <code>Document.groovy</code>, <code>SavedAddress.groovy</code>). Explicit tenant stamp inside services via <code>TenantContext.getUserId()</code> at <code>PartyService.groovy:49</code>, <code>AccountService.groovy:43</code>, <code>CashPaymentService.groovy:52</code>.</p>
-</section>
-
+<section id="inv-tenant"><h3>INV-TENANT-01 — every entity scoped by owner_user_id</h3>
+<p><strong>Rule:</strong> every entity except <a href="data-model.html#user">User</a> is tenant-scoped with <code>@TenantId</code> on <code>ownerUserId</code> (Transaction and AccountTransfer inherit it from MoneyMovement; includes JournalEntry, JournalLine, Income, Asset and InvoiceCounter). Hibernate filters queries and stamps inserts from <code>TenantContext.getUserId()</code>. Raw JDBC (data export) bypasses it.</p>
+<p><strong>Enforced-by:</strong> <code>@TenantId</code> on each entity class.</p></section>
 <hr>
-
 <h2>Invariants — Backup</h2>
-
-<section id="inv-backup-sched">
-<h3>INV-BACKUP-SCHED-01 — hourly tick, due-based fire</h3>
-<p><strong>Rule:</strong> <code>@Scheduled(cron="0 0 * * * *")</code> ticks every hour; fires <code>doBackup</code> only when <code>(now − lastAutoBackupAt) ≥ frequency.interval</code> and <code>frequency != NONE</code>.</p>
-<p><strong>Enforced-by:</strong> <code>BackupSchedulerService.runIfDue</code> → <code>BackupSchedulerService.groovy:65</code>.</p>
-</section>
-
-<section id="inv-backup-prune">
-<h3>INV-BACKUP-PRUNE-01 — retention via filename sort</h3>
+<section id="inv-backup-sched"><h3>INV-BACKUP-SCHED-01 — hourly tick, due-based fire</h3>
+<p><strong>Rule:</strong> an hourly tick walks every schedule (each firm's plus the admin's under tenant -1) and runs those with <code>frequency != NONE</code> and interval elapsed. A firm schedule writes only its own data to <code>firm-{id}/</code>; the admin schedule writes <code>all-firms/</code> plus one bundle per firm.</p>
+<p><strong>Enforced-by:</strong> <code>BackupSchedulerService.runIfDue</code> (<code>:72</code>), <code>doBackup</code> (<code>:108</code>).</p></section>
+<section id="inv-backup-prune"><h3>INV-BACKUP-PRUNE-01 — retention via filename sort</h3>
 <p><strong>Rule:</strong> after each backup, prune oldest beyond <code>backupRetentionCount</code>. 0 = keep all. Sort by filename desc (filename embeds <code>yyyyMMdd-HHmmss</code>, so lex-desc = newest first; immune to filesystem mtime precision loss).</p>
-<p><strong>Enforced-by:</strong> <code>BackupSchedulerService.pruneOld</code> → <code>BackupSchedulerService.groovy:148</code>.</p>
-</section>
-
-<section id="inv-backup-pathtraversal">
-<h3>INV-BACKUP-PATHTRAVERSAL-01 — backup filename safety</h3>
-<p><strong>Rule:</strong> auto-backup filename must start with <code>auto-backup-</code> and end with <code>.zip</code>; no slashes, backslashes, or <code>..</code>; canonical parent must equal the backup directory.</p>
-<p><strong>Enforced-by:</strong> <code>BackupSchedulerService.resolveAutoBackup</code> → <code>BackupSchedulerService.groovy:132</code>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>BackupSchedulerService.pruneOld</code> → <code>BackupSchedulerService.groovy</code>.</p></section>
+<section id="inv-backup-pathtraversal"><h3>INV-BACKUP-PATHTRAVERSAL-01 — backup filename safety</h3>
+<p><strong>Rule:</strong> filename must start with <code>auto-backup-</code>, end with <code>.zip</code>, with no slashes or <code>..</code>; the optional folder must be <code>all-firms</code> or <code>firm-{id}</code>; canonical parent must equal that folder.</p>
+<p><strong>Enforced-by:</strong> <code>BackupSchedulerService.resolveAutoBackup(filename, folder)</code> → <code>BackupSchedulerService.groovy:178</code>.</p></section>
 <hr>
-
 <h2>Invariants — Document / Upload</h2>
-
-<section id="inv-doc-validate">
-<h3>INV-DOC-VALIDATE-01 — upload file validation</h3>
+<section id="inv-doc-validate"><h3>INV-DOC-VALIDATE-01 — upload file validation</h3>
 <p><strong>Rule:</strong> size ≤ 5 MB, MIME in the whitelist (<code>application/pdf</code>, <code>image/jpeg</code>, <code>image/png</code>, Word, Excel), filename sanitized to <code>[A-Za-z0-9._-]</code>, canonical storage path must stay within <code>./documents/</code>.</p>
-<p><strong>Enforced-by:</strong> <code>DocumentService.validateFile</code>, <code>sanitizeFileName</code>, <code>validateStoragePath</code>.</p>
-</section>
-
-<section id="inv-doc-bill-single">
-<h3>INV-DOC-BILL-SINGLE-01 — max one PRIMARY_BILL per transaction</h3>
+<p><strong>Enforced-by:</strong> <code>DocumentService.validateFile</code>, <code>sanitizeFileName</code>, <code>validateStoragePath</code>.</p></section>
+<section id="inv-doc-bill-single"><h3>INV-DOC-BILL-SINGLE-01 — max one PRIMARY_BILL per transaction</h3>
 <p><strong>Rule:</strong> at most one <a href="data-model.html#document">Document</a> with <code>kind=PRIMARY_BILL</code> may exist per <a href="data-model.html#transaction">Transaction</a>. Uploading a new primary bill <em>replaces</em> the existing one: the old file is deleted (best-effort) and its DB row removed before the new row is saved. <code>category</code> is always null for primary bills.</p>
-<p><strong>Enforced-by:</strong> <code>DocumentService.uploadDocument</code> and <code>uploadBillBytes</code> — service-level lookup-then-replace under <code>@Transactional</code>. Not a DB partial-unique-index on H2 — would be the next step on a Postgres migration.</p>
-</section>
-
-<section id="inv-doc-storage">
-<h3>INV-DOC-STORAGE-01 — DB-first-then-file with rollback</h3>
+<p><strong>Enforced-by:</strong> <code>DocumentService.uploadDocument</code> and <code>uploadBillBytes</code> — service-level lookup-then-replace under <code>@Transactional</code>. Not a DB partial-unique-index on H2 — would be the next step on a Postgres migration.</p></section>
+<section id="inv-doc-storage"><h3>INV-DOC-STORAGE-01 — DB-first-then-file with rollback</h3>
 <p><strong>Rule:</strong> every upload persists the <a href="data-model.html#document">Document</a> row with <code>saveAndFlush</code> <em>before</em> writing bytes to disk. If the disk write fails, the DB row is deleted so no orphan metadata is left. If the rollback itself fails, the error names both failures (file-write AND rollback) so operators know they need to clean up manually.</p>
-<p><strong>Enforced-by:</strong> <code>DocumentService.uploadDocument</code> and <code>uploadBillBytes</code>.</p>
-</section>
-
+<p><strong>Enforced-by:</strong> <code>DocumentService.uploadDocument</code> and <code>uploadBillBytes</code>.</p></section>
 <footer>
-Snapshot of <code>main</code> · 2026-10-11
+Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26
 </footer>
 </body>
 </html>

@@ -13,7 +13,7 @@ browser ─▶ controller (31) ─▶ service (48) ─▶ repository (20) ─▶
 ```
 Packages under `src/main/groovy/com/trading/app/`: `config` (Security, Web, Hibernate, StartupSeed), `controller`, `service`, `repository`,
 `entity` (+ `entity/account`, `entity/ledger`, `entity/party`), `dto`, `exception`, `security` (tenant), `util`.
-Old event/saga pattern was removed in 08f3cd7; everything is plain ACID service calls + pessimistic locks.
+Old event/saga pattern was removed in 7d63511; everything is plain ACID service calls + pessimistic locks.
 
 ## Users, firms, tenancy
 - `User` (`app_user`): `role` = `ADMIN` or `FIRM`. One FIRM user = one firm (tenant). ADMIN only manages users/backups (`/admin/**`).
@@ -54,6 +54,6 @@ No Flyway/Liquibase: schema comes from Hibernate `ddl-auto=update`. `StartupSeed
 
 ## Repo documents (reference, may lag the code)
 - `docs/architecture/index.html` (+ `modules/*.html`, `flows/bill-import-to-ledger.html`, `data-model.html`, `glossary.html`), `docs/architecture/accounting-refactor.md`
-- `docs/issues/read.txt` (owner's decisions), `docs/issues/suggest.txt` (outside review), `docs/issues/index.html`
+- `docs/archive/2026-issue-inputs/read.txt` (owner's decisions), `docs/archive/2026-issue-inputs/suggest.txt` (outside review), `docs/issues/index.html`
 - `docs/archive/2026-07-audits/` (`AUDIT_PARTY_CATEGORY.md`, `BUSINESS_QA_AUDIT.md`, 2026-07-08 audits, historical), `docs/VALIDATION_MASTER_PLAN.md` (form validation plan)
 - `.github/appmod/appcat/` is a one-off Azure migration scan (Feb 2026), not CI.

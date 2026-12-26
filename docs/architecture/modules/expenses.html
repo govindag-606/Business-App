@@ -25,27 +25,27 @@
 
 <h2>Public operations</h2>
 <ul>
-  <li><code>createExpense(expense) → Expense</code> — <code>ExpenseService.groovy:28</code>. Stamps <code>ownerUserId</code>, validates fields, delegates FY stamp to <a href="financial-year.html">FinancialYearService.calculateFinancialYear</a> if blank.</li>
-  <li><code>deleteExpense(id)</code> — <code>ExpenseService.groovy:50</code>. Rejects deletion of FY-closed expenses.</li>
+  <li><code>createExpense(expense) → Expense</code> — <code>ExpenseService.groovy:53</code>. Stamps <code>ownerUserId</code>, validates fields, delegates FY stamp to <a href="financial-year.html">FinancialYearService.calculateFinancialYear</a> if blank. LIABILITY accounts and closed years are rejected. Posts journal <code>expense:{id}</code> (<code>OWNER_DRAWING</code> → Drawings A/c, others → the category's expense ledger).</li>
+  <li><code>deleteExpense(id)</code> — <code>ExpenseService.groovy:113</code>. Rejects deletion of FY-closed expenses; removes the <code>expense:{id}</code> voucher.</li>
   <li><code>getById(id) / getAllExpenses() → List</code></li>
-  <li><code>getSummary(from, to) → Map</code> — <code>ExpenseService.groovy:64</code>. Grouped by <a href="../data-model.html#expensecategory">ExpenseCategory</a>.</li>
+  <li><code>getSummary(from, to) → Map</code> — <code>ExpenseService.groovy:136</code>. Grouped by <a href="../data-model.html#expensecategory">ExpenseCategory</a>.</li>
 </ul>
 
 <h2>Controllers</h2>
 <ul>
-  <li><code>ExpenseController.groovy</code> — <code>GET /expenses</code>, <code>GET /expenses/new</code>, <code>POST /expenses</code>, <code>GET /expenses/{id}/delete</code></li>
+  <li><code>ExpenseController.groovy</code> — <code>GET /expenses</code>, <code>GET /expenses/new</code>, <code>POST /expenses</code>, <code>GET /expenses/{id}/delete</code> (a GET link with a <code>confirm()</code> prompt)</li>
 </ul>
 
 <h2>Repository highlights</h2>
 <ul>
-  <li><code>sumByDateRange(from, to)</code> — total expenses in a window (<code>ExpenseRepository.groovy:33</code>)</li>
-  <li><code>searchByQuery(q)</code> — used by <a href="search-dashboard.html">search</a> (<code>ExpenseRepository.groovy:41</code>)</li>
-  <li><code>closeFinancialYear(fy)</code> — bulk <code>@Modifying</code> UPDATE used by <a href="financial-year.html">financial-year close</a> (<code>ExpenseRepository.groovy:44</code>)</li>
+  <li><code>sumByDateRange(from, to)</code> — total expenses in a window (<code>ExpenseRepository.groovy:34</code>)</li>
+  <li><code>searchByQuery(q)</code> — used by <a href="search-dashboard.html">search</a> (<code>ExpenseRepository.groovy:45</code>)</li>
+  <li><code>closeFinancialYear(fy)</code> — bulk <code>@Modifying</code> UPDATE used by <a href="financial-year.html">financial-year close</a> (<code>ExpenseRepository.groovy:49</code>)</li>
 </ul>
 
 <h2>Depends on / depended on by</h2>
-<p>Depends on <a href="accounts.html">Accounts</a> (source of funds), <a href="firm-settings.html">Firm settings</a> (FY start). Expenses are read by <a href="reports.html">Reports</a> and <a href="financial-year.html">FY</a> close.</p>
+<p>Depends on <a href="accounts.html">Accounts</a> (source of funds), <a href="firm-settings.html">Firm settings</a>. Expenses are read by <a href="reports.html">Reports</a> and <a href="financial-year.html">FY</a> close.</p>
 
-<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

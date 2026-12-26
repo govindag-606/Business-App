@@ -25,22 +25,23 @@
 
 <h2>Public operations</h2>
 <ul>
-  <li><code>UserDetailsServiceImpl.loadUserByUsername(username)</code> — <code>UserDetailsServiceImpl.groovy:13</code>. Spring Security hook; soft-delete-filtered by <code>@Where</code> on <a href="../data-model.html#user">User</a>.</li>
+  <li><code>UserDetailsServiceImpl.loadUserByUsername(username)</code> — <code>UserDetailsServiceImpl.groovy:22</code>. Spring Security hook; soft-delete-filtered by <code>@Where</code> on <a href="../data-model.html#user">User</a>.</li>
   <li><code>UserService.updatePassword(userId, encoded)</code> — <code>UserService.groovy:34</code>.</li>
-  <li><code>UserService.deleteUserAndFirmData(userId, deletedByUserId)</code> — <code>UserService.groovy:42</code>. Soft-deletes User (<code>deletedAt=now</code>) + hard-deletes all tenant tables in FK order: TRANSACTION_RECONCILIATION, DOCUMENT, PAYMENT_HISTORY, EXPENSE, CASH_PAYMENT, TRANSACTION, INVENTORY, ACCOUNT, PRODUCT, PARTY, FIRM_SETTINGS. Rejects deletion of ADMIN-role users.</li>
+  <li><code>UserService.deleteUserAndFirmData(userId, deletedByUserId)</code> — <code>UserService.groovy:42</code>. Soft-deletes User (<code>deletedAt=now</code>) + hard-deletes all tenant tables in FK order: TRANSACTION_RECONCILIATION, DOCUMENT, PAYMENT_HISTORY, EXPENSE, CASH_PAYMENT, TRANSACTION, INVENTORY, ACCOUNT, PRODUCT, PARTY, FIRM_SETTINGS. Rejects deletion of ADMIN-role users. The list omits JOURNAL_ENTRY, JOURNAL_LINE, INCOME, ASSET, ACCOUNT_TRANSFER, INVOICE_COUNTER and SAVED_ADDRESS; whether rows stay behind or the delete fails is not verified 2026-12-26.</li>
   <li><code>UserService.isCurrentUser(userId)</code> — <code>UserService.groovy:26</code>. Spring <code>@PreAuthorize</code> helper.</li>
 </ul>
 
 <h2>Controllers</h2>
 <ul>
   <li><code>LoginController.groovy</code> — <code>GET /login</code></li>
-  <li><code>AdminController.groovy</code> — <code>GET /admin/data</code>, backup file ops (<code>GET /admin/backup-file</code>, <code>POST /admin/backup-file/delete</code>, <code>POST /admin/backup-now</code>, <code>POST /admin/schedule</code>), CSV / compressed backup exports (<code>GET /admin/backup/csv</code>, <code>GET /admin/backup</code>, <code>GET /admin/backup/compressed</code>), restore (<code>POST /admin/restore/validate</code>, <code>POST /admin/restore/csv</code>)</li>
-  <li><code>AdminUserController.groovy</code> — <code>GET /admin/users</code>, <code>GET /admin/users/new</code>, <code>POST /admin/users/{id}/delete</code>, <code>GET/POST /admin/users/{id}/change-password</code></li>
+  <li><code>AdminController.groovy</code> — <code>GET /admin/data</code>, backup file ops (<code>GET /admin/backup-file</code>, <code>POST /admin/backup-file/delete</code>, <code>POST /admin/backup-now</code>, <code>POST /admin/schedule</code>), CSV / compressed backup exports (<code>GET /admin/backup/csv</code>, <code>GET /admin/backup</code>, <code>GET /admin/backup/compressed</code>), restore (<code>POST /admin/restore/validate</code>, <code>POST /admin/restore/csv</code>), journal tools (<code>GET /admin/accounting/reconciliation</code>, <code>POST /admin/accounting/backfill</code>)</li>
+  <li><code>BackupController.groovy</code> — per-firm <code>GET /admin/users/{id}/backup</code>, <code>POST /admin/users/{id}/import</code></li>
+  <li><code>AdminUserController.groovy</code> — <code>GET /admin/users</code>, <code>GET /admin/users/new</code>, <code>POST /admin/users</code> (create), <code>POST /admin/users/{id}/delete</code>, <code>GET/POST /admin/users/{id}/change-password</code></li>
 </ul>
 
 <h2>Depends on / depended on by</h2>
 <p>Every tenant-scoped service calls <code>TenantContext.getUserId()</code> — see <a href="../glossary.html#inv-tenant">INV-TENANT-01</a>. Admin controllers invoke <a href="backup.html">backup</a> (which owns <code>DataPortabilityService</code>) and <a href="documents.html">documents</a>.</p>
 
-<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

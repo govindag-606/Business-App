@@ -1,9 +1,15 @@
 # Frontend-Backend Validation Synchronization Plan
 
+**Status (2026-12-26, code at 48a6e3a): mostly implemented, not complete.** Left: `max` on the
+invoice payment amount, phone format check in the backend, cash description min length in the
+backend, some unused or unadded validator helpers, and tests for them. Tests were not run for this check.
+
+Paths: templates under `src/main/resources/templates/`, Groovy under `src/main/groovy/com/trading/app/`.
+
 ## Philosophy
 - **Minimal approach**: HTML5 attributes only (required, min, max, pattern, step, type)
 - **No complex JS**: Keep frontend simple, fail-first principle
-- **Backend-driven**: Backend is source of truth, always validates
+- **Backend-driven**: Backend is source of truth and should always validate (gaps below)
 - **Consistent**: Same patterns across all forms
 
 ## Strategy
@@ -13,46 +19,21 @@
 
 ---
 
-## VALIDATION RULES AUDIT
+## VALIDATION RULES AUDIT (current state)
 
-### ✅ STRONG (Both sides aligned)
-- **transaction-form.html**: quantity, rate, amount validation ← TransactionValidator
-- **party-form.html**: GST pattern, pincode format ← InputValidator.validateGstin()
-- **product-form.html**: numbers, patterns ← good
-- **account-form.html**: IFSC pattern, account required ← InputValidator.validateAccount()
+### ✅ Aligned
+- **transaction-form.html**: quantity/rate `min` (:109, :116) ← `validateQuantity`/`validateRate` (service/TransactionService.groovy:95-96)
+- **party-form.html**: name min/max (:31), GSTIN pattern (:117) ← `validateParty`/`validateGstin` (util/InputValidator.groovy:65, :97)
+- **product-form.html**: name min/max (:37), numeric `min`/`max` (:58-107) ← entity/Product.groovy:29
+- **account-form.html**: name min/max (:64), IFSC pattern (:129) ← entity/account/Account.groovy:31, :66
+- **cash-payment-form.html**: description min/max (:119), amount `min="1"` (:94) ← controller/CashPaymentController.groovy:78-82
+- **expense-form.html**: description min/max (:74), date `max` today (:33) ← entity/Expense.groovy:26, :38
 
-### ⚠️ MEDIUM (Frontend has some, backend needs sync)
-- **cash-payment-form.html**: amount required, but NO min/step on amount
-- **expense-form.html**: date max=today, but NO backend date validation
-- **firm-settings-form.html**: IFSC/GST patterns present, but NO phone/email format validation backend
-
-### ❌ WEAK (Backend strong, frontend missing)
-- **transaction-payment-form.html**: 
-  - Backend: validateInitialPayment() checks paidAmount ≤ totalAmount
-  - Frontend: NO max attribute on paymentAmount
-- **party-form.html**:
-  - Backend: party.name min 2 chars, max 255
-  - Frontend: has maxlength but NO minlength
-- **account-form.html**:
-  - Backend: account.name min/max validation
-  - Frontend: NO minlength
-- **product-form.html**:
-  - Backend: product.name min/max validation
-  - Frontend: NO minlength on name
-
-### ❌ MISSING (Backend has nothing, frontend missing too)
-- **cash-payment-form.html**: description field
-  - Backend: InputValidator.validateRequired() but no max length check
-  - Frontend: NO maxlength attribute
-  - **ACTION**: Add maxlength=500 to description field + backend validateStringLength()
-- **expense-form.html**: description field
-  - Backend: required only
-  - Frontend: NO minlength, NO maxlength
-  - **ACTION**: Add backend validateStringLength(description, 500)
-- **firm-settings-form.html**: phone field
-  - Backend: NO validation at all
-  - Frontend: type="tel" but NO pattern
-  - **ACTION**: Backend validatePhoneNumber(), frontend add pattern
+### ⚠️ Gaps
+- **transaction-payment-form.html**: `paymentAmount` has no `max` (:134-135); backend rejects over-due (service/PaymentService.groovy:106-107)
+- **cash-payment-form.html**: backend has no 3-char minimum on description; remarks textarea has no `maxlength` (:127), backend caps at 500 (CashPaymentController.groovy:83)
+- **firm-settings-form.html**: phone pattern (:114) and `type="email"` (:123) have no backend format check, only length (controller/SettingsController.groovy:62)
+- **party-form.html**: phone pattern (:72) has no backend format check, only max 15 (entity/party/Party.groovy:33)
 
 ---
 
@@ -60,75 +41,31 @@
 
 ### Phase 1: Frontend Updates (HTML5 Attributes Only)
 
-#### Task 1A: transaction-form.html
-- Add `max` to paymentAmount field (sync with totalAmount calculation)
-- Add `minlength="2"` to shippingAddress, dispatchFrom (if min length required)
-
-#### Task 1B: party-form.html
-- Add `minlength="2"` to name field (backend min is 2)
-- Add `minlength="10"` to phone field (standard phone length)
-
-#### Task 1C: product-form.html
-- Add `minlength="2"` to name field
-
-#### Task 1D: account-form.html
-- Add `minlength="2"` to name field
-
-#### Task 1E: cash-payment-form.html
-- Add `minlength="3"` to description field
-- Add `maxlength="500"` to description field
-- Add `min="0.01"` to amount field (ensure > 0)
-
-#### Task 1F: expense-form.html
-- Add `minlength="3"` to description field
-- Add `maxlength="500"` to description field
-
-#### Task 1G: firm-settings-form.html
-- Add `pattern="[0-9\+\-\s]{10,}"` to phone field (international phone)
-
-#### Task 1H: Filter forms (no required validation, optional fields)
-- No changes needed (filters are optional)
-
----
+| Task | Item | Status |
+|---|---|---|
+| 1A | transaction-form: `max` on initial paid amount | Done, set by JS (transaction-form.html:475) |
+| 1A | `minlength` on shippingAddress, dispatchFrom | Done on new form, value 5 (:258, :276); not on transaction-edit-form (:234, :245) |
+| Audit | transaction-payment-form: `max` on paymentAmount | Not done (transaction-payment-form.html:134-135) |
+| 1B | party name `minlength="2"`, phone `minlength="10"` | Done (party-form.html:31, :71) |
+| 1C | product name `minlength="2"` | Done (product-form.html:37) |
+| 1D | account name `minlength="2"` | Done (account-form.html:64) |
+| 1E | cash description min 3 / max 500; amount `min` > 0 | Done (cash-payment-form.html:119, :94; `min="1"`, not 0.01) |
+| 1F | expense description min 3 / max 500 | Done (expense-form.html:74) |
+| 1G | firm phone `pattern` | Done, Indian mobile pattern (firm-settings-form.html:114) |
+| 1H | filter forms | No change needed |
 
 ### Phase 2: Backend Validation Strengthening
 
-#### Task 2A: InputValidator.groovy
-**Add/strengthen:**
-```
-- validatePhone(String phone)           → pattern: \+?[0-9\-\s]{10,}
-- validateDescription(String desc)      → min 3, max 500
-- validateStringMinLength(value, field, minLength)
-- validateAccountName(String name)      → min 2, max 255
-- validateProductName(String name)      → min 2, max 255
-```
-
-#### Task 2B: CashPaymentService.groovy
-**Add validation calls in createCashPayment():**
-```
-- inputValidator.validateRequired(payment.description)
-- inputValidator.validateStringLength(payment.description, 500)
-- inputValidator.validateAmount(payment.amount) // ensure > 0
-```
-
-#### Task 2C: ExpenseService.groovy (if exists)
-**Add validation:**
-```
-- inputValidator.validateStringLength(description, 500)
-```
-
-#### Task 2D: FirmSettingsService.groovy
-**Add validation:**
-```
-- inputValidator.validatePhone(firmSettings.phone) // if phone field added
-```
-
-#### Task 2E: PartyService.groovy
-**Strengthen existing:**
-```
-- validateParty() already has minLength check for name
-- ADD: validatePhone() call if phone is required
-```
+| Task | Item | Status |
+|---|---|---|
+| 2A | `validatePhone` | Partly: defined (util/InputValidator.groovy:304), no caller |
+| 2A | `validateDescription` 3-500 | Done (InputValidator.groovy:318) |
+| 2A | `validateStringMinLength` | Partly: defined (:289), no caller |
+| 2A | `validateAccountName`, `validateProductName` | Not added; covered by `@Size` (Account.groovy:31, Product.groovy:29) |
+| 2B | cash payment required / max 500 / amount > 0 | Done (CashPaymentController.groovy:78-82; service/CashPaymentService.groovy:82) |
+| 2C | expense description length | Done (service/ExpenseService.groovy:60; Expense.groovy:38) |
+| 2D | firm settings phone validation | Not done (SettingsController.groovy:62, length 20 only) |
+| 2E | party phone validation | Not done (no `validatePhone` call; Party.groovy:33) |
 
 ---
 
@@ -139,57 +76,43 @@
 - Example: `<input required>` → browser shows tooltip
 
 **Backend:**
-- ValidationException caught by GlobalExceptionHandler
-- Returns error message to template
-- Template displays via Thymeleaf: `<span th:if="${#fields.hasErrors('fieldName')}" class="text-danger" th:errors="*{fieldName}"/>`
-
-**Keep as-is**: This pattern already works and is consistent.
+- `ValidationException` is caught by `GlobalExceptionHandler`, which redirects with a flash `error`
+  message (controller/GlobalExceptionHandler.groovy:21-26)
+- Forms bound with `@Valid` can show field errors: `th:errors` (e.g. account-form.html:53)
 
 ---
 
-## CONSISTENCY CHECKLIST
+## CONSISTENCY CHECKLIST (target rules)
 
-### All numeric fields (amount, quantity, rate, etc.)
-- Frontend: `type="number" step="0.01" min="0.01" required`
-- Backend: validateAmount(), validateQuantity(), validateRate()
-
-### All string fields with length constraints
-- Frontend: `maxlength="X"` (and minlength if > 0)
-- Backend: validateStringLength()
-
-### All pattern fields (phone, IFSC, GST, pincode)
-- Frontend: `pattern="regex"`
-- Backend: validateGstin(), validateIfsc(), etc.
-
-### All date fields
-- Frontend: `type="date" max="today" required/optional`
-- Backend: validateLocalDate() (already checks future dates)
-
-### All required fields
-- Frontend: `required`
-- Backend: validateRequired()
-
----
-
-## AGENT TASKS (Parallel Execution)
-
-| Agent | Task | Priority |
+| Fields | Rule | Status |
 |---|---|---|
-| Backend Validator Agent | Strengthen InputValidator.groovy + add missing validators | P1 |
-| Transaction Form Agent | transaction-form.html + transaction-payment-form.html validation sync | P1 |
-| Party/Account/Product Agent | party-form.html + account-form.html + product-form.html + firm-settings-form.html | P2 |
-| Cash/Expense Agent | cash-payment-form.html + expense-form.html | P2 |
-| Testing Agent | Run all tests, verify no breaks, add tests for new validators | P1 |
+| Numeric | `type="number" step="0.01" min required`; backend amount/quantity/rate checks | Partly: `max` missing on paymentAmount |
+| Strings with length limits | `maxlength` (+ `minlength`); backend length check | Partly: e.g. cash remarks (cash-payment-form.html:127) |
+| Phone, IFSC, GSTIN, pincode | `pattern` + backend check | Partly: GSTIN and IFSC checked in backend, phone not |
+| Dates | `type="date" max="today"`; backend rejects future | Done for expense (above) and cash payment (cash-payment-form.html:100-102, CashPaymentController.groovy:81); other date fields not audited |
+| Required | `required` + backend check | Not fully audited |
 
 ---
 
-## Success Criteria
+## AGENT TASKS
 
-✅ All 89 tests pass
-✅ All numeric fields have min/max/step
-✅ All string fields have minlength/maxlength
-✅ All pattern fields have HTML5 pattern + backend regex
-✅ All required fields have `required` attribute
-✅ Backend validators cover all frontend rules
-✅ No form submits without validation error being caught
-✅ Error messages clear and actionable
+| Agent | Task | Priority | Status |
+|---|---|---|---|
+| Backend Validator | InputValidator.groovy validators | P1 | Partly (2A) |
+| Transaction Form | transaction and payment form sync | P1 | Partly (paymentAmount `max`) |
+| Party/Account/Product | party, account, product, firm-settings forms | P2 | Frontend done; phone backend not |
+| Cash/Expense | cash-payment and expense forms | P2 | Done except cash description backend minimum |
+| Testing | run tests, add tests for new validators | P1 | No test references `InputValidator`, `validatePhone` or `validateDescription` |
+
+---
+
+## Success Criteria (not yet met in full)
+
+- [ ] All tests pass (not run for this check)
+- [ ] All numeric fields have min/max/step
+- [ ] All string fields have minlength/maxlength
+- [ ] All pattern fields have HTML5 pattern + backend regex
+- [ ] All required fields have `required` attribute (not fully audited)
+- [ ] Backend validators cover all frontend rules
+- [ ] No form submits without validation error being caught (not audited)
+- [ ] Error messages clear and actionable (not audited)

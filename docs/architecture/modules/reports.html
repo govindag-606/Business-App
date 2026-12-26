@@ -16,13 +16,14 @@
 <h1>Reports <span class="badge short">short</span></h1>
 <p class="lede">Read-only aggregation across transactions, payments, expenses, inventory, parties. Produces dashboard tiles, financial summaries, daily ledger, and accounting reports (Trial Balance / P&amp;L / Cash Flow).</p>
 
-<p class="src"><strong>Source folder:</strong> <code>service/ReportService.groovy</code>, <code>service/AccountingReportService.groovy</code>, <code>controller/ReportController.groovy</code>, <code>controller/DailyLedgerController.groovy</code>, <code>controller/DashboardController.groovy</code>.</p>
+<p class="src"><strong>Source folder:</strong> <code>service/ReportService.groovy</code>, <code>service/AccountingReportService.groovy</code>, <code>service/LedgerReportService.groovy</code>, <code>controller/LedgerReportController.groovy</code>, <code>controller/ReportController.groovy</code>, <code>controller/DailyLedgerController.groovy</code>, <code>controller/DashboardController.groovy</code>.</p>
 
 <h2>Services</h2>
 <ul>
   <li><code>ReportService.groovy</code> (<code>@Transactional</code>) — enhanced reports, financial summary, daily ledger, stock movement, outstanding extraction</li>
-  <li><code>AccountingReportService.groovy</code> (<code>@Transactional(readOnly=true)</code>) — produces <code>TrialBalanceDTO</code>, <code>PnLDTO</code>, <code>CashFlowDTO</code> (declared at <code>AccountingReportService.groovy:155-212</code>). Scaffolded; no production caller.</li>
-  <li><code>PartyRankingService.groovy</code> — top debtors/creditors (see <a href="parties.html">parties</a>). Scaffolded; no production caller.</li>
+  <li><code>AccountingReportService.groovy</code> (<code>@Transactional(readOnly=true)</code>) — produces <code>TrialBalanceDTO</code>, <code>PnLDTO</code>, <code>CashFlowDTO</code> (declared at <code>AccountingReportService.groovy:155-212</code>). Called by <code>ReportController</code> for <code>/reports</code>; uses <code>AccountService.computeBalance</code>.</li>
+  <li><code>LedgerReportService.groovy</code> — balance sheet, P&amp;L, trial balance, day book and account ledger from <code>journal_line</code></li>
+  <li><code>PartyRankingService.groovy</code> — top debtors/creditors (see <a href="parties.html">parties</a>). Called by <code>DashboardController</code>.</li>
   <li><code>StockAlertService.groovy</code> — low-stock alerts (see <a href="inventory.html">inventory</a>)</li>
 </ul>
 
@@ -37,14 +38,17 @@
 
 <h2>Controllers</h2>
 <ul>
-  <li><code>ReportController.groovy</code> — <code>GET /reports</code> (enhanced reports page)</li>
+  <li><code>ReportController.groovy</code> — <code>GET /reports</code>; shows business-table figures (<code>ReportService</code>, <code>AccountingReportService</code>) next to journal figures (<code>LedgerReportService</code>)</li>
+  <li><code>LedgerReportController.groovy</code> — <code>GET /pnl</code>, <code>/balance-sheet</code>, <code>/trial-balance</code>, <code>/day-book</code>, <code>/account-ledger/{id}</code></li>
   <li><code>DailyLedgerController.groovy</code> — <code>GET /daily-ledger</code>, <code>GET /daily-ledger/export</code></li>
   <li><code>DashboardController.groovy</code> — <code>GET /</code> (top-level dashboard)</li>
 </ul>
 
+<p>P&amp;L excludes <code>fyClose:</code> vouchers; the balance sheet adds current and prior-period unclosed profit (see <a href="financial-year.html">financial year</a>).</p>
+
 <h2>Depends on</h2>
 <p>Read-only across <a href="transactions.html">Transactions</a>, <a href="payments.html">Payments</a>, <a href="parties.html">Parties</a>, <a href="inventory.html">Inventory</a>, <a href="accounts.html">Accounts</a>, <a href="expenses.html">Expenses</a>, <a href="firm-settings.html">Firm settings</a>.</p>
 
-<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

@@ -14,7 +14,7 @@
 </nav>
 
 <h1>Reconciliation <span class="badge medium">medium</span></h1>
-<p class="lede">Match <a href="../data-model.html#paymenthistory">PaymentHistory</a> and <a href="../data-model.html#accounttransfer">AccountTransfer</a> rows against bank statement entries. Auto-match on exact amount within ±3 days; manual match / unmatched / override paths for the rest.</p>
+<p class="lede">Match <a href="../data-model.html#paymenthistory">PaymentHistory</a> and <a href="../data-model.html#transaction">Transaction</a> rows against bank statement entries. Auto-match on exact amount within ±3 days; manual match / unmatched / override paths for the rest. Account transfers are reconciled separately by <code>AccountTransferController</code> (see <a href="accounts.html">accounts</a>).</p>
 
 <p class="src"><strong>Source folder:</strong> <code>src/main/groovy/com/trading/app/service/</code>.</p>
 
@@ -66,7 +66,7 @@
 <details>
 <summary>markUnmatched / markAmbiguous / manualOverride(id, reason)</summary>
 <div class="body">
-<p class="src"><code>ReconciliationService.groovy:79, 169, 90</code>. All three stamp the chosen status and store the reason in <code>notes</code>.</p>
+<p class="src"><code>ReconciliationService.groovy, 169, 90</code>. All three stamp the chosen status and store the reason in <code>notes</code>.</p>
 </div>
 </details>
 
@@ -80,7 +80,7 @@
 <details>
 <summary>Queries — getPending / getMatched / getUnmatched / getAmbiguous / getReconciliationStats()</summary>
 <div class="body">
-<p class="src"><code>ReconciliationService.groovy:101-129</code>. All return reconciliations sorted by <code>createdAt</code> desc for display; stats returns counts per status.</p>
+<p class="src"><code>ReconciliationService.groovy-129</code>. All return reconciliations sorted by <code>createdAt</code> desc for display; stats returns counts per status.</p>
 </div>
 </details>
 
@@ -106,8 +106,6 @@ UNMATCHED ──(manualOverride)───────────▶ MANUAL_OVER
   <li><a href="parties.html">Parties</a> — party-reconciliation flows via <code>PartyReconciliationService</code> (variance against external statement) are distinct</li>
 </ul>
 
-<footer>
-Snapshot of <code>main @ 178b631</code> · 2026-08-03
-</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

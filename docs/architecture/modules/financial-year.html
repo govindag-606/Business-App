@@ -14,23 +14,37 @@
 </nav>
 
 <h1>Financial year <span class="badge short">short</span></h1>
-<p class="lede">Derives FY labels (<code>YYYY-YY</code>) from <a href="../data-model.html#firmsettings">FirmSettings</a>.<code>financialYearStart</code>, closes FYs atomically (batch UPDATE of <code>closedAt</code>), produces closed-FY summaries, and creates post-lock adjustment entries. Reused by <a href="transactions.html">Transactions</a> and <a href="expenses.html">Expenses</a>.</p>
+<p class="lede">The year is fixed at 1 April – 31 March (<code>util/FinancialYears.groovy</code>), labelled <code>YYYY-YY</code>. It is not a firm setting. This module closes a year, lists closed and closable years and summarises a closed year.</p>
 
-<p class="src"><strong>Source folder:</strong> <code>service/FinancialYearService.groovy</code>.</p>
+<p class="src"><strong>Source:</strong> <code>service/FinancialYearService.groovy</code>, <code>util/FinancialYears.groovy</code>.</p>
 
 <h2>Public operations</h2>
 <ul>
-  <li><code>calculateFinancialYear(date) → "YYYY-YY"</code> — <code>FinancialYearService.groovy:33</code>. Throws if date null, FirmSettings missing, or FY start unset. See <a href="../glossary.html#inv-fy-fmt">INV-FY-FMT-01</a>.</li>
-  <li><code>closeFinancialYear(fy)</code> — <code>FinancialYearService.groovy:68</code>. Validates format, rejects pre-end-date (<a href="../glossary.html#inv-fy-close-past">INV-FY-CLOSE-PAST-01</a>) and already-closed (<a href="../glossary.html#inv-fy-close-idempotent">INV-FY-CLOSE-IDEMPOTENT-01</a>). Runs batch UPDATE via <code>TransactionRepository.closeFinancialYear(fy)</code> and <code>ExpenseRepository.closeFinancialYear(fy)</code>. Evicts <code>closedFinancialYears</code> cache.</li>
-  <li><code>createAdjustmentEntry(fy, description, amount, party) → Transaction</code> — <code>FinancialYearService.groovy:114</code>. See <a href="../glossary.html#inv-fy-adj">INV-FY-ADJ-01</a>.</li>
-  <li><code>getClosedFinancialYears() → List&lt;String&gt;</code> — <code>FinancialYearService.groovy:160</code>. <code>@Cacheable("closedFinancialYears")</code>. Scans Transaction + Expense for distinct <code>financialYear</code> where <code>closedAt != null</code>.</li>
-  <li><code>isEditable(Transaction)</code> / <code>isEditable(Expense)</code> — <code>FinancialYearService.groovy:187, 194</code>. True when <code>closedAt == null</code>.</li>
-  <li><code>getClosedYearSummary(fy) → ClosedYearSummaryDTO</code> — <code>FinancialYearService.groovy:201</code>. Aggregates totalSales, totalPurchases, totalExpenses, grossProfit, netProfit.</li>
+  <li><code>calculateFinancialYear(date)</code> — throws only if date is null. See <a href="../glossary.html#inv-fy-fmt">INV-FY-FMT-01</a>.</li>
+  <li><code>closeFinancialYear(fy)</code> — UI: Settings page button, <code>POST /settings/close-fy</code>. Checks label format, that the year has ended (<a href="../glossary.html#inv-fy-close-past">INV-FY-CLOSE-PAST-01</a>), is not already closed (<a href="../glossary.html#inv-fy-close-idempotent">INV-FY-CLOSE-IDEMPOTENT-01</a>) and that the caller is a FIRM user. Sets <code>closedAt</code> on transactions, expenses and income, posts the closing journals, clears the closed-years cache after commit.</li>
+  <li><code>getClosedFinancialYears()</code> — cached per firm; scans transactions, expenses and income.</li>
+  <li><code>getClosableFinancialYears()</code> — ended, unclosed years that have data, oldest first.</li>
+  <li><code>getClosedYearSummary(fy)</code> — sales, purchases, expenses, gross and net profit.</li>
+  <li><code>isEditable(Transaction)</code> / <code>isEditable(Expense)</code> — true when <code>closedAt == null</code>.</li>
+  <li><code>createAdjustmentEntry(fy, description, amount, party)</code> — no caller, no UI; books a PURCHASE CASH_ONLY row and posts no journal (<a href="../glossary.html#inv-fy-adj">INV-FY-ADJ-01</a>).</li>
+</ul>
+
+<h2>Closing journals</h2>
+<ul>
+  <li><code>fyClose:{fy}</code> — income (including Income entries) and expense accounts are zeroed; net profit or loss goes to <strong>Capital A/c</strong>.</li>
+  <li><code>fyDrawings:{fy}</code> — Drawings A/c is closed into Capital A/c.</li>
+</ul>
+
+<h2>Effect on reports and payments</h2>
+<ul>
+  <li>P&amp;L figures exclude <code>fyClose:</code> vouchers, so a closed year still shows its profit.</li>
+  <li>Balance sheet shows unclosed profit as <code>currentPeriodProfit</code> and <code>priorPeriodProfit</code> (earlier years never closed).</li>
+  <li>An invoice from a closed year can still be <a href="payments.html">paid</a>: only the payment date's year must be open.</li>
 </ul>
 
 <h2>Depends on / depended on by</h2>
-<p>Depends on <a href="firm-settings.html">Firm settings</a> for <code>financialYearStart</code>; writes against <a href="transactions.html">Transactions</a> + <a href="expenses.html">Expenses</a> for close/summary; produces an adjustment Transaction with <code>CASH_ONLY</code> category + <code>closedAt=now</code>.</p>
+<p>Writes against <a href="transactions.html">Transactions</a>, <a href="expenses.html">Expenses</a> and income; the UI is on <a href="firm-settings.html">Firm settings</a>.</p>
 
-<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

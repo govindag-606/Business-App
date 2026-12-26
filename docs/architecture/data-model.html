@@ -11,52 +11,16 @@
   <span class="here">data-model</span>
   <a href="glossary.html">glossary</a>
 </nav>
-
 <h1>Data model</h1>
 <p class="lede">Canonical reference. Every entity, every field, every enum. Defined once; linked from everywhere else.</p>
-
 <h2>Index</h2>
-<ul class="ref-list">
-  <li><a href="#moneymovement">MoneyMovement</a> <span class="src">(abstract)</span></li>
-  <li><a href="#transaction">Transaction</a></li>
-  <li><a href="#invoicelineitem">InvoiceLineItem</a></li>
-  <li><a href="#paymenthistory">PaymentHistory</a></li>
-  <li><a href="#cashpayment">CashPayment</a></li>
-  <li><a href="#transactionreconciliation">TransactionReconciliation</a></li>
-  <li><a href="#account">Account</a></li>
-  <li><a href="#accounttransfer">AccountTransfer</a></li>
-  <li><a href="#party">Party</a></li>
-  <li><a href="#product">Product</a></li>
-  <li><a href="#inventory">Inventory</a></li>
-  <li><a href="#expense">Expense</a></li>
-  <li><a href="#firmsettings">FirmSettings</a></li>
-  <li><a href="#user">User</a></li>
-  <li><a href="#document">Document</a></li>
-  <li><a href="#savedaddress">SavedAddress</a></li>
-</ul>
+<p><a href="#moneymovement">MoneyMovement</a> <span class="src">(abstract)</span> · <a href="#transaction">Transaction</a> · <a href="#invoicelineitem">InvoiceLineItem</a> · <a href="#paymenthistory">PaymentHistory</a> · <a href="#cashpayment">CashPayment</a> · <a href="#transactionreconciliation">TransactionReconciliation</a> · <a href="#invoicecounter">InvoiceCounter</a> · <a href="#journalentry">JournalEntry</a> · <a href="#journalline">JournalLine</a> · <a href="#account">Account</a> · <a href="#accounttransfer">AccountTransfer</a> · <a href="#party">Party</a> · <a href="#product">Product</a> · <a href="#inventory">Inventory</a> · <a href="#expense">Expense</a> · <a href="#income">Income</a> · <a href="#asset">Asset</a> · <a href="#firmsettings">FirmSettings</a> · <a href="#user">User</a> · <a href="#document">Document</a> · <a href="#savedaddress">SavedAddress</a></p>
 <h4>Enums</h4>
-<ul class="ref-list">
-  <li><a href="#transactiontype">TransactionType</a></li>
-  <li><a href="#transactionstatus">TransactionStatus</a></li>
-  <li><a href="#transactioncategory">TransactionCategory</a></li>
-  <li><a href="#paymentmode">PaymentMode</a></li>
-  <li><a href="#paymenttype">PaymentType</a></li>
-  <li><a href="#accounttype">AccountType</a></li>
-  <li><a href="#partytype">PartyType</a></li>
-  <li><a href="#partycategory">PartyCategory</a></li>
-  <li><a href="#expensecategory">ExpenseCategory</a></li>
-  <li><a href="#backupfrequency">BackupFrequency</a></li>
-  <li><a href="#reconciliationstatus">ReconciliationStatus</a></li>
-  <li><a href="#documentkind">DocumentKind</a></li>
-</ul>
-
+<p><a href="#transactiontype">TransactionType</a> · <a href="#transactionstatus">TransactionStatus</a> · <a href="#transactioncategory">TransactionCategory</a> · <a href="#paymentmode">PaymentMode</a> · <a href="#paymenttype">PaymentType</a> · <a href="#vouchertype">VoucherType</a> · <a href="#accounttype">AccountType</a> · <a href="#accountcategory">AccountCategory</a> · <a href="#partytype">PartyType</a> · <a href="#partycategory">PartyCategory</a> · <a href="#expensecategory">ExpenseCategory</a> · <a href="#incomecategory">IncomeCategory</a> · <a href="#backupfrequency">BackupFrequency</a> · <a href="#reconciliationstatus">ReconciliationStatus</a> · <a href="#documentkind">DocumentKind</a></p>
 <h2>Multi-tenancy</h2>
 <p class="lede">Every entity carries <code>@TenantId</code> on <code>ownerUserId</code> except <a href="#user">User</a> (which <em>is</em> the tenant identity). Hibernate applies tenant filter transparently per repository call. See <a href="glossary.html#inv-tenant">INV-TENANT-01</a>.</p>
-
 <hr>
-
-<section id="moneymovement">
-<h2>MoneyMovement <span class="src">(abstract superclass)</span></h2>
+<section id="moneymovement"><h2>MoneyMovement <span class="src">(abstract superclass)</span></h2>
 <p class="src">src: <code>entity/MoneyMovement.groovy</code></p>
 <p>Shared columns for <a href="#transaction">Transaction</a> and <a href="#accounttransfer">AccountTransfer</a>.</p>
 <table>
@@ -69,11 +33,8 @@
 <tr><td><code>reconciliationDate</code></td><td>Date</td><td>Y</td><td></td></tr>
 <tr><td><code>version</code></td><td>Long</td><td>N</td><td><code>@Version</code> optimistic lock</td></tr>
 <tr><td><code>dateCreated</code>, <code>lastUpdated</code></td><td>Date</td><td>N</td><td>audit</td></tr>
-</table>
-</section>
-
-<section id="transaction">
-<h2>Transaction</h2>
+</table></section>
+<section id="transaction"><h2>Transaction</h2>
 <p class="src">src: <code>entity/ledger/Transaction.groovy</code>, table <code>transaction</code></p>
 <p>Extends <a href="#moneymovement">MoneyMovement</a>. Invoice header + hub of the ledger.</p>
 <table>
@@ -90,7 +51,7 @@
 <tr><td><code>paidAmount</code></td><td>BigDecimal</td><td>N</td><td><code>@Formula</code> SUM(payment_history.amount) WHERE transaction_id=id</td></tr>
 <tr><td><code>dueAmount</code></td><td>BigDecimal</td><td>N</td><td><code>@Formula</code> max(0, amount − paidAmount)</td></tr>
 <tr><td><code>initialPayment</code></td><td>BigDecimal</td><td>-</td><td><code>@Transient</code> — form carrier only</td></tr>
-<tr><td><code>invoiceNumber</code></td><td>String(50)</td><td>Y</td><td>assigned per FY — see <a href="glossary.html#inv-fy-invnum">INV-FY-INVNUM</a></td></tr>
+<tr><td><code>invoiceNumber</code></td><td>String(50)</td><td>Y</td><td>user / bill text, optional. The per-FY number is <code>fySequence</code></td></tr>
 <tr><td><code>vehicleNumber</code></td><td>String(50)</td><td>Y</td><td></td></tr>
 <tr><td><code>remarks</code></td><td>String(500)</td><td>Y</td><td></td></tr>
 <tr><td><code>shippingAddress</code></td><td>String(600)</td><td>Y</td><td>snapshot at creation</td></tr>
@@ -98,8 +59,10 @@
 <tr><td><code>notes</code></td><td>String(1000)</td><td>Y</td><td></td></tr>
 <tr><td><code>notesUpdatedAt</code></td><td>Date</td><td>Y</td><td></td></tr>
 <tr><td><code>financialYear</code></td><td>String(10)</td><td>Y</td><td>e.g. "2024-25" — stamped at create</td></tr>
+<tr><td><code>fySequence</code></td><td>Long</td><td>Y</td><td>per-firm, per-FY number from <a href="#invoicecounter">InvoiceCounter</a>, never reused</td></tr>
+<tr><td><code>gstAmount</code></td><td>BigDecimal</td><td>N</td><td>single-line GST set by <code>applyProductGst()</code>; included in <code>amount</code></td></tr>
 <tr><td><code>closedAt</code></td><td>Date</td><td>Y</td><td>null=editable; set=locked. Immutable once set — see <a href="glossary.html#inv-tx-closedat">INV-TX-CLOSEDAT</a></td></tr>
-<tr><td><code>paymentHistory</code></td><td>List&lt;<a href="#paymenthistory">PaymentHistory</a>&gt;</td><td>-</td><td>cascade ALL, orphanRemoval, LAZY</td></tr>
+<tr><td><code>paymentHistory</code></td><td>Set&lt;<a href="#paymenthistory">PaymentHistory</a>&gt;</td><td>-</td><td>cascade ALL, orphanRemoval, LAZY</td></tr>
 <tr><td><code>lineItems</code></td><td>List&lt;<a href="#invoicelineitem">InvoiceLineItem</a>&gt;</td><td>-</td><td>cascade ALL, orphanRemoval, LAZY</td></tr>
 </table>
 <h4>Invariants enforced in entity lifecycle</h4>
@@ -118,11 +81,8 @@
   <li><code>isEWayBillEligible(firmStateCode, buyerStateCode)</code> — amount≥50000 AND inter-state</li>
   <li><code>isRegularInvoiceViewable()</code> — SALE AND not B2B</li>
   <li><code>getAdvancePayments()</code>, <code>clearAdvancePayments()</code>, <code>getInitialPaymentAmount()</code>, <code>getInitialPaymentAccount()</code></li>
-</ul>
-</section>
-
-<section id="invoicelineitem">
-<h2>InvoiceLineItem</h2>
+</ul></section>
+<section id="invoicelineitem"><h2>InvoiceLineItem</h2>
 <p class="src">src: <code>entity/ledger/InvoiceLineItem.groovy</code>, table <code>invoice_line_item</code></p>
 <p>One row per product line on a multi-line invoice. Populated when <a href="#transaction">Transaction</a>.lineItems is non-empty (replaces single-line product/quantity/rate).</p>
 <table>
@@ -142,11 +102,8 @@
 <tr><td><code>sgstAmount</code>,<code>cgstAmount</code>,<code>igstAmount</code></td><td>BigDecimal</td><td>N</td><td>computed per-component</td></tr>
 <tr><td><code>dateCreated</code>,<code>lastUpdated</code></td><td>Date</td><td>N</td><td>audit</td></tr>
 </table>
-<p><code>calculateLineAmounts()</code> runs in @PrePersist/@PreUpdate. <code>getLineTotal()</code> = lineAmount+gstAmount, HALF_UP rounded.</p>
-</section>
-
-<section id="paymenthistory">
-<h2>PaymentHistory</h2>
+<p><code>calculateLineAmounts()</code> runs in @PrePersist/@PreUpdate. <code>getLineTotal()</code> = lineAmount+gstAmount, HALF_UP rounded.</p></section>
+<section id="paymenthistory"><h2>PaymentHistory</h2>
 <p class="src">src: <code>entity/ledger/PaymentHistory.groovy</code>, table <code>payment_history</code></p>
 <p>Payment row allocated against a <a href="#transaction">Transaction</a>.</p>
 <table>
@@ -154,23 +111,19 @@
 <tr><td><code>ownerUserId</code></td><td>Long</td><td>N</td><td><code>@TenantId</code></td></tr>
 <tr><td><code>id</code></td><td>Long</td><td>N</td><td>PK</td></tr>
 <tr><td><code>transaction</code></td><td><a href="#transaction">Transaction</a></td><td>N</td><td>FK <code>transaction_id</code>, LAZY — parent invoice</td></tr>
-<tr><td><code>amount</code></td><td>BigDecimal</td><td>N</td><td>&gt; 0.01</td></tr>
-<tr><td><code>paymentDate</code></td><td>LocalDate</td><td>N</td><td>past or present only</td></tr>
+<tr><td><code>amount</code></td><td>BigDecimal</td><td>N</td><td>≥ 1</td></tr>
+<tr><td><code>paymentDate</code></td><td>LocalDate</td><td>N</td><td>not future; service also rejects a date before the invoice or in a closed FY (<code>PaymentService.validatePaymentDate</code>)</td></tr>
 <tr><td><code>createdAt</code></td><td>LocalDateTime</td><td>N</td><td>wall-clock, second-precision for ledger display</td></tr>
 <tr><td><code>paymentMode</code></td><td><a href="#paymentmode">PaymentMode</a></td><td>N</td><td></td></tr>
 <tr><td><code>referenceNumber</code></td><td>String(100)</td><td>Y</td><td></td></tr>
 <tr><td><code>remarks</code></td><td>String(500)</td><td>Y</td><td></td></tr>
 <tr><td><code>account</code></td><td><a href="#account">Account</a></td><td>Y</td><td>FK <code>account_id</code>, LAZY — null when paymentMode=ADVANCE (see <a href="glossary.html#inv-ph-adv-no-account">INV-PH-ADV-NO-ACCOUNT</a>)</td></tr>
-<tr><td><code>targetTransaction</code></td><td><a href="#transaction">Transaction</a></td><td>Y</td><td>FK <code>target_transaction_id</code> — which invoice this payment settles (multi-invoice allocation)</td></tr>
 <tr><td><code>reconciliationStatus</code></td><td><a href="#reconciliationstatus">ReconciliationStatus</a></td><td>N</td><td>default PENDING</td></tr>
 <tr><td><code>reconciliationDate</code></td><td>Date</td><td>Y</td><td></td></tr>
 <tr><td><code>version</code></td><td>Long</td><td>N</td><td>@Version</td></tr>
 <tr><td><code>dateCreated</code>,<code>lastUpdated</code></td><td>Date</td><td>N</td><td>audit</td></tr>
-</table>
-</section>
-
-<section id="cashpayment">
-<h2>CashPayment</h2>
+</table></section>
+<section id="cashpayment"><h2>CashPayment</h2>
 <p class="src">src: <code>entity/ledger/CashPayment.groovy</code>, table <code>cash_payment</code></p>
 <p>Standalone party payment not tied to a specific invoice. Used for opening balances, bulk receipts/payments, and advances.</p>
 <table>
@@ -180,7 +133,7 @@
 <tr><td><code>party</code></td><td><a href="#party">Party</a></td><td>N</td><td>FK <code>party_id</code>, LAZY</td></tr>
 <tr><td><code>paymentDate</code></td><td>LocalDate</td><td>N</td><td>default today; past or present only</td></tr>
 <tr><td><code>createdAt</code></td><td>LocalDateTime</td><td>N</td><td>wall-clock</td></tr>
-<tr><td><code>amount</code></td><td>BigDecimal</td><td>N</td><td>&gt; 0.01</td></tr>
+<tr><td><code>amount</code></td><td>BigDecimal</td><td>N</td><td>≥ 1</td></tr>
 <tr><td><code>description</code></td><td>String(500)</td><td>N</td><td>mandatory</td></tr>
 <tr><td><code>paymentMode</code></td><td><a href="#paymentmode">PaymentMode</a></td><td>N</td><td>default CASH</td></tr>
 <tr><td><code>type</code></td><td><a href="#paymenttype">PaymentType</a></td><td>N</td><td>RECEIVED | PAID — see <a href="glossary.html#inv-cp-type">INV-CP-TYPE</a></td></tr>
@@ -191,11 +144,8 @@
 <tr><td><code>reconciliationDate</code></td><td>Date</td><td>Y</td><td></td></tr>
 <tr><td><code>version</code></td><td>Long</td><td>N</td><td>@Version</td></tr>
 <tr><td><code>dateCreated</code>,<code>lastUpdated</code></td><td>Date</td><td>N</td><td>audit</td></tr>
-</table>
-</section>
-
-<section id="transactionreconciliation">
-<h2>TransactionReconciliation</h2>
+</table></section>
+<section id="transactionreconciliation"><h2>TransactionReconciliation</h2>
 <p class="src">src: <code>entity/ledger/TransactionReconciliation.groovy</code>, table <code>transaction_reconciliation</code></p>
 <p>Reconciliation record linking a <a href="#transaction">Transaction</a> to a bank statement entry.</p>
 <table>
@@ -211,19 +161,46 @@
 <tr><td><code>reconciliationDate</code></td><td>LocalDateTime</td><td>Y</td><td></td></tr>
 <tr><td><code>createdBy</code></td><td>String</td><td>Y</td><td></td></tr>
 <tr><td><code>createdAt</code></td><td>LocalDateTime</td><td>N</td><td>set on @PrePersist, non-updatable</td></tr>
-</table>
-</section>
-
-<section id="account">
-<h2>Account</h2>
+</table></section>
+<section id="invoicecounter"><h2>InvoiceCounter</h2>
+<p class="src">src: <code>entity/ledger/InvoiceCounter.groovy</code>, table <code>invoice_counter</code></p>
+<p>Per-firm, per-FY counter behind <code>fySequence</code>. Unique on <code>(owner_user_id, financial_year)</code>; fields <code>financialYear</code>, <code>counter</code>, <code>version</code>.</p></section>
+<section id="journalentry"><h2>JournalEntry</h2>
+<p class="src">src: <code>entity/ledger/JournalEntry.groovy</code>, table <code>journal_entry</code></p>
+<p>One voucher with 2 or more <a href="#journalline">JournalLine</a> rows; Dr = Cr is enforced by <code>JournalService.post()</code>.</p>
+<table>
+<tr><th>Field</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+<tr><td><code>entryDate</code></td><td>LocalDate</td><td>N</td><td></td></tr>
+<tr><td><code>voucherType</code></td><td><a href="#vouchertype">VoucherType</a></td><td>N</td><td></td></tr>
+<tr><td><code>voucherNumber</code></td><td>String(50)</td><td>Y</td><td></td></tr>
+<tr><td><code>narration</code></td><td>String(500)</td><td>Y</td><td></td></tr>
+<tr><td><code>sourceRef</code></td><td>String(60)</td><td>Y</td><td>origin, e.g. <code>transaction:ID</code>, <code>income:ID</code></td></tr>
+<tr><td><code>financialYear</code></td><td>String(10)</td><td>Y</td><td></td></tr>
+<tr><td><code>closedAt</code></td><td>Date</td><td>Y</td><td>set = immutable</td></tr>
+<tr><td><code>lines</code></td><td>List</td><td>-</td><td>cascade ALL, orphanRemoval, ordered</td></tr>
+<tr><td><code>createdAt, createdBy, version</code></td><td>Date, Long, Long</td><td>-</td><td>audit</td></tr>
+</table></section>
+<section id="journalline"><h2>JournalLine</h2>
+<p class="src">src: <code>entity/ledger/JournalLine.groovy</code>, table <code>journal_line</code></p>
+<table>
+<tr><th>Field</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+<tr><td><code>journalEntry</code></td><td><a href="#journalentry">JournalEntry</a></td><td>N</td><td>FK, LAZY</td></tr>
+<tr><td><code>account</code></td><td><a href="#account">Account</a></td><td>N</td><td>FK, LAZY</td></tr>
+<tr><td><code>debit, credit</code></td><td>BigDecimal(15,2)</td><td>N</td><td>exactly one of the two is &gt; 0</td></tr>
+<tr><td><code>narration</code></td><td>String(300)</td><td>Y</td><td></td></tr>
+</table></section>
+<section id="account"><h2>Account</h2>
 <p class="src">src: <code>entity/account/Account.groovy</code>, table <code>account</code></p>
-<p>Cash or bank container. Unique on <code>(owner_user_id, accountNumber)</code> — see <a href="glossary.html#inv-acc-unique">INV-ACC-UNIQUE</a>.</p>
+<p>Cash, bank, loan or chart-of-accounts row. Unique on <code>(owner_user_id, accountNumber)</code> — see <a href="glossary.html#inv-acc-unique">INV-ACC-UNIQUE</a>.</p>
 <table>
 <tr><th>Field</th><th>Type</th><th>Null</th><th>Notes</th></tr>
 <tr><td><code>ownerUserId</code></td><td>Long</td><td>N</td><td>@TenantId</td></tr>
 <tr><td><code>id</code></td><td>Long</td><td>N</td><td>PK</td></tr>
 <tr><td><code>accountHolderName</code></td><td>String(2..255)</td><td>N</td><td>DB col <code>name</code>; KYC name for BANK, label for CASH</td></tr>
-<tr><td><code>type</code></td><td><a href="#accounttype">AccountType</a></td><td>N</td><td>CASH | BANK</td></tr>
+<tr><td><code>type</code></td><td><a href="#accounttype">AccountType</a></td><td>Y</td><td>CASH | BANK | LIABILITY; null on chart rows</td></tr>
+<tr><td><code>category</code></td><td><a href="#accountcategory">AccountCategory</a></td><td>Y</td><td>double-entry class; filled at startup on old rows</td></tr>
+<tr><td><code>isSystem</code></td><td>Boolean</td><td>-</td><td>true = seeded chart account</td></tr>
+<tr><td><code>parentAccountId, partyId</code></td><td>Long</td><td>Y</td><td>set on party sub-ledgers</td></tr>
 <tr><td><code>bankName</code></td><td>String(100)</td><td>Y</td><td>BANK only</td></tr>
 <tr><td><code>accountNumber</code></td><td>String(50)</td><td>Y</td><td>BANK only; part of uniqueness</td></tr>
 <tr><td><code>ifscCode</code></td><td>String(20)</td><td>Y</td><td>regex <code>[A-Z0-9]*</code></td></tr>
@@ -231,11 +208,8 @@
 <tr><td><code>openingBalance</code></td><td>BigDecimal</td><td>N</td><td>≥ 0 (max 999_999_999_999)</td></tr>
 <tr><td><code>active</code></td><td>Boolean</td><td>N</td><td>default true (soft-delete)</td></tr>
 <tr><td><code>version</code>, <code>dateCreated</code>, <code>lastUpdated</code></td><td colspan="3">standard audit + @Version</td></tr>
-</table>
-</section>
-
-<section id="accounttransfer">
-<h2>AccountTransfer</h2>
+</table></section>
+<section id="accounttransfer"><h2>AccountTransfer</h2>
 <p class="src">src: <code>entity/account/AccountTransfer.groovy</code>, table <code>account_transfer</code></p>
 <p>Extends <a href="#moneymovement">MoneyMovement</a>. Records a money move between two <a href="#account">Account</a> rows.</p>
 <table>
@@ -243,11 +217,8 @@
 <tr><td><code>fromAccount</code></td><td><a href="#account">Account</a></td><td>N</td><td>FK <code>from_account_id</code>, EAGER</td></tr>
 <tr><td><code>toAccount</code></td><td><a href="#account">Account</a></td><td>N</td><td>FK <code>to_account_id</code>, EAGER</td></tr>
 <tr><td><code>transferDate</code></td><td>LocalDate</td><td>N</td><td>default today; past or present only</td></tr>
-</table>
-</section>
-
-<section id="party">
-<h2>Party</h2>
+</table></section>
+<section id="party"><h2>Party</h2>
 <p class="src">src: <code>entity/party/Party.groovy</code>, table <code>party</code></p>
 <p>Counterparty (customer, supplier, or both). Unique on <code>(owner_user_id, name)</code>.</p>
 <table>
@@ -258,14 +229,14 @@
 <tr><td><code>contactPerson</code></td><td>String(100)</td><td>Y</td><td></td></tr>
 <tr><td><code>phone</code></td><td>String(15)</td><td>Y</td><td>blank→null on persist/update</td></tr>
 <tr><td><code>address</code></td><td>String(500)</td><td>Y</td><td></td></tr>
-<tr><td><code>type</code></td><td><a href="#partytype">PartyType</a></td><td>N</td><td>SUPPLIER | BUYER | BOTH</td></tr>
+<tr><td><code>type</code></td><td><a href="#partytype">PartyType</a></td><td>N</td><td>SUPPLIER | BUYER | BOTH | PROPRIETOR; locked once the party has history</td></tr>
 <tr><td><code>category</code></td><td><a href="#partycategory">PartyCategory</a></td><td>N</td><td>default INDIVIDUAL</td></tr>
-<tr><td><code>openingBalance</code></td><td>BigDecimal</td><td>N</td><td>≥0; IMMUTABLE post-creation. Mirrored as <a href="#cashpayment">CashPayment</a>(paymentMode=OPENING) for audit — see <a href="glossary.html#inv-party-open">INV-PARTY-OPEN</a></td></tr>
+<tr><td><code>openingBalance</code></td><td>BigDecimal</td><td>N</td><td>always saved as 0; amount and direction live in an OPENING <a href="#cashpayment">CashPayment</a> — see <a href="glossary.html#inv-party-open">INV-PARTY-OPEN</a></td></tr>
 <tr><td><code>openingBalanceDate</code></td><td>LocalDate</td><td>-</td><td>@Transient — form input only</td></tr>
 <tr><td><code>currentBalance</code></td><td>BigDecimal</td><td>N</td><td>signed: +ve = they owe us, −ve = we owe them. Recomputed by BalanceCalculator — see <a href="glossary.html#inv-party-bal">INV-PARTY-BAL</a></td></tr>
 <tr><td><code>advanceReceived</code></td><td>BigDecimal</td><td>N</td><td>≥0 — party paid us ahead; applies to later SALE</td></tr>
 <tr><td><code>advanceGiven</code></td><td>BigDecimal</td><td>N</td><td>≥0 — we paid party ahead; applies to later PURCHASE</td></tr>
-<tr><td><code>advanceLimit</code></td><td>BigDecimal</td><td>N</td><td>cap on <code>advanceReceived</code>. 0 = unlimited.</td></tr>
+<tr><td><code>maxTransactionAmount</code></td><td>BigDecimal</td><td>Y</td><td>per-party cap: null = no cap, 0 = zero cap</td></tr>
 <tr><td><code>gstNumber</code></td><td>String(15)</td><td>Y</td><td>GSTIN; null → B2C</td></tr>
 <tr><td colspan="4"><code>version</code>, <code>dateCreated</code>, <code>lastUpdated</code> — standard audit</td></tr>
 </table>
@@ -273,13 +244,9 @@
 <ul>
   <li><code>getAdvanceBalance()</code> = advanceReceived − advanceGiven (signed, back-compat)</li>
   <li><code>isRegistered()</code> = gstNumber not blank</li>
-  <li><code>canAcceptMoreAdvance(amt)</code> = (advanceReceived+amt) ≤ advanceLimit (or limit=0)</li>
-  <li><code>getAdvanceHeadroom()</code> = advanceLimit − advanceReceived</li>
-</ul>
-</section>
-
-<section id="product">
-<h2>Product</h2>
+  <li><code>isWithinMaxTransactionAmount(amt)</code> = no cap, or amt ≤ maxTransactionAmount</li>
+</ul></section>
+<section id="product"><h2>Product</h2>
 <p class="src">src: <code>entity/Product.groovy</code>, table <code>product</code></p>
 <p>Unique on <code>(owner_user_id, name, unit)</code>.</p>
 <table>
@@ -295,11 +262,8 @@
 <tr><td><code>hsnCode</code></td><td>String(8)</td><td>Y</td><td>HSN/SAC code (4–8 digits)</td></tr>
 <tr><td><code>minStockLevel</code></td><td>BigDecimal</td><td>N</td><td>≥0; triggers low-stock alert</td></tr>
 <tr><td colspan="4"><code>dateCreated</code>, <code>lastUpdated</code> — audit</td></tr>
-</table>
-</section>
-
-<section id="inventory">
-<h2>Inventory</h2>
+</table></section>
+<section id="inventory"><h2>Inventory</h2>
 <p class="src">src: <code>entity/Inventory.groovy</code>, table <code>inventory</code></p>
 <p>Current stock position per <a href="#product">Product</a>. One row per product per tenant.</p>
 <table>
@@ -311,11 +275,8 @@
 <tr><td><code>quantity</code></td><td>BigDecimal</td><td>N</td><td>current on-hand qty — see <a href="glossary.html#inv-stock">INV-STOCK</a></td></tr>
 <tr><td><code>averagePrice</code></td><td>BigDecimal</td><td>N</td><td>weighted-average cost — see <a href="glossary.html#inv-stock-avg">INV-STOCK-AVG</a></td></tr>
 <tr><td colspan="4"><code>dateCreated</code>, <code>lastUpdated</code> — audit</td></tr>
-</table>
-</section>
-
-<section id="expense">
-<h2>Expense</h2>
+</table></section>
+<section id="expense"><h2>Expense</h2>
 <p class="src">src: <code>entity/Expense.groovy</code>, table <code>expense</code></p>
 <table>
 <tr><th>Field</th><th>Type</th><th>Null</th><th>Notes</th></tr>
@@ -330,11 +291,34 @@
 <tr><td><code>financialYear</code></td><td>String(10)</td><td>Y</td><td>e.g. "2024-25"</td></tr>
 <tr><td><code>closedAt</code></td><td>Date</td><td>Y</td><td>FY lock timestamp</td></tr>
 <tr><td colspan="4"><code>version</code>, <code>dateCreated</code>, <code>lastUpdated</code> — audit</td></tr>
+</table></section>
+<section id="income"><h2>Income</h2>
+<p class="src">src: <code>entity/Income.groovy</code>, table <code>income</code></p>
+<table>
+<tr><th>Field</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+<tr><td><code>incomeDate</code></td><td>LocalDate</td><td>N</td><td>past or present</td></tr>
+<tr><td><code>amount</code></td><td>BigDecimal</td><td>N</td><td>≥ 1</td></tr>
+<tr><td><code>category</code></td><td><a href="#incomecategory">IncomeCategory</a></td><td>Y</td><td></td></tr>
+<tr><td><code>description</code></td><td>String(3..500)</td><td>N</td><td></td></tr>
+<tr><td><code>receivedFrom</code></td><td>String(100)</td><td>Y</td><td></td></tr>
+<tr><td><code>account</code></td><td><a href="#account">Account</a></td><td>Y</td><td>receiving account; required by the service</td></tr>
+<tr><td><code>financialYear, closedAt</code></td><td>String(10), Date</td><td>Y</td><td>FY label and lock</td></tr>
+<tr><td><code>dateCreated, lastUpdated, version</code></td><td>Date, Date, Long</td><td>-</td><td>audit</td></tr>
+</table></section>
+<section id="asset"><h2>Asset</h2>
+<p class="src">src: <code>entity/Asset.groovy</code>, table <code>asset</code></p>
+<table>
+<tr><th>Field</th><th>Type</th><th>Null</th><th>Notes</th></tr>
+<tr><td><code>name</code></td><td>String(2..200)</td><td>N</td><td></td></tr>
+<tr><td><code>acquiredOn</code></td><td>LocalDate</td><td>N</td><td>past or present</td></tr>
+<tr><td><code>cost</code></td><td>BigDecimal</td><td>N</td><td>≥ 0.01</td></tr>
+<tr><td><code>depreciationRatePercent</code></td><td>BigDecimal</td><td>Y</td><td>0–100 per year, straight-line</td></tr>
+<tr><td><code>disposedOn</code></td><td>LocalDate</td><td>Y</td><td>null = still held</td></tr>
+<tr><td><code>description</code></td><td>String(500)</td><td>Y</td><td></td></tr>
+<tr><td><code>dateCreated, lastUpdated, version</code></td><td>Date, Date, Long</td><td>-</td><td>audit</td></tr>
 </table>
-</section>
-
-<section id="firmsettings">
-<h2>FirmSettings</h2>
+<p><code>valueAt(date)</code> = cost less straight-line depreciation, floored at 0; 0 from disposal.</p></section>
+<section id="firmsettings"><h2>FirmSettings</h2>
 <p class="src">src: <code>entity/FirmSettings.groovy</code>, table <code>firm_settings</code></p>
 <p>One row per firm-user (tenant-scoped). Unique on <code>owner_user_id</code>.</p>
 <table>
@@ -343,7 +327,7 @@
 <tr><td><code>id</code></td><td>Long</td><td>N</td><td>PK</td></tr>
 <tr><td><code>firmName</code></td><td>String</td><td>N</td><td>default "My Trading Firm"</td></tr>
 <tr><td><code>ownerName</code></td><td>String</td><td>N</td><td>default "Owner"</td></tr>
-<tr><td><code>financialYearStart</code></td><td>LocalDate</td><td>N</td><td>default Apr 1 of current year — anchors FY labels (see <a href="glossary.html#inv-fy">INV-FY</a>)</td></tr>
+<tr><td><code>financialYearStart</code></td><td>LocalDate</td><td>N</td><td>informational only; FY is fixed 1 April – 31 March (see <a href="glossary.html#term-fy">Financial Year</a>)</td></tr>
 <tr><td><code>backupFrequency</code></td><td><a href="#backupfrequency">BackupFrequency</a></td><td>N</td><td>default NONE</td></tr>
 <tr><td><code>backupRetentionCount</code></td><td>Integer</td><td>N</td><td>default 7; 0=keep all</td></tr>
 <tr><td><code>backupDirectory</code></td><td>String</td><td>N</td><td>default <code>./backups</code></td></tr>
@@ -360,11 +344,8 @@
 <tr><td><code>lastAutoBackupAt</code></td><td>Date</td><td>Y</td><td>used by backup scheduler</td></tr>
 <tr><td><code>lastUpdated</code></td><td>Date</td><td>N</td><td>audit</td></tr>
 </table>
-<p><code>isRegistered()</code> = gstNumber non-blank.</p>
-</section>
-
-<section id="user">
-<h2>User</h2>
+<p><code>isRegistered()</code> = gstNumber non-blank.</p></section>
+<section id="user"><h2>User</h2>
 <p class="src">src: <code>entity/User.groovy</code>, table <code>app_user</code></p>
 <p>Tenant identity (NOT tenant-scoped). Soft-delete via <code>@Where("deleted_at IS NULL")</code>. Unique on <code>username</code>.</p>
 <table>
@@ -377,11 +358,8 @@
 <tr><td><code>active</code></td><td>Boolean</td><td>N</td><td>default true</td></tr>
 <tr><td><code>deletedAt</code></td><td>Date</td><td>Y</td><td>null = active; soft-delete tombstone</td></tr>
 <tr><td colspan="4"><code>version</code>, <code>dateCreated</code>, <code>lastUpdated</code> — audit</td></tr>
-</table>
-</section>
-
-<section id="document">
-<h2>Document</h2>
+</table></section>
+<section id="document"><h2>Document</h2>
 <p class="src">src: <code>entity/Document.groovy</code>, table <code>document</code></p>
 <p>File attachment linked to a <a href="#party">Party</a> and/or <a href="#transaction">Transaction</a>.</p>
 <table>
@@ -398,11 +376,8 @@
 <tr><td><code>notes</code></td><td>String(500)</td><td>Y</td><td></td></tr>
 <tr><td><code>kind</code></td><td>DocumentKind enum</td><td>N</td><td><code>PRIMARY_BILL</code> | <code>SUPPORTING</code> (default). Max 1 <code>PRIMARY_BILL</code> per transaction — enforced in <code>DocumentService</code>.</td></tr>
 <tr><td><code>category</code></td><td>String(100)</td><td>Y</td><td>Free-text label for supporting docs ("Transport", "E-way", "Clearance"…). Null for primary bills.</td></tr>
-</table>
-</section>
-
-<section id="savedaddress">
-<h2>SavedAddress</h2>
+</table></section>
+<section id="savedaddress"><h2>SavedAddress</h2>
 <p class="src">src: <code>entity/SavedAddress.groovy</code>, table <code>saved_address</code></p>
 <p>Reusable address book entry (tenant-scoped).</p>
 <table>
@@ -411,83 +386,62 @@
 <tr><td><code>id</code></td><td>Long</td><td>N</td><td>PK</td></tr>
 <tr><td><code>label</code></td><td>String(100)</td><td>N</td><td></td></tr>
 <tr><td><code>address</code></td><td>String(600)</td><td>N</td><td>free text</td></tr>
-</table>
-</section>
-
+</table></section>
 <hr>
 <h2>Enums</h2>
-
-<section id="transactiontype">
-<h3>TransactionType</h3>
+<section id="transactiontype"><h3>TransactionType</h3>
 <p class="src">src: <code>entity/ledger/TransactionType.groovy</code></p>
-<p class="enum-vals">PURCHASE, SALE</p>
-</section>
-
-<section id="transactionstatus">
-<h3>TransactionStatus</h3>
+<p class="enum-vals">PURCHASE, SALE</p></section>
+<section id="transactionstatus"><h3>TransactionStatus</h3>
 <p class="src">src: <code>entity/ledger/TransactionStatus.groovy</code></p>
 <p class="enum-vals">ACTIVE("Active", "Transaction is current and active")</p>
-<p>Single value only — new transactions default to ACTIVE and no transition path to any other status exists in the enum. See <a href="glossary.html#inv-tx-status">INV-TX-STATUS</a>.</p>
-</section>
-
-<section id="transactioncategory">
-<h3>TransactionCategory</h3>
+<p>Single value only — new transactions default to ACTIVE and no transition path to any other status exists in the enum. See <a href="glossary.html#inv-tx-status">INV-TX-STATUS</a>.</p></section>
+<section id="transactioncategory"><h3>TransactionCategory</h3>
 <p class="src">src: <code>entity/ledger/TransactionCategory.groovy</code></p>
 <ul>
   <li><code>STOCK</code> — Purchase/sale with inventory movement</li>
   <li><code>CASH_ONLY</code> — Advance or payment without inventory movement (<a href="#transaction">Transaction</a>.product MUST be null)</li>
-</ul>
-</section>
-
-<section id="paymentmode">
-<h3>PaymentMode</h3>
+</ul></section>
+<section id="paymentmode"><h3>PaymentMode</h3>
 <p class="src">src: <code>entity/ledger/PaymentMode.groovy</code></p>
 <p class="enum-vals">CASH, CHEQUE, ONLINE, BANK_TRANSFER, OPENING, ADVANCE</p>
 <ul>
   <li><code>OPENING</code> — reserved for mirroring <a href="#party">Party</a>.openingBalance as a <a href="#cashpayment">CashPayment</a> row</li>
   <li><code>ADVANCE</code> — <a href="#paymenthistory">PaymentHistory</a> rows that consume existing advance balance; no real cash moves (account is null)</li>
-</ul>
-</section>
-
-<section id="paymenttype">
-<h3>PaymentType <span class="src">(inner enum of <a href="#cashpayment">CashPayment</a>)</span></h3>
-<p class="src">src: <code>entity/ledger/CashPayment.groovy:97-100</code></p>
+</ul></section>
+<section id="paymenttype"><h3>PaymentType <span class="src">(inner enum of <a href="#cashpayment">CashPayment</a>)</span></h3>
+<p class="src">src: <code>entity/ledger/CashPayment.groovy-100</code></p>
 <ul>
   <li><code>RECEIVED</code> — buyer paid us (for credit sale or new advance)</li>
   <li><code>PAID</code> — we paid supplier (for credit purchase or new advance)</li>
-</ul>
-</section>
-
-<section id="accounttype">
-<h3>AccountType</h3>
+</ul></section>
+<section id="accounttype"><h3>AccountType</h3>
 <p class="src">src: <code>entity/account/AccountType.groovy</code></p>
-<p class="enum-vals">CASH, BANK</p>
-</section>
-
-<section id="partytype">
-<h3>PartyType</h3>
+<p class="enum-vals">CASH, BANK, LIABILITY, LEDGER (deprecated)</p></section>
+<section id="partytype"><h3>PartyType</h3>
 <p class="src">src: <code>entity/party/PartyType.groovy</code></p>
-<p class="enum-vals">SUPPLIER, BUYER, BOTH</p>
-<p>PURCHASE requires SUPPLIER|BOTH, SALE requires BUYER|BOTH. See <a href="glossary.html#inv-tx-partytype">INV-TX-PARTYTYPE</a>.</p>
-</section>
-
-<section id="partycategory">
-<h3>PartyCategory</h3>
+<p class="enum-vals">SUPPLIER, BUYER, BOTH, PROPRIETOR</p>
+<p>PROPRIETOR is the firm owner: auto-created from firm settings, not valid for SALE or PURCHASE.</p>
+<p>PURCHASE requires SUPPLIER|BOTH, SALE requires BUYER|BOTH. See <a href="glossary.html#inv-tx-partytype">INV-TX-PARTYTYPE</a>.</p></section>
+<section id="partycategory"><h3>PartyCategory</h3>
 <p class="src">src: <code>entity/party/PartyCategory.groovy</code></p>
 <ul>
   <li><code>INDIVIDUAL</code> — B2C, GST optional</li>
   <li><code>BUSINESS</code> — B2B, GST mandatory</li>
-</ul>
-</section>
-
-<section id="expensecategory">
-<h3>ExpenseCategory</h3>
+</ul></section>
+<section id="expensecategory"><h3>ExpenseCategory</h3>
 <p class="src">src: <code>entity/ExpenseCategory.groovy</code></p>
-<p class="enum-vals">OWNER_DRAWING, TRANSPORT, RENT, SALARY, MISC</p>
-</section>
-
-<section id="backupfrequency">
-<h3>BackupFrequency</h3>
+<p class="enum-vals">OWNER_DRAWING, TRANSPORT, RENT, SALARY, MISC</p></section>
+<section id="vouchertype"><h3>VoucherType</h3>
+<p class="src">src: <code>entity/ledger/VoucherType.groovy</code></p>
+<p class="enum-vals">SALE, PURCHASE, RECEIPT, PAYMENT, CONTRA, JOURNAL</p></section>
+<section id="accountcategory"><h3>AccountCategory</h3>
+<p class="src">src: <code>entity/account/AccountCategory.groovy</code></p>
+<p class="enum-vals">ASSET, LIABILITY, EQUITY, INCOME, EXPENSE</p></section>
+<section id="incomecategory"><h3>IncomeCategory</h3>
+<p class="src">src: <code>entity/IncomeCategory.groovy</code></p>
+<p class="enum-vals">OWNER_CAPITAL, BANK_INTEREST, REFUND, ASSET_SALE, MISC</p></section>
+<section id="backupfrequency"><h3>BackupFrequency</h3>
 <p class="src">src: <code>entity/BackupFrequency.groovy</code></p>
 <table>
 <tr><th>Value</th><th>Duration</th></tr>
@@ -495,11 +449,8 @@
 <tr><td>DAILY</td><td>1 day</td></tr>
 <tr><td>WEEKLY</td><td>7 days</td></tr>
 <tr><td>MONTHLY</td><td>30 days (approximation)</td></tr>
-</table>
-</section>
-
-<section id="reconciliationstatus">
-<h3>ReconciliationStatus</h3>
+</table></section>
+<section id="reconciliationstatus"><h3>ReconciliationStatus</h3>
 <p class="src">src: <code>entity/ReconciliationStatus.groovy</code></p>
 <table>
 <tr><th>Value</th><th>Label</th><th>Badge</th></tr>
@@ -508,22 +459,17 @@
 <tr><td>UNMATCHED</td><td>Unmatched</td><td>danger</td></tr>
 <tr><td>AMBIGUOUS</td><td>Ambiguous</td><td>secondary</td></tr>
 <tr><td>MANUAL_OVERRIDE</td><td>Overridden</td><td>info</td></tr>
-</table>
-</section>
-
-<section id="documentkind">
-<h3>DocumentKind</h3>
+</table></section>
+<section id="documentkind"><h3>DocumentKind</h3>
 <p class="src">src: <code>entity/DocumentKind.groovy</code></p>
 <p>Role of a document attached to a transaction. Drives the UI split and the "View Invoice" resolver.</p>
 <table>
 <tr><th>Value</th><th>Semantics</th></tr>
 <tr><td>PRIMARY_BILL</td><td>The real invoice/bill (PDF or image). Max 1 per transaction. Served by <code>GET /transactions/{id}/invoice</code> when present — overrides the app-generated invoice template.</td></tr>
 <tr><td>SUPPORTING</td><td>Everything else: transport LR, e-way bill, delivery challan, clearance, etc. 0..N per transaction. Carries free-text <code>category</code>.</td></tr>
-</table>
-</section>
-
+</table></section>
 <footer>
-Snapshot of <code>main</code> · 2026-10-11
+Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26
 </footer>
 </body>
 </html>

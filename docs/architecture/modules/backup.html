@@ -14,29 +14,52 @@
 </nav>
 
 <h1>Backup <span class="badge stub">stub</span></h1>
-<p class="lede">Scheduled CSV-bundle snapshots of the DB. Hourly tick decides whether a backup is due per <a href="../data-model.html#firmsettings">FirmSettings</a>.<code>backupFrequency</code>.</p>
+<p class="lede">Scheduled CSV-bundle backups, manual downloads and restore. An hourly tick checks every <a href="../data-model.html#firmsettings">FirmSettings</a> schedule (each firm's row, plus the admin's under tenant -1) and runs each one that is due on its own <code>backupFrequency</code>.</p>
 
-<p class="src"><strong>Source folder:</strong> <code>service/BackupSchedulerService.groovy</code>, <code>service/DataPortabilityService.groovy</code>, <code>controller/BackupController.groovy</code>.</p>
+<p class="src"><strong>Source:</strong> <code>service/BackupSchedulerService.groovy</code>, <code>service/DataPortabilityService.groovy</code>, <code>controller/AdminController.groovy</code>, <code>controller/BackupController.groovy</code>, <code>templates/data-admin.html</code>.</p>
 
-<h2>Public operations</h2>
+<h2>Who gets what</h2>
+<table>
+<tr><th>Run</th><th>Writes</th><th>Contents</th></tr>
+<tr><td>Admin schedule (tenant -1)</td><td><code>all-firms/</code> and one <code>firm-{id}/</code> per FIRM user</td><td>full database bundle; each firm folder holds only that firm's rows</td></tr>
+<tr><td>A firm's own schedule row</td><td><code>firm-{id}/</code></td><td>that firm's rows only</td></tr>
+</table>
+<p>Folders sit under <code>backupDirectory</code> (default <code>./backups</code>). Files are <code>auto-backup-yyyyMMdd-HHmmss.zip</code>, pruned per folder to <code>backupRetentionCount</code> (0 = keep all). A firm export filters on <code>OWNER_USER_ID</code>, because raw JDBC ignores <code>@TenantId</code>. In the admin run, one failing firm is logged and does not stop the others.</p>
+
+<h2>BackupSchedulerService</h2>
 <ul>
-  <li><code>BackupSchedulerService.runIfDue()</code> — <code>@Scheduled(cron="0 0 * * * *")</code> at <code>BackupSchedulerService.groovy:64-80</code>. Fires <code>doBackup</code> when due per <a href="../glossary.html#inv-backup-sched">INV-BACKUP-SCHED-01</a>.</li>
-  <li><code>runNow() → File</code> — <code>BackupSchedulerService.groovy:83</code>. Immediate backup regardless of schedule (Admin "Backup Now").</li>
-  <li><code>listAutoBackups() → List&lt;Map&gt;</code> — <code>BackupSchedulerService.groovy:106</code>. 10-second TTL in-memory cache.</li>
-  <li><code>resolveAutoBackup(filename) → File?</code> — <code>BackupSchedulerService.groovy:132</code>. Path-traversal safe (<a href="../glossary.html#inv-backup-pathtraversal">INV-BACKUP-PATHTRAVERSAL-01</a>).</li>
-  <li><code>validateBackupDirectory()</code> — <code>@PostConstruct</code> at <code>BackupSchedulerService.groovy:42</code>. Logs warn if directory missing or not writable.</li>
-  <li><code>pruneOld(dir, keep)</code> — <code>BackupSchedulerService.groovy:148</code>. See <a href="../glossary.html#inv-backup-prune">INV-BACKUP-PRUNE-01</a>.</li>
+  <li><code>runIfDue()</code> — <code>@Scheduled</code> hourly (<code>:72</code>). See <a href="../glossary.html#inv-backup-sched">INV-BACKUP-SCHED-01</a>.</li>
+  <li><code>runNow()</code> (<code>:102</code>) — runs the current tenant's schedule now. From <code>/admin/backup-now</code> that is the admin's: <code>all-firms</code> plus every firm.</li>
+  <li><code>listAutoBackups()</code> (<code>:151</code>) — root, <code>all-firms</code> and <code>firm-{id}</code> folders; 10-second cache.</li>
+  <li><code>resolveAutoBackup(filename, folder)</code> (<code>:178</code>) — folder must be <code>all-firms</code> or <code>firm-{number}</code> (blank = root); traversal rejected (<a href="../glossary.html#inv-backup-pathtraversal">INV-BACKUP-PATHTRAVERSAL-01</a>).</li>
+  <li><code>validateBackupDirectory()</code> (<code>@PostConstruct</code>) and <code>pruneOld(dir, keep)</code> (<a href="../glossary.html#inv-backup-prune">INV-BACKUP-PRUNE-01</a>).</li>
+</ul>
+
+<h2>Admin page <code>/admin/data</code></h2>
+<p>ADMIN role only (<code>/admin/**</code>). Lists auto-backups with folder, size and time.</p>
+<ul>
+  <li><code>GET /admin/backup-file?name=&amp;folder=</code> — download; <code>POST /admin/backup-file/delete</code> — delete.</li>
+  <li><code>POST /admin/backup-now</code>, <code>POST /admin/schedule</code> (frequency, retention, directory). No template posts to either route (searched 2026-12-26), so they have no button or form in the UI.</li>
+</ul>
+
+<h2>Manual downloads and restore</h2>
+<ul>
+  <li>Firm user: <code>GET /backup</code>, <code>GET /backup/download</code> (own data, CSV zip).</li>
+  <li>Admin, one firm: <code>GET /admin/users/{id}/backup</code>; restore with <code>POST /admin/users/{id}/import</code>, which replaces that firm's rows.</li>
+  <li>Admin, whole database: <code>GET /admin/backup/csv</code> (CSV zip), <code>GET /admin/backup</code> (SQL), <code>GET /admin/backup/compressed</code> (SQL gzip).</li>
+  <li>Admin, whole-database restore: <code>POST /admin/restore/validate</code>, <code>POST /admin/restore/csv</code> (replaces all data).</li>
 </ul>
 
 <h2>DataPortabilityService</h2>
-<p><code>DataPortabilityService.groovy</code> — SQL + CSV export/import. Methods include <code>validateSqlScript</code>, <code>importSql</code>, <code>validateCsvBundle</code>, <code>importCsvBundle</code>, <code>importFirmCsvBundle(zip, targetOwnerUserId)</code>, plus internal helpers for schema recreation, checksum verification, firm manifests, and rollback-from-snapshot (<code>DataPortabilityService.groovy:92-607</code>).</p>
+<p><code>exportCsvBundle()</code> (full database), <code>exportFirmCsvBundle(ownerUserId)</code> (one firm), <code>exportSql()</code>, <code>exportSqlCompressed()</code>, <code>importSql</code>, <code>validateSqlScript</code>, <code>validateCsvBundle</code>, <code>importCsvBundle</code>, <code>importFirmCsvBundle(zip, targetOwnerUserId)</code>.</p>
 
-<h2>Controllers</h2>
+<h2>Known gaps</h2>
 <ul>
-  <li><code>BackupController.groovy</code> — <code>GET /backup</code>, <code>GET /backup/download</code>, <code>GET /admin/users/{id}/backup</code>, <code>POST /admin/users/{id}/import</code></li>
-  <li><code>AdminController.groovy</code> — remaining admin-tier backup/restore routes (see <a href="admin-auth.html">admin-auth</a>)</li>
+  <li><strong>Firm bundle leaves out 8 tables</strong> (not in <code>TENANT_TABLES</code>): JOURNAL_ENTRY, JOURNAL_LINE, INVOICE_LINE_ITEM, INVOICE_COUNTER, INCOME, ASSET, ACCOUNT_TRANSFER, SAVED_ADDRESS. So a firm restore is not complete and fails for a firm whose rows are still referenced by these tables (proven 2026-12-26 by a probe test: firm import failed on the JOURNAL_LINE foreign key).</li>
+  <li>Attachment files are not backed up: bundles carry the DOCUMENT rows, not the files on disk.</li>
+  <li>A firm user cannot set its own schedule: the only schedule route is under <code>/admin</code>.</li>
 </ul>
 
-<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

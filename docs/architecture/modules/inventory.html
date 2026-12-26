@@ -40,7 +40,7 @@
 <details>
 <summary>recalculate(product)</summary>
 <div class="body">
-<p class="src"><code>InventoryService.recalculate</code> → <code>InventoryService.groovy:30-72</code> (<code>@Transactional</code>). No-op if product is null.</p>
+<p class="src"><code>InventoryService.recalculate</code> → <code>InventoryService.groovy:48</code> (<code>@Transactional</code>). No-op if product is null.</p>
 <ol>
   <li>Load all <a href="../data-model.html#transaction">Transaction</a> rows with this product id, split by type.</li>
   <li>Sum single-line qty and value from <code>quantity</code> × <code>rate</code>.</li>
@@ -55,40 +55,40 @@
 <details>
 <summary>initialize(product)</summary>
 <div class="body">
-<p class="src"><code>InventoryService.initialize</code> → <code>InventoryService.groovy:77-86</code>. Called when a new <a href="../data-model.html#product">Product</a> is created with non-zero opening stock. Creates an <a href="../data-model.html#inventory">Inventory</a> row with <code>quantity = openingStock</code> and <code>averagePrice = openingStockRate</code>.</p>
+<p class="src"><code>InventoryService.initialize</code> → <code>InventoryService.groovy:96</code>. Called when a new <a href="../data-model.html#product">Product</a> is created with non-zero opening stock. Creates an <a href="../data-model.html#inventory">Inventory</a> row with <code>quantity = openingStock</code> and <code>averagePrice = openingStockRate</code>. <code>postOpeningStockJournal</code> then posts Dr Inventory / Cr Capital A/c (<code>openingStock:{productId}</code>).</p>
 </div>
 </details>
 
 <details>
 <summary>getQuantity(product) / getAveragePrice(product)</summary>
 <div class="body">
-<p class="src"><code>InventoryService.groovy:88, 93</code>. Simple getters off the current <a href="../data-model.html#inventory">Inventory</a> row.</p>
+<p class="src"><code>InventoryService.groovy, 139</code>. Simple getters off the current <a href="../data-model.html#inventory">Inventory</a> row.</p>
 </div>
 </details>
 
 <details>
 <summary>availableForNewSale(product) / availableForEditSale(product, excludeTxnId)</summary>
 <div class="body">
-<p class="src"><code>InventoryService.groovy:99, 104-114</code>.</p>
+<p class="src"><code>InventoryService.groovy, 150</code>.</p>
 <ul>
   <li><code>availableForNewSale</code> = current <code>Inventory.quantity</code>.</li>
   <li><code>availableForEditSale</code> = <code>max(0, openingStock + Σ all-purchases − Σ other-sales)</code>. Excludes the sale being edited so an existing qty can be re-saved without false guard.</li>
 </ul>
-<p>Called by <code>TransactionService.validateStock</code> at <code>TransactionService.groovy:380-388</code>. See <a href="../glossary.html#inv-stock-sale-guard">INV-STOCK-SALE-GUARD-01</a>.</p>
+<p>Called by <code>TransactionService.validateStock</code>. See <a href="../glossary.html#inv-stock-sale-guard">INV-STOCK-SALE-GUARD-01</a>.</p>
 </div>
 </details>
 
 <details>
 <summary>getProductWiseSummary() → Map</summary>
 <div class="body">
-<p class="src"><code>InventoryService.getProductWiseSummary</code> → <code>InventoryService.groovy:117-135</code> (<code>@Transactional(readOnly=true)</code>). Returns stock summary rows (productName, unit, quantity, averagePrice, stockValue, lastUpdated) plus totals (totalValue, totalProducts, productsInStock). Used by <code>/inventory</code> page.</p>
+<p class="src"><code>InventoryService.getProductWiseSummary</code> → <code>InventoryService.groovy-135</code> (<code>@Transactional(readOnly=true)</code>). Returns stock summary rows (productName, unit, quantity, averagePrice, stockValue, lastUpdated) plus totals (totalValue, totalProducts, productsInStock). Used by <code>/inventory</code> page.</p>
 </div>
 </details>
 
 <details>
 <summary>stockInfoForEdit(transactionId, product) → Map (Ajax)</summary>
 <div class="body">
-<p class="src"><code>InventoryService.groovy:138-152</code>. Served at <code>/api/transactions/{txnId}/stock</code> for the edit-transaction form's live validation.</p>
+<p class="src"><code>InventoryService.groovy-152</code>. Served at <code>/api/transactions/{txnId}/stock</code> for the edit-transaction form's live validation.</p>
 <p>Returns: <code>{quantity, unit, productName, availableForEdit, existingTransactionQty, maxAllowedQuantity, canEdit}</code>.</p>
 </div>
 </details>
@@ -99,6 +99,9 @@
 <p class="src"><code>StockAlertService.getLowStockAlerts</code> → <code>StockAlertService.groovy:23</code>. Scans inventories where <code>quantity &lt; product.minStockLevel</code>. Severity classified by <code>calculateSeverity</code> at <code>StockAlertService.groovy:77</code>. DTO at <code>StockAlertService.groovy:88</code>.</p>
 </div>
 </details>
+
+<h2>Stock journals</h2>
+<p><code>TransactionService</code> posts <code>cogs:{txnId}</code> for a STOCK sale (average price × quantity, skipped silently when there is no average price) and <code>inventoryIn:{txnId}</code> for a purchase (quantity × rate).</p>
 
 <h2>Depends on</h2>
 <ul>
@@ -113,8 +116,6 @@
   <li><a href="products.html">Products</a> — product-create triggers <code>initialize</code></li>
 </ul>
 
-<footer>
-Snapshot of <code>main @ 178b631</code> · 2026-08-03
-</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

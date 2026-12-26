@@ -14,12 +14,102 @@
 </nav>
 
 <h1>Open issues</h1>
-<p class="lede">Snapshot: 2026-10-11. Server: <code>http://localhost:8080</code>. 165 tests passing.</p>
+<p class="lede">Verified against code at 48a6e3a on 2026-12-26</p>
+<p><b>PROVEN</b> = reproduced by a test. <b>code-reading</b> = read in the code, not run. Paths are under <code>src/main/groovy/com/trading/app/</code>; <code>templates/</code> is under <code>src/main/resources/</code>.</p>
 
-<p><strong>None.</strong> All tracked issues resolved.</p>
+<h2>Security &amp; data</h2>
+<table>
+<tr><th>ID</th><th>What is wrong</th><th>Where</th><th>Severity</th><th>Proof</th></tr>
+<tr><td>F1<br><span class="src">OPEN</span></td><td>Loading a record by id ignores the firm filter: one firm can open another firm's party and delete its expense (the expense voucher stays behind). Only these two routes were run. Tenancy change: needs human review.</td><td class="src">service/ExpenseService.groovy:114; controller/PartyController.groovy:94</td><td>High</td><td>PROVEN</td></tr>
+<tr><td>F2<br><span class="src">OPEN</span></td><td>A firm backup leaves out 8 of the 19 firm tables, so restoring it fails, and the rollback after that failure fails too. Affects scheduled firm backups and /backup/download.</td><td class="src">service/DataPortabilityService.groovy:431</td><td>High</td><td>PROVEN</td></tr>
+<tr><td>F3<br><span class="src">OPEN</span></td><td>Admin cannot delete a firm that has any voucher: the incomplete table list makes the delete fail on a foreign key and everything rolls back.</td><td class="src">service/UserService.groovy:78-82</td><td>Medium</td><td>PROVEN</td></tr>
+</table>
+
+<h2>Accounting bugs</h2>
+<table>
+<tr><th>ID</th><th>What is wrong</th><th>Where</th><th>Severity</th><th>Proof</th></tr>
+<tr><td>F4<br><span class="src">OPEN</span></td><td>Accounts page and dashboard balances ignore loan EMIs and asset purchases, which are posted to the journal only.</td><td class="src">service/AccountService.groovy:294-297</td><td>Medium</td><td>PROVEN</td></tr>
+<tr><td>F5<br><span class="src">OPEN</span></td><td>Editing a product's opening stock does not re-post the Inventory ledger; deleting the product leaves its voucher.</td><td class="src">service/ProductService.groovy:72, :102</td><td>Medium</td><td>PROVEN</td></tr>
+<tr><td>F6<br><span class="src">OPEN</span></td><td>Editing an asset can mark it disposed without any disposal voucher.</td><td class="src">service/AssetService.groovy:142; templates/asset-form.html:36</td><td>Medium</td><td>PROVEN</td></tr>
+<tr><td>F8<br><span class="src">OPEN</span></td><td>Editing an asset re-posts its journal with Capital A/c as the paying side, even if a bank paid for it; the paid-from account is not type-checked, and asset entries have no FY lock.</td><td class="src">service/AssetService.groovy:149, :66-67</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>F7<br><span class="src">OPEN</span></td><td>Changing only the account of an initial payment on edit leaves the payment record and the journal on different accounts.</td><td class="src">service/TransactionService.groovy:452, :337</td><td>Low-Medium</td><td>PROVEN</td></tr>
+<tr><td>SG62<br><span class="src">OPEN</span></td><td>Bank reconciliation reports an unpaid invoice as matched when the bank amount equals the invoice amount.</td><td class="src">service/ReconciliationService.groovy:160-162</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>#04<br><span class="src">PARTIAL</span></td><td>When the party edit form is shown again after a validation error, the opening amount is blank. Normal edit is correct.</td><td class="src">controller/PartyController.groovy:106, :114; templates/party-form.html:175-176</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>#07<br><span class="src">PARTIAL</span></td><td>Dashboard and Reports are wired, but their correctness is not checked; /reports mixes business-table and journal figures, which can disagree.</td><td class="src">controller/ReportController.groovy:70-76; service/AccountingReportService.groovy:104</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>#10<br><span class="src">PARTIAL</span></td><td>The cross-firm backup leak is fixed (48a6e3a). Still missing: no screen sets a backup schedule or runs &quot;Backup now&quot; at all (no template posts to /admin/schedule or /admin/backup-now; the form was removed in b20b3f4), so scheduled backups run only if backupFrequency is already set in the DB; a firm cannot set its own schedule; there is no time of day.</td><td class="src">controller/AdminController.groovy:105-111; controller/SettingsController.groovy:66-110; entity/FirmSettings.groovy:35</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>JM1<br><span class="src">PARTIAL</span></td><td>Some journal legs are skipped with no error: cost of goods when there is no average price, stock-in when the Inventory account is missing. Other skips listed in journal.md are not checked.</td><td class="src">service/TransactionService.groovy:243, :272</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>JM6<br><span class="src">OPEN</span></td><td>The backfill's @Transactional is called from inside its own class, so it has no effect.</td><td class="src">service/JournalBackfillService.groovy:132 (called at :111, :120)</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>JM49<br><span class="src">OPEN</span></td><td>Deleting an asset leaves its depreciation vouchers.</td><td class="src">service/AssetService.groovy:157-158</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>JM58<br><span class="src">OPEN</span></td><td>The journal backfill does not rebuild payment, cost-of-goods, asset-disposal or depreciation vouchers.</td><td class="src">service/JournalBackfillService.groovy:329-336</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>JM59<br><span class="src">OPEN</span></td><td>The backfill posts every cash payment to the advance accounts, including historic refunds.</td><td class="src">service/JournalBackfillService.groovy:356-370</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>JM60<br><span class="src">OPEN</span></td><td>The journal reconciliation compares counts only, never amounts.</td><td class="src">service/JournalReconciliationService.groovy:38-48</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>SG89<br><span class="src">PARTIAL</span></td><td>No automated source-to-journal reconciliation; only the manual, count-based check (see JM60).</td><td class="src">service/JournalReconciliationService.groovy:38-48</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>A2<br><span class="src">PARTIAL</span></td><td>Journal posting now fails hard, but a failed delete of an old voucher is only logged.</td><td class="src">service/TransactionService.groovy:359-360</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>A3<br><span class="src">PARTIAL</span></td><td>Purchase and cost of goods: cost is skipped when the average price is 0, stock-in ignores the discount, and only single-line bills are handled.</td><td class="src">service/TransactionService.groovy:243, :266-274</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>A4<br><span class="src">PARTIAL</span></td><td>Journal on delete: there is no delete for transactions, cash payments or transfers, and deleting an initial payment leaves its leg (see G41).</td><td class="src">service/PaymentService.groovy:239; controller/TransactionPaymentController.groovy:79, :90</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>A5<br><span class="src">PARTIAL</span></td><td>GST is in the ledger for sales and purchases only; expenses carry no GST and no GST payment to the government was found.</td><td class="src">service/TransactionService.groovy:196-222; service/ExpenseService.groovy (no GST field)</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>G40<br><span class="src">PARTIAL</span></td><td>Duplicated logic left: invoice lines do their own GST maths; active-account filter differs; party ledger looked up by loading all accounts.</td><td class="src">entity/ledger/InvoiceLineItem.groovy:102-103; service/AccountingReportService.groovy:66, :223; service/PartyLedgerAccountService.groovy:62; service/JournalBackfillService.groovy:178</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>G41<br><span class="src">OPEN</span></td><td>Deleting an initial payment leaves its bank leg in the journal.</td><td class="src">service/PaymentService.groovy:236-239</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>OI36<br><span class="src">OPEN</span></td><td>A new account has no category until the next restart, so trial balance and balance sheet leave it out.</td><td class="src">service/AccountService.groovy:48-69; config/StartupSeed.groovy:84-90; service/LedgerReportService.groovy:61</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>L46d<br><span class="src">OPEN</span></td><td>Bulk import in UPDATE mode never re-posts the journal. No caller of this service exists today.</td><td class="src">service/BulkImportService.groovy:235-248</td><td>Low</td><td>code-reading</td></tr>
+</table>
+
+<h2>Owner decisions needed</h2>
+<table>
+<tr><th>ID</th><th>What is wrong</th><th>Where</th><th>Severity</th><th>Proof</th></tr>
+<tr><td>L46a<br><span class="src">OPEN</span></td><td>A cash receipt does not settle open invoice dues; it becomes an advance.</td><td class="src">service/CashPaymentService.groovy:95-110</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>L46b<br><span class="src">OPEN</span></td><td>A BOTH-type party's opening dues sit in Supplier Advances.</td><td class="src">service/PartyLedgerAccountService.groovy:101-102</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>L46c<br><span class="src">OPEN</span></td><td>There are no credit or debit notes.</td><td class="src">src/main (nothing found)</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>L46e<br><span class="src">OPEN</span></td><td>PROPRIETOR cash payments go to the advance accounts.</td><td class="src">service/PartyLedgerAccountService.groovy:95-96</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>L46g<br><span class="src">OPEN</span></td><td>The transaction create form has no date field; the date is always today.</td><td class="src">controller/TransactionController.groovy:140</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>#08b<br><span class="src">OPEN</span></td><td>createAdjustmentEntry has no screen or caller, handles purchases only and posts no journal.</td><td class="src">service/FinancialYearService.groovy:190-231</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>#09<br><span class="src">OPEN</span></td><td>An account that is in use cannot be deactivated, while the confirm text says existing bills stay as they are.</td><td class="src">service/AccountService.groovy:338-347; templates/accounts.html:129</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>#15<br><span class="src">OPEN</span></td><td>TransactionStatus has a single value; its use case is still to be explained to the owner.</td><td class="src">entity/ledger/TransactionStatus.groovy:4</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>SG65<br><span class="src">OPEN</span></td><td>Multi-line bill import saves only the first line (a message says so).</td><td class="src">controller/BillImportController.groovy:253</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>SG67<br><span class="src">OPEN</span></td><td>Backups do not include attachment files.</td><td class="src">entity/Document.groovy:35; service/DataPortabilityService.groovy (never reads storagePath)</td><td>Medium</td><td>code-reading</td></tr>
+</table>
+
+<h2>Doc/comment fixes</h2>
+<table>
+<tr><th>ID</th><th>What is wrong</th><th>Where</th><th>Severity</th><th>Proof</th></tr>
+<tr><td>NEW1<br><span class="src">OPEN</span></td><td>Close-year text says profit goes to Retained Earnings; the code posts it to Capital.</td><td class="src">templates/firm-settings-form.html:211; controller/SettingsController.groovy:46; code: service/FinancialYearService.groovy:139-146</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>NEW2<br><span class="src">OPEN</span></td><td>settleParty is dead code; it would post no journal if it were ever called.</td><td class="src">service/SettlementService.groovy:61</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>NEW3<br><span class="src">OPEN</span></td><td>The edit error says to delete the transaction, but there is no transaction delete.</td><td class="src">service/TransactionService.groovy:386</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>OI37<br><span class="src">OPEN</span></td><td>The reconciliation comment has the variance sign the wrong way round.</td><td class="src">service/PartyReconciliationService.groovy:127 (vs :149)</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>OI39<br><span class="src">OPEN</span></td><td>Comments say 0 means no cap; in fact null means no cap and 0 is a zero cap.</td><td class="src">service/CashPaymentService.groovy:85; service/TransactionService.groovy:105; entity/party/Party.groovy:123</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>#05<br><span class="src">PARTIAL</span></td><td>The B2B cash block is removed, but the payment page banner still says cash is not allowed.</td><td class="src">templates/transaction-payment-form.html:29</td><td>Low</td><td>code-reading</td></tr>
+</table>
+
+<h2>Housekeeping</h2>
+<table>
+<tr><th>ID</th><th>What is wrong</th><th>Where</th><th>Severity</th><th>Proof</th></tr>
+<tr><td>OI42<br><span class="src">OPEN</span></td><td>Baseline test errors: AtomicDualWriteAuditTest (3) and IntensiveBusinessLogicTest (1).</td><td class="src">src/test/groovy/com/trading/app/AtomicDualWriteAuditTest.groovy; src/test/groovy/com/trading/app/IntensiveBusinessLogicTest.groovy</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>OI43<br><span class="src">OPEN</span></td><td>findAllWithProducts is defined and never used.</td><td class="src">repository/InventoryRepository.groovy:25</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>OI44<br><span class="src">OPEN</span></td><td>Firm import FK map still lists TARGET_TRANSACTION_ID for PAYMENT_HISTORY, a column removed in 5e2d2a0. Effect on import not proven.</td><td class="src">service/DataPortabilityService.groovy:439</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>OI45<br><span class="src">OPEN</span></td><td>No screen records asset depreciation: no template posts to /assets/record-depreciation, so depreciation never reaches the books from the UI.</td><td class="src">controller/AssetController.groovy:73</td><td>Medium</td><td>code-reading</td></tr>
+<tr><td>OI46<br><span class="src">OPEN</span></td><td>Validation gaps: payment amount has no maximum; validatePhone and validateStringMinLength have no caller (no backend phone check); no validator tests.</td><td class="src">util/InputValidator.groovy; docs/VALIDATION_MASTER_PLAN.md</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>G40-JS<br><span class="src">OPEN</span></td><td>Form validation JavaScript is copied between the create and edit transaction forms.</td><td class="src">templates/transaction-form.html:608, :714; templates/transaction-edit-form.html:792, :892</td><td>Low</td><td>code-reading</td></tr>
+</table>
+
+<h2>Recently fixed</h2>
+<ul>
+<li>#01: Bill upload picks the wrong party (5828391, 22915ea)</li>
+<li>#02: Invoice number reused after delete (FY adjustment entry skips the counter) (5e2d2a0)</li>
+<li>#03: Account transfers blocked for users (explanation to owner still owed) (5e2d2a0)</li>
+<li>#08: Close financial year has a screen (c9b196a)</li>
+<li>#10 leak: A firm backup folder received every firm's data (48a6e3a)</li>
+<li>#12: Expense delete asks for confirmation (still a GET link) (5e2d2a0)</li>
+<li>#14: Dead field PaymentHistory.targetTransaction removed (5e2d2a0)</li>
+<li>A1: Opening balance journal sign (rows already in a database: not checked) (c9b196a)</li>
+<li>A6: GST is part of the invoice amount and the single-line journal (6f25d02)</li>
+<li>G35: Cash-form advance posting (new rows; old vouchers keep the old posting) (c9b196a)</li>
+<li>OI38: A receipt first settles the advance we gave (6f25d02)</li>
+<li>SG64: An invoice of a closed year can be collected (6f25d02)</li>
+<li>SG60: Transfers are included in the cash balance; glossary formula updated 2026-12-26</li>
+</ul>
 
 <footer>
-Snapshot of <code>feature/admin</code> · 2026-10-11 · 0 open · <a href="../architecture/index.html">architecture docs</a>
+Verified against <code>48a6e3a</code> · 2026-12-26 · 49 open or partial · <a href="../architecture/index.html">architecture docs</a>
 </footer>
 </body>
 </html>

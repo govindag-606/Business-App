@@ -61,8 +61,8 @@ Received-side / given-side account = `PartyLedgerAccountService.advanceBalanceAc
 
 ## Gaps found by code reading (not yet proven by a test; see open-issues.md)
 1. Silent skips (no error/log): COGS when no avg price/account; stock-in without Inventory account; account opening without Capital/OBE; opening stock; depreciation without chart; extra payment without account.
-2. FIXED 2026-12-24 (5847ff3): cash-form/opening payments now post to Customer/Supplier Advances (`AdvanceJournalTest`). Rows already in a DB keep the old party-ledger/Capital posting until re-posted (backfill skips posted refs).
+2. FIXED 2026-12-24 (c9b196a): cash-form/opening payments now post to Customer/Supplier Advances (`AdvanceJournalTest`). Rows already in a DB keep the old party-ledger/Capital posting until re-posted (backfill skips posted refs).
 3. Deleting an initial payment (leg inside `transaction:ID`) leaves its bank leg in the journal; voucher not re-posted.
 4. Opening balance is still modelled as an advance (owner's form: "Opening Advance Type"); journal now matches that. Opening AR/AP as dues is a separate design question.
-5. Single-line transactions may miss the GST leg (flagged in accounting-refactor.md; not checked in code).
+5. Single-line GST leg: FIXED (6f25d02) — GST is computed by `Transaction.applyProductGst` and posted to the GST ledger; `GstAndPaymentDateTest` covers it.
 6. `JournalBackfillService.replayForCurrentTenant` `@Transactional` is self-invoked (Spring proxy probably ignores it).

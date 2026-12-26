@@ -25,12 +25,12 @@
 
 <h2>Public operations</h2>
 <ul>
-  <li><code>createProduct(product) → Product</code> — <code>ProductService.groovy:32</code>. On opening stock &gt; 0, delegates to <a href="inventory.html">InventoryService.initialize</a>.</li>
+  <li><code>createProduct(product) → Product</code> — <code>ProductService.groovy:32</code>. On opening stock &gt; 0, delegates to <a href="inventory.html">InventoryService.initialize</a>, which also posts the opening-stock journal (Dr Inventory / Cr Capital A/c) when quantity and rate are positive.</li>
   <li><code>getById(id) → Product</code> — <code>ProductService.groovy:45</code></li>
   <li><code>getAllProducts() → List&lt;Product&gt;</code> — <code>ProductService.groovy:52</code>, ordered by name</li>
   <li><code>updateProduct(id, details) → Product</code> — <code>ProductService.groovy:61</code></li>
-  <li><code>deleteProduct(id)</code> — <code>ProductService.groovy:88</code>, rejects if referenced by any transaction/line item</li>
-  <li><code>getProductWiseSummary() → Map</code> — <code>ProductService.groovy:104</code>, delegates to <a href="inventory.html">InventoryService.getProductWiseSummary</a></li>
+  <li><code>deleteProduct(id)</code> — <code>ProductService.groovy:89</code>, rejects if referenced by any transaction/line item</li>
+  <li><code>getProductWiseSummary() → Map</code> — <code>ProductService.groovy:106</code>, delegates to <a href="inventory.html">InventoryService.getProductWiseSummary</a></li>
 </ul>
 
 <h2>Controllers</h2>
@@ -53,6 +53,6 @@
 <h2>Depends on / depended on by</h2>
 <p>Used by <a href="transactions.html">Transactions</a>, <a href="inventory.html">Inventory</a>, <a href="bill-import.html">Bill-import</a>, <a href="reports.html">Reports</a>, <a href="search-dashboard.html">Search</a>.</p>
 
-<footer>Snapshot of <code>main @ 178b631</code> · 2026-08-03</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

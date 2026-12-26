@@ -35,7 +35,7 @@ sequenceDiagram
   participant Sess as HttpSession
   User->>Ctl: POST /transactions/import-bill (MultipartFile)
   Ctl->>Svc: parseBill(file)
-  Svc->>Svc: validateFile  (BillImportService.groovy:96)
+  Svc->>Svc: validateFile  (BillImportService.groovy:103)
   Svc->>FS: getSettings()
   Svc->>Svc: assert firm.gstNumber not blank  (INV-BILL-FIRM-GST-01)
   Svc->>Svc: extractText(pdf, page 1 only)  (INV-BILL-PAGE1-01)
@@ -51,10 +51,10 @@ sequenceDiagram
   Ctl->>Sess: billDraft_{draftId} = draft
   Ctl-->>User: 302 → /{draftId}/review
 </pre>
-<p class="src">Entry: <code>BillImportController.uploadBill</code> → <code>BillImportController.groovy:71-87</code>. Core: <code>BillImportService.parseBill</code> → <code>BillImportService.groovy:44-70</code>.</p>
+<p class="src">Entry: <code>BillImportController.uploadBill</code> → <code>BillImportController.groovy:75</code>. Core: <code>BillImportService.parseBill</code> → <code>BillImportService.groovy:45</code>.</p>
 
 <h3>Phase 2 — Review (user edits mappings)</h3>
-<p class="src">Entry: <code>BillImportController.reviewDraft</code> → <code>BillImportController.groovy:89-103</code>.</p>
+<p class="src">Entry: <code>BillImportController.reviewDraft</code> → <code>BillImportController.groovy:93</code>.</p>
 <ul>
   <li>Loads <code>BillDraftDTO</code> from session.</li>
   <li>Expired → flash error + redirect to upload.</li>
@@ -98,7 +98,8 @@ sequenceDiagram
   Ctl->>TR: findByInvoiceNumberAndPartyId(invNo, partyId)  (dup warning)
   Ctl->>PrS: getById(productId)
   Ctl->>Ctl: GST-rate mismatch warning (bill vs product master)
-  Ctl->>Ctl: build Transaction(party, product, qty, rate, type, invNo, initialPayment, remarks)
+  Ctl->>Ctl: build Transaction(party, product, qty, rate, type, invNo, bill date, initialPayment, remarks)
+  Ctl->>Ctl: txn.applyProductGst() + calculateAmount()
   Ctl->>Ctl: assert paidAmount ≤ txn.amount
   opt paidAmount > 0 AND no acct selected
     Ctl->>AS: getDefaultCashAccount()
@@ -108,12 +109,15 @@ sequenceDiagram
   TS->>PR: findByIdForUpdate(party.id)  (INV-LOCK-ORDER-01)
   TS->>PrS: getById(product.id)
   TS->>TS: validateQuantity + validateRate + validateStock (SALE)  (INV-STOCK-SALE-GUARD-01)
-  TS->>TS: txn.calculateAmount()
+  TS->>TS: applyProductGst() + calculateAmount()
+  TS->>TS: check party maxTransactionAmount
   TS->>TS: financialYearService.calculateFinancialYear(txnDate)  (INV-FY-STAMP-01)
+  TS->>TS: fySequence = invoiceSequenceService.nextForFinancialYear(fy)
   opt initialPayment > 0
-    TS->>PmS: addPaymentRecord(txn, amount, today, "CASH", null, "Initial payment", acct)
+    TS->>PmS: addPaymentRecord(txn, amount, bill date, "CASH", null, "Initial payment", acct)
   end
   TS->>TR: save(txn)
+  TS->>TS: postJournalForNewTransaction (transaction:, cogs: / inventoryIn:)
   TS->>IS: recalculate(product)  (STOCK only)  (INV-STOCK-01)
   TS->>TR: findByPartyId(party.id)
   TS->>BC: recalculatePartyBalance(party, txns)  (INV-PARTY-BAL-01)
@@ -124,7 +128,7 @@ sequenceDiagram
   Ctl->>Sess: removeAttribute(billDraft_{draftId})
   Ctl-->>User: 302 → /transactions (flash success + any soft warnings)
 </pre>
-<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillImportController.groovy:105-248</code>. Core create: <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:60-122</code>.</p>
+<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillImportController.groovy:109</code>. Core create: <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:77</code>.</p>
 
 <h2>Side-effects summary (per successful commit)</h2>
 <table>
@@ -136,6 +140,9 @@ sequenceDiagram
 <tr><td><a href="../data-model.html#inventory">inventory</a></td><td>1 UPSERT</td><td>STOCK transactions only</td></tr>
 <tr><td><a href="../data-model.html#party">party</a> (UPDATE)</td><td>currentBalance (+ advance fields if opening)</td><td>Always</td></tr>
 <tr><td><a href="../data-model.html#document">document</a></td><td>1 INSERT (<code>kind=PRIMARY_BILL</code>)</td><td>Always; failure logs + flash warning but does not fail the commit</td></tr>
+<tr><td><a href="../data-model.html#journalentry">journal_entry</a> / <a href="../data-model.html#journalline">journal_line</a></td><td><code>transaction:</code> voucher; plus <code>cogs:</code> (stock sale) or <code>inventoryIn:</code> (stock purchase)</td><td>Always (COGS skipped when no average price)</td></tr>
+<tr><td><a href="../data-model.html#journalentry">journal_entry</a> (party)</td><td><code>cashPayment:</code> voucher</td><td>New party with non-zero opening balance</td></tr>
+<tr><td><a href="../data-model.html#invoicecounter">invoice_counter</a></td><td>1 increment</td><td>Always</td></tr>
 </table>
 
 <p>Downstream: <code>GET /transactions/{id}/invoice</code> now redirects to <code>GET /documents/{bill.id}/view</code> (inline PDF) — the uploaded invoice IS the invoice. The app-generated template remains only as a fallback for SALE B2C transactions with no stored bill.</p>
@@ -157,6 +164,6 @@ sequenceDiagram
   <li>Any invariant failure from <a href="../modules/transactions.html">createTransaction</a> (stock, FY-closed, party-type, amount range)</li>
 </ul>
 
-<footer>Snapshot of <code>main</code> · 2026-10-11</footer>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
 </body>
 </html>

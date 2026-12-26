@@ -18,12 +18,12 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 | Results | `target/surefire-reports/*.txt` |
 Project rules: run tests after every code change; build must pass before a commit; keep files under 500 lines.
 
-## Baseline (2026-12-25, 5aed875)
+## Baseline (2026-12-25, 6f25d02)
 210 run · 0 failures · 4 errors · 2 skipped (2026-12-24 before the fixes: 184 / 4 / 11). A change is clean when it adds no new failure/error.
 | Test | State | Why |
 |---|---|---|
 | `AtomicDualWriteAuditTest` (3) | error | scaffold from 5069d30: passes `PartyDTO` where `Party` expected; runs without `TenantContext` (tenant 1 != -1) |
-| `IntensiveBusinessLogicTest.testCreateTransactionWithInitialPaymentAtCreation` | error | "Chart account 'Purchases' not seeded" — journal is fail-hard since 0775021 and this test does not seed the chart |
+| `IntensiveBusinessLogicTest.testCreateTransactionWithInitialPaymentAtCreation` | error | "Chart account 'Purchases' not seeded" — journal is fail-hard since a7033b6 and this test does not seed the chart |
 | `SampleInvoicesParseTest` (2 of 4, local-only file, git-ignored since 2026-12-25: holds real bill values) | skipped | parser picks firm name / wrong invoice number on 2 real PDFs |
 
 ## Test map

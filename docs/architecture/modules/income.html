@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Income · Trading App</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="../index.html">index</a>
+  <a href="../data-model.html">data-model</a>
+  <a href="../glossary.html">glossary</a>
+  <span class="here">modules / income</span>
+</nav>
+
+<h1>Income <span class="badge short">short</span></h1>
+<p class="lede">Money received that is not a party sale: owner capital, bank interest, refunds, asset sale, misc. Credited to a Cash or Bank <a href="../data-model.html#account">Account</a>. Takes part in the FY lock.</p>
+<p class="src"><strong>Source:</strong> <code>service/IncomeService.groovy</code>, <code>controller/IncomeController.groovy</code>, <code>repository/IncomeRepository.groovy</code>.</p>
+<h2>Owns</h2>
+<ul><li><a href="../data-model.html#income">Income</a></li></ul>
+<h2>Public operations</h2>
+<ul>
+  <li><code>createIncome(income)</code> (<code>IncomeService.groovy:57</code>): requires an account, rejects LIABILITY accounts and closed FYs, saves and posts the journal.</li>
+  <li><code>deleteIncome(id)</code> (<code>:115</code>): rejects closed rows, removes the <code>income:ID</code> voucher, deletes.</li>
+  <li><code>getById</code>, <code>getAllIncome</code>, <code>getSummary(from, to)</code>. There is no edit.</li>
+</ul>
+<h2>Journal</h2>
+<p>RECEIPT voucher: Dr the receiving account / Cr <code>Capital A/c</code> (OWNER_CAPITAL), <code>Interest Income</code> (BANK_INTEREST) or <code>Other Income</code> (REFUND, ASSET_SALE, MISC).</p>
+<h2>Controller</h2>
+<ul><li><code>GET /income</code>, <code>GET /income/new</code>, <code>POST /income</code>, <code>GET /income/{id}/delete</code></li></ul>
+<h2>Depends on / depended on by</h2>
+<p>Depends on <a href="accounts.html">Accounts</a> (balance includes income) and <a href="financial-year.html">Financial year</a> (label and close).</p>
+<footer>Snapshot of <code>feature/standardise @ 48a6e3a</code> · 2026-12-26</footer>
+</body>
+</html>
