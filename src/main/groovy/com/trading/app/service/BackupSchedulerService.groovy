@@ -4,6 +4,8 @@ import groovy.transform.PackageScope
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.BackupFrequency
 import com.trading.app.repository.FirmSettingsRepository
+import com.trading.app.repository.UserRepository
+import com.trading.app.security.CurrentTenantResolver
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -29,13 +31,18 @@ class BackupSchedulerService {
     private static volatile List<Map> cachedBackupList = null
     private static volatile long lastCacheTime = 0
     private static final long CACHE_TTL_MS = 10000  // 10 second cache
+    private static final String ALL_FIRMS_FOLDER = "all-firms"
+    private static final String FOLDER_PATTERN = /^(all-firms|firm-\d+)$/
 
     @PackageScope final FirmSettingsRepository firmSettingsRepository
     @PackageScope final DataPortabilityService dataPortabilityService
+    @PackageScope final UserRepository userRepository
 
-    BackupSchedulerService(FirmSettingsRepository firmSettingsRepository, DataPortabilityService dataPortabilityService) {
+    BackupSchedulerService(FirmSettingsRepository firmSettingsRepository, DataPortabilityService dataPortabilityService,
+                           UserRepository userRepository) {
         this.firmSettingsRepository = firmSettingsRepository
         this.dataPortabilityService = dataPortabilityService
+        this.userRepository = userRepository
     }
 
     @PostConstruct
@@ -63,9 +70,7 @@ class BackupSchedulerService {
 
     @Scheduled(cron = "0 0 * * * *")   // top of every hour
     void runIfDue() {
-        // Iterate every firm, independently decide if it's due. Each firm's backup runs
-        // under its own tenant context so DataPortabilityService's CSV export sees only
-        // that firm's data (and writes to the firm's own folder).
+        // Iterate every schedule (each firm's, plus the admin's under tenant -1) and decide independently if it's due.
         def allFirms = firmSettingsRepository.findAllAcrossTenants()
         allFirms.each { settings ->
             BackupFrequency freq = settings.backupFrequency ?: BackupFrequency.NONE
@@ -92,8 +97,8 @@ class BackupSchedulerService {
         }
     }
 
-    /** Force a backup right now regardless of schedule. Used by the "Backup Now" admin button
-     *  under the currently-authenticated FIRM user's tenant context. */
+    /** Force a backup right now regardless of schedule, for the current tenant's schedule
+     *  (from /admin/backup-now this is the admin's: every firm plus all-firms). */
     File runNow() {
         def settings = firmSettingsRepository.findFirst().orElse(null)
         if (!settings) throw new ValidationException("FirmSettings not initialized — visit /settings first.")
@@ -101,39 +106,62 @@ class BackupSchedulerService {
     }
 
     private File doBackup(def settings) {
-        // Per-firm folder: `{backupDirectory}/firm-{ownerUserId}/` keeps every tenant's archives
-        // isolated so one firm can never overwrite another's.
+        // Exports read over raw JDBC, which ignores @TenantId: a firm backup must use the owner-filtered
+        // export, and only the admin schedule (tenant -1) may write the full database.
         File rootDir = new File(settings.backupDirectory ?: "./backups")
-        File dir = settings.ownerUserId != null ? new File(rootDir, "firm-${settings.ownerUserId}") : rootDir
-        if (!dir.exists()) dir.mkdirs()
-        String ts = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
-        File out = new File(dir, "${AUTO_BACKUP_PREFIX}${ts}${AUTO_BACKUP_SUFFIX}")
-        // Use CSV bundles (universal, portable) not H2-specific SQL dumps
-        out.bytes = dataPortabilityService.exportCsvBundle()
+        int keep = settings.backupRetentionCount ?: 0
+        File out
+        if (settings.ownerUserId == CurrentTenantResolver.NO_TENANT_SENTINEL) {
+            out = writeBackup(new File(rootDir, ALL_FIRMS_FOLDER), dataPortabilityService.exportCsvBundle(), keep)
+            // One failing firm must not block the others or leave the schedule due: a rerun every hour would
+            // prune the older all-firms backups, which are written (and pruned) before this loop.
+            userRepository.findAllByOrderByUsernameAsc().findAll { it.role == "FIRM" }.each { u ->
+                try {
+                    writeBackup(firmDir(rootDir, u.id), dataPortabilityService.exportFirmCsvBundle(u.id), keep)
+                } catch (Exception e) {
+                    log.error("Auto-backup for firm {} failed: {}", u.id, e.message, e)
+                }
+            }
+        } else {
+            out = writeBackup(firmDir(rootDir, settings.ownerUserId), dataPortabilityService.exportFirmCsvBundle(settings.ownerUserId), keep)
+        }
 
         settings.lastAutoBackupAt = new Date()
         firmSettingsRepository.save(settings)
-        log.info("Auto-backup written for firm {} (CSV bundle): {}", settings.ownerUserId, out.absolutePath)
-
-        pruneOld(dir, settings.backupRetentionCount ?: 0)
+        cachedBackupList = null
         return out
     }
 
-    /** List existing auto-backup files in the configured directory, newest first. (Cached for 10s) */
+    private static File firmDir(File rootDir, Long ownerUserId) {
+        return new File(rootDir, "firm-${ownerUserId}")
+    }
+
+    private File writeBackup(File dir, byte[] zip, int keep) {
+        if (!dir.exists()) dir.mkdirs()
+        String ts = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+        File out = new File(dir, "${AUTO_BACKUP_PREFIX}${ts}${AUTO_BACKUP_SUFFIX}")
+        out.bytes = zip
+        log.info("Auto-backup written (CSV bundle): {}", out.absolutePath)
+        pruneOld(dir, keep)
+        return out
+    }
+
+    /** List auto-backup files in the configured directory and its all-firms and firm-{id} folders,
+     *  grouped by folder ("" = root), newest first within a folder. (Cached for 10s) */
     List<Map> listAutoBackups() {
         long now = System.currentTimeMillis()
         if (cachedBackupList != null && (now - lastCacheTime) < CACHE_TTL_MS) {
             return cachedBackupList
         }
-        File dir = autoBackupDir()
+        File root = autoBackupDir()
+        List<File> dirs = [root] + ((root.listFiles({ f -> f.isDirectory() && f.name ==~ FOLDER_PATTERN } as FileFilter) ?: []) as List)
         List<Map> result = []
-        if (dir.exists()) {
+        dirs.each { dir ->
+            String folder = dir == root ? "" : dir.name
             File[] files = dir.listFiles({ f -> f.name.startsWith(AUTO_BACKUP_PREFIX) && f.name.endsWith(AUTO_BACKUP_SUFFIX) } as FileFilter)
-            if (files) {
-                result = (files as List).sort(false) { a, b -> b.name <=> a.name }
-                                        .collect { f -> [name: f.name, sizeBytes: f.length(), modified: new Date(f.lastModified())] }
-            }
+            (files ?: []).each { f -> result << [folder: folder, name: f.name, sizeBytes: f.length(), modified: new Date(f.lastModified())] }
         }
+        result.sort { a, b -> (a.folder <=> b.folder) ?: (b.name <=> a.name) }
         cachedBackupList = result
         lastCacheTime = now
         return result
@@ -144,13 +172,15 @@ class BackupSchedulerService {
         cachedBackupList = null
     }
 
-    /** Resolve a filename to a File inside the auto-backup dir, rejecting path traversal.
-     *  Returns null if the name doesn't match the auto-backup naming convention. */
-    File resolveAutoBackup(String filename) {
+    /** Resolve a filename to a File inside the auto-backup dir or one of its all-firms / firm-{id}
+     *  folders (blank folder = root), rejecting path traversal.
+     *  Returns null if the name or folder doesn't match the auto-backup naming convention. */
+    File resolveAutoBackup(String filename, String folder = null) {
         if (!filename) return null
         if (!filename.startsWith(AUTO_BACKUP_PREFIX) || !filename.endsWith(AUTO_BACKUP_SUFFIX)) return null
         if (filename.contains("/") || filename.contains("\\") || filename.contains("..")) return null
-        File dir = autoBackupDir()
+        if (folder && !(folder ==~ FOLDER_PATTERN)) return null
+        File dir = folder ? new File(autoBackupDir(), folder) : autoBackupDir()
         File f = new File(dir, filename)
         // canonical check: the resolved file must actually live inside dir
         if (f.canonicalFile.parentFile != dir.canonicalFile) return null

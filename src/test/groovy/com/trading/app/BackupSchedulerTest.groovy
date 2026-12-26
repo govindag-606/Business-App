@@ -26,13 +26,13 @@ class BackupSchedulerTest {
             s.backupDirectory      = tmpDir.absolutePath
             s.backupRetentionCount = 2
             s.lastAutoBackupAt     = null   // force-due
-            def savedSettings = firmSettingsRepository.saveAndFlush(s)
+            firmSettingsRepository.saveAndFlush(s)
 
-            // Per-firm backup folder: scheduler writes to {backupDirectory}/firm-{ownerUserId}/
-            File firmDir = new File(tmpDir, "firm-${savedSettings.ownerUserId}")
+            // No tenant context = the admin's schedule (tenant -1), whose full-database backup goes to {backupDirectory}/all-firms/
+            File firmDir = new File(tmpDir, "all-firms")
             firmDir.mkdirs()
 
-            // Pre-existing fake old auto-backups in the firm folder — should be pruned to retention=2
+            // Pre-existing fake old auto-backups in the all-firms folder — should be pruned to retention=2
             (1..4).each { i ->
                 File f = new File(firmDir, "auto-backup-2020010${i}-000000.zip")
                 f.text = "PK" + ("placeholder ${i}" * 10)  // ZIP magic bytes + content

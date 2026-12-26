@@ -94,6 +94,39 @@
         </div>
     </div>
 
+    <div class="card mt-4">
+        <div class="card-body">
+            <h5 class="card-title"><i class="bi bi-clock-history"></i> Auto-backups</h5>
+            <p class="text-muted small">Scheduled backups in <code th:text="${settings?.backupDirectory}">./backups</code>:
+                <code>all-firms</code> holds the whole database; each <code>firm-{id}</code> holds only that firm's data.</p>
+            <table class="table table-sm align-middle" th:if="${autoBackups != null and !autoBackups.isEmpty()}">
+                <thead><tr><th>Folder</th><th>File</th><th class="text-end">Size</th><th>Modified</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                    <tr th:each="b : ${autoBackups}">
+                        <td><code th:text="${b.folder != '' ? b.folder : '(root)'}"></code></td>
+                        <td><code th:text="${b.name}"></code></td>
+                        <td class="text-end" th:text="${#numbers.formatInteger(b.sizeBytes, 0, 'COMMA')} + ' B'"></td>
+                        <td th:text="${#dates.format(b.modified, 'dd MMM yyyy HH:mm:ss')}"></td>
+                        <td class="text-end">
+                            <a th:href="@{/admin/backup-file(name=${b.name},folder=${b.folder})}" class="btn btn-sm btn-outline-primary" title="Download">
+                                <i class="bi bi-download"></i>
+                            </a>
+                            <form th:action="@{/admin/backup-file/delete}" method="post" class="d-inline"
+                                  onsubmit="return confirm('Delete this backup file? This cannot be undone.');">
+                                <input type="hidden" name="name" th:value="${b.name}">
+                                <input type="hidden" name="folder" th:value="${b.folder}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="text-muted small" th:if="${autoBackups == null or autoBackups.isEmpty()}">No auto-backups yet.</div>
+        </div>
+    </div>
+
 </div>
 </body>
 </html>

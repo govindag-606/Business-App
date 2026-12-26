@@ -64,9 +64,10 @@ class AdminController {
 
     @GetMapping("/backup-file")
     @ResponseBody
-    ResponseEntity<byte[]> downloadAutoBackup(@RequestParam("name") String name) {
+    ResponseEntity<byte[]> downloadAutoBackup(@RequestParam("name") String name,
+                                              @RequestParam(name = "folder", required = false) String folder) {
         try {
-            File f = backupSchedulerService.resolveAutoBackup(name)
+            File f = backupSchedulerService.resolveAutoBackup(name, folder)
             if (f == null) return ResponseEntity.notFound().build()
             HttpHeaders headers = new HttpHeaders()
             headers.set("Content-Disposition", "attachment; filename=\"${f.name}\"")
@@ -79,8 +80,9 @@ class AdminController {
     }
 
     @PostMapping("/backup-file/delete")
-    String deleteAutoBackup(@RequestParam("name") String name, RedirectAttributes ra) {
-        File f = backupSchedulerService.resolveAutoBackup(name)
+    String deleteAutoBackup(@RequestParam("name") String name,
+                            @RequestParam(name = "folder", required = false) String folder, RedirectAttributes ra) {
+        File f = backupSchedulerService.resolveAutoBackup(name, folder)
         if (f == null) {
             ra.addFlashAttribute("error", "Backup file not found or invalid name.")
         } else if (f.delete()) {
