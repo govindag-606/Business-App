@@ -120,7 +120,7 @@ class Party {
         return gstNumber?.trim() ? true : false
     }
 
-    /** Per-party single-transaction amount cap. 0 means no cap. */
+    /** Per-party single-transaction amount cap. null means no cap; 0 is a zero cap. */
     // NULL cap → unlimited (no restriction). 0 cap → literal zero (blocks any positive amount).
     // Positive cap → amount must be ≤ cap.
     boolean isWithinMaxTransactionAmount(BigDecimal amount) {

@@ -125,7 +125,7 @@ class PartyReconciliationService {
      * Creates an adjustment entry to account for reconciliation variance.
      *
      * @param partyId Party ID
-     * @param variance Amount to adjust (positive = party owes us more, negative = we owe them more)
+     * @param variance Amount to adjust (positive = recorded as a receipt from the party, settling any advance given first and holding the rest as advance received; negative = recorded as a payment to the party, refunding any advance received first and holding the rest as advance given)
      * @param reason Reason for adjustment
      * @param accountId Account to record adjustment in
      * @return Adjustment record details

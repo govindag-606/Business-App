@@ -20,22 +20,28 @@
 
     <table class="table table-sm table-bordered">
         <thead class="table-dark">
-            <tr><th>Tenant</th><th>Source</th><th class="text-end">Source rows</th><th class="text-end">Journal entries</th><th class="text-end">Gap</th></tr>
+            <tr><th>Tenant</th><th>Source</th><th class="text-end">Source rows</th><th class="text-end">Journal entries</th><th class="text-end">Gap</th><th class="text-end">Source amount</th><th class="text-end">Journal amount</th><th class="text-end">Amount gap</th></tr>
         </thead>
         <tbody>
             <tr th:each="row : ${rows}"
-                th:classappend="${row.gap != null and row.gap != 0} ? 'table-warning' : ''">
-                <td th:text="${row.tenantId}"></td>
-                <td th:text="${row.source}"></td>
-                <td class="text-end" th:text="${row.srcCount ?: '-'}"></td>
-                <td class="text-end" th:text="${row.jrnCount ?: '-'}"></td>
+                th:classappend="${(row['gap'] != null and row['gap'] != 0) or (row['amountGap'] != null and row['amountGap'] != 0)} ? 'table-warning' : ''">
+                <td th:text="${row['tenantId']}"></td>
+                <td th:text="${row['source']}"></td>
+                <td class="text-end" th:text="${row['srcCount'] ?: '-'}"></td>
+                <td class="text-end" th:text="${row['jrnCount'] ?: '-'}"></td>
                 <td class="text-end">
-                    <strong th:if="${row.gap != null and row.gap != 0}" class="text-danger" th:text="${row.gap}"></strong>
-                    <span th:if="${row.gap != null and row.gap == 0}" class="text-success">0</span>
-                    <span th:if="${row.error}" class="text-warning small" th:text="${row.error}"></span>
+                    <strong th:if="${row['gap'] != null and row['gap'] != 0}" class="text-danger" th:text="${row['gap']}"></strong>
+                    <span th:if="${row['gap'] != null and row['gap'] == 0}" class="text-success">0</span>
+                    <span th:if="${row['error']}" class="text-warning small" th:text="${row['error']}"></span>
+                </td>
+                <td class="text-end" th:text="${row['srcAmount'] ?: '-'}"></td>
+                <td class="text-end" th:text="${row['jrnAmount'] ?: '-'}"></td>
+                <td class="text-end">
+                    <strong th:if="${row['amountGap'] != null and row['amountGap'] != 0}" class="text-danger" th:text="${row['amountGap']}"></strong>
+                    <span th:if="${row['amountGap'] != null and row['amountGap'] == 0}" class="text-success">0</span>
                 </td>
             </tr>
-            <tr th:if="${rows.empty}"><td colspan="5" class="text-muted text-center">No firm tenants yet.</td></tr>
+            <tr th:if="${rows.empty}"><td colspan="8" class="text-muted text-center">No firm tenants yet.</td></tr>
         </tbody>
     </table>
 </div>

@@ -104,6 +104,7 @@ class PartyController {
             model.addAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
             model.addAttribute("party", partyDetails)
             model.addAttribute("hasOpening", partyService.hasOpeningBalance(id))
+            model.addAttribute("openingBalanceAmount", partyService.getOpeningBalance(id))
             return "party-form"
         }
 
@@ -112,6 +113,7 @@ class PartyController {
             model.addAttribute("error", "GST Number is required for business accounts (B2B).")
             model.addAttribute("party", partyDetails)
             model.addAttribute("hasOpening", partyService.hasOpeningBalance(id))
+            model.addAttribute("openingBalanceAmount", partyService.getOpeningBalance(id))
             return "party-form"
         }
 

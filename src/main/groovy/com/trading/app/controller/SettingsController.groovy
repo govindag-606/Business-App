@@ -43,7 +43,7 @@ class SettingsController {
     }
 
     // Locks every transaction, expense and income row of the year and posts the closing journals
-    // (profit to Retained Earnings, Drawings into Capital). FinancialYearService validates the
+    // (profit or loss into Capital, Drawings into Capital). FinancialYearService validates the
     // format, that the year has ended, is not closed already, and that the caller is a FIRM user.
     @PostMapping("/close-fy")
     String closeFinancialYear(@RequestParam("financialYear") String financialYear, RedirectAttributes redirectAttributes) {

@@ -157,11 +157,7 @@ class ReconciliationService {
             return [matched: false, ambiguous: true, count: payments.size()]
         }
 
-        // If no payments, try transaction amount as whole (for unpaid transactions)
-        if (!payments && txn.amount == bankAmount && txn.dueAmount > 0) {
-            return [matched: true, ambiguous: false, count: 0]  // Mark matched as whole transaction
-        }
-
+        // No matching payment: stays PENDING, even if the invoice amount equals the bank amount.
         return [matched: false, ambiguous: false, count: 0]
     }
 

@@ -36,6 +36,17 @@ interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
                                                 @Param("from")      LocalDate from,
                                                 @Param("to")        LocalDate to)
 
+    // Loan EMIs and asset purchase/disposal exist only as vouchers; 'asset:%' does not match 'assetDep:'.
+    @Query("""
+        SELECT COALESCE(SUM(jl.debit - jl.credit), 0)
+          FROM JournalLine jl
+         WHERE jl.account.id = :accountId
+           AND (jl.journalEntry.sourceRef LIKE 'loanRepay:%'
+             OR jl.journalEntry.sourceRef LIKE 'asset:%'
+             OR jl.journalEntry.sourceRef LIKE 'assetDispose:%')
+    """)
+    BigDecimal sumJournalOnlyMovements(@Param("accountId") Long accountId)
+
     // All lines for one account in a date range, newest first — used by Ledger page.
     @Query("""
         SELECT jl FROM JournalLine jl

@@ -5,6 +5,8 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
+import java.math.RoundingMode
+
 /**
  * Counts source rows vs journal entries by sourceRef prefix per tenant.
  *
@@ -35,12 +37,12 @@ class JournalReconciliationService {
         )
         firmIds.each { uid ->
             [
-                [source: "transaction",   srcQuery: "SELECT COUNT(*) FROM TRANSACTION WHERE owner_user_id = ?",       prefix: "transaction:"],
-                [source: "cashPayment",   srcQuery: "SELECT COUNT(*) FROM cash_payment WHERE owner_user_id = ?",      prefix: "cashPayment:"],
-                [source: "expense",       srcQuery: "SELECT COUNT(*) FROM expense WHERE owner_user_id = ?",           prefix: "expense:"],
-                [source: "income",        srcQuery: "SELECT COUNT(*) FROM income WHERE owner_user_id = ?",            prefix: "income:"],
-                [source: "accountXfer",   srcQuery: "SELECT COUNT(*) FROM account_transfer WHERE owner_user_id = ?",  prefix: "accountTransfer:"],
-                [source: "asset",         srcQuery: "SELECT COUNT(*) FROM asset WHERE owner_user_id = ?",             prefix: "asset:"]
+                [source: "transaction",   srcQuery: "SELECT COUNT(*) FROM TRANSACTION WHERE owner_user_id = ?",       sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM TRANSACTION WHERE owner_user_id = ?", prefix: "transaction:"],
+                [source: "cashPayment",   srcQuery: "SELECT COUNT(*) FROM cash_payment WHERE owner_user_id = ?",      sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM cash_payment WHERE owner_user_id = ?", prefix: "cashPayment:"],
+                [source: "expense",       srcQuery: "SELECT COUNT(*) FROM expense WHERE owner_user_id = ?",           sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM expense WHERE owner_user_id = ?", prefix: "expense:"],
+                [source: "income",        srcQuery: "SELECT COUNT(*) FROM income WHERE owner_user_id = ?",            sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM income WHERE owner_user_id = ?", prefix: "income:"],
+                [source: "accountXfer",   srcQuery: "SELECT COUNT(*) FROM account_transfer WHERE owner_user_id = ?",  sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM account_transfer WHERE owner_user_id = ?", prefix: "accountTransfer:"],
+                [source: "asset",         srcQuery: "SELECT COUNT(*) FROM asset WHERE owner_user_id = ?",             sumQuery: "SELECT COALESCE(SUM(cost), 0) FROM asset WHERE owner_user_id = ?", prefix: "asset:"]
             ].each { def spec ->
                 try {
                     int srcCount = jdbc.queryForObject(spec.srcQuery as String, Integer, uid)
@@ -49,12 +51,22 @@ class JournalReconciliationService {
                         "WHERE owner_user_id = ? AND source_ref LIKE ?",
                         Integer, uid, (spec.prefix as String) + "%"
                     )
+                    BigDecimal srcAmount = money(jdbc.queryForObject(spec.sumQuery as String, BigDecimal, uid))
+                    BigDecimal jrnAmount = money(jdbc.queryForObject(
+                        "SELECT COALESCE(SUM(l.debit), 0) FROM journal_line l " +
+                        "JOIN journal_entry e ON l.journal_entry_id = e.id " +
+                        "WHERE e.owner_user_id = ? AND e.source_ref LIKE ?",
+                        BigDecimal, uid, (spec.prefix as String) + "%"
+                    ))
                     rows << [
                         tenantId: uid,
                         source:   spec.source,
                         srcCount: srcCount,
                         jrnCount: jrnCount,
-                        gap:      srcCount - jrnCount
+                        gap:      srcCount - jrnCount,
+                        srcAmount: srcAmount,
+                        jrnAmount: jrnAmount,
+                        amountGap: srcAmount - jrnAmount
                     ]
                 } catch (Exception e) {
                     rows << [tenantId: uid, source: spec.source, error: e.message]
@@ -62,5 +74,9 @@ class JournalReconciliationService {
             }
         }
         return rows
+    }
+
+    private static BigDecimal money(BigDecimal v) {
+        (v ?: 0.0G).setScale(2, RoundingMode.HALF_UP)
     }
 }

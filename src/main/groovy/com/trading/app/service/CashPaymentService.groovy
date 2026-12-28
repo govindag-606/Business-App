@@ -82,7 +82,7 @@ class CashPaymentService {
         inputValidator.validateAmount(payment.amount)
         assertFyNotClosed(payment)
 
-        // Per-party max-transaction sanity cap (prevents ₹10 Cr / ₹10 L typos). 0 = no cap.
+        // Per-party max-transaction sanity cap (prevents ₹10 Cr / ₹10 L typos). null = no cap; 0 = zero cap.
         // Skip for opening balance mirror (that's a historical figure, not a new entry).
         if (payment.paymentMode != PaymentMode.OPENING &&
             !party.isWithinMaxTransactionAmount(payment.amount)) {

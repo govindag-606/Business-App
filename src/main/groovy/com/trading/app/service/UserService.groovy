@@ -61,25 +61,11 @@ class UserService {
                   userId, originalName, user.username, System.currentTimeMillis() - startTime)
 
         // Hard-delete firm data (no recovery needed for tenant data)
-        // Delete in reverse FK dependency order to avoid constraint violations.
-        // FK dependencies (child → parent):
-        //   TRANSACTION_RECONCILIATION → TRANSACTION, PAYMENT_HISTORY
-        //   DOCUMENT → PARTY, TRANSACTION
-        //   PAYMENT_HISTORY → TRANSACTION, ACCOUNT
-        //   EXPENSE → ACCOUNT
-        //   CASH_PAYMENT → PARTY, ACCOUNT
-        //   TRANSACTION → PARTY, PRODUCT
-        //   INVENTORY → PRODUCT
-        //   (ACCOUNT, PRODUCT, PARTY, FIRM_SETTINGS have no FK dependencies)
-        // If new FKs added, update delete order below.
+        // Children first (no FK violations); the list is shared with firm backup/restore.
         long firmDataStart = System.currentTimeMillis()
         log.info("Cascading delete of firm data for user {} (username: {})", userId, user.username)
 
-        def tables = [
-            'TRANSACTION_RECONCILIATION', 'DOCUMENT', 'PAYMENT_HISTORY',
-            'EXPENSE', 'CASH_PAYMENT', 'TRANSACTION', 'INVENTORY', 'ACCOUNT',
-            'PRODUCT', 'PARTY', 'FIRM_SETTINGS'
-        ]
+        def tables = DataPortabilityService.tenantTablesChildrenFirst()
 
         tables.each { table ->
             long tableStart = System.currentTimeMillis()

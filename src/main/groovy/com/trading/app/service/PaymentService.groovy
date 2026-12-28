@@ -235,7 +235,8 @@ class PaymentService {
 
         // Journal for additional payments uses sourceRef "payment:${paymentId}"; the
         // Sale/Purchase voucher's initial-payment leg is embedded in sourceRef
-        // "transaction:${transactionId}" and gets re-posted via TransactionService edit.
+        // "transaction:${transactionId}"; the TransactionService.deletePayment / clearAllPayments
+        // facades re-post it.
         journalService.deleteBySourceRef("payment:${paymentId}" as String)
         // ADVANCE payments post via "advance:${txId}" (one advance per tx, enforced above).
         if (payment.paymentMode == PaymentMode.ADVANCE) {

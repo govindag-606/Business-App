@@ -33,8 +33,8 @@
         </div>
         <div class="col-md-4">
             <label class="form-label">Disposed on</label>
-            <input type="date" class="form-control" th:field="*{disposedOn}">
-            <small class="form-text text-muted">Blank = still in use. Set when sold/scrapped.</small>
+            <input type="date" class="form-control" th:field="*{disposedOn}" readonly>
+            <small class="form-text text-muted">Blank = still in use. To sell or scrap, use Dispose on the Assets list.</small>
         </div>
 
         <div class="col-md-6" th:if="${accounts != null}">

@@ -4,6 +4,7 @@ import com.trading.app.exception.InvalidPartyException
 import com.trading.app.exception.ValidationException
 
 import com.trading.app.entity.account.Account
+import com.trading.app.entity.account.AccountCategory
 import com.trading.app.entity.account.AccountType
 import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.CashPaymentRepository
@@ -64,6 +65,11 @@ class AccountService {
             }
         }
         normalizeBankFields(account)
+        // Same mapping as StartupSeed, so reports include the account before the next restart.
+        if (account.category == null) {
+            if (account.type in [AccountType.CASH, AccountType.BANK]) account.category = AccountCategory.ASSET
+            else if (account.type == AccountType.LIABILITY)          account.category = AccountCategory.LIABILITY
+        }
         def saved = accountRepository.save(account)
         postOpeningCapitalJournal(saved)
         return saved
@@ -276,11 +282,13 @@ class AccountService {
     //   + Secondary Income           (bank interest, owner capital, refunds, asset sales)
     //   + AccountTransfers IN
     //   − AccountTransfers OUT
+    //   + Journal-only vouchers (loan EMI, asset purchase/disposal), net Dr − Cr
     //
     // LIABILITY (loan payable): returns "amount still owed" — signs on transfers flipped.
     //   openingBalance (amount owed at start)
     //   − AccountTransfers IN  (money came INTO the loan tracker = repayment → owed goes down)
     //   + AccountTransfers OUT (money came OUT of the loan tracker = fresh borrowing → owed goes up)
+    //   − Journal-only vouchers, net Dr − Cr (EMI principal debits the loan → owed goes down)
     //   Non-transfer flows (CashPayment, PaymentHistory, Expense, Income) are REJECTED at the
     //   service layer (see assertNotLiability) and filtered out of the UI dropdowns via
     //   getAssetAccounts(). This branch returns early — it does NOT fall through to the asset
@@ -291,7 +299,7 @@ class AccountService {
         if (account.type == AccountType.LIABILITY) {
             BigDecimal transfersIn  = accountTransferRepository.sumIncomingByAccountId(account.id) ?: 0.0
             BigDecimal transfersOut = accountTransferRepository.sumOutgoingByAccountId(account.id) ?: 0.0
-            return opening - transfersIn + transfersOut
+            return opening - transfersIn + transfersOut - journalOnlyMovements(account)
         }
         BigDecimal balance = opening
         balance += accountRepository.sumCashReceivedByAccountId(account.id) ?: 0.0
@@ -302,7 +310,14 @@ class AccountService {
         balance += incomeRepository.sumByAccountId(account.id) ?: 0.0
         balance += accountTransferRepository.sumIncomingByAccountId(account.id) ?: 0.0
         balance -= accountTransferRepository.sumOutgoingByAccountId(account.id) ?: 0.0
+        balance += journalOnlyMovements(account)
         return balance
+    }
+
+    private BigDecimal journalOnlyMovements(Account account) {
+        // Chart rows (type = null) are read from the ledger elsewhere; leave their figure as it was.
+        if (journalLineRepository == null || account.type == null) return 0.0G
+        return journalLineRepository.sumJournalOnlyMovements(account.id) ?: 0.0G
     }
 
     // Returns each account with its live balance — used by dashboard and account list
@@ -416,6 +431,10 @@ class AccountService {
     // Signed on the account's natural side (ASSET/EXPENSE positive on Dr; LIABILITY/EQUITY/INCOME on Cr).
     @PackageScope @org.springframework.beans.factory.annotation.Autowired
     com.trading.app.service.LedgerReportService ledgerReportService
+
+    // Field-injected (constructor unchanged); used by computeBalance.
+    @PackageScope @Autowired
+    com.trading.app.repository.JournalLineRepository journalLineRepository
 
     private BigDecimal ledgerBalance(Account a) {
         if (ledgerReportService == null) return 0.0G

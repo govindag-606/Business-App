@@ -49,6 +49,18 @@ class AssetService {
         if (userId == null || userId == -1L) throw new IllegalStateException("No tenant context")
         asset.ownerUserId = userId
         validate(asset)
+        // A disposal voucher is posted only by dispose(); an asset saved as disposed would have none.
+        if (asset.disposedOn != null) {
+            throw new ValidationException("Save the asset first, then use Dispose on the Assets list; it posts the disposal voucher.")
+        }
+        if (paidFromAccountId != null) {
+            Account paidFrom = accountRepository.findById(paidFromAccountId).orElse(null)
+            if (paidFrom?.type == com.trading.app.entity.account.AccountType.LIABILITY) {
+                throw new ValidationException(
+                    "Asset purchase cannot be booked against a LIABILITY account ('${paidFrom.accountHolderName}'). " +
+                    "Use 'Transfer between my accounts' to move money to/from a loan.")
+            }
+        }
         def saved = assetRepository.save(asset)
         postJournalForAssetCreate(saved, paidFromAccountId)
         return saved
@@ -135,6 +147,10 @@ class AssetService {
 
     Asset update(Long id, Asset details) {
         def asset = getById(id)
+        // A disposal voucher is posted only by dispose(); changing the date here would leave the books without one.
+        if (details.disposedOn != asset.disposedOn) {
+            throw new ValidationException("Disposal date cannot be changed by editing. Use Dispose on the Assets list; it posts the disposal voucher.")
+        }
         asset.name = details.name
         asset.acquiredOn = details.acquiredOn
         asset.cost = details.cost
@@ -144,10 +160,18 @@ class AssetService {
         asset.lastUpdated = new Date()
         validate(asset)
         def saved = assetRepository.save(asset)
-        // Re-post journal on edit so Day Book / Balance Sheet reflect new cost.
+        // Re-post journal on edit so Day Book / Balance Sheet reflect new cost, keeping the original paying account.
+        Long paidFromAccountId = originalPaidFromAccountId(id)
         journalService.deleteBySourceRef("asset:${id}" as String)
-        postJournalForAssetCreate(saved, null)   // ponytail: edit keeps original Capital credit — Phase 4 UI will capture new paid-from
+        postJournalForAssetCreate(saved, paidFromAccountId)
         return saved
+    }
+
+    // Credit account of the asset's purchase voucher when it was paid from cash/bank (PAYMENT); null = Capital A/c.
+    private Long originalPaidFromAccountId(Long id) {
+        def entry = journalEntryRepositorySafeFindBySourceRef("asset:${id}" as String).find()
+        if (entry?.voucherType != VoucherType.PAYMENT) return null
+        return entry.lines.find { it.credit?.signum() > 0 }?.account?.id
     }
 
     void delete(Long id) {
@@ -156,6 +180,9 @@ class AssetService {
         def asset = getById(id)
         journalService.deleteBySourceRef("asset:${id}" as String)
         journalService.deleteBySourceRef("assetDispose:${id}" as String)
+        journalService.journalEntryRepository.findBySourceRefStartingWith("assetDep:${id}:" as String)
+            .collect { it.sourceRef }.unique()
+            .each { journalService.deleteBySourceRef(it as String) }
         assetRepository.delete(asset)
     }
 

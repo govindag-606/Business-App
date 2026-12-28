@@ -10,7 +10,9 @@ import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.InventoryRepository
 import com.trading.app.repository.JournalEntryRepository
 import com.trading.app.repository.TransactionRepository
+import com.trading.app.util.FinancialYears
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -24,6 +26,8 @@ class InventoryService {
     @PackageScope final AccountRepository accountRepository
     @PackageScope final JournalService journalService
     @PackageScope final JournalEntryRepository journalEntryRepository
+    // @Lazy: FinancialYearService sits higher in the service graph; avoids a constructor cycle.
+    @Autowired @Lazy FinancialYearService financialYearService
 
     InventoryService(InventoryRepository inventoryRepository,
                      TransactionRepository transactionRepository,
@@ -88,9 +92,7 @@ class InventoryService {
      * Initialize inventory when a product is created with opening stock.
      * Posts a one-time opening-stock journal: Dr Inventory / Cr Capital A/c
      * (proprietor contributed stock to the business). Idempotent via sourceRef.
-     * Opening stock, like account opening balance, is a historical fact —
-     * subsequent edits to product.openingStock do NOT re-post the journal
-     * (same semantics as Account.openingBalance).
+     * An edit of opening stock or rate re-posts the voucher (repostOpeningStockJournal).
      */
     @Transactional
     void initialize(Product product) {
@@ -104,7 +106,24 @@ class InventoryService {
         postOpeningStockJournal(product)
     }
 
-    private void postOpeningStockJournal(Product product) {
+    // Replace the opening-stock voucher after product.openingStock / openingStockRate changed.
+    @Transactional
+    void repostOpeningStockJournal(Product product) {
+        def ref = "openingStock:${product.id}" as String
+        if (inClosedYear(ref)) return
+        // Keep the original voucher date so the value stays in its financial year.
+        LocalDate date = journalEntryRepository.findBySourceRef(ref)[0]?.entryDate ?: LocalDate.now()
+        journalService.deleteBySourceRef(ref)
+        postOpeningStockJournal(product, date)
+    }
+
+    // A closed year's voucher is never rewritten (same rule as TransactionService.repostInvoiceVoucher).
+    private boolean inClosedYear(String ref) {
+        def entry = journalEntryRepository.findBySourceRef(ref)[0]
+        entry != null && financialYearService.getClosedFinancialYears().contains(FinancialYears.labelOf(entry.entryDate))
+    }
+
+    private void postOpeningStockJournal(Product product, LocalDate date = LocalDate.now()) {
         BigDecimal qty  = product.openingStock ?: 0.0G
         BigDecimal rate = product.openingStockRate ?: 0.0G
         if (qty.signum() <= 0 || rate.signum() <= 0) return
@@ -117,7 +136,7 @@ class InventoryService {
         if (inventory == null || capital == null) return   // chart not seeded yet; backfill catches it
         journalService.post(
             VoucherType.JOURNAL,
-            LocalDate.now(),
+            date,
             "Opening stock: ${product.name} × ${qty}",
             [ journalService.debit (inventory, value),
               journalService.credit(capital,   value) ],
@@ -129,6 +148,9 @@ class InventoryService {
     void deleteByProduct(Product product) {
         def inv = inventoryRepository.findByProduct(product)
         if (inv) inventoryRepository.deleteById(inv.id)
+        // A deleted product must not leave its opening value in the Inventory ledger.
+        def ref = "openingStock:${product.id}" as String
+        if (!inClosedYear(ref)) journalService.deleteBySourceRef(ref)
     }
 
     BigDecimal getQuantity(Product product) {

@@ -102,7 +102,7 @@ class TransactionService {
         transaction.applyProductGst()
         transaction.calculateAmount()
 
-        // Per-party transaction amount cap (sanity check against ₹10 Cr vs ₹10 L typos). 0 = no cap.
+        // Per-party transaction amount cap (sanity check against ₹10 Cr vs ₹10 L typos). null = no cap; 0 = zero cap.
         if (!transaction.party.isWithinMaxTransactionAmount(transaction.amount)) {
             throw new ValidationException(
                 "Transaction amount ₹${transaction.amount} exceeds the cap for '${transaction.party.name}' " +
@@ -182,56 +182,9 @@ class TransactionService {
     // Edits route through updateTransaction which deletes the prior journal and
     // calls this method again — stale journals are no longer a concern.
     private void postJournalForNewTransaction(Transaction tx, BigDecimal initialPayment, Account initialPaymentAccount) {
-        String controlName = (tx.type == TransactionType.SALE) ? "Sales" : "Purchases"
-            Account controlLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(controlName)
-            if (controlLedger == null) {
-                throw new IllegalStateException("Chart account '${controlName}' not seeded; cannot post journal for ${tx.type} tx ${tx.id}")
-            }
-            Account partyLedger = partyLedgerAccountService.getOrCreateForParty(tx.party)
-
-            // GST handling: multi-line invoices carry per-line gstAmount; single-line
-            // transactions use tx.gstAmount. When present, post the GST leg against GST
-            // Output (sale) / GST Input (purchase) so revenue stays net of tax and the
-            // GST liability/credit appears on the Balance Sheet.
-            BigDecimal gstTotal = (tx.lineItems?.size() > 0)
-                ? ((tx.lineItems.sum { (it.gstAmount ?: 0.0G) } ?: 0.0G) as BigDecimal)
-                : (tx.gstAmount ?: 0.0G)
-            BigDecimal netAmount = (tx.amount ?: 0.0G) - gstTotal
-            BigDecimal totalWithGst = tx.amount ?: 0.0G    // tx.amount already includes GST for multi-line; equals netAmount when no GST
-            BigDecimal paid      = initialPayment ?: 0.0G
-            BigDecimal remainder = totalWithGst - paid
-
-            Account gstLedger = null
-            if (gstTotal.signum() > 0) {
-                String gstName = (tx.type == TransactionType.SALE) ? "GST Output" : "GST Input"
-                gstLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(gstName)
-                if (gstLedger == null) {
-                    throw new IllegalStateException("Chart account '${gstName}' not seeded; cannot post GST journal for ${tx.type} tx ${tx.id}")
-                }
-            }
-
-            List<JournalLine> lines = []
-            if (tx.type == TransactionType.SALE) {
-                if (remainder.signum() > 0) lines << journalService.debit (partyLedger,            remainder)
-                if (paid.signum()      > 0) lines << journalService.debit (initialPaymentAccount, paid)
-                lines                                 << journalService.credit(controlLedger,     netAmount)
-                if (gstTotal.signum() > 0) lines    << journalService.credit(gstLedger,          gstTotal)
-            } else {
-                lines << journalService.debit(controlLedger, netAmount)
-                if (gstTotal.signum() > 0) lines    << journalService.debit (gstLedger,          gstTotal)   // GST Input is ASSET (ITC receivable)
-                if (remainder.signum() > 0) lines << journalService.credit(partyLedger,            remainder)
-                if (paid.signum()      > 0) lines << journalService.credit(initialPaymentAccount, paid)
-            }
-
-            journalService.post(
-                (tx.type == TransactionType.SALE ? VoucherType.SALE : VoucherType.PURCHASE),
-                tx.transactionDate.toLocalDate(),
-                tx.remarks ?: "${tx.type.name()} — ${tx.party.name}",
-                lines,
-                tx.invoiceNumber,
-                "transaction:${tx.id}" as String,
-                tx.financialYear
-            )
+        postMainVoucher(tx, initialPayment, initialPaymentAccount)
+        Account controlLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(
+            (tx.type == TransactionType.SALE) ? "Sales" : "Purchases")
 
             // Phase 4d: perpetual COGS. For a STOCK sale, post COGS at weighted-average
             // inventory cost (not Product.costPrice which can drift from actual valuation).
@@ -283,6 +236,60 @@ class TransactionService {
                     }
                 }
             }
+    }
+
+    // The invoice voucher itself (sourceRef "transaction:{id}"), including any initial-payment leg.
+    private void postMainVoucher(Transaction tx, BigDecimal initialPayment, Account initialPaymentAccount) {
+        String controlName = (tx.type == TransactionType.SALE) ? "Sales" : "Purchases"
+            Account controlLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(controlName)
+            if (controlLedger == null) {
+                throw new IllegalStateException("Chart account '${controlName}' not seeded; cannot post journal for ${tx.type} tx ${tx.id}")
+            }
+            Account partyLedger = partyLedgerAccountService.getOrCreateForParty(tx.party)
+
+            // GST handling: multi-line invoices carry per-line gstAmount; single-line
+            // transactions use tx.gstAmount. When present, post the GST leg against GST
+            // Output (sale) / GST Input (purchase) so revenue stays net of tax and the
+            // GST liability/credit appears on the Balance Sheet.
+            BigDecimal gstTotal = (tx.lineItems?.size() > 0)
+                ? ((tx.lineItems.sum { (it.gstAmount ?: 0.0G) } ?: 0.0G) as BigDecimal)
+                : (tx.gstAmount ?: 0.0G)
+            BigDecimal netAmount = (tx.amount ?: 0.0G) - gstTotal
+            BigDecimal totalWithGst = tx.amount ?: 0.0G    // tx.amount already includes GST for multi-line; equals netAmount when no GST
+            BigDecimal paid      = initialPayment ?: 0.0G
+            BigDecimal remainder = totalWithGst - paid
+
+            Account gstLedger = null
+            if (gstTotal.signum() > 0) {
+                String gstName = (tx.type == TransactionType.SALE) ? "GST Output" : "GST Input"
+                gstLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(gstName)
+                if (gstLedger == null) {
+                    throw new IllegalStateException("Chart account '${gstName}' not seeded; cannot post GST journal for ${tx.type} tx ${tx.id}")
+                }
+            }
+
+            List<JournalLine> lines = []
+            if (tx.type == TransactionType.SALE) {
+                if (remainder.signum() > 0) lines << journalService.debit (partyLedger,            remainder)
+                if (paid.signum()      > 0) lines << journalService.debit (initialPaymentAccount, paid)
+                lines                                 << journalService.credit(controlLedger,     netAmount)
+                if (gstTotal.signum() > 0) lines    << journalService.credit(gstLedger,          gstTotal)
+            } else {
+                lines << journalService.debit(controlLedger, netAmount)
+                if (gstTotal.signum() > 0) lines    << journalService.debit (gstLedger,          gstTotal)   // GST Input is ASSET (ITC receivable)
+                if (remainder.signum() > 0) lines << journalService.credit(partyLedger,            remainder)
+                if (paid.signum()      > 0) lines << journalService.credit(initialPaymentAccount, paid)
+            }
+
+            journalService.post(
+                (tx.type == TransactionType.SALE ? VoucherType.SALE : VoucherType.PURCHASE),
+                tx.transactionDate.toLocalDate(),
+                tx.remarks ?: "${tx.type.name()} — ${tx.party.name}",
+                lines,
+                tx.invoiceNumber,
+                "transaction:${tx.id}" as String,
+                tx.financialYear
+            )
     }
 
     // ─── UPDATE ──────────────────────────────────────────────────────────────
@@ -347,18 +354,14 @@ class TransactionService {
     }
 
     private void deleteJournalForTransaction(Long txId) {
-        try {
-            def main        = journalEntryRepository.findBySourceRef("transaction:${txId}" as String)
-            def cogs        = journalEntryRepository.findBySourceRef("cogs:${txId}" as String)
-            def inventoryIn = journalEntryRepository.findBySourceRef("inventoryIn:${txId}" as String)
-            def advance     = journalEntryRepository.findBySourceRef("advance:${txId}" as String)
-            if (!main.isEmpty())        journalEntryRepository.deleteAll(main)
-            if (!cogs.isEmpty())        journalEntryRepository.deleteAll(cogs)
-            if (!inventoryIn.isEmpty()) journalEntryRepository.deleteAll(inventoryIn)
-            if (!advance.isEmpty())     journalEntryRepository.deleteAll(advance)
-        } catch (Exception e) {
-            log.warn("Could not delete stale journal for Transaction id={}: {}", txId, e.message)
-        }
+        def main        = journalEntryRepository.findBySourceRef("transaction:${txId}" as String)
+        def cogs        = journalEntryRepository.findBySourceRef("cogs:${txId}" as String)
+        def inventoryIn = journalEntryRepository.findBySourceRef("inventoryIn:${txId}" as String)
+        def advance     = journalEntryRepository.findBySourceRef("advance:${txId}" as String)
+        if (!main.isEmpty())        journalEntryRepository.deleteAll(main)
+        if (!cogs.isEmpty())        journalEntryRepository.deleteAll(cogs)
+        if (!inventoryIn.isEmpty()) journalEntryRepository.deleteAll(inventoryIn)
+        if (!advance.isEmpty())     journalEntryRepository.deleteAll(advance)
     }
 
     private Map detectChanges(Transaction transaction, Transaction details, Long newPartyId) {
@@ -383,7 +386,7 @@ class TransactionService {
             throw new ValidationException("Transaction type cannot be changed after creation. Type is ${context.originalType}; cannot change to ${details.type}")
         }
         if (context.partyChanged) {
-            throw new ValidationException("Party cannot be changed after creation. To reassign, delete this transaction and create a new one under the correct party.")
+            throw new ValidationException("Party cannot be changed after creation.")
         }
         if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
             validateStock(details, transaction.id)
@@ -457,6 +460,12 @@ class TransactionService {
                 if (acct == null) throw new ValidationException("Initial payment requires an account selection.")
                 paymentService.addPaymentRecord(transaction, finalInitial, transaction.transactionDate.toLocalDate(), "CASH", null, INITIAL_PAYMENT_REMARK, acct)
             }
+        } else if (finalInitial > 0 && initialPaymentAccountId != null) {
+            // Account-only edit: the voucher is re-posted on the new account, so the record must follow.
+            def existing = transaction.paymentHistory?.find { it.remarks == INITIAL_PAYMENT_REMARK }
+            if (existing != null && existing.account?.id != initialPaymentAccountId) {
+                existing.account = accountService.getById(initialPaymentAccountId)
+            }
         }
     }
 
@@ -496,7 +505,7 @@ class TransactionService {
     // ─── PAYMENT FACADES (delegate to PaymentService) ────────────────────────
 
     /**
-     * Back-compat facade — external callers (WebController, SettlementService) still
+     * Back-compat facade — external callers (WebController) still
      * call addPaymentToTransaction / deletePayment / clearAllPayments / addPaymentRecord
      * on TransactionService. The actual implementation lives in PaymentService.
      */
@@ -517,10 +526,12 @@ class TransactionService {
      */
     @Transactional
     void deletePayment(Long transactionId, Long paymentId) {
+        boolean initial = isInitialPayment(transactionId) { it.id == paymentId }
         def reversal = paymentService.deletePayment(transactionId, paymentId)
         reversal.ifPresent { r ->
             advanceService.reverseAdvanceOnTransaction(r.party, r.transactionType, r.amount)
         }
+        if (initial) repostInvoiceVoucher(transactionId)
     }
 
     /**
@@ -530,11 +541,32 @@ class TransactionService {
      */
     @Transactional
     Transaction clearAllPayments(Long transactionId) {
+        boolean initial = isInitialPayment(transactionId) { true }
         def result = paymentService.clearAllPayments(transactionId)
         result.reversals.each { reversal ->
             advanceService.reverseAdvanceOnTransaction(reversal.party, reversal.transactionType, reversal.amount)
         }
+        if (initial) repostInvoiceVoucher(transactionId)
         return result.transaction
+    }
+
+    private boolean isInitialPayment(Long transactionId, Closure<Boolean> removed) {
+        def tx = transactionRepository.findById(transactionId).orElse(null)
+        return tx?.paymentHistory?.any { it.remarks == INITIAL_PAYMENT_REMARK && removed(it) } ?: false
+    }
+
+    // The initial payment's bank/cash leg sits inside the invoice voucher. COGS, stock-in and
+    // advance entries are left alone (re-posting COGS would re-value it).
+    private void repostInvoiceVoucher(Long transactionId) {
+        def tx = transactionRepository.findById(transactionId).get()
+        // An old payment dated in an open year is still deletable; a closed year's voucher is never rewritten.
+        if (financialYearService.getClosedFinancialYears().contains(tx.financialYear)) return
+        // A typed extra payment can carry the same remark; it has its own "payment:{id}" voucher.
+        def remaining = tx.paymentHistory?.find {
+            it.remarks == INITIAL_PAYMENT_REMARK && it.paymentMode != PaymentMode.ADVANCE && journalEntryRepository.findBySourceRef("payment:${it.id}" as String).isEmpty()
+        }
+        journalService.deleteBySourceRef("transaction:${transactionId}" as String)
+        postMainVoucher(tx, remaining?.amount ?: 0.0G, remaining?.account)
     }
 
     void addPaymentRecord(Transaction transaction, BigDecimal amount,

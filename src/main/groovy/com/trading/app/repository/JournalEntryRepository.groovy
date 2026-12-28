@@ -18,6 +18,8 @@ interface JournalEntryRepository extends JpaRepository<JournalEntry, Long> {
 
     List<JournalEntry> findBySourceRef(String sourceRef)
 
+    List<JournalEntry> findBySourceRefStartingWith(String prefix)
+
     @Query("SELECT MAX(je.id) FROM JournalEntry je WHERE je.voucherType = :type AND je.financialYear = :fy")
     Long findMaxIdByVoucherTypeAndFy(@Param("type") VoucherType type, @Param("fy") String fy)
 }

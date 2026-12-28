@@ -44,6 +44,7 @@ class Asset {
     BigDecimal depreciationRatePercent  // null = no depreciation (holds book value)
 
     @PastOrPresent(message = "Disposal date cannot be in the future")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)  // edit form must render it back as yyyy-MM-dd
     LocalDate disposedOn  // null = still held
 
     @Size(max = 500)

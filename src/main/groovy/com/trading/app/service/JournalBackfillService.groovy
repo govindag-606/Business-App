@@ -30,7 +30,9 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 
 import java.time.LocalDate
 
@@ -76,6 +78,8 @@ class JournalBackfillService {
     @PackageScope final AssetRepository assetRepository
     @PackageScope final ProductRepository productRepository
     @PackageScope final JournalLineRepository journalLineRepository
+    @PackageScope final PlatformTransactionManager txManager
+    @PackageScope final JournalPaymentReplayService paymentReplayService
 
     JournalBackfillService(JdbcTemplate jdbc,
                            JournalService journalService,
@@ -90,7 +94,9 @@ class JournalBackfillService {
                            AccountTransferRepository accountTransferRepository,
                            AssetRepository assetRepository,
                            ProductRepository productRepository,
-                           JournalLineRepository journalLineRepository) {
+                           JournalLineRepository journalLineRepository,
+                           PlatformTransactionManager txManager,
+                           JournalPaymentReplayService paymentReplayService) {
         this.jdbc = jdbc
         this.journalService = journalService
         this.journalEntryRepository = journalEntryRepository
@@ -105,6 +111,8 @@ class JournalBackfillService {
         this.assetRepository = assetRepository
         this.productRepository = productRepository
         this.journalLineRepository = journalLineRepository
+        this.txManager = txManager
+        this.paymentReplayService = paymentReplayService
     }
 
     /** Entry point — replay for every FIRM tenant. Returns per-tenant stats. */
@@ -117,7 +125,8 @@ class JournalBackfillService {
         firmIds.each { uid ->
             TenantContext.setUserId(uid)
             try {
-                results[uid] = replayForCurrentTenant()
+                // A call on `this` skips the @Transactional proxy, so open the transaction here.
+                results[uid] = new TransactionTemplate(txManager).execute { replayForCurrentTenant() }
             } catch (Exception e) {
                 log.error("Backfill failed for tenant ${uid}: ${e.message}", e)
                 results[uid] = [error: e.message]
@@ -137,6 +146,7 @@ class JournalBackfillService {
         int txns          = replayTransactions()
         int inventoryIn   = replayInventoryInForPurchases()
         int advancesApplied = replayAdvanceApplications()
+        int payments      = paymentReplayService.replayPayments()
         int cashPmts      = replayCashPayments()
         int expenses      = replayExpenses()
         int incomes       = replayIncome()
@@ -150,6 +160,7 @@ class JournalBackfillService {
             transactions          : txns,
             inventoryIn           : inventoryIn,
             advancesApplied       : advancesApplied,
+            payments              : payments,
             cashPayments          : cashPmts,
             expenses              : expenses,
             income                : incomes,
@@ -326,15 +337,26 @@ class JournalBackfillService {
                 }
             }
 
+            // The initial payment is part of the invoice voucher, like live posting. A row with its own
+            // "payment:{id}" voucher is an extra payment with the same remark (same rule as repostInvoiceVoucher).
+            def initial = tx.paymentHistory?.find {
+                it.remarks == TransactionService.INITIAL_PAYMENT_REMARK && it.account != null && it.amount?.signum() > 0 &&
+                    journalEntryRepository.findBySourceRef("payment:${it.id}" as String).isEmpty()
+            }
+            BigDecimal paid = initial?.amount ?: 0.0G
+            BigDecimal remainder = amount - paid
+
             def lines = []
             if (tx.type == TransactionType.SALE) {
-                lines << journalService.debit (partyLedger, amount)
+                if (remainder.signum() > 0) lines << journalService.debit(partyLedger, remainder)
+                if (paid.signum() > 0)      lines << journalService.debit(initial.account, paid)
                 lines << journalService.credit(control,     netAmount)
                 if (gstTotal.signum() > 0) lines << journalService.credit(gstLedger, gstTotal)
             } else {
                 lines << journalService.debit(control, netAmount)
                 if (gstTotal.signum() > 0) lines << journalService.debit(gstLedger, gstTotal)
-                lines << journalService.credit(partyLedger, amount)
+                if (remainder.signum() > 0) lines << journalService.credit(partyLedger, remainder)
+                if (paid.signum() > 0)      lines << journalService.credit(initial.account, paid)
             }
             journalService.post(
                 (tx.type == TransactionType.SALE ? VoucherType.SALE : VoucherType.PURCHASE),

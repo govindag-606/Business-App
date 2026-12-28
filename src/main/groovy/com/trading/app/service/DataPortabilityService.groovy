@@ -431,16 +431,47 @@ class DataPortabilityService {
     private static final List<Map<String, Object>> TENANT_TABLES = [
         [name: 'PARTY',                       fks: [:]],
         [name: 'PRODUCT',                     fks: [:]],
-        [name: 'ACCOUNT',                     fks: [:]],
+        [name: 'ACCOUNT',                     fks: [:], softFks: ['PARTY_ID': 'PARTY', 'PARENT_ACCOUNT_ID': 'ACCOUNT']],
         [name: 'FIRM_SETTINGS',               fks: [:]],
+        [name: 'SAVED_ADDRESS',               fks: [:], optional: true],
+        [name: 'INVOICE_COUNTER',             fks: [:], optional: true],
+        [name: 'ASSET',                       fks: [:], optional: true],
+        [name: 'ACCOUNT_TRANSFER',            fks: ['FROM_ACCOUNT_ID': 'ACCOUNT', 'TO_ACCOUNT_ID': 'ACCOUNT'], optional: true],
+        [name: 'INCOME',                      fks: ['ACCOUNT_ID': 'ACCOUNT'], optional: true],
         [name: 'INVENTORY',                   fks: ['PRODUCT_ID': 'PRODUCT']],
         [name: 'TRANSACTION',                 fks: ['PARTY_ID': 'PARTY', 'PRODUCT_ID': 'PRODUCT']],
+        [name: 'INVOICE_LINE_ITEM',           fks: ['TRANSACTION_ID': 'TRANSACTION', 'PRODUCT_ID': 'PRODUCT'], optional: true],
         [name: 'CASH_PAYMENT',                fks: ['PARTY_ID': 'PARTY', 'ACCOUNT_ID': 'ACCOUNT']],
-        [name: 'PAYMENT_HISTORY',             fks: ['TRANSACTION_ID': 'TRANSACTION', 'ACCOUNT_ID': 'ACCOUNT', 'TARGET_TRANSACTION_ID': 'TRANSACTION']],
+        [name: 'PAYMENT_HISTORY',             fks: ['TRANSACTION_ID': 'TRANSACTION', 'ACCOUNT_ID': 'ACCOUNT']],
         [name: 'EXPENSE',                     fks: ['ACCOUNT_ID': 'ACCOUNT']],
         [name: 'TRANSACTION_RECONCILIATION',  fks: ['TRANSACTION_ID': 'TRANSACTION', 'MATCHED_PAYMENT_ID': 'PAYMENT_HISTORY']],
-        [name: 'DOCUMENT',                    fks: ['PARTY_ID': 'PARTY', 'TRANSACTION_ID': 'TRANSACTION']]
+        [name: 'DOCUMENT',                    fks: ['PARTY_ID': 'PARTY', 'TRANSACTION_ID': 'TRANSACTION']],
+        // After every table SOURCE_REF can point at.
+        [name: 'JOURNAL_ENTRY',               fks: [:], optional: true],
+        [name: 'JOURNAL_LINE',                fks: ['JOURNAL_ENTRY_ID': 'JOURNAL_ENTRY', 'ACCOUNT_ID': 'ACCOUNT'], optional: true]
     ]
+
+    // JOURNAL_ENTRY.SOURCE_REF is "<kind>:<id>[:suffix]"; which table each kind's id belongs to.
+    private static final Map<String, String> SOURCE_REF_TABLES = [
+        accountOpening: 'ACCOUNT', loanRepay: 'ACCOUNT', accountTransfer: 'ACCOUNT_TRANSFER',
+        transaction: 'TRANSACTION', advance: 'TRANSACTION', cogs: 'TRANSACTION', inventoryIn: 'TRANSACTION',
+        asset: 'ASSET', assetDep: 'ASSET', assetDispose: 'ASSET', cashPayment: 'CASH_PAYMENT',
+        expense: 'EXPENSE', income: 'INCOME', payment: 'PAYMENT_HISTORY', openingStock: 'PRODUCT'
+    ]
+
+    static List<String> tenantTablesChildrenFirst() {
+        TENANT_TABLES.reverse().collect { it.name as String }
+    }
+
+    private static String remapSourceRef(String ref, Map<String, Map<Long, Long>> remap) {
+        List<String> parts = ref.split(':', 3) as List
+        String table = SOURCE_REF_TABLES[parts[0]]
+        if (table == null || parts.size() < 2 || !parts[1].isLong()) return ref
+        Long newId = remap[table]?.get(parts[1] as Long)
+        if (newId == null) return ref
+        parts[1] = newId.toString()
+        return parts.join(':')
+    }
 
     /**
      * Export a single firm's data as a CSV bundle. Only tenant-owned tables are included.
@@ -512,7 +543,7 @@ class DataPortabilityService {
                     dataSource.connection.withCloseable { conn ->
                         conn.autoCommit = false
                         try {
-                            purgeFirm(conn, targetOwnerUserId)
+                            purgeFirm(conn, tmpDir, targetOwnerUserId)
                             Map<String, Map<Long, Long>> remap = [:]
                             TENANT_TABLES.each { tableSpec ->
                                 importTableFromCsv(conn, tmpDir, tableSpec, targetOwnerUserId, remap)
@@ -547,7 +578,10 @@ class DataPortabilityService {
         }
         TENANT_TABLES.each { t ->
             File csv = new File(tmpDir, "${t.name}.csv")
-            if (!csv.exists()) throw new ValidationException("Missing ${t.name}.csv in firm backup")
+            if (!csv.exists()) {
+                if (t.optional) return
+                throw new ValidationException("Missing ${t.name}.csv in firm backup")
+            }
             validateCsvStructure(csv, t.name as String)
         }
     }
@@ -586,10 +620,11 @@ class DataPortabilityService {
         }
     }
 
-    /** Delete existing rows for targetOwnerUserId across all tenant tables, children first. */
-    private void purgeFirm(java.sql.Connection conn, Long targetOwnerUserId) {
+    /** Delete existing rows for targetOwnerUserId, children first. A table an older bundle lacks is left alone. */
+    private void purgeFirm(java.sql.Connection conn, File tmpDir, Long targetOwnerUserId) {
         // Table name is a constant from TENANT_TABLES; owner id is bound via `?`.
         TENANT_TABLES.reverse().each { t ->
+            if (t.optional && !new File(tmpDir, "${t.name}.csv").exists()) return
             conn.prepareStatement("DELETE FROM \"PUBLIC\".\"${t.name}\" WHERE OWNER_USER_ID = ?").withCloseable { ps ->
                 ps.setLong(1, targetOwnerUserId)
                 ps.executeUpdate()
@@ -609,7 +644,9 @@ class DataPortabilityService {
                                     Map<String, Map<Long, Long>> remap) {
         String table = tableSpec.name as String
         Map<String, String> fks = (Map<String, String>) tableSpec.fks
+        Map<String, String> softFks = (Map<String, String>) (tableSpec.softFks ?: [:])
         File csvFile = new File(tmpDir, "${table}.csv")
+        if (tableSpec.optional && !csvFile.exists()) return
 
         // Use commons-csv to handle quoting/escaping correctly.
         org.apache.commons.csv.CSVParser parser = org.apache.commons.csv.CSVParser.parse(
@@ -656,6 +693,11 @@ class DataPortabilityService {
                                 }
                                 bound = newFk
                             }
+                        } else if (softFks.containsKey(colName) && rawVal) {
+                            // Plain id column, no DB FK: remap when the row is in the bundle, else keep.
+                            bound = remap[softFks[colName]]?.get(Long.valueOf(rawVal)) ?: rawVal
+                        } else if (table == 'JOURNAL_ENTRY' && colName == 'SOURCE_REF' && rawVal) {
+                            bound = remapSourceRef(rawVal, remap)
                         } else {
                             // Everything else: pass string through, let JDBC coerce; empty → null.
                             bound = (rawVal == null || rawVal.isEmpty()) ? null : rawVal
