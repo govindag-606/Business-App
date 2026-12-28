@@ -1,4 +1,4 @@
-# Double-entry journal ("dual-write") — code map, checked 2026-12-24
+# Double-entry journal ("dual-write") — code map, checked 2026-12-28 (04785c8)
 Design intent: `docs/architecture/accounting-refactor.md` (may lag). Paths under `src/main/groovy/com/trading/app/`.
 Every money event saves its business row AND a balanced `JournalEntry` (+ `JournalLine`s) in the same DB transaction.
 
@@ -44,10 +44,11 @@ User-made accounts: `AccountType` CASH/BANK/LIABILITY(loan)/LEDGER.
 Received-side / given-side account = `PartyLedgerAccountService.advanceBalanceAccount(party, receivedSide)`: SUPPLIER received → own ledger, BUYER given → own ledger, else Customer / Supplier Advances.
 
 ## Edit / delete
-- Transaction edit: `deleteJournalForTransaction` removes `transaction:`, `cogs:`, `inventoryIn:`, `advance:` (errors only logged), then re-posts. No transaction delete exists.
-- Payment delete / clear: deletes `payment:ID` (+ advance journal if ADVANCE).
-- Expense / income delete: delete their `expense:`/`income:` voucher. Asset edit re-posts (credit always Capital); asset delete removes `asset:` + `assetDispose:` but not `assetDep:*`.
-- Account opening edit re-posts only while account unused. No edit/delete for cash payments or transfers.
+- Transaction edit: `deleteJournalForTransaction` removes `transaction:`, `cogs:`, `inventoryIn:`, `advance:` (errors only logged), then re-posts; a failed delete now throws and rolls the edit back (A2). No transaction delete exists.
+- Payment delete / clear: deletes `payment:ID` (+ advance journal if ADVANCE). Deleting the initial payment re-posts only the `transaction:ID` voucher without its leg (`TransactionService.repostInvoiceVoucher`; skipped in a closed FY).
+- Expense / income delete: delete their `expense:`/`income:` voucher. Asset edit re-posts with the original paid-from account; asset delete removes `asset:`, `assetDispose:` and `assetDep:*`.
+- Product edit of opening stock/rate re-posts `openingStock:ID` with its original date; product delete removes it; both skip a voucher dated in a closed FY.
+- Account opening edit re-posts only while account unused. `AccountService.computeBalance` (Accounts page, dashboard) adds journal-only movements `loanRepay:`, `asset:`, `assetDispose:` (F4). No edit/delete for cash payments or transfers.
 
 ## Reports
 - From journal (`LedgerReportService` via `JournalLineRepository.sumSignedBalance`/`findForAccount`): `/balance-sheet`, `/pnl`, `/trial-balance`, `/day-book`, `/account-ledger/{id}`, FY close, account balances, capital on party page.
@@ -55,14 +56,14 @@ Received-side / given-side account = `PartyLedgerAccountService.advanceBalanceAc
 
 ## Repair tools
 - `JournalBackfillService.replayAll` — runs at every startup and POST `/admin/accounting/backfill` (ADMIN); posts only missing `sourceRef`s; logs party drift.
-  Does not replay `payment:`, `cogs:`, `assetDispose:`, `assetDep:`; replayed sale/purchase drops the initial-payment leg.
+  Each firm's replay runs in one transaction (TransactionTemplate). Replays `payment:` (`JournalPaymentReplayService`) and the initial-payment leg of sale/purchase; does not replay `cogs:`, `assetDispose:`, `assetDep:`.
   `replayCashPayments` uses the advance mapping; it cannot tell a historic refund from a new advance, so every replayed PAID goes to Supplier Advances.
-- `JournalReconciliationService.report` — GET `/admin/accounting/reconciliation`; compares row counts vs distinct sourceRefs (no amounts; no payment/cogs/advance/opening).
+- `JournalReconciliationService.report` — GET `/admin/accounting/reconciliation`; compares row counts and, since 04785c8, amounts.
 
 ## Gaps found by code reading (not yet proven by a test; see open-issues.md)
 1. Silent skips (no error/log): COGS when no avg price/account; stock-in without Inventory account; account opening without Capital/OBE; opening stock; depreciation without chart; extra payment without account.
 2. FIXED 2026-12-24 (c9b196a): cash-form/opening payments now post to Customer/Supplier Advances (`AdvanceJournalTest`). Rows already in a DB keep the old party-ledger/Capital posting until re-posted (backfill skips posted refs).
-3. Deleting an initial payment (leg inside `transaction:ID`) leaves its bank leg in the journal; voucher not re-posted.
+3. FIXED (04785c8): deleting an initial payment re-posts `transaction:ID` without its leg (not in a closed FY).
 4. Opening balance is still modelled as an advance (owner's form: "Opening Advance Type"); journal now matches that. Opening AR/AP as dues is a separate design question.
 5. Single-line GST leg: FIXED (6f25d02) — GST is computed by `Transaction.applyProductGst` and posted to the GST ledger; `GstAndPaymentDateTest` covers it.
-6. `JournalBackfillService.replayForCurrentTenant` `@Transactional` is self-invoked (Spring proxy probably ignores it).
+6. FIXED (04785c8): backfill replay per firm runs in a real transaction (TransactionTemplate).

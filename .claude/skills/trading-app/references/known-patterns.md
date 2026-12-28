@@ -17,7 +17,7 @@ Each row came from a real bug in this repo. Add a row when a new cause is found.
 | ₹0.01 drift in totals | BigDecimal division without scale | `setScale(2, HALF_UP)`; `GstCalculator` halves with scale |
 | Boot: ConflictingBeanDefinitionException after rename/move | stale `.class` left by gmavenplus incremental build | `scripts/check-stale-classes.sh`; `./mvnw clean` |
 | Maven: "invalid flag: --release" | JDK 1.8 default | `JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` |
-| Slow party ranking / stock alerts | nested `findAll` (N+1, O(n²+)) | load once, group in memory (`InventoryRepository.findAllWithProducts` exists but has no caller) |
+| Slow party ranking / stock alerts | nested `findAll` (N+1, O(n²+)) | load once, group in memory (`InventoryRepository.findAllWithProducts` was unused and removed in 04785c8) |
 | `@CacheEvict`/`@Transactional` on a method "does nothing" | called from inside the same bean: Spring proxy skipped | call through another bean, or evict explicitly (`TransactionSynchronization.afterCommit` + `CacheManager`) |
 | One firm sees another firm's cached result | `@Cacheable` without tenant in the key | key on `TenantContext.getUserId()` |
 | Journal debits an advance account nobody credited | party-level cash payment posted to party ledger | advances go to Customer/Supplier Advances (fixed 2026-12-24) |
@@ -25,3 +25,4 @@ Each row came from a real bug in this repo. Add a row when a new cause is found.
 | Bill import says "Firm GSTIN required" | Firm Settings has no GSTIN | fill `/settings` GST number |
 | Bill import picks wrong party / invoice no. on some PDFs | parser heuristics (2 sample tests `@Disabled`) | `BillTextParser`, `SampleInvoicesParseTest` with `bill-samples/` |
 | A firm's export/backup holds other firms' rows or `app_user` | raw JDBC (`CSVWRITE`, `SELECT *`, native SQL) ignores Hibernate `@TenantId` | firm data: `DataPortabilityService.exportFirmCsvBundle(ownerId)` (filters `OWNER_USER_ID`); full DB only for tenant -1 (admin). Fixed in `BackupSchedulerService.doBackup` 2026-12-26; guard `BackupSchedulerTenantIsolationTest` |
+| A change to `JournalBackfillService` writes vouchers into the real DB on the next app start (found 2026-12-28) | `StartupSeed` calls `journalBackfillService.replayAll()` on every startup (StartupSeed.groovy:52-58) | Treat any backfill change as a data repair: owner decides, back up `data/` first |

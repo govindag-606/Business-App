@@ -22,7 +22,7 @@ Paths are under `src/main/groovy/com/trading/app/`. Verify the name still exists
 | Party balances, ledger, summary | `PartyBalanceService.getPartyLedger`, `getPartySummary`, `getOpeningBalance`, `getAdvanceSummary`, `calculateNetPosition`, `recalculatePartyBalance` (PartyService delegates to these) |
 | Balance maths without DB | `BalanceCalculator.calculateBalancesByType`, `calculateNetPosition`, `calculateSettlementStatus`, `sumTransactionsDue` |
 | Advance usable / consume / reverse | `AdvanceBalanceCalculator.calculateAvailableAdvance`, `calculateUsableAdvance`, `consumeForTransaction`, `reverseConsumption`, `recordGiven`, `recordReceived`, `refundReceived`, `validateAdvanceAmount` |
-| Settle a party | `SettlementService.settleParty`, `getSettlementAnalysis` |
+| Settlement analysis (settle-all removed 04785c8) | `SettlementService.getSettlementAnalysis` |
 | Stock on hand / for a sale | `InventoryService.getQuantity`, `availableForNewSale`, `availableForEditSale`, `recalculate`, `getAveragePrice`; low stock `StockAlertService.getLowStockAlerts` |
 | Filter transactions list | `TransactionFilterService.filter` with `dto/TransactionFilterCriteria` |
 | Firm settings (returns unsaved default if none) | `FirmSettingsService.getSettings`, `saveSettings` |

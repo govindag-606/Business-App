@@ -17,7 +17,7 @@ Old event/saga pattern was removed in 7d63511; everything is plain ACID service 
 
 ## Users, firms, tenancy
 - `User` (`app_user`): `role` = `ADMIN` or `FIRM`. One FIRM user = one firm (tenant). ADMIN only manages users/backups (`/admin/**`).
-- Tenant column `ownerUserId` with Hibernate `@TenantId` on almost every entity (Party, Product, Transaction, Account, JournalEntry/Line, FirmSettings, ...).
+- Tenant column `ownerUserId` with Hibernate `@TenantId` on almost every entity (Party, Product, Transaction, Account, JournalEntry/Line, FirmSettings, ...). Hibernate does not apply the tenant filter to load-by-id, so `HibernateConfig` sets `repositoryBaseClass = TenantAwareRepository`: `findById`/`deleteById` of another firm's row = not found (04785c8).
 - Per request: `TenantInterceptor` (registered in `WebConfig`) → `TenantContext.setUserId(user.id)` for FIRM, `-1` for ADMIN → `CurrentTenantResolver` gives Hibernate the id.
 - No context (tests, scheduler, admin) → tenant `-1` → firm rows invisible and inserts fail with
   "assigned tenant id differs from current tenant id". Tests and jobs must call `TenantContext.setUserId(...)` and `clear()` after.

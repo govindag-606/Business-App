@@ -18,8 +18,8 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 | Results | `target/surefire-reports/*.txt` |
 Project rules: run tests after every code change; build must pass before a commit; keep files under 500 lines.
 
-## Baseline (2026-12-25, 6f25d02)
-210 run · 0 failures · 4 errors · 2 skipped (2026-12-24 before the fixes: 184 / 4 / 11). A change is clean when it adds no new failure/error.
+## Baseline (2026-12-28, 04785c8; same counts at f8deee8)
+214 run · 0 failures · 4 errors · 2 skipped (2026-12-24 before the fixes: 184 / 4 / 11). A change is clean when it adds no new failure/error.
 | Test | State | Why |
 |---|---|---|
 | `AtomicDualWriteAuditTest` (3) | error | scaffold from 5069d30: passes `PartyDTO` where `Party` expected; runs without `TenantContext` (tenant 1 != -1) |

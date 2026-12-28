@@ -35,7 +35,7 @@
 <section id="term-adjustment"><h3>Adjustment Entry</h3>
 <p>Correction posted into a closed FY. Created via <code>FinancialYearService.createAdjustmentEntry()</code> at <code>FinancialYearService.groovy:190</code>. Invoice number pattern <code>ADJ-{fy}-{suffix}</code>; <code>transactionCategory=CASH_ONLY</code>; <code>closedAt</code> stamped on insert.</p></section>
 <section id="term-settlement"><h3>Settlement</h3>
-<p>Pay off all open <a href="data-model.html#transaction">Transaction</a> rows of a party in one go. Each unsettled txn gets a <code>PaymentHistory</code> row for its full <code>dueAmount</code>; no umbrella <code>CashPayment</code> (that path double-counts the inflow). Implemented by <code>SettlementService.settleParty()</code> at <code>SettlementService.groovy:61</code>.</p></section>
+<p>Paying off all open <a href="data-model.html#transaction">Transaction</a> rows of a party in one go. No service does this now: payments are added one invoice at a time (<code>PaymentService.addPaymentToTransaction</code>). <code>SettlementService</code> only reports settlement history and aging (read-only).</p></section>
 <section id="term-reconciliation"><h3>Reconciliation</h3>
 <p>Matching ledger payments (<a href="data-model.html#paymenthistory">PaymentHistory</a> / <a href="data-model.html#accounttransfer">AccountTransfer</a>) to bank statement lines. Status enum <a href="data-model.html#reconciliationstatus">ReconciliationStatus</a>. Auto-match rule: <a href="#inv-recon-automatch">INV-RECON-AUTOMATCH</a>.</p></section>
 <section id="term-gst"><h3>GST / GSTIN</h3>
@@ -77,7 +77,6 @@
   <li><code>PaymentService.validatePaymentDate</code> → <code>PaymentService.groovy:163</code> (add payment)</li>
   <li><code>PaymentService.deletePayment</code> → <code>PaymentService.groovy:212</code></li>
   <li><code>PaymentService.clearAllPayments</code> → <code>PaymentService.groovy:268</code></li>
-  <li><code>SettlementService.settleParty</code> excludes closed txns → <code>SettlementService.groovy:70</code></li>
   <li><code>Transaction.validateClosedAtImmutable()</code> throws <code>IllegalStateException</code> → <code>Transaction.groovy:184</code></li>
 </ul></section>
 <section id="inv-tx-one-advance"><h3>INV-TX-ONE-ADVANCE-01 — at most one ADVANCE PaymentHistory per transaction</h3>
@@ -129,7 +128,6 @@
 <ul>
   <li><code>TransactionService.createTransaction</code> → <code>TransactionService.groovy</code></li>
   <li><code>PaymentService.addPaymentToTransaction</code> → <code>PaymentService.groovy-76</code></li>
-  <li><code>SettlementService.settleParty</code> → <code>SettlementService.groovy:62</code></li>
 </ul></section>
 <hr>
 <h2>Invariants — Party / Balance</h2>
@@ -151,7 +149,7 @@
   <li>BOTH:     <code>currentBalance = saleDue − purchaseDue</code></li>
 </ul>
 <p>where <code>purchaseDue = Σ dueAmount of PURCHASE</code> and <code>saleDue = Σ dueAmount of SALE</code>. Positive = they owe us; negative = we owe them.</p>
-<p><strong>Enforced-by:</strong> <code>BalanceCalculator.recalculatePartyBalance()</code> → <code>BalanceCalculator.groovy:18</code>. Called by every write path that touches a transaction/payment/settlement.</p></section>
+<p><strong>Enforced-by:</strong> <code>BalanceCalculator.recalculatePartyBalance()</code> → <code>BalanceCalculator.groovy:18</code>. Called by every write path that touches a transaction or payment.</p></section>
 <section id="inv-party-adv-apply"><h3>INV-PARTY-ADV-APPLY-01 — advance consumption by direction</h3>
 <p><strong>Rule:</strong></p>
 <ul>
@@ -201,8 +199,9 @@
         + Σ CashPayment RECEIVED − Σ CashPayment PAID
         + Σ PaymentHistory (SALE) − Σ PaymentHistory (PURCHASE)
         − Σ Expense + Σ Income
-        + Σ AccountTransfer in − Σ AccountTransfer out</code></pre>
-<p><strong>LIABILITY (amount still owed):</strong> <code>openingBalance − transfersIn + transfersOut</code>. Not persisted; computed per read.</p>
+        + Σ AccountTransfer in − Σ AccountTransfer out
+        + journal-only vouchers (loan EMI, asset purchase/disposal), net Dr − Cr</code></pre>
+<p><strong>LIABILITY (amount still owed):</strong> <code>openingBalance − transfersIn + transfersOut − journal-only vouchers (net Dr − Cr)</code>. Not persisted; computed per read.</p>
 <p><strong>Enforced-by:</strong> <code>AccountService.computeBalance()</code> → <code>AccountService.groovy:289</code>.</p></section>
 <section id="inv-acc-deactivate"><h3>INV-ACC-DEACTIVATE-01 — deactivation blocked if referenced</h3>
 <p><strong>Rule:</strong> cannot soft-delete an account referenced by a <a href="data-model.html#cashpayment">CashPayment</a>, <a href="data-model.html#paymenthistory">PaymentHistory</a>, <a href="data-model.html#expense">Expense</a>, <a href="data-model.html#income">Income</a> or <a href="data-model.html#accounttransfer">AccountTransfer</a>.</p>
@@ -246,7 +245,7 @@
 <hr>
 <h2>Invariants — Reconciliation</h2>
 <section id="inv-recon-automatch"><h3>INV-RECON-AUTOMATCH-01 — exact amount, ±3-day window</h3>
-<p><strong>Rule:</strong> auto-match sets <code>MATCHED</code> when exactly one <a href="data-model.html#paymenthistory">PaymentHistory</a> has <code>amount == bankStatementAmount</code> AND <code>paymentDate</code> within <code>bankStatementDate ± 3 days</code>. Multiple matches → <code>AMBIGUOUS</code>. Zero matches with whole-transaction amount match → <code>MATCHED</code> on the transaction.</p>
+<p><strong>Rule:</strong> auto-match sets <code>MATCHED</code> when exactly one <a href="data-model.html#paymenthistory">PaymentHistory</a> has <code>amount == bankStatementAmount</code> AND <code>paymentDate</code> within <code>bankStatementDate ± 3 days</code>. Multiple matches → <code>AMBIGUOUS</code>. No matching payment → stays <code>PENDING</code>, even if the invoice amount equals the bank amount.</p>
 <p><strong>Enforced-by:</strong> <code>ReconciliationService.tryAutoMatch()</code> → <code>ReconciliationService.groovy:138</code> (constant <code>DATE_MATCH_WINDOW_DAYS=3</code> at <code>ReconciliationService.groovy:138</code>).</p></section>
 <section id="inv-recon-initial"><h3>INV-RECON-INITIAL-01 — reconciliation status defaults to PENDING</h3>
 <p>Defaults on <a href="data-model.html#moneymovement">MoneyMovement</a>, <a href="data-model.html#paymenthistory">PaymentHistory</a>, <a href="data-model.html#transactionreconciliation">TransactionReconciliation</a>, <a href="data-model.html#accounttransfer">AccountTransfer</a>.</p></section>
@@ -306,7 +305,7 @@
 <hr>
 <h2>Invariants — Multi-tenancy</h2>
 <section id="inv-tenant"><h3>INV-TENANT-01 — every entity scoped by owner_user_id</h3>
-<p><strong>Rule:</strong> every entity except <a href="data-model.html#user">User</a> is tenant-scoped with <code>@TenantId</code> on <code>ownerUserId</code> (Transaction and AccountTransfer inherit it from MoneyMovement; includes JournalEntry, JournalLine, Income, Asset and InvoiceCounter). Hibernate filters queries and stamps inserts from <code>TenantContext.getUserId()</code>. Raw JDBC (data export) bypasses it.</p>
+<p><strong>Rule:</strong> every entity except <a href="data-model.html#user">User</a> is tenant-scoped with <code>@TenantId</code> on <code>ownerUserId</code> (Transaction and AccountTransfer inherit it from MoneyMovement; includes JournalEntry, JournalLine, Income, Asset and InvoiceCounter). Hibernate filters queries and stamps inserts from <code>TenantContext.getUserId()</code>. Load by id is not filtered by Hibernate; <code>TenantAwareRepository.findById</code> treats another firm's row as not found. Raw JDBC (data export) bypasses it.</p>
 <p><strong>Enforced-by:</strong> <code>@TenantId</code> on each entity class.</p></section>
 <hr>
 <h2>Invariants — Backup</h2>
