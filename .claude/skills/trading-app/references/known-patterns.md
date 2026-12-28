@@ -3,7 +3,8 @@ Each row came from a real bug in this repo. Add a row when a new cause is found.
 
 | Symptom | Cause | Check / fix |
 |---|---|---|
-| "Transaction not found", "Party must be selected" right after editing a template | `ddl-auto=create-drop` wiped data on devtools restart | `application.properties` must say `update` (default via `JPA_DDL_AUTO`) |
+| "Transaction not found", "Party must be selected" right after editing a template | `ddl-auto=create-drop` wiped data on devtools restart | `application.properties` must say `validate` (default via `JPA_DDL_AUTO`), never `create-drop` |
+| App stops at startup: "Schema-validation: missing column/table" (since 2026-12-28) | entity changed without a Flyway migration | add `src/main/resources/db/migration/V<n+1>__what.sql` (NOT NULL columns need a DEFAULT); never edit V1 |
 | `paidAmount`/`dueAmount` stays 0 in a test after saving a payment | `@Formula` evaluated at load; session returns cached entity | `flush()` + `entityManager.evict(txn)` before re-reading |
 | "assigned tenant id differs from current tenant id: X!=-1" | code ran without `TenantContext` (test, scheduler, admin) | `TenantContext.setUserId(firmUserId)` … `clear()` |
 | Admin sees empty lists on firm pages | by design: ADMIN gets tenant -1 | log in as the FIRM user |

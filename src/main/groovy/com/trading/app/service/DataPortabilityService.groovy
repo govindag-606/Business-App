@@ -4,6 +4,7 @@ import com.trading.app.exception.ValidationException
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.zaxxer.hikari.HikariDataSource
+import org.flywaydb.core.Flyway
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -35,6 +36,10 @@ class DataPortabilityService {
     private static final Logger log = LoggerFactory.getLogger(DataPortabilityService.class)
 
     @PackageScope final DataSource dataSource
+
+    // Null when a test builds the service by hand; restores then skip migration.
+    @Autowired(required = false)
+    Flyway flyway
 
     DataPortabilityService(DataSource dataSource) {
         this.dataSource = dataSource
@@ -140,6 +145,7 @@ class DataPortabilityService {
                     try {
                         s.execute("DROP ALL OBJECTS")
                         s.execute("RUNSCRIPT FROM '${restorePath}'")
+                        new BackupVersionService(flyway).upgradeRestored(s)
                     } catch (Exception e) {
                         try {
                             s.execute("DROP ALL OBJECTS")
@@ -221,10 +227,11 @@ class DataPortabilityService {
             runOnFreshConnection { s ->
                 s.execute("SCRIPT TO '${escape(schemaTmp.absolutePath)}'")
             }
-            // Parse script to keep only CREATE TABLE (drop the INSERTs and DROP statements)
+            // Keep CREATE and ALTER TABLE (primary/unique/foreign keys); drop the INSERTs and DROP statements
             String fullScript = new String(schemaTmp.readBytes(), "UTF-8")
             List<String> createStatements = fullScript.split(";").findAll { line ->
-                line.trim().toUpperCase().startsWith("CREATE")
+                String stmt = line.trim().toUpperCase()
+                stmt.startsWith("CREATE") || stmt.startsWith("ALTER TABLE")
             }.collect { it.trim() + ";" }
             File schema = new File(tmpDir, "schema.sql")
             schema.text = createStatements.join("\n")
@@ -299,6 +306,8 @@ class DataPortabilityService {
                         dropAllPublicTables(s)
                         recreateSchema(schemaFile, s)
                         loadCsvsIntoTables(tmpDir, s)
+                        recreateSchema(schemaFile, s, true)   // constraints last: CSVs load in no FK order
+                        new BackupVersionService(flyway).upgradeRestored(s)
                     }
                 } catch (Exception e) {
                     rollbackFromSnapshot(restore, e)
@@ -325,9 +334,13 @@ class DataPortabilityService {
         new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipData)).withCloseable { zip ->
             java.util.zip.ZipEntry entry
             while ((entry = zip.nextEntry) != null) {
-                File f = new File(tmpDir, entry.name)
-                f.parentFile?.mkdirs()
+                File f = new File(tmpDir, entry.name).canonicalFile
+                // Zip-slip guard: the entry name is untrusted and must stay inside tmpDir.
+                if (!f.toPath().startsWith(tmpDir.canonicalFile.toPath()) || f == tmpDir.canonicalFile) {
+                    throw new ValidationException("Invalid entry in ZIP: ${entry.name}")
+                }
                 if (!entry.isDirectory()) {
+                    f.parentFile?.mkdirs()
                     f.withOutputStream { out ->
                         out.write(zip.readAllBytes())
                     }
@@ -345,19 +358,23 @@ class DataPortabilityService {
         }
     }
 
-    private void recreateSchema(File schemaFile, java.sql.Statement s) {
-        // Execute schema DDL
+    private void recreateSchema(File schemaFile, java.sql.Statement s, boolean constraints = false) {
+        // Execute schema DDL: the ALTER TABLE statements when constraints, everything else otherwise
         String schema = schemaFile.text
         schema.split(";").each { stmt ->
-            if (stmt.trim()) s.execute(stmt.trim())
+            String sql = stmt.trim()
+            if (sql && sql.toUpperCase().startsWith("ALTER TABLE") == constraints) s.execute(sql)
         }
     }
 
     private void loadCsvsIntoTables(File tmpDir, java.sql.Statement s) {
         // Load CSV data into tables using H2's CSVREAD
+        List<String> tables = listPublicTables(s)
         tmpDir.listFiles()?.each { f ->
             if (f.name.endsWith(".csv")) {
                 String table = f.name.replaceFirst(/\.csv$/, "")
+                // The file name is untrusted and goes into the SQL: it must be a real table.
+                if (!tables.contains(table)) throw new ValidationException("Unknown table in backup: ${f.name}")
                 s.execute("INSERT INTO \"PUBLIC\".\"${table}\" SELECT * FROM CSVREAD('${escape(f.absolutePath)}')")
             }
         }
@@ -367,9 +384,15 @@ class DataPortabilityService {
         // Restore on failure
         log.warn("CSV import failed, restoring snapshot: {}", cause.message)
         try {
-            runOnFreshConnection { s -> s.execute("RUNSCRIPT FROM '${escape(snapshot.absolutePath)}'") }
+            runOnFreshConnection { s ->
+                s.execute("DROP ALL OBJECTS")   // the snapshot's CREATE statements fail on existing tables
+                s.execute("RUNSCRIPT FROM '${escape(snapshot.absolutePath)}'")
+            }
         } catch (Exception e2) {
             log.error("Failed to restore from snapshot: {}", e2.message)
+            throw new ValidationException(
+                "Import failed AND rollback failed. DB may be in an inconsistent state. " +
+                "Original error: ${cause.message}. Rollback error: ${e2.message}", cause)
         }
     }
 
@@ -385,7 +408,9 @@ class DataPortabilityService {
 
         MessageDigest md = MessageDigest.getInstance("SHA-256")
         def schemaFiles = manifestFile.parentFile.listFiles()?.findAll { it.name == "schema.sql" } ?: []
-        (csvFiles + schemaFiles).each { f ->
+        // Hash in the manifest's table order, as export does; listFiles() order is arbitrary.
+        List<File> ordered = csvFiles.sort(false) { manifest.tables?.indexOf(it.name - '.csv') }
+        (ordered + schemaFiles).each { f ->
             if (f?.exists()) md.update(f.readBytes())
         }
         String computedChecksum = md.digest().encodeHex().toString()
@@ -509,10 +534,12 @@ class DataPortabilityService {
 
     private void writeFirmManifest(File tmpDir, List<String> tables, Long sourceOwnerUserId) {
         File manifest = new File(tmpDir, "manifest.json")
+        String schemaVersion = flyway?.info()?.current()?.version?.toString()
         manifest.text = """{
   "app": "trading-app",
   "format": "firm-csv-v1",
   "sourceOwnerUserId": ${sourceOwnerUserId},
+  "schemaVersion": ${schemaVersion ? "\"${schemaVersion}\"" : 'null'},
   "exportedAt": "${Instant.now()}",
   "tables": ${tables.collect { "\"${it}\"" }}
 }
@@ -524,7 +551,7 @@ class DataPortabilityService {
      * targetOwnerUserId are purged first; then source rows are re-inserted with FKs
      * remapped to new IDs so they can coexist with other firms in a shared DB.
      *
-     * On any failure, the full-DB snapshot taken before the import is replayed.
+     * A failure rolls the transaction back; the full-DB snapshot is replayed only if that rollback fails.
      */
     void importFirmCsvBundle(byte[] zipData, Long targetOwnerUserId) {
         if (targetOwnerUserId == null) throw new ValidationException("targetOwnerUserId is required")
@@ -537,8 +564,10 @@ class DataPortabilityService {
             try {
                 snapshotCurrentDb(snapshot)
                 extractZipTo(zipData, tmpDir)
+                new BackupVersionService(flyway).upgradeFirmBundle(tmpDir, TENANT_TABLES.collect { it.name as String })
                 verifyFirmBundleTables(tmpDir)
 
+                boolean txRollbackFailed = false
                 try {
                     dataSource.connection.withCloseable { conn ->
                         conn.autoCommit = false
@@ -550,12 +579,12 @@ class DataPortabilityService {
                             }
                             conn.commit()
                         } catch (Exception e) {
-                            try { conn.rollback() } catch (ignored) { /* best effort */ }
+                            try { conn.rollback() } catch (ignored) { txRollbackFailed = true }
                             throw e
                         }
                     }
                 } catch (Exception e) {
-                    rollbackFromSnapshot(snapshot, e)
+                    if (txRollbackFailed) rollbackFromSnapshot(snapshot, e)
                     throw new ValidationException("Firm import failed and rolled back: ${e.message}", e)
                 }
             } finally {
@@ -632,6 +661,18 @@ class DataPortabilityService {
         }
     }
 
+    private Set<String> currentColumns(java.sql.Connection conn, String table) {
+        Set<String> cols = [] as Set
+        conn.prepareStatement("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS " +
+                              "WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_NAME = ?").withCloseable { ps ->
+            ps.setString(1, table)
+            ps.executeQuery().withCloseable { rs ->
+                while (rs.next()) cols << rs.getString(1)
+            }
+        }
+        return cols
+    }
+
     /**
      * Read one CSV, INSERT each row into the target table with:
      *   - ID column omitted (IDENTITY generates a fresh one, captured via generated keys)
@@ -659,8 +700,12 @@ class DataPortabilityService {
             if (idIdx < 0)    throw new ValidationException("${table}.csv missing ID column")
             if (ownerIdx < 0) throw new ValidationException("${table}.csv missing OWNER_USER_ID column")
 
-            // Insert column list = all columns EXCEPT ID (let IDENTITY assign it).
-            List<Integer> insertColIndices = (0..<allCols.size()).findAll { it != idIdx }
+            // Insert column list = CSV columns the table still has, EXCEPT ID (let IDENTITY assign it).
+            // Table columns the CSV lacks get their DB default.
+            Set<String> tableCols = currentColumns(conn, table)
+            List<String> dropped = allCols.findAll { !tableCols.contains(it) }
+            if (dropped) log.info("Firm import: {} no longer has column(s) {}; skipped", table, dropped)
+            List<Integer> insertColIndices = (0..<allCols.size()).findAll { it != idIdx && tableCols.contains(allCols[it]) }
             List<String>  insertColNames   = insertColIndices.collect { allCols[it] }
             String colList     = insertColNames.collect { "\"${it}\"" }.join(", ")
             String placeholders = (["?"] * insertColNames.size()).join(", ")
@@ -669,7 +714,7 @@ class DataPortabilityService {
             Map<Long, Long> myRemap = [:]
             remap[table] = myRemap
 
-            java.sql.PreparedStatement ps = conn.prepareStatement(insertSql, java.sql.Statement.RETURN_GENERATED_KEYS)
+            java.sql.PreparedStatement ps = conn.prepareStatement(insertSql, ['ID'] as String[])
             try {
                 for (org.apache.commons.csv.CSVRecord row : parser) {
                     Long sourceId = Long.valueOf(row.get(idIdx))

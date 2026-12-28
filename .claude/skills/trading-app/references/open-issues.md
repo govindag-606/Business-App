@@ -4,7 +4,7 @@ Status: DONE / PARTIAL / OPEN / WONTFIX (owner decided). Proof: PROVEN = reprodu
 Paths are under `src/main/groovy/com/trading/app/`; `templates/` is under `src/main/resources/`.
 IDs: `#nn` owner list (read.txt), `A`/`SG` suggest.txt, `F` bug sweep 2026-12-26, `JM` journal.md, `L46`/`OI`/`G` earlier notes, `NEW` found 2026-12-26 / 2026-12-28.
 Fix run 2026-12-28 (commit 04785c8): details, tests and verifier notes in `.claude/runs/2026-12-28-fix-all/` (local). Its tests were not committed (owner, 2026-12-28); they are in `patches/final-tests-only.patch` there.
-Owner, 2026-12-28: existing data in `./data` is not needed; schema changes are allowed. Next job: Flyway migrations (dependency approved).
+Owner, 2026-12-28: existing data in `./data` is not needed; schema changes are allowed. Flyway migrations added the same day (see architecture.md).
 
 ## Security & data
 | ID | Status | What is wrong | Where | Severity | Proof |
@@ -49,7 +49,8 @@ Owner, 2026-12-28: existing data in `./data` is not needed; schema changes are a
 | OI45 | OPEN | No screen records asset depreciation: no template posts to /assets/record-depreciation, so depreciation never reaches the books from the UI. | controller/AssetController.groovy:73 | Medium | code-reading |
 | OI46 | OPEN | Validation gaps: payment amount has no maximum; validatePhone and validateStringMinLength have no caller (no backend phone check); no validator tests. | util/InputValidator.groovy; docs/VALIDATION_MASTER_PLAN.md | Low | code-reading |
 | G40-JS | OPEN | Form validation JavaScript is copied between the create and edit transaction forms. | templates/transaction-form.html; templates/transaction-edit-form.html | Low | code-reading |
-| NEW7 | OPEN | Files over the 500-line rule: TransactionService (651), DataPortabilityService (722), JournalBackfillService (587). | service/ | Low | code-reading |
+| NEW7 | OPEN | Files over the 500-line rule: TransactionService (651), DataPortabilityService (767 after the Flyway change), JournalBackfillService (587). | service/ | Low | code-reading |
+| NEW8 | OPEN | Flyway 9.22.3 logs that H2 2.2.224 is newer than it has tested; it works (fresh and existing DB start checked 2026-12-28). Recheck on a Spring Boot upgrade. | pom.xml | Low | code-reading |
 
 ## Fixed
 | ID | Status | What | Commit |

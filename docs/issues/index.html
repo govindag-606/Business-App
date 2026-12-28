@@ -20,7 +20,7 @@
 <p>Paths are under <code>src/main/groovy/com/trading/app/</code>; <code>templates/</code> is under <code>src/main/resources/</code>.</p>
 <p>IDs: <code>#nn</code> owner list (read.txt), <code>A</code>/<code>SG</code> suggest.txt, <code>F</code> bug sweep 2026-12-26, <code>JM</code> journal.md, <code>L46</code>/<code>OI</code>/<code>G</code> earlier notes, <code>NEW</code> found 2026-12-26 / 2026-12-28.</p>
 <p>Fix run 2026-12-28 (commit 04785c8): details, tests and verifier notes in <code>.claude/runs/2026-12-28-fix-all/</code> (local). Its tests were not committed (owner, 2026-12-28); they are in <code>patches/final-tests-only.patch</code> there.</p>
-<p>Owner, 2026-12-28: existing data in <code>./data</code> is not needed; schema changes are allowed. Next job: Flyway migrations (dependency approved).</p>
+<p>Owner, 2026-12-28: existing data in <code>./data</code> is not needed; schema changes are allowed. Flyway migrations added the same day (see architecture.md).</p>
 
 <h2>Security &amp; data</h2>
 <table>
@@ -68,7 +68,8 @@
 <tr><td>OI45<br><span class="src">OPEN</span></td><td>No screen records asset depreciation: no template posts to /assets/record-depreciation, so depreciation never reaches the books from the UI.</td><td class="src">controller/AssetController.groovy:73</td><td>Medium</td><td>code-reading</td></tr>
 <tr><td>OI46<br><span class="src">OPEN</span></td><td>Validation gaps: payment amount has no maximum; validatePhone and validateStringMinLength have no caller (no backend phone check); no validator tests.</td><td class="src">util/InputValidator.groovy; docs/VALIDATION_MASTER_PLAN.md</td><td>Low</td><td>code-reading</td></tr>
 <tr><td>G40-JS<br><span class="src">OPEN</span></td><td>Form validation JavaScript is copied between the create and edit transaction forms.</td><td class="src">templates/transaction-form.html; templates/transaction-edit-form.html</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>NEW7<br><span class="src">OPEN</span></td><td>Files over the 500-line rule: TransactionService (651), DataPortabilityService (722), JournalBackfillService (587).</td><td class="src">service/</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>NEW7<br><span class="src">OPEN</span></td><td>Files over the 500-line rule: TransactionService (651), DataPortabilityService (767 after the Flyway change), JournalBackfillService (587).</td><td class="src">service/</td><td>Low</td><td>code-reading</td></tr>
+<tr><td>NEW8<br><span class="src">OPEN</span></td><td>Flyway 9.22.3 logs that H2 2.2.224 is newer than it has tested; it works (fresh and existing DB start checked 2026-12-28). Recheck on a Spring Boot upgrade.</td><td class="src">pom.xml</td><td>Low</td><td>code-reading</td></tr>
 </table>
 
 <h2>Fixed</h2>

@@ -15,7 +15,7 @@ any profile under `~/.claude/profiles/` or auto-memory for it, and do not load o
 - Every money event also posts a balanced double-entry voucher (`JournalService.post`, same DB transaction, fail-hard);
   P&L, balance sheet, trial balance, day book and account ledger read `journal_line`.
 - Spring Boot 3.2.11, Java 17, Groovy 4 (all code Groovy), Thymeleaf + `layout.html`, Spring Security form login, H2 file DB `./data/tradingdb`,
-  `ddl-auto=update` (no migrations). Runs only on 127.0.0.1:8080. No CI, no server, no tracker.
+  schema by Flyway (`db/migration/V<n>__*.sql`, `ddl-auto=validate`, since 2026-12-28). Runs only on 127.0.0.1:8080. No CI, no server, no tracker.
 - Owner: Govind Agarwal (only committer). Remote `git@github.com:govindag-606/Business-App.git`; `main` is old (2026-02-25), work is on `feature/standardise`.
 - Not tracked: `references/*.local.md` (machine and account details) and `.claude/runs/` (run state files).
 

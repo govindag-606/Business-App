@@ -95,47 +95,40 @@ class StartupSeed implements CommandLineRunner {
                 log.info("Backfilled Account.category: {} ASSET (CASH/BANK), {} LIABILITY", cashBank, liab)
             }
         } catch (Exception e) {
-            // Table or column missing on a fresh DB where ddl-auto hasn't run yet is harmless —
-            // Hibernate creates the column on the first @Entity load; the next startup backfills.
+            // Flyway has created the schema before this runs, so a failure here is unexpected.
+            // Log it and let startup go on; the next startup retries the backfill.
             log.warn("Account.category backfill skipped: {}", e.message)
         }
     }
 
-    // ddl-auto=update on H2 does NOT widen check constraints Hibernate once wrote
-    // (e.g. CHECK type IN ('SUPPLIER','BUYER','BOTH')). When we add a new enum
-    // value (PROPRIETOR on party, LIABILITY on account), inserts fail with a stale
-    // constraint. Drop any check on those enum columns on startup and let the entity
-    // layer be the enforcer (@Enumerated STRING parses enum names, no silent corruption).
-    //
-    // ponytail: drops ALL check constraints on these two columns. Upgrade path = Flyway
-    // migrations once we care about reversible, auditable schema evolution.
+    // A DB built by the old ddl-auto=update (or a restored backup of one) still holds Hibernate's
+    // enum CHECK lists, e.g. "TYPE" IN('SUPPLIER', 'BUYER'). V1 leaves them out so that adding an
+    // enum value needs no migration; drop the stale ones here. The entity layer enforces the values
+    // (@Enumerated STRING). Range checks such as firm_settings.overdue_threshold_days have no IN-list
+    // and stay. H2 2.2 stores the clause as `col IN(...)`, with or without a space; a one-value enum
+    // (TransactionStatus) becomes `"STATUS" = 'ACTIVE'`. Only H2's automatic names (CONSTRAINT_<n>, which
+    // Hibernate's unnamed checks get) are touched; checks named in a V script are kept.
     private void relaxEnumCheckConstraints() {
-        dropAllCheckConstraints("PARTY")
-        dropAllCheckConstraints("ACCOUNT")
-    }
-
-    private void dropAllCheckConstraints(String table) {
         try {
-            // Drop ONLY the stale enum-value CHECKs on the TYPE column (clauses like `type IN (...)`).
-            // Leaves @DecimalMin / @DecimalMax / NOT NULL derived checks in place so the DB stays a
-            // real safety net for any future raw-SQL write path. H2 2.x stores the clause in
-            // INFORMATION_SCHEMA.CHECK_CONSTRAINTS; TYPE columns on PARTY and ACCOUNT are both named
-            // "TYPE". Match "TYPE" + "IN (" (case-insensitive) to catch only enum-list checks.
-            List<String> names = jdbc.queryForList("""
-                SELECT tc.CONSTRAINT_NAME
+            List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT tc.TABLE_NAME, tc.CONSTRAINT_NAME
                   FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
                   JOIN INFORMATION_SCHEMA.CHECK_CONSTRAINTS cc
-                    ON tc.CONSTRAINT_NAME = cc.CONSTRAINT_NAME
-                 WHERE tc.TABLE_NAME = ? AND tc.CONSTRAINT_TYPE = 'CHECK'
-                   AND UPPER(cc.CHECK_CLAUSE) LIKE '%TYPE%'
-                   AND UPPER(cc.CHECK_CLAUSE) LIKE '% IN (%'
-            """, String.class, table)
-            names.each { name ->
-                jdbc.execute("ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS \"${name}\"".toString())
-                log.info("Dropped stale enum CHECK {} on {}.type", name, table)
+                    ON tc.CONSTRAINT_NAME = cc.CONSTRAINT_NAME AND tc.CONSTRAINT_SCHEMA = cc.CONSTRAINT_SCHEMA
+                 WHERE tc.TABLE_SCHEMA = 'PUBLIC' AND tc.CONSTRAINT_TYPE = 'CHECK'
+                   AND tc.CONSTRAINT_NAME LIKE 'CONSTRAINT\\_%' ESCAPE '\\'
+                   AND (UPPER(cc.CHECK_CLAUSE) LIKE '% IN(%' OR UPPER(cc.CHECK_CLAUSE) LIKE '% IN (%'
+                        OR REGEXP_LIKE(cc.CHECK_CLAUSE, '^"[A-Z_]+" = ''[A-Z_0-9]+''\$'))
+            """)
+            rows.each { row ->
+                // Names come from INFORMATION_SCHEMA (a restored backup can set them): quote-escape both.
+                String table = row.TABLE_NAME.toString().replace('"', '""')
+                String name  = row.CONSTRAINT_NAME.toString().replace('"', '""')
+                jdbc.execute("ALTER TABLE \"PUBLIC\".\"${table}\" DROP CONSTRAINT IF EXISTS \"${name}\"".toString())
+                log.info("Dropped stale enum CHECK {} on {}", row.CONSTRAINT_NAME, row.TABLE_NAME)
             }
         } catch (Exception e) {
-            log.warn("Could not relax check constraints on {}: {}", table, e.message)
+            log.warn("Could not relax enum check constraints: {}", e.message)
         }
     }
 
