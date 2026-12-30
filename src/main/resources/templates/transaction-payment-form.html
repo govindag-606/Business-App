@@ -140,7 +140,7 @@
         <div class="card">
             <div class="card-header">New payment</div>
             <div class="card-body p-4">
-                <form th:action="@{'/transactions/' + ${transaction.id} + '/add-payment'}" method="post" onsubmit="return validatePaymentForm()}">
+                <form th:action="@{'/transactions/' + ${transaction.id} + '/add-payment'}" method="post" onsubmit="return validatePaymentForm()">
                     <input type="hidden" id="transactionPartyId" th:value="${transaction.partyId}">
                     <input type="hidden" id="transactionDueAmount" th:value="${transaction.dueAmount}">
                     <input type="hidden" id="transactionType" th:value="${transaction.type}">

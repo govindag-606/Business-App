@@ -94,7 +94,8 @@
                                 </a>
                                 <th:block th:if="${u.role == 'FIRM'}">
                                     <form th:action="@{/admin/users/{id}/delete(id=${u.id})}" method="post" class="d-inline"
-                                          onsubmit="return confirm('Delete user &quot;' + [[${u.username}]] + '&quot; and ALL their firm data? This cannot be undone.');">
+                                          th:data-username="${u.username}"
+                                          onsubmit="return confirm('Delete user &quot;' + this.dataset.username + '&quot; and ALL their firm data? This cannot be undone.');">
                                         <button type="submit" class="btn btn-outline-danger btn-sm btn-icon" title="Delete user and all data">
                                             <i data-lucide="trash-2"></i>
                                         </button>
