@@ -70,7 +70,7 @@ class IncomeController {
         return "redirect:/income"
     }
 
-    @GetMapping("/income/{id}/delete")
+    @PostMapping("/income/{id}/delete")
     String deleteIncome(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
             incomeService.deleteIncome(id)

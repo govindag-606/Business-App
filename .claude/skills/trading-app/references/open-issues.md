@@ -37,17 +37,14 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW-B | Account opening posts on `LocalDate.now()` so it lands in current FY, not the firm's actual opening | service/AccountService.groovy:86 |
 | NEW-C | Loan EMI uses `LocalDate.now()` + `System.currentTimeMillis()` in sourceRef — duplicate submit posts twice | controller/LoanRepaymentController.groovy:48 |
 | NEW-D | Asset dispose has no closed-FY guard on `disposedOn` (F8b only covers edits) | service/AssetService.groovy (dispose) |
-| NEW-E | Trial balance / balance sheet filter `active != false` — deactivating an account with activity unbalances TB | service/LedgerReportService.groovy |
 | NEW-F | B2C inter-state forced to SGST+CGST; above ₹2.5L should be IGST per place-of-supply | service/GstCalculator.groovy:54 |
 | NEW-G | No GST remittance journal; GST Output + GST Input never cleared | (missing) |
 | NEW-H | Opening Balance Equity never closed to Capital at FY close | service/FinancialYearService.groovy postClosingJournals |
-| NEW-I | `getOrCreateForParty` uses `findAll().find{}` full-table scan; race on concurrent first-post (no unique on partyId) | service/PartyLedgerAccountService.groovy:62 |
+| NEW-I | Race on concurrent first-post of party ledger (no unique DB constraint on `account.party_id`; perf fixed) | service/PartyLedgerAccountService.groovy:62 |
 | NEW-J | CashPayment has no edit / no delete | service/CashPaymentService.groovy |
 | NEW-K | Expense / Income have no edit method | service/ExpenseService.groovy, IncomeService.groovy |
 | NEW-L | Form templates bind entities directly: party-form, product-form, asset-form, income-form, firm-settings-form | templates/ |
-| NEW-M | Destructive GET endpoints: `/expenses/{id}/delete`, `/income/{id}/delete`, `/transactions/{tid}/delete-payment/{pid}` | ExpenseController, IncomeController, TransactionPaymentController |
 | NEW-N | `backup.html` (BackupController) overlaps `data-admin.html` (AdminController) | templates/, controller/ |
-| NEW-O | `@ModelAttribute` naming drift: PartyController uses `"party"` on create, `"partyDetails"` on update | controller/PartyController.groovy |
 | NEW-P | Report data split: `daily-ledger` + dashboard KPIs read legacy tables via ReportService; five ledger reports read journal_line | controller/DailyLedgerController.groovy, DashboardController.groovy |
 | NEW-Q | 4 single-use exception classes could collapse into DomainException/ValidationException | exception/AdvanceBalanceException, BusinessRuleViolationException, InvalidProductException, ReconciliationException |
 | NEW-R | `application-prod.properties` exists but no `spring.profiles.active` ever selects it | src/main/resources/ |
@@ -58,6 +55,10 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW4 | Asset edit pre-fills Acquired on (ISO) | ad60b57 |
 | NEW5 | Firm import remaps FIRM_SETTINGS.DEFAULT_BANK_ACCOUNT_ID | ad60b57 |
 | G40 (line GST) | InvoiceLineItem uses GstCalculator.calculateGstAmount | ad60b57 |
+| NEW-E | TB/BS no longer drop inactive accounts with history | pending |
+| NEW-M | Destructive delete endpoints flipped GET→POST (expenses, income, products, delete-payment) | pending |
+| NEW-O | PartyController ModelAttribute consistent as `party` | pending |
+| NEW-I (perf) | Party-ledger lookup uses indexed `findFirstByPartyId` (race still open) | pending |
 | F1/F2/F3/F4/F5/F6/F7/F8/A1/A2/A6/G35/G41/JM6/JM49/JM60/SG60/SG62/SG64/OI36/OI37/OI38/OI39/OI43/OI44/NEW1/NEW2/NEW3/#04/#05/#07/#10 leak | see git log | 04785c8, 48a6e3a, 6f25d02, c9b196a, 5e2d2a0, 5828391, 22915ea |
 
 ## WONTFIX (owner)

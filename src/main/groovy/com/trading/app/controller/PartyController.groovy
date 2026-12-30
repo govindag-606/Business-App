@@ -98,7 +98,7 @@ class PartyController {
     }
 
     @PostMapping("/{id}")
-    String updateParty(@PathVariable("id") Long id, @Valid @ModelAttribute("partyDetails") Party partyDetails, BindingResult bindingResult,
+    String updateParty(@PathVariable("id") Long id, @Valid @ModelAttribute("party") Party partyDetails, BindingResult bindingResult,
                        Model model, RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
             model.addAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))

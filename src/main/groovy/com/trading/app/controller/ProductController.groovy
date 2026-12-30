@@ -118,7 +118,7 @@ class ProductController {
         product.openingStockRate = qty > 0 ? (openingStockTotal / qty) : 0.0
     }
 
-    @GetMapping("/{id}/delete")
+    @PostMapping("/{id}/delete")
     String deleteProduct(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "product")
         productService.deleteProduct(id)

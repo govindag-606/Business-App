@@ -76,11 +76,10 @@
                             <td class="text-end fw-bold text-danger"
                                 th:text="${'₹' + @inr.fmt(exp.amount)}"></td>
                             <td>
-                                <a th:href="@{/expenses/{id}/delete(id=${exp.id})}"
-                                   class="btn btn-sm btn-outline-danger"
-                                   th:onclick="|return confirm('Delete this expense of ₹' + ${exp.amount} + '? This cannot be undone.')|">
-                                    <i class="bi bi-trash"></i>
-                                </a>
+                                <form th:action="@{/expenses/{id}/delete(id=${exp.id})}" method="post" class="d-inline"
+                                      th:onsubmit="|return confirm('Delete this expense of ₹' + ${exp.amount} + '? This cannot be undone.')|">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                </form>
                             </td>
                         </tr>
                     </tbody>

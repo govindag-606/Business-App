@@ -68,7 +68,7 @@ class ExpenseController {
         return "redirect:/expenses"
     }
 
-    @GetMapping("/expenses/{id}/delete")
+    @PostMapping("/expenses/{id}/delete")
     String deleteExpense(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         expenseService.deleteExpense(id)
         redirectAttributes.addFlashAttribute("success", "Expense deleted successfully.")

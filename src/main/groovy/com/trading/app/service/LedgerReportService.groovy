@@ -58,7 +58,8 @@ class LedgerReportService {
     @Transactional(readOnly = true)
     Map getBalanceSheet(LocalDate asOf = LocalDate.now()) {
         LocalDate from = LocalDate.of(1900, 1, 1)
-        def all = accountRepository.findAll().findAll { it.category != null && it.active != false }
+        // Include inactive accounts too: a deactivated account with historical journal lines must still appear so TB stays balanced.
+        def all = accountRepository.findAll().findAll { it.category != null }
         def bucket = all.groupBy { it.category }
 
         def rows = { List<Account> accs ->
@@ -130,7 +131,7 @@ class LedgerReportService {
     Map getTrialBalance(LocalDate asOf = LocalDate.now()) {
         LocalDate from = LocalDate.of(1900, 1, 1)
         def rows = accountRepository.findAll()
-            .findAll { it.category != null && it.active != false }
+            .findAll { it.category != null }
             .collect { Account a ->
                 BigDecimal signed = journalLineRepository.sumSignedBalance(a.id, from, asOf) ?: 0.0G
                 [ account: a,

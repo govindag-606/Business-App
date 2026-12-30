@@ -76,7 +76,7 @@ class TransactionPaymentController {
         return "redirect:/transactions"
     }
 
-    @GetMapping("/{transactionId}/delete-payment/{paymentId}")
+    @PostMapping("/{transactionId}/delete-payment/{paymentId}")
     String deletePayment(@PathVariable("transactionId") Long transactionId,
                          @PathVariable("paymentId") Long paymentId,
                          RedirectAttributes redirectAttributes) {

@@ -58,8 +58,8 @@ class PartyLedgerAccountService {
         // Auto-seed chart on first use — covers tests and legacy firms.
         chartOfAccountsSeeder.ensureSeededForCurrentTenant()
 
-        // Already linked?
-        def existing = accountRepository.findAll().find { it.partyId == party.id }
+        // Already linked? (indexed lookup, tenant-filtered)
+        def existing = accountRepository.findFirstByPartyId(party.id)
         if (existing != null) return existing
 
         // Determine parent control account from party.type

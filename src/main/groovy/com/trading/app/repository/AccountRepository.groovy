@@ -17,6 +17,9 @@ interface AccountRepository extends JpaRepository<Account, Long> {
     // The one shared lookup for "Capital A/c", "Sales", "Customer Advances", ... (tenant filter applies).
     Account findFirstByIsSystemTrueAndAccountHolderName(String accountHolderName)
 
+    // Party sub-ledger account (one per party per firm). Indexed by PARTY_ID; tenant filter applies.
+    Account findFirstByPartyId(Long partyId)
+
     /**
      * Sum of all CashPayments RECEIVED into a specific account
      */
