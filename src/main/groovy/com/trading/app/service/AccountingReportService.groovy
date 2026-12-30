@@ -63,7 +63,8 @@ class AccountingReportService {
      * TODO: Link transactions to accounts via CashPayment history to get true balances.
      */
     TrialBalanceDTO getTrialBalance(LocalDate asOf) {
-        List<Account> allAccounts = accountRepository.findAll().findAll { it.active }
+        // Include inactive accounts too: a deactivated account with historical activity still belongs on TB (see NEW-E).
+        List<Account> allAccounts = accountRepository.findAll()
 
         List<AccountBalance> balances = allAccounts.collect { account ->
             new AccountBalance(
@@ -220,7 +221,7 @@ class AccountingReportService {
     BalanceSheetDTO getBalanceSheet(LocalDate asOf) {
         if (asOf == null) asOf = LocalDate.now()
 
-        def allAccounts = accountRepository.findAll().findAll { it.active != false }
+        def allAccounts = accountRepository.findAll()  // keep inactive with history — see NEW-E
         BigDecimal cashAndBank = allAccounts
             .findAll { it.type == AccountType.CASH || it.type == AccountType.BANK }
             .sum { accountService.computeBalance(it) } ?: 0.0G

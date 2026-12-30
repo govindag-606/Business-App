@@ -186,7 +186,7 @@ class JournalBackfillService {
             BigDecimal cached = (p.currentBalance ?: 0.0G) +
                 (p.type == PartyType.BUYER    ? (p.advanceGiven ?: 0.0G)    : 0.0G) -
                 (p.type == PartyType.SUPPLIER ? (p.advanceReceived ?: 0.0G) : 0.0G)
-            def partyLedger = accountRepository.findAll().find { it.partyId == p.id }
+            def partyLedger = accountRepository.findFirstByPartyId(p.id)
             if (partyLedger == null) {
                 if (cached.signum() != 0) {
                     log.warn("Party balance drift: party '{}' id={} has cached currentBalance=₹{} but no party-ledger account exists.",
