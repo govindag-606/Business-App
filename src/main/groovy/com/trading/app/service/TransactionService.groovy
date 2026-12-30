@@ -211,31 +211,45 @@ class TransactionService {
                 }
             }
 
-            // Perpetual inventory IN: for a STOCK purchase, transfer the purchase cost
-            // from the Purchases ledger into Inventory (ASSET). This nets the Purchases
-            // account to zero for pure stock buys so Inventory carries the real asset value;
-            // without this, Inventory is only ever credited (on sale/COGS) and goes negative.
-            //   Dr Inventory (ASSET)  /  Cr Purchases (EXPENSE)   = qty × rate
-            // ponytail: single-line only, mirrors existing COGS logic. Multi-line split per
-            // line-item is a known gap (same gap exists for COGS).
+            // JM1 + A3 (owner-approved 2026-12-30): perpetual inventory IN for a STOCK purchase.
+            // Transfer the NET purchase cost (qty × rate − discount, excluding GST) from the
+            // Purchases ledger into Inventory (ASSET) so Inventory carries the real asset value
+            // and the Purchases ledger nets to zero for pure stock buys.
+            //   Dr Inventory (ASSET)  /  Cr Purchases (EXPENSE)   = net taxable
+            // Multi-line bills (lineItems) sum taxable values across lines.
             if (tx.type == TransactionType.PURCHASE
-                && tx.transactionCategory == TransactionCategory.STOCK
-                && tx.quantity != null && tx.quantity.signum() > 0
-                && tx.rate != null && tx.rate.signum() > 0) {
-                Account inventory = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
-                if (inventory != null) {
-                    BigDecimal inventoryValue = tx.quantity.multiply(tx.rate).setScale(2, java.math.RoundingMode.HALF_UP)
-                    if (inventoryValue.signum() > 0) {
+                && tx.transactionCategory == TransactionCategory.STOCK) {
+                BigDecimal stockValue = taxableValueForStock(tx)
+                if (stockValue.signum() > 0) {
+                    Account inventory = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
+                    if (inventory != null) {
                         journalService.post(
                             VoucherType.JOURNAL, tx.transactionDate.toLocalDate(),
-                            "Stock in: ${tx.product?.name ?: 'items'} × ${tx.quantity}",
-                            [ journalService.debit (inventory,     inventoryValue),
-                              journalService.credit(controlLedger, inventoryValue) ],
+                            "Stock in: ${tx.product?.name ?: 'items'}${tx.quantity ? ' × ' + tx.quantity : ''}",
+                            [ journalService.debit (inventory,     stockValue),
+                              journalService.credit(controlLedger, stockValue) ],
                             null, "inventoryIn:${tx.id}" as String, tx.financialYear
                         )
                     }
                 }
             }
+    }
+
+    // Net taxable value a STOCK purchase posts to Inventory — qty × rate − discount, excluding GST.
+    // For multi-line bills, sums each line's taxable portion. A3: discount must reduce stock cost.
+    private BigDecimal taxableValueForStock(Transaction tx) {
+        if (tx.lineItems?.size() > 0) {
+            return (tx.lineItems.sum { li ->
+                BigDecimal q = (li.quantity ?: 0.0G) as BigDecimal
+                BigDecimal r = (li.rate     ?: 0.0G) as BigDecimal
+                BigDecimal d = (li.discountAmount ?: 0.0G) as BigDecimal
+                (q * r - d).max(0.0G)
+            } ?: 0.0G) as BigDecimal
+        }
+        BigDecimal q = (tx.quantity ?: 0.0G)
+        BigDecimal r = (tx.rate ?: 0.0G)
+        BigDecimal d = (tx.discountAmount ?: 0.0G)
+        return (q * r - d).max(0.0G).setScale(2, java.math.RoundingMode.HALF_UP)
     }
 
     // The invoice voucher itself (sourceRef "transaction:{id}"), including any initial-payment leg.

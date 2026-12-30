@@ -9,8 +9,6 @@ All remaining items now have owner decisions logged in `decisions-2026-12-30.md`
 In-flight batch: delete + journal reversal, CN/DN, purchase→stock, multi-line bill, attachment backup, NEW-H, OI46 cap, #15 column drop, NEW-L DTOs, F1b, #10, NEW7 splits, NEW-P unification.
 Done items move to the Fixed table below.
 | #10 | No UI to set backup schedule or run "Backup now" (owner-approved) | controller/AdminController.groovy |
-| JM1 | Purchase does not post stock-in leg (owner-approved: post at net) | service/TransactionService.groovy |
-| A3 | Purchase stock-in ignores discount (owner-approved: net-of-discount) | service/TransactionService.groovy |
 | A4 | No delete for transactions / cash payments / transfers (owner-approved: delete + today-dated reversal + closed-FY lock) | controller/TransactionPaymentController.groovy |
 | L46c | No credit/debit notes (owner-approved: build with original-invoice ref) | (missing) |
 | NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590) > 500 lines (owner-approved split, low priority) | service/ |
@@ -57,7 +55,8 @@ Done items move to the Fixed table below.
 | #15 fix | SearchService/TransactionExportService stopped reading `t.status` after column drop (verifier catch) | 03750c4 |
 | F1b | TenantAwareRepository now overrides getReferenceById/getOne/getById to route through tenant-checked findById | 4f15a73 |
 | SG67 | Firm backup ZIP now carries attachments/<docId>/<basename>; restore side copies files back and updates STORAGE_PATH | 6e4bf20 |
-| SG65 | Bill-import commit creates one Transaction per draft.lines entry (shared party/invoice/date, line's own product/qty/rate); unmatched lines reported in flash | pending |
+| SG65 | Bill-import commit creates one Transaction per draft.lines entry (shared party/invoice/date, line's own product/qty/rate); unmatched lines reported in flash | 8d1def1 |
+| JM1/A3 | STOCK-purchase inventoryIn journal now uses net taxable (qty×rate − discount, excl. GST) via taxableValueForStock helper; also handles multi-line bills | pending |
 | G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
 | G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
 | NEW6 / JM58 / JM59 | JournalBackfillService deleted (owner-approved: too error-prone to trust); reconciliation report kept as read-only diagnostic | pending |
