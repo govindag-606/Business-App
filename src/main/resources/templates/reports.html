@@ -4,51 +4,58 @@
 
 <body>
 <div class="content">
+    <style>
+        .period-tabs .btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+        .report-col { margin-bottom: var(--s-4); }
+        tr.sum-row td { background: var(--surface-2); font-weight: 600; }
+        details.card { margin-bottom: var(--s-4); margin-top: 0; }
+        details.card > summary { padding: var(--s-3) var(--s-4); font-weight: 600; }
+        details.card > .card-body { border-top: 1px solid var(--border); padding: var(--s-4); }
+    </style>
 
     <!-- HEADER -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3><i class="bi bi-bar-chart-line"></i> Business Report</h3>
+    <div class="page-header">
+        <h1>Business Report</h1>
+        <a th:href="@{/transactions/export(fromDate=${fromDate}, toDate=${toDate})}" class="btn btn-outline-secondary">
+            <i data-lucide="download"></i> Export transactions (CSV)
+        </a>
     </div>
 
     <!-- PERIOD SELECTOR -->
     <div class="card mb-4">
         <div class="card-body">
-            <div class="btn-group">
-                <a th:href="@{/reports(period='today')}" class="btn btn-outline-dark"
-                   th:classappend="${period == 'today'} ? 'active' : ''">
-                    <i class="bi bi-calendar-day"></i> Today</a>
+            <div class="d-flex flex-wrap gap-2 period-tabs">
+                <a th:href="@{/reports(period='today')}" class="btn btn-outline-secondary"
+                   th:classappend="${period == 'today'} ? 'active' : ''">Today</a>
 
-                <a th:href="@{/reports(period='week')}" class="btn btn-outline-dark"
-                   th:classappend="${period == 'week'} ? 'active' : ''">
-                    <i class="bi bi-calendar-week"></i> This Week</a>
+                <a th:href="@{/reports(period='week')}" class="btn btn-outline-secondary"
+                   th:classappend="${period == 'week'} ? 'active' : ''">This Week</a>
 
-                <a th:href="@{/reports(period='month')}" class="btn btn-outline-dark"
-                   th:classappend="${period == 'month'} ? 'active' : ''">
-                    <i class="bi bi-calendar-month"></i> This Month</a>
+                <a th:href="@{/reports(period='month')}" class="btn btn-outline-secondary"
+                   th:classappend="${period == 'month'} ? 'active' : ''">This Month</a>
 
-                <a th:href="@{/reports(period='quarter')}" class="btn btn-outline-dark"
-                   th:classappend="${period == 'quarter'} ? 'active' : ''">
-                    <i class="bi bi-calendar3"></i> Last 3 Months</a>
+                <a th:href="@{/reports(period='quarter')}" class="btn btn-outline-secondary"
+                   th:classappend="${period == 'quarter'} ? 'active' : ''">Last 3 Months</a>
 
-                <a th:href="@{/reports(period='custom')}" class="btn btn-outline-dark"
+                <a th:href="@{/reports(period='custom')}" class="btn btn-outline-secondary"
                    th:classappend="${period == 'custom'} ? 'active' : ''">
-                    <i class="bi bi-calendar-range"></i> Custom</a>
+                    <i data-lucide="calendar"></i> Custom</a>
             </div>
 
             <div th:if="${period == 'custom'}" class="mt-3">
-                <form th:action="@{/reports}" method="get" class="row g-3">
+                <form th:action="@{/reports}" method="get" class="d-flex flex-wrap gap-2">
                     <input type="hidden" name="period" value="custom">
 
-                    <div class="col-md-4">
+                    <div>
                         <input type="date" class="form-control" name="fromDate" th:value="${fromDate}">
                     </div>
 
-                    <div class="col-md-4">
+                    <div>
                         <input type="date" class="form-control" name="toDate" th:value="${toDate}">
                     </div>
 
-                    <div class="col-md-4">
-                        <button type="submit" class="btn btn-dark w-100"><i class="bi bi-play-fill"></i> Generate</button>
+                    <div>
+                        <button type="submit" class="btn btn-primary"><i data-lucide="play"></i> Generate</button>
                     </div>
                 </form>
             </div>
@@ -63,60 +70,45 @@
 
     <!-- NO DATA -->
     <div th:if="${error == null and (reportData == null or reportData.summary == null or !reportData.summary.hasData)}"
-         class="alert alert-warning">
+         class="card empty-state mb-4">
         No transactions found in this period.
     </div>
 
     <div th:if="${error == null and reportData != null and reportData.summary != null and reportData.summary.hasData}">
 
         <!-- ================== TOP SUMMARY ================== -->
-        <div class="row mb-4">
-
-            <div class="col-md-3">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body">
-                        <small class="text-muted">Sales</small>
-                        <h4 th:text="|₹${@inr.fmt(reportData.profit.totalSalesRevenue)}|"></h4>
-                    </div>
+        <div class="grid-stats mb-4">
+            <div>
+                <div class="card stat-card">
+                    <div class="stat-label">Sales</div>
+                    <div class="stat-value" th:text="|₹${@inr.fmt(reportData.profit.totalSalesRevenue)}|"></div>
                 </div>
             </div>
-
-            <div class="col-md-3">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body">
-                        <small class="text-muted">Purchases</small>
-                        <h4 th:text="|₹${@inr.fmt(reportData.profit.totalPurchaseCost)}|"></h4>
-                    </div>
+            <div>
+                <div class="card stat-card">
+                    <div class="stat-label">Purchases</div>
+                    <div class="stat-value" th:text="|₹${@inr.fmt(reportData.profit.totalPurchaseCost)}|"></div>
                 </div>
             </div>
-
-            <div class="col-md-3">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body">
-                        <small class="text-muted">Gross Profit</small>
-                        <h4 th:classappend="${reportData.profit.grossProfit >= 0} ? 'text-success' : 'text-danger'"
-                            th:text="|₹${@inr.fmt(reportData.profit.grossProfit)}|"></h4>
-                    </div>
+            <div>
+                <div class="card stat-card">
+                    <div class="stat-label">Gross Profit</div>
+                    <div class="stat-value" th:classappend="${reportData.profit.grossProfit >= 0} ? 'text-success' : 'text-danger'"
+                         th:text="|₹${@inr.fmt(reportData.profit.grossProfit)}|"></div>
                 </div>
             </div>
-
-            <div class="col-md-3">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body">
-                        <small class="text-muted">Net Cash Flow</small>
-                        <h4 th:classappend="${reportData.cashFlow.netCashFlow >= 0} ? 'text-success' : 'text-danger'"
-                            th:text="|₹${@inr.fmt(reportData.cashFlow.netCashFlow)}|"></h4>
-                    </div>
+            <div>
+                <div class="card stat-card">
+                    <div class="stat-label">Net Cash Flow</div>
+                    <div class="stat-value" th:classappend="${reportData.cashFlow.netCashFlow >= 0} ? 'text-success' : 'text-danger'"
+                         th:text="|₹${@inr.fmt(reportData.cashFlow.netCashFlow)}|"></div>
                 </div>
             </div>
-
         </div>
 
         <!-- ================== PROFIT TABLE ================== -->
-        <div class="card mb-4">
-            <div class="card-header">
-                <strong>Profit Summary</strong>
-            </div>
+        <details class="card" open>
+            <summary>Profit Summary</summary>
             <div class="card-body">
                 <div class="table-responsive">
                 <table class="table table-sm">
@@ -130,7 +122,7 @@
                         <td class="text-end"
                             th:text="|₹${@inr.fmt(reportData.profit.costOfGoodsSold)}|"></td>
                     </tr>
-                    <tr class="table-light">
+                    <tr class="sum-row">
                         <td><strong>Gross Profit</strong></td>
                         <td class="text-end fw-bold"
                             th:text="|₹${@inr.fmt(reportData.profit.grossProfit)}|"></td>
@@ -143,17 +135,15 @@
                 </table>
                 </div>
             </div>
-        </div>
+        </details>
 
         <!-- ================== CASH MOVEMENT ================== -->
-        <div class="card mb-4">
-            <div class="card-header">
-                <strong>Cash Movement</strong>
-            </div>
+        <details class="card" open>
+            <summary>Cash Movement</summary>
             <div class="card-body">
                 <div class="row">
 
-                    <div class="col-md-6">
+                    <div class="col-md-6 col-12">
                         <div class="table-responsive">
                         <table class="table table-sm">
                             <tr>
@@ -166,7 +156,7 @@
                                 <td class="text-end"
                                     th:text="|₹${@inr.fmt(reportData.cashFlow.advanceReceived)}|"></td>
                             </tr>
-                            <tr class="table-light">
+                            <tr class="sum-row">
                                 <td><strong>Total Cash In</strong></td>
                                 <td class="text-end fw-bold"
                                     th:text="|₹${@inr.fmt(reportData.cashFlow.totalCashIn)}|"></td>
@@ -175,7 +165,7 @@
                         </div>
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-6 col-12">
                         <div class="table-responsive">
                         <table class="table table-sm">
                             <tr>
@@ -188,7 +178,7 @@
                                 <td class="text-end"
                                     th:text="|₹${@inr.fmt(reportData.cashFlow.advancePaid)}|"></td>
                             </tr>
-                            <tr class="table-light">
+                            <tr class="sum-row">
                                 <td><strong>Total Cash Out</strong></td>
                                 <td class="text-end fw-bold"
                                     th:text="|₹${@inr.fmt(reportData.cashFlow.totalCashOut)}|"></td>
@@ -199,18 +189,16 @@
 
                 </div>
             </div>
-        </div>
+        </details>
 
         <!-- ================== OUTSTANDING ================== -->
-        <div class="card mb-4">
-            <div class="card-header">
-                <strong>Outstanding Position</strong>
-            </div>
+        <details class="card" open>
+            <summary>Outstanding Position</summary>
             <div class="card-body">
                 <div class="row">
 
-                    <div class="col-md-6">
-                        <h6>Receivables</h6>
+                    <div class="col-md-6 col-12 report-col">
+                        <div class="text-uppercase text-subtle fw-bold mb-2">Receivables</div>
                         <div class="table-responsive">
                         <table class="table table-sm">
                             <tr th:each="d : ${reportData.outstanding.debtors}">
@@ -224,8 +212,8 @@
                         <span th:text="|₹${@inr.fmt(reportData.outstanding.totalDebtors)}|"></span>
                     </div>
 
-                    <div class="col-md-6">
-                        <h6>Payables</h6>
+                    <div class="col-md-6 col-12 report-col">
+                        <div class="text-uppercase text-subtle fw-bold mb-2">Payables</div>
                         <div class="table-responsive">
                         <table class="table table-sm">
                             <tr th:each="c : ${reportData.outstanding.creditors}">
@@ -241,115 +229,107 @@
 
                 </div>
             </div>
-        </div>
+        </details>
 
         <!-- ================== INVENTORY ================== -->
-        <div class="card">
-            <div class="card-header">
-                <strong>Inventory Position</strong>
-            </div>
+        <details class="card" open>
+            <summary>Inventory Position</summary>
             <div class="card-body">
                 <div class="table-responsive">
-                <table class="table table-striped">
+                <table class="table table-sm">
                     <thead>
                     <tr>
                         <th>Product</th>
-                        <th>Quantity</th>
-                        <th>Avg Cost</th>
-                        <th>Stock Value</th>
+                        <th class="text-end">Quantity</th>
+                        <th class="text-end">Avg Cost</th>
+                        <th class="text-end">Stock Value</th>
                     </tr>
                     </thead>
                     <tbody>
                     <tr th:each="item : ${reportData.stock.stockAnalysis}">
                         <td th:text="${item.productName}"></td>
-                        <td th:text="|${@inr.fmt(item.quantity)} ${item.unit}|"></td>
-                        <td th:text="|₹${@inr.fmt(item.averagePrice)}|"></td>
-                        <td th:text="|₹${@inr.fmt(item.stockValue)}|"></td>
+                        <td class="text-end" th:text="|${@inr.fmt(item.quantity)} ${item.unit}|"></td>
+                        <td class="text-end" th:text="|₹${@inr.fmt(item.averagePrice)}|"></td>
+                        <td class="text-end" th:text="|₹${@inr.fmt(item.stockValue)}|"></td>
                     </tr>
                     </tbody>
                 </table>
                 </div>
             </div>
-        </div>
+        </details>
 
     </div>
 
     <!-- Accounting Reports (ISSUE-07 wire-up) -->
     <div th:if="${pnl != null or cashFlow != null}" class="mt-4">
-        <h3 class="mb-3"><i class="bi bi-journal-text"></i> Accounting Reports</h3>
+        <h2 class="mb-3">Accounting Reports</h2>
 
         <div class="row">
             <!-- Profit & Loss -->
-            <div class="col-md-6 mb-4" th:if="${pnl != null}">
-                <div class="card">
-                    <div class="card-header bg-primary text-white">
-                        <h5 class="card-title mb-0">Profit &amp; Loss</h5>
-                    </div>
+            <div class="col-md-6 col-12 report-col" th:if="${pnl != null}">
+                <details class="card" open>
+                    <summary>Profit &amp; Loss</summary>
                     <div class="card-body">
                         <table class="table table-sm mb-0">
                             <tr><td>Sales</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.sales)}|"></td></tr>
                             <tr><td>− Cost of Goods Sold</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.cogs)}|"></td></tr>
-                            <tr class="table-info fw-bold"><td>Gross Profit</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.grossProfit)}|"></td></tr>
+                            <tr class="sum-row"><td>Gross Profit</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.grossProfit)}|"></td></tr>
                             <tr><td>+ Other Income</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.otherIncome)}|"></td></tr>
                             <tr><td>− Operating Expenses</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.operatingExpenses)}|"></td></tr>
-                            <tr class="table-success fw-bold"><td>Net Profit</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.netProfit)}|"></td></tr>
+                            <tr class="sum-row"><td>Net Profit</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.netProfit)}|"></td></tr>
                             <tr><td class="text-muted small">Gross Margin</td><td class="text-end text-muted small" th:text="${pnl.grossMarginPercent + '%'}"></td></tr>
                         </table>
                     </div>
-                </div>
+                </details>
             </div>
 
             <!-- Cash Flow -->
-            <div class="col-md-6 mb-4" th:if="${cashFlow != null}">
-                <div class="card">
-                    <div class="card-header bg-info text-white">
-                        <h5 class="card-title mb-0">Cash Flow</h5>
-                    </div>
+            <div class="col-md-6 col-12 report-col" th:if="${cashFlow != null}">
+                <details class="card" open>
+                    <summary>Cash Flow</summary>
                     <div class="card-body">
                         <table class="table table-sm mb-0">
                             <tr><td>Cash In</td><td class="text-end text-success" th:text="|₹${@inr.fmt(cashFlow.cashIn)}|"></td></tr>
                             <tr><td>Cash Out</td><td class="text-end text-danger" th:text="|₹${@inr.fmt(cashFlow.cashOut)}|"></td></tr>
-                            <tr class="table-info fw-bold"><td>Net Cash Flow</td><td class="text-end" th:text="|₹${@inr.fmt(cashFlow.netCashFlow)}|"></td></tr>
+                            <tr class="sum-row"><td>Net Cash Flow</td><td class="text-end" th:text="|₹${@inr.fmt(cashFlow.netCashFlow)}|"></td></tr>
                         </table>
                     </div>
-                </div>
+                </details>
             </div>
         </div>
 
         <!-- Balance Sheet (sourced from journal_line, lists accounts by name) -->
-        <div class="card mb-4" th:if="${ledgerBalanceSheet != null}">
-            <div class="card-header bg-dark text-white">
-                <h5 class="card-title mb-0"><i class="bi bi-journal-check"></i> Balance Sheet (as of <span th:text="${toDate}">today</span>)</h5>
-            </div>
+        <details class="card" open th:if="${ledgerBalanceSheet != null}">
+            <summary>Balance Sheet (as of <span th:text="${toDate}">today</span>)</summary>
             <div class="card-body">
                 <div class="row">
-                    <div class="col-md-6">
-                        <h6 class="text-success">Assets</h6>
+                    <div class="col-md-6 col-12">
+                        <div class="text-uppercase text-subtle fw-bold mb-2">Assets</div>
                         <table class="table table-sm">
                             <tr th:each="row : ${ledgerBalanceSheet.assets}">
                                 <td th:text="${row.account.accountHolderName}"></td>
                                 <td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td>
                             </tr>
-                            <tr class="table-success fw-bold"><td>Total Assets</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.assetTotal)}|"></td></tr>
+                            <tr class="sum-row"><td>Total Assets</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.assetTotal)}|"></td></tr>
                         </table>
                     </div>
-                    <div class="col-md-6">
-                        <h6 class="text-warning">Liabilities</h6>
+                    <div class="col-md-6 col-12">
+                        <div class="text-uppercase text-subtle fw-bold mb-2">Liabilities</div>
                         <table class="table table-sm">
                             <tr th:each="row : ${ledgerBalanceSheet.liabilities}">
                                 <td th:text="${row.account.accountHolderName}"></td>
                                 <td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td>
                             </tr>
-                            <tr class="table-warning fw-bold"><td>Total Liabilities</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.liabilityTotal)}|"></td></tr>
+                            <tr class="sum-row"><td>Total Liabilities</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.liabilityTotal)}|"></td></tr>
                         </table>
-                        <h6 class="text-primary mt-3">Equity</h6>
+                        <div class="text-uppercase text-subtle fw-bold mt-3 mb-2">Equity</div>
                         <table class="table table-sm">
                             <tr th:each="row : ${ledgerBalanceSheet.equity}">
                                 <td th:text="${row.account.accountHolderName}"></td>
                                 <td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td>
                             </tr>
                             <tr><td>+ Current period P&amp;L</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.currentPeriodProfit)}|"></td></tr>
-                            <tr class="table-primary fw-bold"><td>Net Worth</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.netWorth)}|"></td></tr>
+                            <tr class="sum-row"><td>Net Worth</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.netWorth)}|"></td></tr>
                         </table>
                     </div>
                 </div>
@@ -359,13 +339,11 @@
                     This means the journal is unbalanced — report a bug.
                 </div>
             </div>
-        </div>
+        </details>
 
         <!-- Trial Balance (every account with non-zero balance) -->
-        <div class="card mb-4" th:if="${ledgerTrialBalance != null and ledgerTrialBalance.rows != null and !ledgerTrialBalance.rows.empty}">
-            <div class="card-header bg-dark text-white">
-                <h5 class="card-title mb-0"><i class="bi bi-journal-check"></i> Trial Balance (as of <span th:text="${toDate}">today</span>)</h5>
-            </div>
+        <details class="card" open th:if="${ledgerTrialBalance != null and ledgerTrialBalance.rows != null and !ledgerTrialBalance.rows.empty}">
+            <summary>Trial Balance (as of <span th:text="${toDate}">today</span>)</summary>
             <div class="card-body p-0">
                 <table class="table table-sm mb-0">
                     <thead>
@@ -379,7 +357,7 @@
                             <td class="text-end" th:text="${r.cr.signum() > 0} ? |₹${@inr.fmt(r.cr)}| : '-'"></td>
                         </tr>
                     </tbody>
-                    <tfoot class="table-light fw-bold">
+                    <tfoot>
                         <tr>
                             <td colspan="2">Totals</td>
                             <td class="text-end" th:text="|₹${@inr.fmt(ledgerTrialBalance.drTotal)}|"></td>
@@ -388,7 +366,7 @@
                     </tfoot>
                 </table>
             </div>
-        </div>
+        </details>
     </div>
 
 </div>

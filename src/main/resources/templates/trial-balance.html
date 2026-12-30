@@ -3,11 +3,11 @@
       th:replace="~{layout :: html(title='Trial Balance', content=~{::.content})}">
 <body>
 <div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3><i class="bi bi-list-check"></i> Trial Balance</h3>
+    <div class="page-header">
+        <h1>Trial Balance</h1>
         <form method="get" class="d-flex gap-2">
             <input type="date" name="asOf" class="form-control" th:value="${tb.asOf}">
-            <button type="submit" class="btn btn-primary">As of</button>
+            <button type="submit" class="btn btn-primary text-nowrap">As of</button>
         </form>
     </div>
 
@@ -21,29 +21,33 @@
         </span>
     </div>
 
-    <table class="table table-sm table-bordered">
-        <thead class="table-dark">
-            <tr><th>Account</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr>
-        </thead>
-        <tbody>
-            <tr th:each="row : ${tb.rows}">
-                <td>
-                    <small class="text-muted" th:text="${row.account.category}"></small>
-                    <br/><a th:href="@{'/account-ledger/' + ${row.account.id}}" th:text="${row.account.accountHolderName}"></a>
-                </td>
-                <td class="text-end" th:text="${row.dr.signum() > 0 ? '₹' + @inr.fmt(row.dr) : ''}"></td>
-                <td class="text-end" th:text="${row.cr.signum() > 0 ? '₹' + @inr.fmt(row.cr) : ''}"></td>
-            </tr>
-            <tr th:if="${tb.rows.empty}"><td colspan="3" class="text-muted text-center">No account activity yet.</td></tr>
-        </tbody>
-        <tfoot class="table-light">
-            <tr>
-                <th>Totals</th>
-                <th class="text-end" th:text="${'₹' + @inr.fmt(tb.drTotal)}"></th>
-                <th class="text-end" th:text="${'₹' + @inr.fmt(tb.crTotal)}"></th>
-            </tr>
-        </tfoot>
-    </table>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead>
+                    <tr><th>Account</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${tb.rows}">
+                        <td>
+                            <small class="text-uppercase text-subtle" th:text="${row.account.category}"></small>
+                            <br/><a th:href="@{'/account-ledger/' + ${row.account.id}}" th:text="${row.account.accountHolderName}"></a>
+                        </td>
+                        <td class="text-end" th:text="${row.dr.signum() > 0 ? '₹' + @inr.fmt(row.dr) : ''}"></td>
+                        <td class="text-end" th:text="${row.cr.signum() > 0 ? '₹' + @inr.fmt(row.cr) : ''}"></td>
+                    </tr>
+                    <tr th:if="${tb.rows.empty}"><td colspan="3" class="text-muted text-center">No account activity yet.</td></tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>Totals</td>
+                        <td class="text-end" th:text="${'₹' + @inr.fmt(tb.drTotal)}"></td>
+                        <td class="text-end" th:text="${'₹' + @inr.fmt(tb.crTotal)}"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
 </div>
 </body>
 </html>

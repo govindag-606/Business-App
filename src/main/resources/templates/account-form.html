@@ -5,23 +5,14 @@
 )}">
 <head>
     <title>Account</title>
-    <style>
-        #bankFields {
-            background-color: #f8f9fa;
-            border-radius: 0.5rem;
-            padding: 1.25rem 1.25rem 0.25rem;
-            border-left: 3px solid #0d6efd;
-        }
-    </style>
 </head>
 <body>
-<div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>
-            <i class="bi bi-bank"></i>
-            <span th:text="${account?.id != null} ? 'Edit Account' : 'New Account'">Account</span>
-        </h2>
-        <a th:href="@{/accounts}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+<div class="content mx-auto" style="max-width: 760px;">
+    <div class="page-header">
+        <h1 th:text="${account?.id != null} ? 'Edit Account' : 'New Account'">Account</h1>
+        <div class="page-actions">
+            <a th:href="@{/accounts}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+        </div>
     </div>
 
     <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
@@ -34,12 +25,14 @@
             <form th:object="${form}" th:action="${account != null and account.id != null} ? @{/accounts/{id}(id=${account.id})} : @{/accounts}"
                   method="post">
                 <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger alert-dismissible fade show">
-                    <div th:each="err : ${#fields.allErrors()}" th:text="${err.defaultMessage}"></div>
+                    <div>
+                        <div th:each="err : ${#fields.allErrors()}" th:text="${err.defaultMessage}"></div>
+                    </div>
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
 
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <div class="mb-3">
                             <label for="type" class="form-label">Account Type *</label>
                             <select class="form-control" th:classappend="${#fields.hasErrors('type')} ? 'is-invalid'"
@@ -54,26 +47,11 @@
                                 <span th:errors="*{type}"></span>
                             </div>
                             <div th:if="${hasCashAccount and !editingCashAccount}" class="form-text text-muted">
-                                <i class="bi bi-info-circle"></i> Cash account already exists — only one allowed. Deactivate it first to replace.
+                                <i data-lucide="info" class="icon-sm"></i> Cash account already exists — only one allowed. Deactivate it first to replace.
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label for="accountHolderName" class="form-label">Account Holder Name *</label>
-                            <input type="text" class="form-control" th:classappend="${#fields.hasErrors('accountHolderName')} ? 'is-invalid'"
-                                   id="accountHolderName" th:field="*{accountHolderName}" required minlength="2" maxlength="255"
-                                   placeholder="e.g. M/S Bankey Bihari Trading (or Cash in Hand for cash)">
-                            <div th:if="${#fields.hasErrors('accountHolderName')}" class="invalid-feedback d-block">
-                                <span th:errors="*{accountHolderName}"></span>
-                            </div>
-                            <div class="form-text">For BANK: legal name registered with the bank (KYC name) — also printed on invoices. For CASH: just a label like "Cash in Hand".</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <div class="mb-3">
                             <label for="category" class="form-label">Category</label>
                             <select class="form-control" th:classappend="${#fields.hasErrors('category')} ? 'is-invalid'"
@@ -87,7 +65,21 @@
                             <div class="form-text">Cash and Bank accounts are ASSET; loans are LIABILITY.</div>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                </div>
+
+                <div class="mb-3">
+                    <label for="accountHolderName" class="form-label">Account Holder Name *</label>
+                    <input type="text" class="form-control" th:classappend="${#fields.hasErrors('accountHolderName')} ? 'is-invalid'"
+                           id="accountHolderName" th:field="*{accountHolderName}" required minlength="2" maxlength="255"
+                           placeholder="e.g. M/S Bankey Bihari Trading (or Cash in Hand for cash)">
+                    <div th:if="${#fields.hasErrors('accountHolderName')}" class="invalid-feedback d-block">
+                        <span th:errors="*{accountHolderName}"></span>
+                    </div>
+                    <div class="form-text">For BANK: legal name registered with the bank (KYC name) — also printed on invoices. For CASH: just a label like "Cash in Hand".</div>
+                </div>
+
+                <div class="row">
+                    <div class="col-12 col-md-6">
                         <div class="mb-3">
                             <label for="openingBalance" class="form-label">Opening Balance (₹)</label>
                             <input type="number" class="form-control" th:classappend="${#fields.hasErrors('openingBalance')} ? 'is-invalid'"
@@ -97,11 +89,15 @@
                             <div th:if="${#fields.hasErrors('openingBalance')}" class="invalid-feedback d-block">
                                 <span th:errors="*{openingBalance}"></span>
                             </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="mb-3">
                             <div class="form-text" th:if="${account == null or account.id == null}">
                                 Amount already in this account before app usage started. For CASH/BANK, treated as owner's capital contribution. For LIABILITY (loan), treated as a pre-existing debt against Opening Balance Equity — <strong>editable until the first transaction</strong>.
                             </div>
                             <div class="form-text text-success" th:if="${account != null and account.id != null and (openingBalanceEditable ?: false)}">
-                                <i class="bi bi-pencil"></i> Still editable — no activity yet. The old opening journal will be re-posted with the new amount.
+                                <i data-lucide="pencil" class="icon-sm"></i> Still editable — no activity yet. The old opening journal will be re-posted with the new amount.
                             </div>
                             <div class="form-text" th:if="${account != null and account.id != null and !(openingBalanceEditable ?: false)}">
                                 Opening balance is frozen — this account has activity (payments, expenses, income, or transfers). To correct, deactivate it and create a new one.
@@ -111,10 +107,10 @@
                 </div>
 
                 <!-- Bank-specific fields — shown/hidden by JS below -->
-                <div id="bankFields" class="mb-3">
-                    <h6 class="mb-3"><i class="bi bi-bank2"></i> Bank Details</h6>
+                <div id="bankFields" class="border-top pt-3">
+                    <h3 class="d-flex align-items-center gap-2 mb-3"><i data-lucide="landmark"></i> Bank Details</h3>
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-12 col-md-6">
                             <div class="mb-3">
                                 <label for="bankName" class="form-label">Bank Name *</label>
                                 <input type="text" class="form-control" th:classappend="${#fields.hasErrors('bankName')} ? 'is-invalid'"
@@ -125,7 +121,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-12 col-md-6">
                             <div class="mb-3">
                                 <label for="accountNumber" class="form-label">Account Number *</label>
                                 <input type="text" class="form-control" th:classappend="${#fields.hasErrors('accountNumber')} ? 'is-invalid'"
@@ -136,7 +132,7 @@
                                 <div class="form-text">Required for Bank accounts — each bank account number must be unique.</div>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-12 col-md-6">
                             <div class="mb-3">
                                 <label for="ifscCode" class="form-label">IFSC Code</label>
                                 <input type="text" class="form-control" th:classappend="${#fields.hasErrors('ifscCode')} ? 'is-invalid'"
@@ -149,7 +145,7 @@
                                 <div class="form-text">Uppercase letters and digits only (e.g. HDFC0001234)</div>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-12 col-md-6">
                             <div class="mb-3">
                                 <label for="bankBranch" class="form-label">Branch</label>
                                 <input type="text" class="form-control" th:classappend="${#fields.hasErrors('bankBranch')} ? 'is-invalid'"
@@ -163,13 +159,11 @@
                     </div>
                 </div>
 
-                <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-3">
+                <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                    <a th:href="@{/accounts}" class="btn btn-ghost">Cancel</a>
                     <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-check-circle"></i> Save Account
+                        <i data-lucide="check"></i> Save Account
                     </button>
-                    <a th:href="@{/accounts}" class="btn btn-secondary">
-                        <i class="bi bi-x-circle"></i> Cancel
-                    </a>
                 </div>
             </form>
         </div>

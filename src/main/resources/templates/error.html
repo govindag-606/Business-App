@@ -6,48 +6,39 @@
 <head><title>Error</title></head>
 <body>
 <div class="content">
-    <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6">
-            <div class="alert alert-danger shadow-sm mt-4" role="alert">
-                <div class="d-flex align-items-start">
-                    <i class="bi bi-exclamation-triangle-fill fs-2 me-3 text-danger"></i>
-                    <div class="flex-grow-1">
-                        <h4 class="alert-heading mb-2">
-                            <span th:switch="${status}">
-                                <span th:case="400">Bad request</span>
-                                <span th:case="403">Access denied</span>
-                                <span th:case="404">Page not found</span>
-                                <span th:case="500">Something went wrong</span>
-                                <span th:case="*">Error</span>
-                            </span>
-                        </h4>
-                        <p class="mb-2" th:text="${error} ?: 'An unexpected error occurred.'">An error occurred</p>
-                        <p class="mb-2 small text-muted" th:if="${message != null and message != ''}" th:text="${message}"></p>
+    <div class="card mx-auto mt-5" style="max-width: 480px;" role="alert">
+        <div class="card-body empty-state">
+            <i data-lucide="alert-triangle" class="mx-auto"></i>
+            <h3>
+                <span th:switch="${status}">
+                    <span th:case="400">Bad request</span>
+                    <span th:case="403">Access denied</span>
+                    <span th:case="404">Page not found</span>
+                    <span th:case="500">Something went wrong</span>
+                    <span th:case="*">Error</span>
+                </span>
+            </h3>
+            <p class="mb-2" th:text="${error} ?: 'An unexpected error occurred.'">An error occurred</p>
+            <p class="mb-2 small text-muted" th:if="${message != null and message != ''}" th:text="${message}"></p>
 
-                        <hr th:if="${errorRef != null or path != null}">
-                        <dl class="row small text-muted mb-0" th:if="${errorRef != null or path != null}">
-                            <dt class="col-sm-3" th:if="${errorRef != null}">Reference</dt>
-                            <dd class="col-sm-9" th:if="${errorRef != null}"><code th:text="${errorRef}">ABC12345</code></dd>
-                            <dt class="col-sm-3" th:if="${path != null}">Page</dt>
-                            <dd class="col-sm-9" th:if="${path != null}"><code th:text="${path}">/some/path</code></dd>
-                        </dl>
-                    </div>
-                </div>
-                <hr>
-                <div class="d-flex gap-2">
-                    <a href="/" class="btn btn-primary btn-sm">
-                        <i class="bi bi-house"></i> Back to Dashboard
-                    </a>
-                    <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm">
-                        <i class="bi bi-arrow-left"></i> Go Back
-                    </a>
-                </div>
+            <hr th:if="${errorRef != null or path != null}">
+            <dl class="small text-muted text-start text-break" style="display: grid; grid-template-columns: auto 1fr; gap: 4px 12px;"
+                th:if="${errorRef != null or path != null}">
+                <dt th:if="${errorRef != null}">Reference</dt>
+                <dd th:if="${errorRef != null}"><code th:text="${errorRef}">ABC12345</code></dd>
+                <dt th:if="${path != null}">Page</dt>
+                <dd th:if="${path != null}"><code th:text="${path}">/some/path</code></dd>
+            </dl>
+
+            <div class="d-flex justify-content-center gap-2 mt-4">
+                <a href="/" class="btn btn-primary">Go home</a>
+                <a href="javascript:history.back()" class="btn btn-outline-secondary">Go Back</a>
             </div>
-            <p class="small text-muted text-center mt-2" th:if="${errorRef != null}">
-                Share the reference ID above when reporting this error.
-            </p>
         </div>
     </div>
+    <p class="small text-muted text-center mt-2" th:if="${errorRef != null}">
+        Share the reference ID above when reporting this error.
+    </p>
 </div>
 </body>
 </html>

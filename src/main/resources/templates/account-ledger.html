@@ -3,42 +3,54 @@
       th:replace="~{layout :: html(title='Account Ledger', content=~{::.content})}">
 <body>
 <div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3><i class="bi bi-journal"></i>
-            <span th:text="${ledger.account.accountHolderName}"></span>
-            <small class="text-muted" th:text="${ledger.account.category}"></small>
-        </h3>
-        <form method="get" class="d-flex gap-2">
-            <input type="date" name="from" class="form-control" th:value="${ledger.from}">
-            <input type="date" name="to"   class="form-control" th:value="${ledger.to}">
+    <!-- Inside .content so the layout keeps it: drops row rules for a borderless ledger -->
+    <style>.ledger-table th, .ledger-table td { border-bottom: 0; }</style>
+
+    <div class="page-header">
+        <div>
+            <h1 class="d-flex align-items-center gap-2 flex-wrap">
+                <span th:text="${ledger.account.accountHolderName}"></span>
+                <small class="chip" th:text="${ledger.account.category}"></small>
+            </h1>
+            <div class="page-subtitle">Account ledger</div>
+        </div>
+        <form method="get" class="d-flex gap-2 align-items-center">
+            <input type="date" name="from" class="form-control" th:value="${ledger.from}" aria-label="From date">
+            <input type="date" name="to"   class="form-control" th:value="${ledger.to}" aria-label="To date">
             <button type="submit" class="btn btn-primary">Show</button>
         </form>
     </div>
 
-    <table class="table table-sm table-bordered">
-        <thead class="table-dark">
-            <tr><th>Date</th><th>Voucher</th><th>Voucher No.</th><th>Narration</th><th class="text-end">Dr</th><th class="text-end">Cr</th><th class="text-end">Balance</th></tr>
-        </thead>
-        <tbody>
-            <tr class="table-light">
-                <td colspan="6"><em>Opening balance</em></td>
-                <td class="text-end" th:text="${'₹' + @inr.fmt(ledger.openingNatural)}"></td>
-            </tr>
-            <tr th:each="row : ${ledger.rows}">
-                <td th:text="${#temporals.format(row.line.journalEntry.entryDate, 'dd MMM yyyy')}"></td>
-                <td th:text="${row.line.journalEntry.voucherType}"></td>
-                <td th:text="${row.line.journalEntry.voucherNumber ?: '—'}"></td>
-                <td th:text="${row.line.journalEntry.narration}"></td>
-                <td class="text-end" th:text="${row.line.debit.signum() > 0 ? '₹' + @inr.fmt(row.line.debit) : ''}"></td>
-                <td class="text-end" th:text="${row.line.credit.signum() > 0 ? '₹' + @inr.fmt(row.line.credit) : ''}"></td>
-                <td class="text-end" th:text="${'₹' + @inr.fmt(row.running)}"></td>
-            </tr>
-            <tr class="table-light">
-                <td colspan="6"><strong>Closing balance</strong></td>
-                <td class="text-end"><strong th:text="${'₹' + @inr.fmt(ledger.closingNatural)}"></strong></td>
-            </tr>
-        </tbody>
-    </table>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table ledger-table">
+                <thead>
+                    <tr><th>Date</th><th>Voucher</th><th>Voucher No.</th><th>Narration</th><th class="text-end">Dr</th><th class="text-end">Cr</th><th class="text-end">Balance</th></tr>
+                </thead>
+                <tbody>
+                    <tr class="bg-primary-subtle fw-semibold">
+                        <td colspan="6">Opening balance</td>
+                        <td class="text-end text-nowrap" th:text="${'₹' + @inr.fmt(ledger.openingNatural)}"></td>
+                    </tr>
+                    <tr th:each="row : ${ledger.rows}">
+                        <td class="text-nowrap" th:text="${#temporals.format(row.line.journalEntry.entryDate, 'dd MMM yyyy')}"></td>
+                        <td><span class="badge" th:text="${row.line.journalEntry.voucherType}"></span></td>
+                        <td class="text-muted text-nowrap"><code th:text="${row.line.journalEntry.voucherNumber ?: '—'}"></code></td>
+                        <td th:text="${row.line.journalEntry.narration}"></td>
+                        <td class="text-end text-nowrap bg-success" th:text="${row.line.debit.signum() > 0 ? '₹' + @inr.fmt(row.line.debit) : ''}"></td>
+                        <td class="text-end text-nowrap bg-danger" th:text="${row.line.credit.signum() > 0 ? '₹' + @inr.fmt(row.line.credit) : ''}"></td>
+                        <td class="text-end text-nowrap fw-semibold" th:text="${'₹' + @inr.fmt(row.running)}"></td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td class="border-top" colspan="6">Closing balance</td>
+                        <td class="border-top text-end text-nowrap"><strong th:text="${'₹' + @inr.fmt(ledger.closingNatural)}"></strong></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
 </div>
 </body>
 </html>

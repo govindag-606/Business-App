@@ -5,116 +5,88 @@
 <body>
 <div class="content">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3><i class="bi bi-person-lines-fill"></i> Party Summary</h3>
+    <div class="page-header">
         <div>
-            <a th:href="@{'/parties/' + ${summary.party.id} + '/history'}"
-               class="btn btn-outline-info btn-sm" title="View Full Ledger">
-                <i class="bi bi-book"></i> Ledger
+            <h1 th:text="${summary.party.name}"></h1>
+            <p class="page-subtitle">
+                Party Summary · Last Transaction:
+                <span th:text="${summary.lastTransactionDate != null ? #temporals.format(summary.lastTransactionDate,'dd MMM yyyy') : 'No Transactions'}"></span>
+            </p>
+        </div>
+        <div class="page-actions">
+            <a th:href="@{/parties}" class="btn btn-ghost">
+                <i data-lucide="arrow-left"></i> Back
             </a>
-            <a th:href="@{'/transactions/new?partyId=' + ${summary.party.id}}"
-               class="btn btn-outline-success btn-sm" title="New Transaction">
-                <i class="bi bi-arrow-left-right"></i> Transaction
+            <a th:href="@{'/parties/' + ${summary.party.id} + '/history'}"
+               class="btn btn-secondary" title="View Full Ledger">
+                <i data-lucide="book-open"></i> Ledger
             </a>
             <a th:href="@{'/cash-payments/new?partyId=' + ${summary.party.id}}"
-               class="btn btn-outline-warning btn-sm" title="Advance Cash Payment">
-                <i class="bi bi-cash-coin"></i> Cash Payment
+               class="btn btn-secondary" title="Advance Cash Payment">
+                <i data-lucide="banknote"></i> Cash Payment
             </a>
-            <a th:href="@{/parties}" class="btn btn-secondary btn-sm">
-                <i class="bi bi-arrow-left"></i> Back
+            <a th:href="@{'/transactions/new?partyId=' + ${summary.party.id}}"
+               class="btn btn-primary" title="New Transaction">
+                <i data-lucide="arrow-left-right"></i> Transaction
             </a>
         </div>
+    </div>
+
+    <!-- Net position -->
+    <div th:if="${summary.isSettled}" class="alert alert-info">
+        <i data-lucide="circle-check"></i> Fully Settled
+    </div>
+
+    <div th:if="${summary.finalPayable > 0}" class="alert alert-danger">
+        <h2 class="text-danger">You Need To Pay ₹
+            <span th:text="${@inr.fmt(summary.finalPayable)}"></span>
+        </h2>
+    </div>
+
+    <div th:if="${summary.finalReceivable > 0}" class="alert alert-success">
+        <h2 class="text-success">You Will Receive ₹
+            <span th:text="${@inr.fmt(summary.finalReceivable)}"></span>
+        </h2>
     </div>
 
     <!-- Party Summary — transaction details -->
-    <div class="card mb-4">
-        <div class="card-body">
-
-            <h4 th:text="${summary.party.name}"></h4>
-            <p class="text-muted">
-                Last Transaction:
-                <span th:text="${summary.lastTransactionDate != null ? #temporals.format(summary.lastTransactionDate,'dd MMM yyyy') : 'No Transactions'}"></span>
-            </p>
-
-            <hr>
-
-            <div class="row text-center mb-4">
-
-                <div class="col-md-3">
-                    <small><i class="bi bi-cart-check text-success"></i> Total Sales</small>
-                    <h5 th:text="|₹${@inr.fmt(summary.totalSales)}|"></h5>
-                </div>
-
-                <div class="col-md-3">
-                    <small><i class="bi bi-cart text-warning"></i> Total Purchases</small>
-                    <h5 th:text="|₹${@inr.fmt(summary.totalPurchases)}|"></h5>
-                </div>
-
-                <div class="col-md-3">
-                    <small><i class="bi bi-arrow-down-circle text-success"></i> They Owe Us</small>
-                    <h5 class="text-success"
-                        th:text="|₹${@inr.fmt(summary.salesDue)}|"></h5>
-                </div>
-
-                <div class="col-md-3">
-                    <small><i class="bi bi-arrow-up-circle text-danger"></i> We Owe Them</small>
-                    <h5 class="text-danger"
-                        th:text="|₹${@inr.fmt(summary.purchaseDue)}|"></h5>
-                </div>
-
-            </div>
-
-            <div class="row text-center mb-4">
-
-                <div class="col-md-6">
-                    <small><i class="bi bi-cash-stack text-primary"></i> Advance We Gave</small>
-                    <h5 class="text-primary"
-                        th:text="|₹${@inr.fmt(summary.advanceGiven)}|"></h5>
-                </div>
-
-                <div class="col-md-6">
-                    <small><i class="bi bi-cash-stack text-info"></i> Advance They Gave</small>
-                    <h5 class="text-info"
-                        th:text="|₹${@inr.fmt(summary.advanceReceived)}|"></h5>
-                </div>
-
-            </div>
-
-            <div th:if="${summary.openingBalance != 0}" class="row text-center mb-4">
-                <div class="col-md-12">
-                    <small>Opening Balance (Pre-App, included in Advance)</small>
-                    <h5 th:if="${summary.openingBalance > 0}" class="text-info"
-                        th:text="|They paid advance ₹${@inr.fmt(summary.openingBalance)}|"></h5>
-                    <h5 th:if="${summary.openingBalance < 0}" class="text-primary"
-                        th:text="|We paid advance ₹${@inr.fmt(summary.openingBalance.abs())}|"></h5>
-                </div>
-            </div>
-
-            <hr>
-
-            <div class="text-center">
-
-                <div th:if="${summary.isSettled}" class="alert alert-info">
-                    <i class="bi bi-check-circle-fill"></i> Fully Settled
-                </div>
-
-                <div th:if="${summary.finalPayable > 0}" class="alert alert-danger">
-                    <h5>You Need To Pay ₹
-                        <span th:text="${@inr.fmt(summary.finalPayable)}"></span>
-                    </h5>
-                </div>
-
-                <div th:if="${summary.finalReceivable > 0}" class="alert alert-success">
-                    <h5>You Will Receive ₹
-                        <span th:text="${@inr.fmt(summary.finalReceivable)}"></span>
-                    </h5>
-                </div>
-
-            </div>
-
+    <div class="grid-stats mb-4">
+        <div class="card stat-card" style="margin: 0;">
+            <div class="stat-label"><i data-lucide="trending-up" class="text-success"></i> Total Sales</div>
+            <div class="stat-value" th:text="|₹${@inr.fmt(summary.totalSales)}|"></div>
+        </div>
+        <div class="card stat-card" style="margin: 0;">
+            <div class="stat-label"><i data-lucide="shopping-cart" class="text-warning"></i> Total Purchases</div>
+            <div class="stat-value" th:text="|₹${@inr.fmt(summary.totalPurchases)}|"></div>
+        </div>
+        <div class="card stat-card" style="margin: 0;">
+            <div class="stat-label"><i data-lucide="circle-arrow-down" class="text-success"></i> They Owe Us</div>
+            <div class="stat-value text-success" th:text="|₹${@inr.fmt(summary.salesDue)}|"></div>
+        </div>
+        <div class="card stat-card" style="margin: 0;">
+            <div class="stat-label"><i data-lucide="circle-arrow-up" class="text-danger"></i> We Owe Them</div>
+            <div class="stat-value text-danger" th:text="|₹${@inr.fmt(summary.purchaseDue)}|"></div>
         </div>
     </div>
-    <!-- end th:unless stock party card -->
+
+    <div class="grid-stats">
+        <div class="card stat-card" style="margin: 0;">
+            <div class="stat-label"><i data-lucide="wallet"></i> Advance We Gave</div>
+            <div class="stat-value" th:text="|₹${@inr.fmt(summary.advanceGiven)}|"></div>
+        </div>
+        <div class="card stat-card" style="margin: 0;">
+            <div class="stat-label"><i data-lucide="wallet"></i> Advance They Gave</div>
+            <div class="stat-value" th:text="|₹${@inr.fmt(summary.advanceReceived)}|"></div>
+        </div>
+        <div th:if="${summary.openingBalance != 0}" class="card stat-card" style="margin: 0;">
+            <div class="stat-label">Opening Balance</div>
+            <div th:if="${summary.openingBalance > 0}" class="stat-value"
+                 th:text="|They paid advance ₹${@inr.fmt(summary.openingBalance)}|"></div>
+            <div th:if="${summary.openingBalance < 0}" class="stat-value"
+                 th:text="|We paid advance ₹${@inr.fmt(summary.openingBalance.abs())}|"></div>
+            <div class="stat-sub">Pre-App, included in Advance</div>
+        </div>
+    </div>
 
 </div>
 </body>

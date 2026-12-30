@@ -6,28 +6,37 @@
 <head><title>Backup</title></head>
 <body>
 <div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="bi bi-hdd"></i> Backup My Data</h2>
-    </div>
+    <div class="mx-auto" style="max-width: 640px;">
+        <div class="page-header">
+            <div>
+                <h1>Backup My Data</h1>
+                <p class="page-subtitle">Keep a copy of your books somewhere safe.</p>
+            </div>
+        </div>
 
-    <div class="card">
-        <div class="card-body">
-            <p class="mb-3">
-                Download a ZIP file containing all your data (parties, products, transactions,
-                inventory, accounts, expenses, and reconciliations) as CSV files. Keep this file
-                somewhere safe — your admin can import it back if you need to restore.
-            </p>
-            <dl class="row small">
-                <dt class="col-sm-3">Last auto-backup</dt>
-                <dd class="col-sm-9"
-                    th:text="${firmSettings.lastAutoBackupAt != null} ? ${#dates.format(firmSettings.lastAutoBackupAt, 'dd MMM yyyy HH:mm')} : 'Never'"></dd>
-                <dt class="col-sm-3">Backups retained</dt>
-                <dd class="col-sm-9"
-                    th:text="${firmSettings.backupRetentionCount != null and firmSettings.backupRetentionCount > 0} ? ${firmSettings.backupRetentionCount} : 'All'"></dd>
-            </dl>
-            <a th:href="@{/backup/download}" class="btn btn-primary">
-                <i class="bi bi-download"></i> Download Backup
-            </a>
+        <div class="card">
+            <div class="card-body">
+                <div class="stat-card p-0 mb-4">
+                    <div class="stat-label">Last auto-backup</div>
+                    <div class="stat-value text-muted" style="font-size: 30px;"
+                         th:text="${firmSettings.lastAutoBackupAt != null} ? ${#dates.format(firmSettings.lastAutoBackupAt, 'dd MMM yyyy HH:mm')} : 'Never'"></div>
+                    <div class="d-flex align-items-center gap-2 mt-2 small text-muted">
+                        Backups retained
+                        <span class="chip"
+                              th:text="${firmSettings.backupRetentionCount != null and firmSettings.backupRetentionCount > 0} ? ${firmSettings.backupRetentionCount} : 'All'"></span>
+                    </div>
+                </div>
+                <p class="text-muted">
+                    Download a ZIP file containing all your data (parties, products, transactions,
+                    inventory, accounts, expenses, and reconciliations) as CSV files. Keep this file
+                    somewhere safe — your admin can import it back if you need to restore.
+                </p>
+            </div>
+            <div class="card-footer d-flex justify-content-end">
+                <a th:href="@{/backup/download}" class="btn btn-primary">
+                    <i data-lucide="download"></i> Download Backup
+                </a>
+            </div>
         </div>
     </div>
 </div>

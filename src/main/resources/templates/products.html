@@ -8,70 +8,81 @@
 </head>
 <body>
     <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-box"></i> Products Management</h2>
-            <a th:href="@{/products/new}" class="btn btn-primary">
-                <i class="bi bi-plus-circle"></i> Add New Product
-            </a>
+        <style>
+            .products-table.table td { border-bottom: 0; }
+            .products-table.table thead th { background: transparent; }
+            .products-table.table .num { text-align: right; white-space: nowrap; }
+            .products-table.table td.empty-state { text-align: center; }
+        </style>
+
+        <div class="page-header">
+            <div>
+                <h1>Products</h1>
+                <div class="page-subtitle">Trading products, GST rates and stock levels</div>
+            </div>
+            <div class="page-actions">
+                <a th:href="@{/products/new}" class="btn btn-primary">
+                    <i data-lucide="plus"></i> Add New Product
+                </a>
+            </div>
         </div>
 
         <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i class="bi bi-exclamation-triangle"></i>
+            <i data-lucide="alert-triangle"></i>
             <span th:text="${error}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
         <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Trading Products</h5>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Unit</th>
-                                <th>HSN Code</th>
-                                <th>GST Rate</th>
-                                <th>Opening Stock</th>
-                                <th>Min Stock</th>
-                                <th>Current Stock</th>
-                                <th>Created Date</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:each="product : ${products}">
-                                <td th:text="${product.name}"></td>
-                                <td th:text="${product.unit}"></td>
-                                <td th:text="${product.hsnCode ?: '—'}"></td>
-                                <td th:text="${product.gstRate != null ? product.gstRate.stripTrailingZeros().toPlainString() + '%' : '—'}"></td>
-                                <td th:text="${@inr.fmt(product.openingStock)}"></td>
-                                <td th:text="${product.minStockLevel != null ? @inr.fmt(product.minStockLevel) : '—'}"></td>
-                                <td th:text="${@inr.fmt(stockByProductId[product.id])}"></td>
-                                <td th:text="${#dates.format(product.dateCreated, 'dd MMM yyyy')}"></td>
-                                <td>
-                                    <a th:href="@{'/products/' + ${product.id} + '/edit'}"
-                                       class="btn btn-sm btn-outline-primary" title="Edit Product">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-                                    <form th:action="@{'/products/' + ${product.id} + '/delete'}" method="post" class="d-inline"
-                                          onsubmit="return confirm('Are you sure you want to delete this product?')">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Product">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                            <tr th:if="${products.empty}">
-                                <td colspan="9" class="text-center text-muted">
-                                    No products found. <a th:href="@{/products/new}">Add your first product</a>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div class="table-responsive">
+                <table class="table table-hover products-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Unit</th>
+                            <th>HSN Code</th>
+                            <th>GST Rate</th>
+                            <th class="num">Opening Stock</th>
+                            <th class="num">Min Stock</th>
+                            <th class="num">Current Stock</th>
+                            <th>Created Date</th>
+                            <th class="num">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="product : ${products}">
+                            <td class="fw-semibold" th:text="${product.name}"></td>
+                            <td class="text-muted" th:text="${product.unit}"></td>
+                            <td class="text-subtle" style="font-family: var(--font-mono);" th:text="${product.hsnCode ?: '—'}"></td>
+                            <td><span class="chip" th:text="${product.gstRate != null ? product.gstRate.stripTrailingZeros().toPlainString() + '%' : '—'}"></span></td>
+                            <td class="num" th:text="${@inr.fmt(product.openingStock)}"></td>
+                            <td class="num text-muted" th:text="${product.minStockLevel != null ? @inr.fmt(product.minStockLevel) : '—'}"></td>
+                            <td class="num">
+                                <span class="badge bg-warning me-2"
+                                      th:if="${product.minStockLevel != null and (stockByProductId[product.id] ?: 0) <= product.minStockLevel}">Low stock</span>
+                                <span class="fw-bold" th:text="${@inr.fmt(stockByProductId[product.id])}"></span>
+                            </td>
+                            <td class="text-muted text-nowrap" th:text="${#dates.format(product.dateCreated, 'dd MMM yyyy')}"></td>
+                            <td class="num">
+                                <a th:href="@{'/products/' + ${product.id} + '/edit'}"
+                                   class="btn btn-sm btn-outline-secondary btn-icon" title="Edit Product" aria-label="Edit Product">
+                                    <i data-lucide="pencil"></i>
+                                </a>
+                                <form th:action="@{'/products/' + ${product.id} + '/delete'}" method="post" class="d-inline"
+                                      onsubmit="return confirm('Are you sure you want to delete this product?')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger btn-icon" title="Delete Product" aria-label="Delete Product">
+                                        <i data-lucide="trash-2"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${products.empty}">
+                            <td colspan="9" class="empty-state">
+                                No products found. <a th:href="@{/products/new}">Add your first product</a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>

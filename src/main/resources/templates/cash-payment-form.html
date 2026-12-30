@@ -46,116 +46,132 @@
 </head>
 <body>
     <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-cash-coin"></i> Cash Payment</h2>
-            <a th:href="@{/cash-payments}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
-        </div>
+        <style>
+            .cp-form { max-width: 680px; }
+            .cp-amount-input.form-control { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; padding: 10px 14px; }
+            .seg { position: relative; display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+            .seg input[type="radio"] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+            .seg label { flex: 1 1 auto; text-align: center; padding: 6px 10px; border-radius: var(--radius-sm); font-weight: 500; color: var(--fg-muted); cursor: pointer; }
+            .seg input:checked + label { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
+            .seg input:focus-visible + label { outline: 2px solid var(--accent); }
+            .cp-note { background: var(--surface-2); border-radius: var(--radius); padding: var(--s-3); }
+        </style>
 
-        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i class="bi bi-exclamation-triangle"></i>
-            <span th:text="${error}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
+        <div class="cp-form mx-auto">
+            <div class="page-header">
+                <div>
+                    <h1>Cash Payment</h1>
+                    <div class="page-subtitle">Record money received or paid</div>
+                </div>
+                <div class="page-actions">
+                    <a th:href="@{/cash-payments}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+                </div>
+            </div>
 
-        <div class="card">
-            <div class="card-body">
-                <form th:action="@{/cash-payments}" method="post">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="party" class="form-label">Party *</label>
-                                <select class="form-control" id="party" name="partyId" required onchange="updatePaymentType()">
-                                    <option value="">Select Party</option>
-                                    <option th:each="party : ${parties}"
-                                            th:value="${party.id}"
-                                            th:text="${party.name + ' (' + party.type + ')'}"
-                                            th:selected="${selectedPartyId == party.id}"
-                                            th:attr="data-type=${party.type}">
-                                    </option>
-                                </select>
+            <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+                <i data-lucide="alert-triangle"></i>
+                <span th:text="${error}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <form th:action="@{/cash-payments}" method="post">
+                        <div class="mb-4">
+                            <label for="amount" class="form-label">Amount (₹) *</label>
+                            <input type="number" class="form-control cp-amount-input" id="amount" name="amount" step="0.01" min="1" placeholder="0.00" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <span class="form-label" id="paymentModeLabel">Payment Mode *</span>
+                            <div class="seg" role="radiogroup" aria-labelledby="paymentModeLabel">
+                                <input type="radio" id="paymentMode" name="paymentMode" value="CASH" required>
+                                <label for="paymentMode">Cash</label>
+                                <input type="radio" id="paymentModeBank" name="paymentMode" value="BANK_TRANSFER">
+                                <label for="paymentModeBank">Bank Transfer</label>
+                                <input type="radio" id="paymentModeOnline" name="paymentMode" value="ONLINE">
+                                <label for="paymentModeOnline">UPI / Online</label>
+                                <input type="radio" id="paymentModeCheque" name="paymentMode" value="CHEQUE">
+                                <label for="paymentModeCheque">Cheque</label>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="type" class="form-label">Payment Type *</label>
-                                <select class="form-control" id="type" name="type" required>
-                                    <option value="">Select Type</option>
-                                    <option value="RECEIVED">Received (Customer paid us)</option>
-                                    <option value="PAID">Paid (We paid supplier)</option>
-                                </select>
+
+                        <div class="row">
+                            <div class="col-12 col-md-6">
+                                <div class="mb-3">
+                                    <label for="party" class="form-label">Party *</label>
+                                    <select class="form-control" id="party" name="partyId" required onchange="updatePaymentType()">
+                                        <option value="">Select Party</option>
+                                        <option th:each="party : ${parties}"
+                                                th:value="${party.id}"
+                                                th:text="${party.name + ' (' + party.type + ')'}"
+                                                th:selected="${selectedPartyId == party.id}"
+                                                th:attr="data-type=${party.type}">
+                                        </option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="mb-3">
+                                    <label for="type" class="form-label">Payment Type *</label>
+                                    <select class="form-control" id="type" name="type" required>
+                                        <option value="">Select Type</option>
+                                        <option value="RECEIVED">Received (Customer paid us)</option>
+                                        <option value="PAID">Paid (We paid supplier)</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="amount" class="form-label">Amount (₹) *</label>
-                                <input type="number" class="form-control" id="amount" name="amount" step="0.01" min="1" required>
+                        <div class="mb-3">
+                            <label for="accountId" class="form-label">Pay From / Receive Into *</label>
+                            <select class="form-control" id="accountId" name="accountId" required>
+                                <option value="">— Select account —</option>
+                                <option th:each="acc : ${accounts}"
+                                        th:value="${acc.id}"
+                                        th:selected="${acc.id == defaultAccountId}"
+                                        th:text="${acc.accountHolderName + ' (' + acc.type + ')'}">
+                                </option>
+                            </select>
+                            <div class="form-text">Cash or Bank account this payment moves through. Use Reference Number for cheque no / UTR.</div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-12 col-md-6">
+                                <div class="mb-3">
+                                    <label for="paymentDate" class="form-label">Payment Date *</label>
+                                    <input type="date" class="form-control" id="paymentDate" name="paymentDate"
+                                           th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}"
+                                           th:attr="max=${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}" required>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="mb-3">
+                                    <label for="referenceNumber" class="form-label">Reference Number</label>
+                                    <input type="text" class="form-control" id="referenceNumber" name="referenceNumber"
+                                           placeholder="Cheque no, UTR, Transaction ID...">
+                                </div>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="paymentDate" class="form-label">Payment Date *</label>
-                                <input type="date" class="form-control" id="paymentDate" name="paymentDate"
-                                       th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}"
-                                       th:attr="max=${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}" required>
-                            </div>
+
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description *</label>
+                            <input type="text" class="form-control" id="description" name="description" required
+                                   minlength="3" maxlength="500"
+                                   placeholder="Advance payment for future transactions...">
                         </div>
-                    </div>
 
-                    <div class="mb-3">
-                        <label for="paymentMode" class="form-label">Payment Mode *</label>
-                        <select class="form-control" id="paymentMode" name="paymentMode" required>
-                            <option value="">Select Mode</option>
-                            <option value="CASH">Cash</option>
-                            <option value="BANK_TRANSFER">Bank Transfer</option>
-                            <option value="ONLINE">UPI / Online</option>
-                            <option value="CHEQUE">Cheque</option>
-                        </select>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="referenceNumber" class="form-label">Reference Number</label>
-                                <input type="text" class="form-control" id="referenceNumber" name="referenceNumber"
-                                       placeholder="Cheque no, UTR, Transaction ID...">
-                            </div>
+                        <div class="cp-note mb-4">
+                            <label for="remarks" class="form-label">Remarks <span class="text-subtle fw-normal">(optional)</span></label>
+                            <textarea class="form-control" id="remarks" name="remarks" rows="3"></textarea>
                         </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="description" class="form-label">Description *</label>
-                                <input type="text" class="form-control" id="description" name="description" required
-                                       minlength="3" maxlength="500"
-                                       placeholder="Advance payment for future transactions...">
-                            </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a th:href="@{/cash-payments}" class="btn btn-ghost">Cancel</a>
+                            <button type="submit" class="btn btn-primary"><i data-lucide="check"></i> Record Payment</button>
                         </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="remarks" class="form-label">Remarks</label>
-                        <textarea class="form-control" id="remarks" name="remarks" rows="3"></textarea>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="accountId" class="form-label">Pay From / Receive Into *</label>
-                        <select class="form-control" id="accountId" name="accountId" required>
-                            <option value="">— Select account —</option>
-                            <option th:each="acc : ${accounts}"
-                                    th:value="${acc.id}"
-                                    th:selected="${acc.id == defaultAccountId}"
-                                    th:text="${acc.accountHolderName + ' (' + acc.type + ')'}">
-                            </option>
-                        </select>
-                        <div class="form-text">Cash or Bank account this payment moves through. Use Reference Number for cheque no / UTR.</div>
-                    </div>
-
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Record Payment</button>
-                        <a th:href="@{/cash-payments}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
-                    </div>
-                </form>
+                    </form>
+                </div>
             </div>
         </div>
     </div>

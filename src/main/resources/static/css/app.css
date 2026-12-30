@@ -778,3 +778,63 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 /* Login page centering */
 .login-shell { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: var(--s-4); background: var(--bg); }
 .login-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--s-6); box-shadow: var(--shadow-md); }
+
+/* --- Polish pass: gaps flagged by rewriters --- */
+/* text-end/text-center on table cells must beat the base .table left-align */
+.table th.text-end, .table td.text-end { text-align: right; }
+.table th.text-center, .table td.text-center { text-align: center; }
+/* Prevent card-sibling margin from offsetting cards inside grids/rows */
+.row > * > .card + .card, .col > .card + .card, [class*="col-"] > .card + .card { margin-top: 0; }
+.card.m-0, .card.mt-0 { margin-top: 0 !important; }
+/* Below 768px, col-md-* needs to be full width */
+@media (max-width: 767.98px) {
+  .col-md-1, .col-md-2, .col-md-3, .col-md-4, .col-md-5, .col-md-6,
+  .col-md-7, .col-md-8, .col-md-9, .col-md-10, .col-md-11, .col-md-12 { width: 100%; }
+}
+/* Outline button colour variants */
+.btn-outline-success { border-color: var(--success); color: var(--success); background: transparent; }
+.btn-outline-success:hover { background: var(--success-soft); }
+.btn-outline-warning { border-color: var(--warning); color: var(--warning); background: transparent; }
+.btn-outline-warning:hover { background: var(--warning-soft); }
+.btn-outline-danger { border-color: var(--danger); color: var(--danger); background: transparent; }
+.btn-outline-danger:hover { background: var(--danger-soft); }
+.btn-outline-info { border-color: var(--info); color: var(--info); background: transparent; }
+.btn-outline-info:hover { background: var(--info-soft); }
+.btn-outline-dark { border-color: var(--fg); color: var(--fg); background: transparent; }
+.btn-outline-dark:hover { background: var(--surface-2); }
+.btn-outline-light { border-color: var(--border); color: var(--muted); background: transparent; }
+.btn-outline-light:hover { background: var(--surface-2); }
+/* Row tints for tables (warning / success / danger / info rows) */
+.table tr.table-warning, .table tr.table-warning > * { background: var(--warning-soft); }
+.table tr.table-success, .table tr.table-success > * { background: var(--success-soft); }
+.table tr.table-danger,  .table tr.table-danger  > * { background: var(--danger-soft); }
+.table tr.table-info,    .table tr.table-info    > * { background: var(--info-soft); }
+/* Borderless table */
+.table-borderless, .table-borderless th, .table-borderless td { border: 0 !important; }
+/* Small button group */
+.btn-group-sm .btn { padding: 4px 8px; font-size: 0.8125rem; }
+/* Typography scale extras */
+.fs-1 { font-size: 2rem; } .fs-2 { font-size: 1.5rem; } .fs-3 { font-size: 1.25rem; } .fs-4 { font-size: 1.125rem; } .fs-5 { font-size: 1rem; } .fs-6 { font-size: 0.875rem; }
+/* Colour-text utilities */
+.text-primary { color: var(--accent); }
+/* Spacing extras */
+.my-1 { margin-top: var(--s-1); margin-bottom: var(--s-1); }
+/* Border-colour variants */
+.border-danger  { border-color: var(--danger) !important; }
+.border-warning { border-color: var(--warning) !important; }
+.border-success { border-color: var(--success) !important; }
+.border-info    { border-color: var(--info) !important; }
+.border-dark    { border-color: var(--fg) !important; }
+/* nav-item used in a few places */
+.nav-item { display: list-item; }
+/* Flex-end responsive helper */
+.justify-content-md-end { justify-content: flex-end; }
+/* Soft tints for dark mode */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --success-soft: rgba(22,163,74,0.18);
+    --warning-soft: rgba(217,119,6,0.18);
+    --danger-soft:  rgba(220,38,38,0.18);
+    --info-soft:    rgba(2,132,199,0.18);
+  }
+}

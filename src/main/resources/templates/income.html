@@ -3,10 +3,11 @@
       th:replace="~{layout :: html(title='Income', content=~{::.content})}">
 <body>
 <div class="content">
-<div class="container my-4">
-  <div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="page-header">
     <h1>Secondary Income</h1>
-    <a th:href="@{/income/new}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Record Income</a>
+    <div class="page-actions">
+      <a th:href="@{/income/new}" class="btn btn-primary"><i data-lucide="plus"></i> Record Income</a>
+    </div>
   </div>
 
   <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
@@ -19,8 +20,8 @@
   </div>
 
   <div class="card">
-    <div class="card-body p-0">
-      <table class="table table-sm mb-0">
+    <div class="card-body p-0 table-responsive">
+      <table class="table table-hover mb-0">
         <thead>
           <tr>
             <th>Date</th><th>Category</th><th>Description</th><th>From</th>
@@ -29,26 +30,26 @@
         </thead>
         <tbody th:unless="${entries.isEmpty()}">
           <tr th:each="e : ${entries}">
-            <td th:text="${#temporals.format(e.incomeDate, 'dd MMM yyyy')}"></td>
+            <td class="text-nowrap" th:text="${#temporals.format(e.incomeDate, 'dd MMM yyyy')}"></td>
             <td><span class="badge bg-secondary" th:text="${e.category}"></span></td>
             <td th:text="${e.description}"></td>
             <td th:text="${e.receivedFrom ?: '—'}"></td>
             <td th:text="${e.account?.accountHolderName ?: '—'}"></td>
-            <td class="text-end fw-bold text-success" th:text="${'₹' + @inr.fmt(e.amount)}"></td>
+            <td class="text-end fw-semibold text-success text-nowrap" th:text="${'₹' + @inr.fmt(e.amount)}"></td>
             <td>
               <form th:action="@{/income/{id}/delete(id=${e.id})}" method="post" class="d-inline"
                     th:data-amount="${e.amount}"
                     onsubmit="return confirm('Delete income of ₹' + this.dataset.amount + '? This cannot be undone.')">
-                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                <button type="submit" class="btn btn-sm btn-ghost" aria-label="Delete"><i data-lucide="trash-2"></i></button>
               </form>
             </td>
           </tr>
         </tbody>
         <tbody th:if="${entries.isEmpty()}">
-          <tr><td colspan="7" class="text-muted text-center py-4">No income entries yet.</td></tr>
+          <tr><td colspan="7"><div class="empty-state"><i data-lucide="piggy-bank" class="mx-auto"></i><p>No income entries yet.</p></div></td></tr>
         </tbody>
         <tfoot th:unless="${entries.isEmpty()}">
-          <tr class="table-success">
+          <tr>
             <td colspan="5" class="fw-bold">Total</td>
             <td class="text-end fw-bold" th:text="${'₹' + @inr.fmt(total)}"></td>
             <td></td>
@@ -57,7 +58,6 @@
       </table>
     </div>
   </div>
-</div>
 </div>
 </body>
 </html>

@@ -8,17 +8,17 @@
 </head>
 <body>
     <div class="content">
-        <div class="mb-4">
-            <h2><i class="bi bi-upload"></i> Import Bank Statement</h2>
-            <p class="text-muted">Upload a CSV file from your bank to reconcile transactions</p>
+        <div class="page-header">
+            <div>
+                <h1>Import Bank Statement</h1>
+                <div class="page-subtitle">Upload a CSV file from your bank to reconcile transactions</div>
+            </div>
         </div>
 
         <div class="row">
-            <div class="col-md-6">
+            <div class="col-md-6 col-12 mb-3">
                 <div class="card">
-                    <div class="card-header">
-                        <h5 class="card-title mb-0">Upload CSV</h5>
-                    </div>
+                    <div class="card-header">Upload CSV</div>
                     <div class="card-body">
                         <form method="post" enctype="multipart/form-data">
                             <div class="mb-3">
@@ -32,7 +32,7 @@
                                 </small>
                             </div>
                             <button type="submit" class="btn btn-primary">
-                                <i class="bi bi-upload"></i> Import
+                                <i data-lucide="upload"></i> Import
                             </button>
                             <a th:href="@{/reconciliation}" class="btn btn-outline-secondary">Cancel</a>
                         </form>
@@ -40,23 +40,23 @@
                 </div>
             </div>
 
-            <div class="col-md-6">
+            <div class="col-md-6 col-12 mb-3">
                 <div class="card">
-                    <div class="card-header">
-                        <h5 class="card-title mb-0">Instructions</h5>
-                    </div>
+                    <div class="card-header">Instructions</div>
                     <div class="card-body">
-                        <ol>
+                        <ol class="text-muted">
                             <li>Export your bank statement as CSV</li>
                             <li>Ensure it has columns for: date, description, amount</li>
                             <li>Upload the file here</li>
                             <li>System will auto-match transactions within 3-day window</li>
                             <li>Review and manually match any unmatched items</li>
                         </ol>
-                        <div class="alert alert-info mt-3">
-                            <strong>Tip:</strong> The system matches by:<br>
-                            - Exact amount<br>
-                            - Transaction date ±3 days from bank statement date
+                        <div class="alert alert-info flex-column mt-3">
+                            <strong>Tip: The system matches by:</strong>
+                            <div>
+                                - Exact amount<br>
+                                - Transaction date ±3 days from bank statement date
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -7,119 +7,139 @@
     <title>Add Payment - Trading App</title>
 </head>
 <body>
-    <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-cash"></i> Add Payment</h2>
-            <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+    <div class="content mx-auto" style="max-width: 960px;">
+        <div class="page-header">
+            <div>
+                <h1>Add Payment</h1>
+                <p class="page-subtitle">Record money received or paid against this transaction.</p>
+            </div>
+            <div class="page-actions">
+                <a th:href="@{/transactions}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+            </div>
         </div>
 
         <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i class="bi bi-exclamation-triangle"></i>
+            <i data-lucide="alert-triangle"></i>
             <span th:text="${error}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
         <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
-            <i class="bi bi-check-circle"></i>
+            <i data-lucide="check-circle"></i>
             <span th:text="${success}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
         <div th:if="${transaction?.partyIsRegistered}" class="alert alert-warning alert-dismissible fade show">
-            <i class="bi bi-info-circle"></i>
-            <strong>B2B Transaction:</strong> GST-registered party. Any payment mode (cash, bank, cheque, online) can be used.
+            <i data-lucide="info"></i>
+            <span><strong>B2B Transaction:</strong> GST-registered party. Any payment mode (cash, bank, cheque, online) can be used.</span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
-        <div class="card">
-            <div class="card-body">
-                <div class="row mb-4">
-                    <div class="col-md-6">
-                        <h6>Transaction Details:</h6>
-                        <p><strong>Party:</strong> <span th:text="${transaction.partyName}"></span></p>
-                        <p><strong>Product:</strong> <span th:text="${transaction.productName}"></span></p>
-                        <p><strong>Type:</strong>
+        <!-- Amount Details -->
+        <div class="grid-stats mb-4">
+            <div class="card stat-card">
+                <div class="stat-label">Total Amount</div>
+                <div class="stat-value"><span th:text="${'₹' + @inr.fmt(transaction.amount)}"></span></div>
+            </div>
+            <div class="card stat-card m-0">
+                <div class="stat-label">Already Paid</div>
+                <div class="stat-value text-success"><span th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></span></div>
+            </div>
+            <div class="card stat-card m-0">
+                <div class="stat-label">Due Amount</div>
+                <div class="stat-value"><span class="text-danger fw-bold" th:text="${'₹' + @inr.fmt(transaction.dueAmount)}"></span></div>
+            </div>
+        </div>
+
+        <!-- Transaction Details -->
+        <div class="card mb-4">
+            <div class="card-body p-4">
+                <div class="row">
+                    <div class="col-md-5">
+                        <div class="small text-muted">Party</div>
+                        <div class="fw-bold"><span th:text="${transaction.partyName}"></span></div>
+                    </div>
+                    <div class="col-md-5">
+                        <div class="small text-muted">Product</div>
+                        <div class="fw-bold"><span th:text="${transaction.productName}"></span></div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="small text-muted">Type</div>
+                        <div>
                             <span th:if="${transaction.type == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
                             <span th:if="${transaction.type == 'SALE'}" class="badge bg-success">Sale</span>
-                        </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment History -->
+        <div class="card mb-4" th:if="${not transaction.paymentHistory.empty}">
+            <div class="card-header">Previous Payments</div>
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th style="text-align: right;">Amount</th>
+                            <th>Mode</th>
+                            <th>Reference</th>
+                            <th>Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="payment : ${transaction.paymentHistory}"
+                            th:if="${payment.amount > 0}"
+                            th:attr="data-payment-mode=${payment.paymentMode}">
+                            <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
+                            <td style="text-align: right;" th:text="${'₹' + @inr.fmt(payment.amount)}"></td>
+                            <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
+                            <td th:text="${payment.referenceNumber} ?: '-'"></td>
+                            <td th:text="${payment.remarks} ?: '-'"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Advance Payment Option -->
+        <div class="card mb-4">
+            <div class="card-header">Advance</div>
+            <div class="card-body p-4">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="useAdvancePayment"
+                                   name="useAdvancePayment" onchange="toggleAdvanceAmountPayment()">
+                            <label class="form-check-label fw-bold" for="useAdvancePayment">
+                                Use Advance Payment
+                            </label>
+                        </div>
+                        <div id="advanceBalanceInfoPayment" class="text-start" style="display: none;">
+                            <small class="text-muted">
+                                Available Advance: <span id="availableAdvancePayment" class="fw-bold text-success">₹0.00</span>
+                            </small>
+                        </div>
                     </div>
                     <div class="col-md-6">
-                        <h6>Amount Details:</h6>
-                        <p><strong>Total Amount:</strong> <span th:text="${'₹' + @inr.fmt(transaction.amount)}"></span></p>
-                        <p><strong>Already Paid:</strong> <span th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></span></p>
-                        <p><strong>Due Amount:</strong> <span class="text-danger fw-bold" th:text="${'₹' + @inr.fmt(transaction.dueAmount)}"></span></p>
-                    </div>
-                </div>
-
-                <!-- Payment History -->
-                <div class="card mb-4" th:if="${not transaction.paymentHistory.empty}">
-                    <div class="card-header">
-                        <h6 class="card-title mb-0">Previous Payments</h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-sm">
-                                <thead>
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Amount</th>
-                                        <th>Mode</th>
-                                        <th>Reference</th>
-                                        <th>Remarks</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="payment : ${transaction.paymentHistory}"
-                                        th:if="${payment.amount > 0}"
-                                        th:attr="data-payment-mode=${payment.paymentMode}">
-                                        <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
-                                        <td th:text="${'₹' + @inr.fmt(payment.amount)}"></td>
-                                        <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
-                                        <td th:text="${payment.referenceNumber} ?: '-'"></td>
-                                        <td th:text="${payment.remarks} ?: '-'"></td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <div class="mb-3" id="advanceAmountSectionPayment" style="display: none;">
+                            <label for="advanceAmountPayment" class="form-label fw-bold">Advance Amount (₹)</label>
+                            <input type="number" class="form-control" id="advanceAmountPayment"
+                                   name="advanceAmountPayment" step="0.01" min="0" value="0"
+                                   oninput="updatePaymentAmountWithAdvance()">
+                            <small class="text-muted">
+                                Maximum: <span id="maxAdvanceAmountPayment" class="fw-bold">₹0.00</span>
+                            </small>
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
 
-                <!-- Advance Payment Option -->
-                <div class="row mb-4">
-                    <div class="col-12">
-                        <div class="card bg-light">
-                            <div class="card-body">
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-check form-switch mb-3">
-                                            <input class="form-check-input" type="checkbox" id="useAdvancePayment"
-                                                   name="useAdvancePayment" onchange="toggleAdvanceAmountPayment()">
-                                            <label class="form-check-label fw-bold" for="useAdvancePayment">
-                                                Use Advance Payment
-                                            </label>
-                                        </div>
-                                        <div id="advanceBalanceInfoPayment" class="text-start" style="display: none;">
-                                            <small class="text-muted">
-                                                Available Advance: <span id="availableAdvancePayment" class="fw-bold text-success">₹0.00</span>
-                                            </small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="mb-3" id="advanceAmountSectionPayment" style="display: none;">
-                                            <label for="advanceAmountPayment" class="form-label fw-bold">Advance Amount (₹)</label>
-                                            <input type="number" class="form-control" id="advanceAmountPayment"
-                                                   name="advanceAmountPayment" step="0.01" min="0" value="0"
-                                                   oninput="updatePaymentAmountWithAdvance()">
-                                            <small class="text-muted">
-                                                Maximum: <span id="maxAdvanceAmountPayment" class="fw-bold">₹0.00</span>
-                                            </small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
+        <div class="card">
+            <div class="card-header">New payment</div>
+            <div class="card-body p-4">
                 <form th:action="@{'/transactions/' + ${transaction.id} + '/add-payment'}" method="post" onsubmit="return validatePaymentForm()}">
                     <input type="hidden" id="transactionPartyId" th:value="${transaction.partyId}">
                     <input type="hidden" id="transactionDueAmount" th:value="${transaction.dueAmount}">
@@ -131,7 +151,7 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="paymentAmount" class="form-label">Payment Amount (₹) *</label>
-                                <input type="number" class="form-control" id="paymentAmount" name="paymentAmount"
+                                <input type="number" class="form-control form-control-lg" id="paymentAmount" name="paymentAmount"
                                        step="0.01" min="1" required placeholder="Enter payment amount">
                                 <div class="form-text">Maximum: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span></div>
                             </div>
@@ -145,7 +165,7 @@
                                 <input type="date" class="form-control" id="paymentDate" name="paymentDate" required
                                        th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}"
                                        th:attr="min=${#temporals.format(transaction.transactionDate, 'yyyy-MM-dd')},max=${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
-                                <small class="text-muted">Date the money actually came in / went out (cheque or bank date).</small>
+                                <div class="form-text">Date the money actually came in / went out (cheque or bank date).</div>
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -176,7 +196,7 @@
                                     <option value="ONLINE">UPI</option>
                                     <option value="CHEQUE">Cheque</option>
                                 </select>
-                                <small class="text-muted">Cash goes to the default cash account. Not used when "Use Advance Payment" is on.</small>
+                                <div class="form-text">Cash goes to the default cash account. Not used when "Use Advance Payment" is on.</div>
                             </div>
                         </div>
                         <div class="col-md-6" id="accountSection" style="display: none;">
@@ -190,14 +210,14 @@
                                             th:text="${acc.accountHolderName}">
                                     </option>
                                 </select>
-                                <small class="text-muted">Use Reference Number for cheque no / UTR.</small>
+                                <div class="form-text">Use Reference Number for cheque no / UTR.</div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Add Payment</button>
-                        <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <a th:href="@{/transactions}" class="btn btn-ghost">Cancel</a>
+                        <button type="submit" class="btn btn-primary btn-lg"><i data-lucide="check"></i> Add Payment</button>
                     </div>
                 </form>
             </div>

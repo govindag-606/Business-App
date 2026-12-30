@@ -2,165 +2,80 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Invoice</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        * { margin: 0; padding: 0; }
-        body { font-family: Arial, sans-serif; line-height: 1.3; }
+        /* Self-contained on purpose: app.css has a dark mode, a printed invoice must stay light. */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Inter", -apple-system, "Segoe UI", Arial, sans-serif; font-size: 12px; line-height: 1.45; color: #18181b; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .no-print { display: none; }
 
         @media print {
-            body { margin: 0; padding: 20px; }
+            body { padding: 20px; }
             .invoice-wrapper { page-break-after: avoid; }
+            .invoice-wrapper + .invoice-wrapper { break-before: page; }
+            tr, .summary-box, .notes-footer { break-inside: avoid; }
             a { color: #000; text-decoration: none; }
         }
 
         @media screen {
-            body { margin: 20px; }
-            .invoice-wrapper { border: 1px solid #ccc; padding: 20px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
-            .no-print { display: block; margin-bottom: 20px; text-align: right; }
-            .no-print button, .no-print a { margin-left: 10px; padding: 8px 12px; font-size: 14px; cursor: pointer; border: 1px solid #ccc; background: #fff; border-radius: 4px; }
-            .no-print button:hover { background: #f0f0f0; }
-            .no-print .btn-success { background: #28a745; color: #fff; border-color: #28a745; }
-            .no-print .btn-success:hover { background: #218838; }
-            .no-print .btn-secondary { background: #6c757d; color: #fff; border-color: #6c757d; }
-            .no-print .btn-secondary:hover { background: #5a6268; }
+            body { background: #f4f4f5; padding: 24px 16px; }
+            .invoice-wrapper { max-width: 900px; margin: 0 auto 24px; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; padding: 40px; box-shadow: 0 4px 12px -2px rgba(9,9,11,.08); overflow-x: auto; }
+            .no-print { display: flex; justify-content: flex-end; gap: 8px; max-width: 900px; margin: 0 auto 16px; }
+            .no-print button, .no-print a { display: inline-block; padding: 8px 16px; font: 500 13px "Inter", sans-serif; cursor: pointer; border: 1px solid #d4d4d8; background: #fff; color: #18181b; border-radius: 6px; text-decoration: none; }
+            .no-print button { background: #4f46e5; border-color: #4f46e5; color: #fff; }
         }
 
-        .invoice-header {
-            text-align: center;
-            margin-bottom: 20px;
-            border-bottom: 2px solid #000;
-            padding-bottom: 15px;
-        }
+        .invoice-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 20px; border-bottom: 2px solid #4f46e5; margin-bottom: 20px; }
+        .company-info p { margin: 2px 0; color: #52525b; }
+        .company-info-label { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+        .title-block { text-align: right; }
+        .invoice-title { font-size: 18px; font-weight: 700; letter-spacing: .08em; color: #4f46e5; }
+        .copy-label { font-size: 10px; font-weight: 600; letter-spacing: .06em; color: #71717a; margin-bottom: 12px; }
+        .invoice-meta p { margin: 3px 0; }
+        .invoice-meta-label { color: #71717a; }
 
-        .invoice-title { font-size: 20px; font-weight: bold; margin-bottom: 10px; }
+        .party-section { display: flex; gap: 16px; margin-bottom: 20px; }
+        .party-info { flex: 1; min-width: 0; padding: 14px 16px; background: #fafafa; border: 1px solid #e4e4e7; border-radius: 8px; }
+        .party-info p { margin: 2px 0; }
+        h6 { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #71717a; margin-bottom: 4px; }
+        .party-name { font-size: 14px; font-weight: 600; }
 
-        .header-top { display: flex; justify-content: space-between; margin-bottom: 15px; }
-        .company-info { text-align: left; }
-        .company-info-label { font-weight: bold; margin-bottom: 3px; }
-        .company-info p { margin: 2px 0; font-size: 12px; }
-
-        .invoice-meta { text-align: right; }
-        .invoice-meta p { margin: 5px 0; }
-        .invoice-meta-label { font-weight: bold; }
-
-        .party-section {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 15px;
-            padding: 10px;
-            background: #f9f9f9;
-        }
-
-        .party-info { flex: 1; }
-        .party-info h6 { font-weight: bold; margin-bottom: 5px; }
-        .party-info p { margin: 2px 0; font-size: 12px; }
-
-        .items-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 15px;
-        }
-
-        .items-table th {
-            background: #f0f0f0;
-            padding: 8px;
-            text-align: left;
-            border: 1px solid #000;
-            font-weight: bold;
-            font-size: 11px;
-        }
-
-        .items-table td {
-            padding: 8px;
-            border: 1px solid #000;
-            font-size: 12px;
-        }
-
+        .items-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+        .items-table th { background: #f4f4f5; padding: 8px; text-align: left; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #52525b; border-bottom: 1px solid #d4d4d8; }
+        .items-table td { padding: 9px 8px; border-bottom: 1px solid #e4e4e7; font-variant-numeric: tabular-nums; }
         .items-table .text-right { text-align: right; }
         .items-table .text-center { text-align: center; }
+        .total-row td { font-weight: 700; border-top: 1px solid #a1a1aa; }
 
-        .summary-box {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 15px;
-        }
-
+        .summary-box { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
         .summary-left { flex: 1; }
-        .summary-right { width: 40%; margin-left: 20px; }
+        .summary-right { width: 40%; }
+        .tax-box { background: #fafafa; border: 1px solid #e4e4e7; border-radius: 8px; padding: 8px 14px; }
+        .summary-row { display: flex; justify-content: space-between; padding: 5px 0; font-variant-numeric: tabular-nums; }
+        .summary-row.total { font-size: 16px; font-weight: 700; border-top: 2px solid #18181b; margin-top: 4px; padding-top: 8px; }
+        .amount-words { padding: 10px 14px; background: #eef2ff; border-radius: 8px; margin-bottom: 16px; }
 
-        .summary-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 5px 0;
-            border-bottom: 1px solid #ddd;
-        }
+        .signature { text-align: right; }
+        .payable { font-weight: 600; font-size: 13px; }
+        .signature-line { display: inline-block; min-width: 180px; margin-top: 48px; padding-top: 6px; border-top: 1px solid #18181b; text-align: center; }
 
-        .summary-row.total {
-            font-weight: bold;
-            border-top: 2px solid #000;
-            border-bottom: 2px solid #000;
-            padding: 8px 0;
-        }
+        .notes-footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e4e4e7; font-size: 11px; color: #52525b; }
 
-        .notes-footer {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 30px;
-            padding-top: 20px;
-            border-top: 1px solid #ddd;
-            font-size: 11px;
-        }
-
-        .notes-left { flex: 1; }
-        .notes-right { text-align: right; }
-
-        .eligibility-badges {
-            display: flex;
-            gap: 8px;
-            margin-top: 10px;
-            flex-wrap: wrap;
-        }
-
-        .badge {
-            display: inline-block;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: bold;
-            white-space: nowrap;
-        }
-
-        .badge-einvoice {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
-        }
-
-        .badge-ewaybill {
-            background: #cce5ff;
-            color: #004085;
-            border: 1px solid #b8daff;
-        }
+        .eligibility-badges { margin-top: 8px; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+        .badge-ewaybill { background: #f0f9ff; color: #075985; }
     </style>
 </head>
 <body>
     <div class="no-print">
-        <button onclick="window.print()" style="background: #28a745; color: #fff; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;">
-            🖨️ Print
-        </button>
-        <a href="/transactions" style="padding: 8px 16px; border: 1px solid #6c757d; background: #6c757d; color: #fff; text-decoration: none; border-radius: 4px; display: inline-block; cursor: pointer;">
-            ← Back
-        </a>
+        <a href="/transactions">← Back</a>
+        <button onclick="window.print()">Print</button>
     </div>
 
     <div class="invoice-wrapper" th:each="copyNum : ${copyNumbers}">
-        <div class="invoice-header" style="position: relative;">
-            <div class="invoice-title">TAX INVOICE</div>
-            <div style="position: absolute; top: 0; right: 0; font-size: 12px; font-weight: bold;" th:text="${copyNum == 1 ? 'ORIGINAL FOR RECIPIENT' : (copyNum == 2 ? 'DUPLICATE FOR RECIPIENT' : 'TRIPLICATE FOR RECIPIENT')}"></div>
-        </div>
-
-        <div class="header-top">
+        <div class="invoice-header">
             <div class="company-info">
                 <div class="company-info-label" th:text="${firm.firmName}">M/S TRADING COMPANY</div>
                 <p th:if="${firm.gstNumber}">GSTIN: <span th:text="${firm.gstNumber}"></span></p>
@@ -170,16 +85,19 @@
                 <p th:if="${firm.phone}">Mobile: <span th:text="${firm.phone}"></span></p>
                 <p th:if="${firm.email}">Email: <span th:text="${firm.email}"></span></p>
             </div>
-            <div class="invoice-meta">
-                <p><span class="invoice-meta-label">Invoice #:</span> <span th:text="${invoice.invoiceNumber}"></span></p>
-
-                <p><span class="invoice-meta-label">Invoice Date:</span> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></p>
-                <p th:if="${invoice.placeOfSupply}"><span class="invoice-meta-label">Place of Supply:</span> <span th:text="${invoice.placeOfSupply}"></span></p>
-                <p th:if="${transaction.paymentTerms != null}"><span class="invoice-meta-label">Payment Terms:</span> <span th:text="${transaction.paymentTerms}"></span></p>
-                <p th:if="${transaction.dueDate != null}"><span class="invoice-meta-label">Due Date:</span> <span th:text="${#temporals.format(transaction.dueDate, 'dd MMM yyyy')}"></span></p>
-                <p th:if="${transaction.ewayBillNumber != null}"><span class="invoice-meta-label">E-Way Bill No:</span> <span th:text="${transaction.ewayBillNumber}"></span></p>
-                <div class="eligibility-badges">
-                    <span th:if="${transaction.isEWayBillEligible(firm.stateCode, party.gstNumber?.substring(0, 2))}" class="badge badge-ewaybill">✓ e-Way Bill Eligible</span>
+            <div class="title-block">
+                <div class="invoice-title">TAX INVOICE</div>
+                <div class="copy-label" th:text="${copyNum == 1 ? 'ORIGINAL FOR RECIPIENT' : (copyNum == 2 ? 'DUPLICATE FOR RECIPIENT' : 'TRIPLICATE FOR RECIPIENT')}"></div>
+                <div class="invoice-meta">
+                    <p><span class="invoice-meta-label">Invoice #:</span> <strong th:text="${invoice.invoiceNumber}"></strong></p>
+                    <p><span class="invoice-meta-label">Invoice Date:</span> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></p>
+                    <p th:if="${invoice.placeOfSupply}"><span class="invoice-meta-label">Place of Supply:</span> <span th:text="${invoice.placeOfSupply}"></span></p>
+                    <p th:if="${transaction.paymentTerms != null}"><span class="invoice-meta-label">Payment Terms:</span> <span th:text="${transaction.paymentTerms}"></span></p>
+                    <p th:if="${transaction.dueDate != null}"><span class="invoice-meta-label">Due Date:</span> <span th:text="${#temporals.format(transaction.dueDate, 'dd MMM yyyy')}"></span></p>
+                    <p th:if="${transaction.ewayBillNumber != null}"><span class="invoice-meta-label">E-Way Bill No:</span> <span th:text="${transaction.ewayBillNumber}"></span></p>
+                    <div class="eligibility-badges">
+                        <span th:if="${transaction.isEWayBillEligible(firm.stateCode, party.gstNumber?.substring(0, 2))}" class="badge badge-ewaybill">✓ e-Way Bill Eligible</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -187,16 +105,16 @@
         <div class="party-section">
             <div class="party-info">
                 <h6>CUSTOMER DETAILS:</h6>
-                <p style="font-weight: bold;" th:text="${party.name}"></p>
+                <p class="party-name" th:text="${party.name}"></p>
                 <p th:if="${party.gstNumber}">GSTIN: <span th:text="${party.gstNumber}"></span></p>
-                <h6 style="margin-top: 6px;">BILLING ADDRESS:</h6>
+                <h6 style="margin-top: 10px;">BILLING ADDRESS:</h6>
                 <p th:text="${party.address ?: 'Address not provided'}"></p>
             </div>
             <div class="party-info">
                 <h6>SHIPPING ADDRESS:</h6>
                 <p style="white-space: pre-line;" th:text="${transaction.shippingAddress ?: (party.address ?: 'Address not provided')}"></p>
                 <div th:if="${transaction.dispatchFrom ?: firm.address}">
-                    <h6 style="margin-top: 6px;">DISPATCH FROM:</h6>
+                    <h6 style="margin-top: 10px;">DISPATCH FROM:</h6>
                     <p style="white-space: pre-line;" th:text="${transaction.dispatchFrom ?: firm.address}"></p>
                 </div>
             </div>
@@ -205,15 +123,15 @@
         <table class="items-table">
             <thead>
                 <tr>
-                    <th width="5%">#</th>
-                    <th width="25%">Item Description</th>
-                    <th width="15%" class="text-center">HSN/SAC</th>
-                    <th width="12%" class="text-right">Rate/Item</th>
+                    <th width="4%">#</th>
+                    <th width="22%">Item Description</th>
+                    <th width="10%" class="text-center">HSN/SAC</th>
+                    <th width="11%" class="text-right">Rate/Item</th>
                     <th width="10%" class="text-right">Qty</th>
-                    <th width="15%" class="text-right">Taxable Value</th>
-                    <th width="10%" class="text-right">Tax %</th>
-                    <th width="15%" class="text-right">Tax Amount</th>
-                    <th width="15%" class="text-right">Amount</th>
+                    <th width="13%" class="text-right">Taxable Value</th>
+                    <th width="7%" class="text-right">Tax %</th>
+                    <th width="11%" class="text-right">Tax Amount</th>
+                    <th width="12%" class="text-right">Amount</th>
                 </tr>
             </thead>
             <tbody>
@@ -231,49 +149,51 @@
             </tbody>
         </table>
 
-        <p style="font-size: 11px; margin-bottom: 10px;">
+        <p style="font-size: 11px; color: #71717a; margin-bottom: 12px;">
             Total Items / Qty: 1 / <span th:text="${invoice.quantityFormatted}"></span> <span th:text="${product.unit}"></span>
         </p>
 
         <div class="summary-box">
             <div class="summary-left"></div>
             <div class="summary-right">
-                <div class="summary-row" th:if="${invoice.hasDiscount}">
-                    <span>Subtotal:</span>
-                    <span>₹<span th:text="${invoice.grossFormatted}"></span></span>
-                </div>
-                <div class="summary-row" th:if="${invoice.hasDiscount}">
-                    <span>Discount:</span>
-                    <span>− ₹<span th:text="${invoice.discountFormatted}"></span></span>
-                </div>
-                <div class="summary-row">
-                    <span>Taxable Amount:</span>
-                    <span style="font-weight: bold;">₹<span th:text="${invoice.amountFormatted}"></span></span>
-                </div>
-                <div class="summary-row" th:if="${invoice.gstRate > 0 and !invoice.isInterState}">
-                    <span>CGST (<span th:text="${invoice.cgstRateFormatted}"></span>%):</span>
-                    <span style="font-weight: bold;">₹<span th:text="${invoice.cgstAmountFormatted}"></span></span>
-                </div>
-                <div class="summary-row" th:if="${invoice.gstRate > 0 and !invoice.isInterState}">
-                    <span>SGST (<span th:text="${invoice.sgstRateFormatted}"></span>%):</span>
-                    <span style="font-weight: bold;">₹<span th:text="${invoice.sgstAmountFormatted}"></span></span>
-                </div>
-                <div class="summary-row" th:if="${invoice.gstRate > 0 and invoice.isInterState}">
-                    <span>IGST (<span th:text="${invoice.gstRateFormatted}"></span>%):</span>
-                    <span style="font-weight: bold;">₹<span th:text="${invoice.igstAmountFormatted}"></span></span>
-                </div>
-                <div class="summary-row" th:if="${invoice.hasRoundOff}">
-                    <span>Round Off:</span>
-                    <span>₹<span th:text="${invoice.roundOffFormatted}"></span></span>
-                </div>
-                <div class="summary-row total">
-                    <span>TOTAL:</span>
-                    <span>₹<span th:text="${invoice.totalAmountFormatted}"></span></span>
+                <div class="tax-box">
+                    <div class="summary-row" th:if="${invoice.hasDiscount}">
+                        <span>Subtotal:</span>
+                        <span>₹<span th:text="${invoice.grossFormatted}"></span></span>
+                    </div>
+                    <div class="summary-row" th:if="${invoice.hasDiscount}">
+                        <span>Discount:</span>
+                        <span>− ₹<span th:text="${invoice.discountFormatted}"></span></span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Taxable Amount:</span>
+                        <span>₹<span th:text="${invoice.amountFormatted}"></span></span>
+                    </div>
+                    <div class="summary-row" th:if="${invoice.gstRate > 0 and !invoice.isInterState}">
+                        <span>CGST (<span th:text="${invoice.cgstRateFormatted}"></span>%):</span>
+                        <span>₹<span th:text="${invoice.cgstAmountFormatted}"></span></span>
+                    </div>
+                    <div class="summary-row" th:if="${invoice.gstRate > 0 and !invoice.isInterState}">
+                        <span>SGST (<span th:text="${invoice.sgstRateFormatted}"></span>%):</span>
+                        <span>₹<span th:text="${invoice.sgstAmountFormatted}"></span></span>
+                    </div>
+                    <div class="summary-row" th:if="${invoice.gstRate > 0 and invoice.isInterState}">
+                        <span>IGST (<span th:text="${invoice.gstRateFormatted}"></span>%):</span>
+                        <span>₹<span th:text="${invoice.igstAmountFormatted}"></span></span>
+                    </div>
+                    <div class="summary-row" th:if="${invoice.hasRoundOff}">
+                        <span>Round Off:</span>
+                        <span>₹<span th:text="${invoice.roundOffFormatted}"></span></span>
+                    </div>
+                    <div class="summary-row total">
+                        <span>TOTAL:</span>
+                        <span>₹<span th:text="${invoice.totalAmountFormatted}"></span></span>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <p style="font-size: 12px; margin-bottom: 15px;">
+        <p class="amount-words">
             <strong>Total amount (in words):</strong> <span th:text="${invoice.amountInWords}"></span>
         </p>
 
@@ -281,13 +201,13 @@
         <table class="items-table" th:if="${invoice.gstRate > 0 and !invoice.isInterState}">
             <thead>
                 <tr>
-                    <th width="20%">HSN/SAC</th>
-                    <th width="20%" class="text-right">Taxable Value</th>
-                    <th width="10%" class="text-right">Central Tax Rate</th>
+                    <th width="16%">HSN/SAC</th>
+                    <th width="18%" class="text-right">Taxable Value</th>
+                    <th width="11%" class="text-right">Central Tax Rate</th>
                     <th width="15%" class="text-right">Central Tax Amount</th>
-                    <th width="10%" class="text-right">State/UT Tax Rate</th>
+                    <th width="11%" class="text-right">State/UT Tax Rate</th>
                     <th width="15%" class="text-right">State/UT Tax Amount</th>
-                    <th width="15%" class="text-right">Total Tax Amount</th>
+                    <th width="14%" class="text-right">Total Tax Amount</th>
                 </tr>
             </thead>
             <tbody>
@@ -300,7 +220,7 @@
                     <td class="text-right">₹<span th:text="${invoice.sgstAmountFormatted}"></span></td>
                     <td class="text-right">₹<span th:text="${invoice.taxAmountFormatted}"></span></td>
                 </tr>
-                <tr style="font-weight: bold;">
+                <tr class="total-row">
                     <td>TOTAL</td>
                     <td class="text-right">₹<span th:text="${invoice.amountFormatted}"></span></td>
                     <td class="text-right"></td>
@@ -331,7 +251,7 @@
                     <td class="text-right">₹<span th:text="${invoice.igstAmountFormatted}"></span></td>
                     <td class="text-right">₹<span th:text="${invoice.taxAmountFormatted}"></span></td>
                 </tr>
-                <tr style="font-weight: bold;">
+                <tr class="total-row">
                     <td>TOTAL</td>
                     <td class="text-right">₹<span th:text="${invoice.amountFormatted}"></span></td>
                     <td class="text-right"></td>
@@ -342,20 +262,19 @@
         </table>
 
         <div class="summary-box">
-            <div class="summary-left" style="font-size: 12px;" th:if="${bankAccount != null}">
-                <strong>Bank Details:</strong>
-                <p th:if="${bankAccount.bankName}" style="margin: 2px 0;">Bank: <span th:text="${bankAccount.bankName}"></span></p>
-                <p style="margin: 2px 0;">Account Holder: <span th:text="${bankAccount.accountHolderName}"></span></p>
-                <p th:if="${bankAccount.accountNumber}" style="margin: 2px 0;">Account Number: <span th:text="${bankAccount.accountNumber}"></span></p>
-                <p th:if="${bankAccount.ifscCode}" style="margin: 2px 0;">IFSC Code: <span th:text="${bankAccount.ifscCode}"></span></p>
-                <p th:if="${bankAccount.bankBranch}" style="margin: 2px 0;">Branch: <span th:text="${bankAccount.bankBranch}"></span></p>
+            <div class="summary-left" th:if="${bankAccount != null}">
+                <h6>Bank Details:</h6>
+                <p th:if="${bankAccount.bankName}">Bank: <span th:text="${bankAccount.bankName}"></span></p>
+                <p>Account Holder: <span th:text="${bankAccount.accountHolderName}"></span></p>
+                <p th:if="${bankAccount.accountNumber}">Account Number: <span th:text="${bankAccount.accountNumber}"></span></p>
+                <p th:if="${bankAccount.ifscCode}">IFSC Code: <span th:text="${bankAccount.ifscCode}"></span></p>
+                <p th:if="${bankAccount.bankBranch}">Branch: <span th:text="${bankAccount.bankBranch}"></span></p>
             </div>
             <div class="summary-left" th:if="${bankAccount == null}"></div>
-            <div class="summary-right" style="font-size: 12px; text-align: right;">
-                <p style="font-weight: bold;">Amount Payable: ₹<span th:text="${invoice.totalAmountFormatted}"></span></p>
-                <p style="margin-top: 25px;">For <span th:text="${firm.firmName}"></span></p>
-                <div style="margin-top: 40px;">___________________</div>
-                <div>Authorized Signatory</div>
+            <div class="summary-right signature">
+                <p class="payable">Amount Payable: ₹<span th:text="${invoice.totalAmountFormatted}"></span></p>
+                <p style="margin-top: 20px;">For <span th:text="${firm.firmName}"></span></p>
+                <div class="signature-line">Authorized Signatory</div>
             </div>
         </div>
 

@@ -8,62 +8,65 @@
 </head>
 <body>
     <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-check-circle"></i> Transaction Reconciliation</h2>
+        <style>
+            .kpi.bg-warning { background: var(--warning-soft); }
+            .kpi.bg-success { background: var(--success-soft); }
+            .kpi.bg-danger  { background: var(--danger-soft); }
+            .kpi.bg-info    { background: var(--info-soft); }
+            .status-filter .btn-outline-success, .status-filter .btn-outline-primary,
+            .status-filter .btn-outline-secondary, .status-filter .btn-outline-danger {
+                background: var(--surface); color: var(--fg-muted); border-color: var(--border-strong);
+            }
+        </style>
+
+        <div class="page-header">
+            <h1>Transaction Reconciliation</h1>
             <a th:href="@{/reconciliation/import}" class="btn btn-primary">
-                <i class="bi bi-upload"></i> Import Bank Statement
+                <i data-lucide="upload"></i> Import Bank Statement
             </a>
         </div>
 
         <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i class="bi bi-exclamation-triangle"></i>
+            <i data-lucide="alert-triangle"></i>
             <span th:text="${error}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
         <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
-            <i class="bi bi-check-circle"></i>
+            <i data-lucide="check-circle"></i>
             <span th:text="${success}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
         <!-- Stats -->
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="card bg-warning text-white">
-                    <div class="card-body text-center">
-                        <h5 class="card-title">Pending</h5>
-                        <h2 th:text="${stats.pending ?: 0}">0</h2>
-                    </div>
+        <div class="grid-stats mb-4">
+            <div>
+                <div class="card stat-card kpi bg-warning text-white">
+                    <div class="stat-label">Pending</div>
+                    <div class="stat-value" th:text="${stats.pending ?: 0}">0</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card bg-success text-white">
-                    <div class="card-body text-center">
-                        <h5 class="card-title">Matched</h5>
-                        <h2 th:text="${stats.matched ?: 0}">0</h2>
-                    </div>
+            <div>
+                <div class="card stat-card kpi bg-success text-white">
+                    <div class="stat-label">Matched</div>
+                    <div class="stat-value" th:text="${stats.matched ?: 0}">0</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card bg-danger text-white">
-                    <div class="card-body text-center">
-                        <h5 class="card-title">Unmatched</h5>
-                        <h2 th:text="${stats.unmatched ?: 0}">0</h2>
-                    </div>
+            <div>
+                <div class="card stat-card kpi bg-danger text-white">
+                    <div class="stat-label">Unmatched</div>
+                    <div class="stat-value" th:text="${stats.unmatched ?: 0}">0</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card bg-info text-white">
-                    <div class="card-body text-center">
-                        <h5 class="card-title">Overridden</h5>
-                        <h2 th:text="${stats.overridden ?: 0}">0</h2>
-                    </div>
+            <div>
+                <div class="card stat-card kpi bg-info text-white">
+                    <div class="stat-label">Overridden</div>
+                    <div class="stat-value" th:text="${stats.overridden ?: 0}">0</div>
                 </div>
             </div>
         </div>
 
         <!-- Filter -->
-        <div class="mb-3">
+        <div class="d-flex flex-wrap gap-2 mb-3 status-filter">
             <a th:href="@{/reconciliation}" th:class="${filterStatus == null ? 'btn btn-primary' : 'btn btn-outline-primary'}">
                 All Pending
             </a>
@@ -80,61 +83,57 @@
 
         <!-- Reconciliations Table -->
         <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Reconciliation Records</h5>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>Transaction ID</th>
-                                <th>Party</th>
-                                <th>Product</th>
-                                <th>Txn Amount</th>
-                                <th>Bank Amount</th>
-                                <th>Bank Date</th>
-                                <th>Status</th>
-                                <th>Remarks</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:each="rec : ${reconciliations}">
-                                <td th:text="${rec.transaction.id}"></td>
-                                <td th:text="${rec.transaction.party.name}"></td>
-                                <td th:text="${rec.transaction.product?.name ?: 'N/A'}"></td>
-                                <td th:text="${'₹' + @inr.fmt(rec.transaction.amount)}"></td>
-                                <td th:text="${'₹' + @inr.fmt(rec.bankStatementAmount)}"></td>
-                                <td th:text="${rec.bankStatementDate}"></td>
-                                <td>
-                                    <span th:class="'badge bg-' + ${rec.status.badgeColor}" th:text="${rec.status.label}"></span>
-                                </td>
-                                <td th:text="${rec.notes ?: '-'}"></td>
-                                <td>
-                                    <div class="btn-group btn-group-sm">
-                                        <a th:href="@{/reconciliation/{id}/detail(id=${rec.id})}" class="btn btn-outline-secondary">
-                                            <i class="bi bi-eye"></i>
-                                        </a>
-                                        <th:block th:if="${rec.status.name() == 'PENDING'}">
-                                            <button type="button" class="btn btn-outline-success" data-bs-toggle="modal"
-                                                    th:attr="data-bs-target='#matchModal_' + ${rec.id}">
-                                                <i class="bi bi-check"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal"
-                                                    th:attr="data-bs-target='#unmatchedModal_' + ${rec.id}">
-                                                <i class="bi bi-x"></i>
-                                            </button>
-                                        </th:block>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr th:if="${reconciliations.isEmpty()}">
-                                <td colspan="9" class="text-center text-muted">No reconciliation records</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div class="card-header">Reconciliation Records</div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Transaction ID</th>
+                            <th>Party</th>
+                            <th>Product</th>
+                            <th class="text-end">Txn Amount</th>
+                            <th class="text-end">Bank Amount</th>
+                            <th>Bank Date</th>
+                            <th>Status</th>
+                            <th>Remarks</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="rec : ${reconciliations}">
+                            <td th:text="${rec.transaction.id}"></td>
+                            <td th:text="${rec.transaction.party.name}"></td>
+                            <td th:text="${rec.transaction.product?.name ?: 'N/A'}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(rec.transaction.amount)}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(rec.bankStatementAmount)}"></td>
+                            <td th:text="${rec.bankStatementDate}"></td>
+                            <td>
+                                <span th:class="'badge bg-' + ${rec.status.badgeColor}" th:text="${rec.status.label}"></span>
+                            </td>
+                            <td th:text="${rec.notes ?: '-'}"></td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a th:href="@{/reconciliation/{id}/detail(id=${rec.id})}" class="btn btn-sm btn-outline-secondary" title="View">
+                                        <i data-lucide="eye"></i>
+                                    </a>
+                                    <th:block th:if="${rec.status.name() == 'PENDING'}">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary text-success" title="Match" data-bs-toggle="modal"
+                                                th:attr="data-bs-target='#matchModal_' + ${rec.id}">
+                                            <i data-lucide="check"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" title="Mark unmatched" data-bs-toggle="modal"
+                                                th:attr="data-bs-target='#unmatchedModal_' + ${rec.id}">
+                                            <i data-lucide="x"></i>
+                                        </button>
+                                    </th:block>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${reconciliations.isEmpty()}">
+                            <td colspan="9" class="text-center text-muted">No reconciliation records</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
 
@@ -149,7 +148,7 @@
                         </div>
                         <div class="modal-body">
                             <p><strong>Transaction ID:</strong> <span th:text="${rec.transaction.id}"></span></p>
-                            <p><strong>Payments:</strong></p>
+                            <p class="mb-2"><strong>Payments:</strong></p>
                             <div class="list-group">
                                 <th:block th:each="p : ${rec.transaction.paymentHistory}">
                                     <button type="button" class="list-group-item list-group-item-action"

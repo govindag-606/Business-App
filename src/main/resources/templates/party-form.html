@@ -7,25 +7,33 @@
     <title>Add Party - Trading App</title>
 </head>
 <body>
-    <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2 th:if="${party.id == null}"><i class="bi bi-person-plus"></i> Add New Party</h2>
-            <h2 th:unless="${party.id == null}"><i class="bi bi-pencil"></i> Edit Party</h2>
-            <a th:href="@{/parties}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+    <div class="content mx-auto" style="max-width: 880px;">
+        <div class="page-header">
+            <div>
+                <h1 th:if="${party.id == null}">Add New Party</h1>
+                <h1 th:unless="${party.id == null}">Edit Party</h1>
+                <p class="page-subtitle">Fields marked * are required.</p>
+            </div>
+            <div class="page-actions">
+                <a th:href="@{/parties}" class="btn btn-secondary"><i data-lucide="arrow-left"></i> Back</a>
+            </div>
         </div>
 
         <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i class="bi bi-exclamation-triangle"></i>
+            <i data-lucide="triangle-alert"></i>
             <span th:text="${error}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
 
-        <div class="card">
-            <div class="card-body">
-                <form th:action="${party.id == null} ? @{/parties} : @{/parties/{id}(id=${party.id})}"
-                      th:object="${party}" method="post">
+        <form th:action="${party.id == null} ? @{/parties} : @{/parties/{id}(id=${party.id})}"
+              th:object="${party}" method="post">
+
+            <!-- Identity -->
+            <div class="card">
+                <div class="card-header">Identity</div>
+                <div class="card-body">
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-12">
                             <div class="mb-3">
                                 <label for="name" class="form-label">Party Name *</label>
                                 <input type="text" class="form-control" id="name" th:field="*{name}" required minlength="2" maxlength="255">
@@ -53,28 +61,6 @@
                                 </small>
                             </div>
                         </div>
-                    </div>
-
-                    <div class="row" id="businessDetailsBlock" style="display: none;">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="contactPerson" class="form-label">Contact Person</label>
-                                <input type="text" class="form-control" id="contactPerson" th:field="*{contactPerson}">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="phone" class="form-label">Phone</label>
-                                <input type="tel" class="form-control" id="phone" th:field="*{phone}" minlength="10" maxlength="15" 
-                                       pattern="(\+91[\s\-]?)?[6-9]\d{9}"
-                                       title="10-digit Indian phone: 9876543210 or +91-9876543210"
-                                       placeholder="9876543210 or +91-9876543210">
-                                <div class="form-text">10-digit Indian format: 9876543210 or +91-9876543210</div>
-                            </div>
-                        </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="type" class="form-label">Type *</label>
@@ -97,44 +83,68 @@
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
 
-                    <div class="mb-3" data-address-block id="addressBlock">
+            <!-- Contact (overflow visible so the pincode suggestions are not clipped) -->
+            <div class="card" style="overflow: visible;">
+                <div class="card-header">Contact</div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6" id="businessDetailsBlock" style="display: none;">
+                            <div class="mb-3">
+                                <label for="contactPerson" class="form-label">Contact Person</label>
+                                <input type="text" class="form-control" id="contactPerson" th:field="*{contactPerson}">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="phone" class="form-label">Phone</label>
+                                <input type="tel" class="form-control" id="phone" th:field="*{phone}" minlength="10" maxlength="15"
+                                       pattern="(\+91[\s\-]?)?[6-9]\d{9}"
+                                       title="10-digit Indian phone: 9876543210 or +91-9876543210"
+                                       placeholder="9876543210 or +91-9876543210">
+                                <div class="form-text">10-digit Indian format: 9876543210 or +91-9876543210</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div data-address-block id="addressBlock">
                         <label for="address" class="form-label">Address</label>
                         <textarea class="form-control" id="address" th:field="*{address}" rows="3" data-addr-text></textarea>
-                        <div class="input-group input-group-sm mt-1" style="max-width: 260px;">
+                        <div class="input-group input-group-sm mt-2" style="max-width: 260px;">
                             <span class="input-group-text">Pincode</span>
                             <input type="text" maxlength="6" class="form-control" id="party-pincode" data-pincode
                                    placeholder="282001" pattern="[0-9]{6}">
                         </div>
                         <div class="form-text">Type 6 digits — city &amp; state get appended automatically.</div>
                     </div>
+                </div>
+            </div>
 
-                    <div class="row" id="gstBlock" style="display: none;">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="gstNumber" class="form-label">GST Number (GSTIN) <small class="text-muted">(B2B only)</small></label>
-                                <input type="text" maxlength="15" class="form-control text-uppercase" id="gstNumber" th:field="*{gstNumber}"
-                                       placeholder="22AAAAA0000A1Z5" pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]">
-                                <div class="form-text" id="gstHint">Required for GST-registered businesses. Leave blank if not registered.</div>
-                            </div>
-                        </div>
-                    </div>
-
+            <!-- GST Details (shown for B2B only) -->
+            <div class="card" id="gstBlock" style="display: none;">
+                <div class="card-header">GST Details</div>
+                <div class="card-body">
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="maxTransactionAmount" class="form-label">Max Transaction Amount (₹) <small class="text-muted">(safety cap)</small></label>
-                                <input type="number" step="0.01" min="0" class="form-control" id="maxTransactionAmount"
-                                       th:field="*{maxTransactionAmount}" placeholder="Leave blank for no cap">
-                                <div class="form-text">Blocks any single transaction / payment / advance against this party above this amount. <strong>Blank = no cap</strong> (unlimited). <strong>0 = zero cap</strong> (blocks everything). <strong>Positive = cap at that value</strong>. Catches accidental ₹10 Cr instead of ₹10 L.</div>
-                            </div>
+                            <label for="gstNumber" class="form-label">GST Number (GSTIN) <small class="text-muted">(B2B only)</small></label>
+                            <input type="text" maxlength="15" class="form-control" style="text-transform: uppercase;" id="gstNumber" th:field="*{gstNumber}"
+                                   placeholder="22AAAAA0000A1Z5" pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]">
+                            <div class="form-text" id="gstHint">Required for GST-registered businesses. Leave blank if not registered.</div>
                         </div>
                     </div>
+                </div>
+            </div>
 
+            <!-- Opening Balance & limits -->
+            <div class="card">
+                <div class="card-header">Opening Balance &amp; Limits</div>
+                <div class="card-body">
                     <!-- Opening Balance — the party's position when the books start, NOT tied to any
                          cash/bank account. Immutable after creation; edit screen disables it. -->
                     <div class="row" th:if="${party.id == null}">
-                        <div class="col-md-8">
+                        <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="openingBalance" class="form-label">Opening Balance (₹)</label>
                                 <input type="number" step="0.01" class="form-control" id="openingBalance"
@@ -142,7 +152,7 @@
                                 <div class="form-text"><strong>Positive</strong> = we owe them (supplier credit, or advance they paid us). <strong>Negative</strong> = they owe us (old dues, or advance we paid them). Blank or 0 = none.</div>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="openingBalanceDate" class="form-label">Opening Date</label>
                                 <input type="date" class="form-control" id="openingBalanceDate"
@@ -152,8 +162,9 @@
                             </div>
                         </div>
                         <div class="col-12">
-                            <div class="form-text">
-                                <em class="text-info">💡 Balance from before you started using this app. A customer's old dues go to their Debtors ledger, a supplier's to Creditors; a later cash receipt/payment settles it first. No bank transaction created.</em>
+                            <div class="alert alert-info small">
+                                <i data-lucide="info"></i>
+                                <span>Balance from before you started using this app. A customer's old dues go to their Debtors ledger, a supplier's to Creditors; a later cash receipt/payment settles it first. No bank transaction created.</span>
                             </div>
                         </div>
                     </div>
@@ -161,30 +172,42 @@
                     <div class="mb-3" th:unless="${party.id == null}">
                         <label class="form-label">Opening Balance</label>
                         <div class="alert alert-secondary mb-0 py-2 small" th:if="${hasOpening}">
-                            <i class="bi bi-lock"></i>
-                            <strong>
-                                <span th:if="${openingBalanceAmount != null and openingBalanceAmount > 0}">They owed us ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount, 1, 2)}">0.00</span></span>
-                                <span th:if="${openingBalanceAmount != null and openingBalanceAmount < 0}">We owed them ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount.abs(), 1, 2)}">0.00</span></span>
-                            </strong>
-                            — locked after creation. To correct it, post a normal cash payment in the opposite direction.
+                            <i data-lucide="lock"></i>
+                            <span>
+                                <strong>
+                                    <span th:if="${openingBalanceAmount != null and openingBalanceAmount > 0}">They owed us ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount, 1, 2)}">0.00</span></span>
+                                    <span th:if="${openingBalanceAmount != null and openingBalanceAmount < 0}">We owed them ₹<span th:text="${#numbers.formatDecimal(openingBalanceAmount.abs(), 1, 2)}">0.00</span></span>
+                                </strong>
+                                — locked after creation. To correct it, post a normal cash payment in the opposite direction.
+                            </span>
                         </div>
                         <div class="alert alert-secondary mb-0 py-2 small" th:unless="${hasOpening}">
-                            <i class="bi bi-lock"></i> No opening balance was set when this party was created.
-                            Add cash movements via the Cash Payments page.
+                            <i data-lucide="lock"></i>
+                            <span>No opening balance was set when this party was created.
+                            Add cash movements via the Cash Payments page.</span>
                         </div>
                     </div>
 
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-check-circle"></i>
-                            <span th:if="${party.id == null}">Create Party</span>
-                            <span th:unless="${party.id == null}">Update Party</span>
-                        </button>
-                        <a th:href="@{/parties}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label for="maxTransactionAmount" class="form-label">Max Transaction Amount (₹) <small class="text-muted">(safety cap)</small></label>
+                            <input type="number" step="0.01" min="0" class="form-control" id="maxTransactionAmount"
+                                   th:field="*{maxTransactionAmount}" placeholder="Leave blank for no cap">
+                            <div class="form-text">Blocks any single transaction / payment / advance against this party above this amount. <strong>Blank = no cap</strong> (unlimited). <strong>0 = zero cap</strong> (blocks everything). <strong>Positive = cap at that value</strong>. Catches accidental ₹10 Cr instead of ₹10 L.</div>
+                        </div>
                     </div>
-                </form>
+                </div>
             </div>
-        </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a th:href="@{/parties}" class="btn btn-secondary"><i data-lucide="x"></i> Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i data-lucide="check"></i>
+                    <span th:if="${party.id == null}">Create Party</span>
+                    <span th:unless="${party.id == null}">Update Party</span>
+                </button>
+            </div>
+        </form>
         <script th:inline="none">
 
             function toggleBusinessFields() {

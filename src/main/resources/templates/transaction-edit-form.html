@@ -7,23 +7,46 @@
     <title>Edit Transaction - Trading App</title>
 </head>
 <body>
-    <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-pencil"></i> Edit Transaction</h2>
-            <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+    <div class="content mx-auto" style="max-width: 960px;">
+        <div class="page-header">
+            <div>
+                <h1>Edit Transaction</h1>
+                <p class="page-subtitle">Party and type are fixed once a transaction is created.</p>
+            </div>
+            <div class="page-actions">
+                <a th:href="@{/transactions}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+            </div>
         </div>
 
-        <div class="card">
-            <div class="card-body">
-                <form id="transactionForm" th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post" th:object="${form}"
-                      th:attr="data-orig-gst=${transaction.gstAmount},data-orig-qty=${transaction.quantity},data-orig-rate=${transaction.rate},data-orig-discount=${transaction.discountAmount},data-orig-product=${form.productId}">
-                <div id="validationErrors" style="display: none;"></div>
-                    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mb-4">
-                        <i class="bi bi-exclamation-triangle"></i>
-                        <span th:text="${error}"></span>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
+        <form id="transactionForm" th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post" th:object="${form}"
+              th:attr="data-orig-gst=${transaction.gstAmount},data-orig-qty=${transaction.quantity},data-orig-rate=${transaction.rate},data-orig-discount=${transaction.discountAmount},data-orig-product=${form.productId}">
+            <div id="validationErrors" style="display: none;"></div>
+            <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mb-4">
+                <i data-lucide="alert-triangle"></i>
+                <span th:text="${error}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
 
+            <!-- Amount Summary (Display Only) -->
+            <div class="grid-stats mb-4">
+                <div class="card stat-card">
+                    <div class="stat-label">Current Amount</div>
+                    <div class="stat-value" id="amountDisplay" th:text="${'₹' + @inr.fmt(transaction.amount)}"></div>
+                </div>
+                <div class="card stat-card m-0">
+                    <div class="stat-label">Paid Amount</div>
+                    <div class="stat-value text-success" id="paidAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></div>
+                    <div class="stat-sub">Initial + Additional payments</div>
+                </div>
+                <div class="card stat-card m-0">
+                    <div class="stat-label">Due Amount</div>
+                    <div class="stat-value text-warning" id="dueAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.dueAmount)}"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Transaction</div>
+                <div class="card-body p-4">
                     <!-- Party and Product Selection -->
                     <div class="row">
                         <div class="col-md-6">
@@ -50,11 +73,9 @@
                                 <div class="form-text text-muted">Changing product re-checks stock — SALE will be blocked if insufficient.</div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Transaction Details -->
-                    <div class="row">
-                        <div class="col-md-3">
+                        <!-- Transaction Details -->
+                        <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">Transaction Type</label>
                                 <input type="text" class="form-control" readonly th:value="*{type}">
@@ -62,15 +83,23 @@
                                 <div class="form-text text-muted">Type cannot be changed after creation.</div>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="transactionDate" class="form-label">Transaction Date *</label>
                                 <input type="date" class="form-control" id="transactionDate" th:field="*{transactionDate}" required
                                        th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
-                                <small class="text-muted">Must stay in the same financial year.</small>
+                                <div class="form-text">Must stay in the same financial year.</div>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Pricing &amp; initial payment</div>
+                <div class="card-body p-4">
+                    <div class="row">
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="quantity" class="form-label">Quantity *</label>
                                 <input type="number" class="form-control" id="quantity" th:field="*{quantity}"
@@ -90,22 +119,22 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="rate" class="form-label">Rate (₹) *</label>
                                 <input type="number" class="form-control" id="rate" th:field="*{rate}"
                                        step="0.01" min="0.01" required>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="discountAmount" class="form-label">Discount (₹)</label>
                                 <input type="number" class="form-control" id="discountAmount" th:field="*{discountAmount}"
                                        step="0.01" min="0">
-                                <small class="text-muted">Pre-tax, line-level.</small>
+                                <div class="form-text">Pre-tax, line-level.</div>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label for="initialAmount" class="form-label">Initial Amount (₹)</label>
                                 <input type="number" class="form-control" id="initialAmount" th:field="*{initialAmount}"
@@ -113,9 +142,7 @@
                                 <small class="text-muted" id="maxInitialAmountHelp"></small>
                             </div>
                         </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-8">
                             <div class="mb-3">
                                 <label for="initialAccountId" class="form-label">Payment Account</label>
                                 <select class="form-control" id="initialAccountId" th:field="*{initialAccountId}">
@@ -124,86 +151,60 @@
                                             th:value="${acct.id}"
                                             th:text="${acct.accountHolderName + ' (' + acct.type + ')'}"></option>
                                 </select>
-                                <small class="text-muted">Cash/Bank account where the initial payment lands.</small>
+                                <div class="form-text">Cash/Bank account where the initial payment lands.</div>
                             </div>
                         </div>
-                    </div>
-
-
-<!-- Amount Summary (Display Only) -->
-<div class="row mb-4">
-    <div class="col-md-8 offset-md-2">
-        <div class="card bg-light">
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-md-4">
-                        <h6 class="text-muted mb-1">Current Amount</h6>
-                        <h4 class="text-primary fw-bold" id="amountDisplay" th:text="${'₹' + @inr.fmt(transaction.amount)}"></h4>
-                    </div>
-                    <div class="col-md-4">
-                        <h6 class="text-muted mb-1">Paid Amount</h6>
-                        <h4 class="text-success fw-bold" id="paidAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></h4>
-                        <small class="text-muted">Initial + Additional payments</small>
-                    </div>
-                    <div class="col-md-4">
-                        <h6 class="text-muted mb-1">Due Amount</h6>
-                        <h4 class="text-warning fw-bold" id="dueAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.dueAmount)}"></h4>
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
-</div>
 
+            <!-- Payment History Section -->
+            <div class="card mt-4" th:if="${not transaction.paymentHistory?.empty}">
+                <div class="card-header">Payment History</div>
+                <div class="table-responsive">
+                    <table class="table table-sm payment-history-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th style="text-align: right;">Amount</th>
+                                <th>Mode</th>
+                                <th>Reference</th>
+                                <th>Remarks</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="payment : ${transaction.paymentHistory}"
+                                th:attr="data-payment-amount=${payment.amount},data-payment-mode=${payment.paymentMode},data-payment-remarks=${payment.remarks}">
+                                <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
+                                <td style="text-align: right;" th:text="${'₹' + @inr.fmt(payment.amount)}"></td>
+                                <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
+                                <td th:text="${payment.referenceNumber} ?: '-'"></td>
+                                <td th:text="${payment.remarks} ?: '-'"></td>
+                                <td style="text-align: right;">
+                                    <button type="button" class="btn btn-icon btn-outline-danger"
+                                            th:onclick="'deletePayment(' + ${payment.id} + ')'"
+                                            title="Delete Payment">
+                                        <i data-lucide="trash-2"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
-                    <!-- Payment History Section -->
-                    <div class="card mb-4" th:if="${not transaction.paymentHistory?.empty}">
-                        <div class="card-header">
-                            <h6 class="card-title mb-0">Payment History</h6>
-                        </div>
-                        <div class="card-body">
-                            <div class="table-responsive">
-                                <table class="table table-sm payment-history-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Amount</th>
-                                            <th>Mode</th>
-                                            <th>Reference</th>
-                                            <th>Remarks</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr th:each="payment : ${transaction.paymentHistory}"
-                                            th:attr="data-payment-amount=${payment.amount},data-payment-mode=${payment.paymentMode},data-payment-remarks=${payment.remarks}">
-                                            <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
-                                            <td th:text="${'₹' + @inr.fmt(payment.amount)}"></td>
-                                            <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
-                                            <td th:text="${payment.referenceNumber} ?: '-'"></td>
-                                            <td th:text="${payment.remarks} ?: '-'"></td>
-                                            <td>
-                                                <button type="button" class="btn btn-sm btn-outline-danger"
-                                                        th:onclick="'deletePayment(' + ${payment.id} + ')'"
-                                                        title="Delete Payment">
-                                                    <i class="bi bi-trash"></i>
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
+            <!-- Add Payment Button -->
+            <div class="d-flex justify-content-end mt-3 mb-3">
+                <a th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
+                   class="btn btn-secondary" th:if="${transaction.dueAmount > 0}">
+                    <i data-lucide="plus"></i> Add New Payment
+                </a>
+            </div>
 
-                    <!-- Add Payment Button -->
-                    <div class="d-flex justify-content-between mb-4">
-                        <a th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
-                           class="btn btn-success" th:if="${transaction.dueAmount > 0}">
-                            <i class="bi bi-plus-circle"></i> Add New Payment
-                        </a>
-                    </div>
-
+            <div class="card" style="overflow: visible;">
+                <div class="card-header">Invoice &amp; more details</div>
+                <div class="card-body p-4">
                     <!-- Additional Details -->
                     <div class="row">
                         <div class="col-md-6">
@@ -220,95 +221,98 @@
                         </div>
                     </div>
 
-                    <details class="mb-3">
-                        <summary class="fw-semibold mb-2">Transport &amp; terms (optional)</summary>
-                        <div class="row">
-                            <div class="col-md-4">
-                                <div class="mb-3">
-                                    <label for="vehicleNumber" class="form-label">Vehicle Number</label>
-                                    <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="mb-3">
-                                    <label for="paymentTerms" class="form-label">Payment Terms</label>
-                                    <input type="text" class="form-control" id="paymentTerms" th:field="*{paymentTerms}" maxlength="100">
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="mb-3">
-                                    <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
-                                    <input type="text" class="form-control" id="ewayBillNumber" th:field="*{ewayBillNumber}" maxlength="20">
-                                </div>
-                            </div>
-                        </div>
-                    </details>
-
                     <div class="mb-3">
                         <label for="remarks" class="form-label">Remarks</label>
                         <textarea class="form-control" id="remarks" th:field="*{remarks}" rows="3"></textarea>
                     </div>
 
-                    <!-- Invoice addresses (optional). Blank = invoice falls back to party / firm address. -->
-                    <details class="mb-3">
-                        <summary class="fw-semibold mb-2">Ship to / dispatch from a different address (optional)</summary>
-                        <div class="row">
-                            <div class="col-md-6" data-address-block>
-                                <div class="mb-3">
-                                    <label for="shippingAddress" class="form-label">Shipping Address</label>
-                                    <select class="form-select mb-2" data-addr-pick th:if="${savedAddresses != null and !savedAddresses.isEmpty()}">
-                                        <option value="">— Pick saved address —</option>
-                                        <option th:each="s : ${savedAddresses}" th:value="${s.address}" th:text="${s.label}"></option>
-                                    </select>
-                                    <textarea class="form-control" id="shippingAddress" th:field="*{shippingAddress}" rows="2"
-                                              maxlength="600" placeholder="Blank → uses party address"></textarea>
+                    <details>
+                        <summary>Transport &amp; terms (optional)</summary>
+                        <div class="details-body">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="vehicleNumber" class="form-label">Vehicle Number</label>
+                                        <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="col-md-6" data-address-block>
-                                <div class="mb-3">
-                                    <label for="dispatchFrom" class="form-label">Dispatch From</label>
-                                    <select class="form-select mb-2" data-addr-pick th:if="${savedAddresses != null and !savedAddresses.isEmpty()}">
-                                        <option value="">— Pick saved address —</option>
-                                        <option th:each="s : ${savedAddresses}" th:value="${s.address}" th:text="${s.label}"></option>
-                                    </select>
-                                    <textarea class="form-control" id="dispatchFrom" th:field="*{dispatchFrom}" rows="2"
-                                              maxlength="600" placeholder="Blank → uses firm address"></textarea>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="paymentTerms" class="form-label">Payment Terms</label>
+                                        <input type="text" class="form-control" id="paymentTerms" th:field="*{paymentTerms}" maxlength="100">
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
+                                        <input type="text" class="form-control" id="ewayBillNumber" th:field="*{ewayBillNumber}" maxlength="20">
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </details>
 
-                </form>
+                    <!-- Invoice addresses (optional). Blank = invoice falls back to party / firm address. -->
+                    <details class="mb-0">
+                        <summary>Ship to / dispatch from a different address (optional)</summary>
+                        <div class="details-body">
+                            <div class="row">
+                                <div class="col-md-6" data-address-block>
+                                    <div class="mb-3">
+                                        <label for="shippingAddress" class="form-label">Shipping Address</label>
+                                        <select class="form-select mb-2" data-addr-pick th:if="${savedAddresses != null and !savedAddresses.isEmpty()}">
+                                            <option value="">— Pick saved address —</option>
+                                            <option th:each="s : ${savedAddresses}" th:value="${s.address}" th:text="${s.label}"></option>
+                                        </select>
+                                        <textarea class="form-control" id="shippingAddress" th:field="*{shippingAddress}" rows="2"
+                                                  maxlength="600" placeholder="Blank → uses party address"></textarea>
+                                    </div>
+                                </div>
+                                <div class="col-md-6" data-address-block>
+                                    <div class="mb-3">
+                                        <label for="dispatchFrom" class="form-label">Dispatch From</label>
+                                        <select class="form-select mb-2" data-addr-pick th:if="${savedAddresses != null and !savedAddresses.isEmpty()}">
+                                            <option value="">— Pick saved address —</option>
+                                            <option th:each="s : ${savedAddresses}" th:value="${s.address}" th:text="${s.label}"></option>
+                                        </select>
+                                        <textarea class="form-control" id="dispatchFrom" th:field="*{dispatchFrom}" rows="2"
+                                                  maxlength="600" placeholder="Blank → uses firm address"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+                </div>
             </div>
-        </div>
+        </form>
 
         <!-- Attachments: primary bill (0 or 1) and supporting documents (0..N) -->
         <div class="card mt-4">
             <div class="card-header">
-                <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                <ul class="nav nav-tabs card-header-tabs m-0 p-0 border-0" role="tablist" style="list-style: none;">
                     <li class="nav-item" role="presentation">
                         <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#billPane"
                                 role="tab" aria-controls="billPane" aria-selected="true">
-                            <i class="bi bi-receipt"></i> Bill / Tax Invoice
+                            <i data-lucide="receipt"></i> Bill / Tax Invoice
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
                         <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#supportingPane"
                                 role="tab" aria-controls="supportingPane" aria-selected="false">
-                            <i class="bi bi-paperclip"></i> Supporting Documents
+                            <i data-lucide="paperclip"></i> Supporting Documents
                         </button>
                     </li>
                 </ul>
             </div>
-            <div class="card-body tab-content">
+            <div class="card-body p-4 tab-content">
                 <div class="tab-pane fade show active" id="billPane" role="tabpanel">
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <span th:if="${primaryBill != null}" class="badge bg-success">Attached — served by "View Invoice"</span>
                         <span th:if="${primaryBill == null}" class="badge bg-secondary">None attached — app will generate</span>
                     </div>
-                    <div th:if="${primaryBill != null}" class="d-flex align-items-center justify-content-between mb-3 p-2 bg-light rounded">
+                    <div th:if="${primaryBill != null}" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 bg-light rounded">
                         <div>
-                            <i class="bi bi-file-earmark-pdf"></i>
+                            <i data-lucide="file-text"></i>
                             <strong th:text="${primaryBill.fileName}"></strong>
                             <small class="text-muted ms-2">
                                 <span th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(primaryBill.fileSize / 1024), ',', '')} + ' KB'"></span>
@@ -316,18 +320,18 @@
                                 <span th:text="${#dates.format(primaryBill.uploadedAt, 'dd MMM yyyy')}"></span>
                             </small>
                         </div>
-                        <div class="btn-group btn-group-sm">
-                            <a th:href="@{/documents/{id}/view(id=${primaryBill.id})}" target="_blank" class="btn btn-outline-info">
-                                <i class="bi bi-eye"></i> View
+                        <div class="d-flex gap-1">
+                            <a th:href="@{/documents/{id}/view(id=${primaryBill.id})}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                                <i data-lucide="eye"></i> View
                             </a>
-                            <a th:href="@{/documents/{id}/download(id=${primaryBill.id})}" class="btn btn-outline-primary">
-                                <i class="bi bi-download"></i>
+                            <a th:href="@{/documents/{id}/download(id=${primaryBill.id})}" class="btn btn-icon btn-ghost">
+                                <i data-lucide="download"></i>
                             </a>
                             <form method="post" th:action="@{/documents/{id}/delete(id=${primaryBill.id})}" style="display:inline;">
                                 <input type="hidden" name="transactionId" th:value="${transaction.id}">
-                                <button type="submit" class="btn btn-outline-danger"
+                                <button type="submit" class="btn btn-icon btn-outline-danger"
                                         onclick="return confirm('Remove the stored bill? The app-generated invoice will be shown instead.')">
-                                    <i class="bi bi-trash"></i>
+                                    <i data-lucide="trash-2"></i>
                                 </button>
                             </form>
                         </div>
@@ -343,8 +347,8 @@
                                     <small class="text-muted" th:if="${primaryBill != null}">Uploading a new file <strong>replaces</strong> the current bill above.</small>
                                 </div>
                                 <div class="col-md-4">
-                                    <button type="submit" class="btn btn-sm btn-primary w-100">
-                                        <i class="bi bi-upload"></i> <span th:text="${primaryBill == null ? 'Attach Bill' : 'Replace Bill'}"></span>
+                                    <button type="submit" class="btn btn-secondary w-100">
+                                        <i data-lucide="upload"></i> <span th:text="${primaryBill == null ? 'Attach Bill' : 'Replace Bill'}"></span>
                                     </button>
                                 </div>
                             </div>
@@ -352,12 +356,12 @@
                     </div>
                 </div>
                 <div class="tab-pane fade" id="supportingPane" role="tabpanel">
-                    <p class="small text-muted">Transport, e-way, clearance, etc.</p>
+                    <p class="small text-muted mb-3">Transport, e-way, clearance, etc.</p>
                     <div th:if="${transaction.id}" class="mb-3">
                         <form method="post" action="/documents/upload" enctype="multipart/form-data">
                             <input type="hidden" name="transactionId" th:value="${transaction.id}">
                             <input type="hidden" name="kind" value="SUPPORTING">
-                            <div class="row g-2">
+                            <div class="row">
                                 <div class="col-md-5">
                                     <input type="file" name="file" class="form-control" required
                                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
@@ -370,8 +374,8 @@
                                     <input type="text" name="notes" class="form-control" placeholder="Notes (optional)" maxlength="500">
                                 </div>
                                 <div class="col-md-2">
-                                    <button type="submit" class="btn btn-sm btn-success w-100">
-                                        <i class="bi bi-upload"></i> Upload
+                                    <button type="submit" class="btn btn-secondary w-100">
+                                        <i data-lucide="upload"></i> Upload
                                     </button>
                                 </div>
                             </div>
@@ -380,34 +384,34 @@
 
                     <div th:if="${supportingDocs != null and not supportingDocs.empty}" class="table-responsive">
                         <table class="table table-sm mb-0">
-                            <thead class="table-light">
+                            <thead>
                                 <tr>
                                     <th>File Name</th>
                                     <th>Category</th>
                                     <th>Size</th>
                                     <th>Uploaded</th>
                                     <th>Notes</th>
-                                    <th>Actions</th>
+                                    <th style="text-align: right;">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr th:each="doc : ${supportingDocs}">
-                                    <td><i class="bi bi-file"></i> <span th:text="${doc.fileName}"></span></td>
+                                    <td><i data-lucide="file"></i> <span th:text="${doc.fileName}"></span></td>
                                     <td><small th:text="${doc.category ?: '-'}"></small></td>
                                     <td><small th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(doc.fileSize / 1024), ',', '')} + ' KB'"></small></td>
                                     <td><small th:text="${#dates.format(doc.uploadedAt, 'dd MMM yyyy')}"></small></td>
                                     <td><small th:text="${doc.notes ?: '-'}" class="text-muted"></small></td>
-                                    <td>
-                                        <a th:href="@{/documents/{id}/view(id=${doc.id})}" target="_blank" class="btn btn-sm btn-outline-info">
-                                            <i class="bi bi-eye"></i>
+                                    <td class="text-nowrap" style="text-align: right;">
+                                        <a th:href="@{/documents/{id}/view(id=${doc.id})}" target="_blank" class="btn btn-icon btn-ghost">
+                                            <i data-lucide="eye"></i>
                                         </a>
-                                        <a th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-sm btn-outline-primary">
-                                            <i class="bi bi-download"></i>
+                                        <a th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-icon btn-ghost">
+                                            <i data-lucide="download"></i>
                                         </a>
                                         <form method="post" th:action="@{/documents/{id}/delete(id=${doc.id})}" style="display: inline;">
                                             <input type="hidden" name="transactionId" th:value="${transaction.id}">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this document?')">
-                                                <i class="bi bi-trash"></i>
+                                            <button type="submit" class="btn btn-icon btn-outline-danger" onclick="return confirm('Delete this document?')">
+                                                <i data-lucide="trash-2"></i>
                                             </button>
                                         </form>
                                     </td>
@@ -415,20 +419,17 @@
                             </tbody>
                         </table>
                     </div>
-                    <div th:if="${supportingDocs == null or supportingDocs.empty}" class="text-muted small">
-                        No supporting documents attached.
+                    <div th:if="${supportingDocs == null or supportingDocs.empty}" class="empty-state">
+                        <i data-lucide="paperclip"></i>
+                        <p>No supporting documents attached.</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="card mt-4">
-            <div class="card-body">
-                <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                    <button type="submit" form="transactionForm" class="btn btn-primary"><i class="bi bi-check-circle"></i> Update Transaction</button>
-                    <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
-                </div>
-            </div>
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <a th:href="@{/transactions}" class="btn btn-ghost">Cancel</a>
+            <button type="submit" form="transactionForm" class="btn btn-primary btn-lg"><i data-lucide="check"></i> Update Transaction</button>
         </div>
 
         <script th:inline="javascript">

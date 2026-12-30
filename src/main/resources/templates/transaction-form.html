@@ -19,24 +19,29 @@
     </style>
 </head>
 <body>
-    <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-plus-circle"></i> New Transaction</h2>
-            <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+    <div class="content mx-auto" style="max-width: 960px;">
+        <div class="page-header">
+            <div>
+                <h1>New Transaction</h1>
+                <p class="page-subtitle">Record a purchase or sale, with any amount settled now.</p>
+            </div>
+            <div class="page-actions">
+                <a th:href="@{/transactions}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+            </div>
         </div>
 
         <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i class="bi bi-exclamation-triangle"></i>
+            <i data-lucide="alert-triangle"></i>
             <span th:text="${error}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
-        <div class="card">
-            <div class="card-body">
-                <form th:action="@{/transactions}" method="post" enctype="multipart/form-data" onsubmit="return validateTransactionForm()">
-                <div id="validationErrors" style="display: none;"></div>
+        <form th:action="@{/transactions}" method="post" enctype="multipart/form-data" onsubmit="return validateTransactionForm()">
+            <div id="validationErrors" style="display: none;"></div>
 
-
+            <div class="card">
+                <div class="card-header">Party &amp; product</div>
+                <div class="card-body p-4">
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
@@ -52,32 +57,26 @@
                                 </select>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Product Section -->
-                    <div class="product-section" id="productSection">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="product" class="form-label">Product *</label>
-                                    <select class="form-control" id="product" name="productId" onchange="loadProductStock(); updateAmounts()">
-                                        <option value="">Select Product</option>
-                                        <option th:each="product : ${products}"
-                                                th:value="${product.id}"
-                                                th:attr="data-gst-rate=${product.gstRate ?: 0}"
-                                                th:text="${product.name}">
-                                        </option>
-                                    </select>
-                                    <div id="stockInfo" class="stock-info" style="display: none;">
-                                        Available: <span id="availableStock" class="stock-available">0</span> <span id="stockUnit"></span>
-                                    </div>
+                        <!-- Product Section -->
+                        <div class="product-section col-md-6" id="productSection">
+                            <div class="mb-3">
+                                <label for="product" class="form-label">Product *</label>
+                                <select class="form-control" id="product" name="productId" onchange="loadProductStock(); updateAmounts()">
+                                    <option value="">Select Product</option>
+                                    <option th:each="product : ${products}"
+                                            th:value="${product.id}"
+                                            th:attr="data-gst-rate=${product.gstRate ?: 0}"
+                                            th:text="${product.name}">
+                                    </option>
+                                </select>
+                                <div id="stockInfo" class="stock-info" style="display: none;">
+                                    Available: <span id="availableStock" class="stock-available">0</span> <span id="stockUnit"></span>
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Transaction Type Selection -->
-                    <div class="row">
+                        <!-- Transaction Type Selection -->
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="type" class="form-label">Transaction Type *</label>
@@ -97,64 +96,66 @@
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
 
+            <div class="card">
+                <div class="card-header">Pricing</div>
+                <div class="card-body p-4">
                     <!-- Quantity, Rate, Discount -->
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="quantity" class="form-label">Quantity *</label>
                                 <input type="number" class="form-control" id="quantity" name="quantity"
                                        step="0.01" min="0.01" required oninput="updateAmounts()">
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="rate" class="form-label">Rate (₹) *</label>
                                 <input type="number" class="form-control" id="rate" name="rate"
                                        step="0.01" min="0.01" required oninput="updateAmounts()">
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="discountAmount" class="form-label">Discount (₹)</label>
                                 <input type="number" class="form-control" id="discountAmount" name="discountAmount"
                                        step="0.01" min="0" value="0" oninput="updateAmounts()">
-                                <small class="text-muted">Applied before tax. Line-level.</small>
+                                <div class="form-text">Applied before tax. Line-level.</div>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="gstAmount" class="form-label">GST amount (₹)</label>
                                 <input type="number" class="form-control" id="gstAmount" value="0" readonly tabindex="-1">
-                                <small class="text-muted">Auto: product's GST rate × (qty × rate − discount). Posts to GST Output (sale) / GST Input (purchase).</small>
+                                <div class="form-text">Auto: product's GST rate × (qty × rate − discount). Posts to GST Output (sale) / GST Input (purchase).</div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Amount Summary (Real-time) -->
-                    <div class="row mb-4">
-                        <div class="col-md-8 offset-md-2">
-                            <div class="card bg-light">
-                                <div class="card-body">
-                                    <div class="row text-center">
-                                        <div class="col-md-4">
-                                            <h6 class="text-muted mb-1">Total Amount</h6>
-                                            <h4 class="text-primary fw-bold" id="totalAmount">₹0.00</h4>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <h6 class="text-muted mb-1">Paid Amount</h6>
-                                            <h4 class="text-success fw-bold" id="paidAmount">₹0.00</h4>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <h6 class="text-muted mb-1">Due Amount</h6>
-                                            <h4 class="text-warning fw-bold" id="dueAmount">₹0.00</h4>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                    <div class="grid-stats">
+                        <div class="stat-card rounded-lg bg-light">
+                            <div class="stat-label">Total Amount</div>
+                            <div class="stat-value" id="totalAmount">₹0.00</div>
+                        </div>
+                        <div class="stat-card rounded-lg bg-light">
+                            <div class="stat-label">Paid Amount</div>
+                            <div class="stat-value text-success" id="paidAmount">₹0.00</div>
+                        </div>
+                        <div class="stat-card rounded-lg bg-light">
+                            <div class="stat-label">Due Amount</div>
+                            <div class="stat-value text-warning" id="dueAmount">₹0.00</div>
                         </div>
                     </div>
+                </div>
+            </div>
 
+            <div class="card">
+                <div class="card-header">Payment &amp; invoice</div>
+                <div class="card-body p-4">
                     <!-- Payment Section -->
                     <div class="row">
                         <div class="col-md-6">
@@ -176,20 +177,18 @@
                                 <small class="text-muted" id="advanceHelp"></small>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Additional Details -->
-                    <div class="row">
+                        <!-- Additional Details -->
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="invoiceNumber" class="form-label">Invoice Number</label>
                                 <input type="text" class="form-control" id="invoiceNumber" name="invoiceNumber" maxlength="50"
                                        th:placeholder="${invoiceSequencePreview != null ? 'Leave blank — will be ' + invoiceSequencePreview : 'Invoice number'}">
-                                <small class="form-text text-muted" th:if="${invoiceSequencePreview != null}">
-                                    <i class="bi bi-receipt"></i>
+                                <div class="form-text" th:if="${invoiceSequencePreview != null}">
+                                    <i data-lucide="receipt" class="icon-sm"></i>
                                     Next invoice number will be <strong th:text="${invoiceSequencePreview}">2026-27/1</strong>
                                     (gaps may occur if transactions are deleted).
-                                </small>
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -200,119 +199,123 @@
                         </div>
                     </div>
 
-                    <details class="mb-3">
-                        <summary class="fw-semibold mb-2">Transport &amp; terms (optional)</summary>
-                        <div class="row">
-                            <div class="col-md-4">
-                                <div class="mb-3">
-                                    <label for="vehicleNumber" class="form-label">Vehicle Number</label>
-                                    <input type="text" class="form-control" id="vehicleNumber" name="vehicleNumber" maxlength="50">
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="mb-3">
-                                    <label for="paymentTerms" class="form-label">Payment Terms</label>
-                                    <input type="text" class="form-control" id="paymentTerms" name="paymentTerms" maxlength="100">
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="mb-3">
-                                    <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
-                                    <input type="text" class="form-control" id="ewayBillNumber" name="ewayBillNumber" maxlength="20">
-                                </div>
-                            </div>
-                        </div>
-                    </details>
-
-                    <div class="mb-3">
+                    <div class="mb-0">
                         <label for="remarks" class="form-label">Remarks</label>
                         <textarea class="form-control" id="remarks" name="remarks" rows="3" maxlength="500"></textarea>
                     </div>
+                </div>
+            </div>
 
-                    <!-- Invoice addresses (optional). Blank = invoice falls back to party / firm address. -->
-                    <details class="mb-3">
-                        <summary class="fw-semibold mb-2">Ship to / dispatch from a different address (optional)</summary>
-                        <div class="row">
-                            <div class="col-md-6" data-address-block>
-                                <div class="mb-3">
-                                    <label for="shippingAddress" class="form-label">Shipping Address</label>
-                                    <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
-                                        <option value="">— Pick saved address —</option>
-                                        <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
-                                    </select>
-                                    <textarea class="form-control" id="shippingAddress" name="shippingAddress" rows="2"
-                                              maxlength="600" minlength="5" data-addr-text
-                                              placeholder="Blank = party's billing address"></textarea>
-                                    <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
-                                        <span class="input-group-text">Pincode</span>
-                                        <input type="text" maxlength="6" class="form-control" data-pincode
-                                               placeholder="→ auto city/state" pattern="[0-9]{6}">
+            <div class="card" style="overflow: visible;">
+                <div class="card-header">More details</div>
+                <div class="card-body p-4">
+                    <details>
+                        <summary>Transport &amp; terms (optional)</summary>
+                        <div class="details-body">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="vehicleNumber" class="form-label">Vehicle Number</label>
+                                        <input type="text" class="form-control" id="vehicleNumber" name="vehicleNumber" maxlength="50">
                                     </div>
-                                    <div class="form-text">New addresses are saved automatically for reuse.</div>
                                 </div>
-                            </div>
-                            <div class="col-md-6" data-address-block>
-                                <div class="mb-3">
-                                    <label for="dispatchFrom" class="form-label">Dispatch From</label>
-                                    <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
-                                        <option value="">— Pick saved address —</option>
-                                        <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
-                                    </select>
-                                    <textarea class="form-control" id="dispatchFrom" name="dispatchFrom" rows="2"
-                                              maxlength="600" minlength="5" data-addr-text
-                                              placeholder="Blank = firm address from Settings"></textarea>
-                                    <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
-                                        <span class="input-group-text">Pincode</span>
-                                        <input type="text" maxlength="6" class="form-control" data-pincode
-                                               placeholder="→ auto city/state" pattern="[0-9]{6}">
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="paymentTerms" class="form-label">Payment Terms</label>
+                                        <input type="text" class="form-control" id="paymentTerms" name="paymentTerms" maxlength="100">
                                     </div>
-                                    <div class="form-text">New addresses are saved automatically for reuse.</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
+                                        <input type="text" class="form-control" id="ewayBillNumber" name="ewayBillNumber" maxlength="20">
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </details>
 
-                    <!-- Primary Bill / Tax Invoice (0 or 1) -->
-                    <div class="card mt-3 mb-3 border-primary">
-                        <div class="card-header">
-                            <h6 class="card-title mb-0"><i class="bi bi-receipt"></i> Bill / Tax Invoice <small class="text-muted fw-normal">(optional, one file)</small></h6>
-                        </div>
-                        <div class="card-body">
-                            <input type="file" name="billFile" class="form-control"
-                                   accept=".pdf,.jpg,.jpeg,.png">
-                            <small class="text-muted">The actual invoice PDF/image. If attached, "View Invoice" shows this instead of an app-generated one.</small>
-                        </div>
-                    </div>
-
-                    <!-- Supporting Documents (0..N) -->
-                    <div class="card mt-3 mb-3">
-                        <div class="card-header">
-                            <h6 class="card-title mb-0"><i class="bi bi-paperclip"></i> Supporting Documents <small class="text-muted fw-normal">(optional, multiple)</small></h6>
-                        </div>
-                        <div class="card-body">
+                    <!-- Invoice addresses (optional). Blank = invoice falls back to party / firm address. -->
+                    <details class="mb-0">
+                        <summary>Ship to / dispatch from a different address (optional)</summary>
+                        <div class="details-body">
                             <div class="row">
-                                <div class="col-md-5">
-                                    <input type="file" name="files" class="form-control" multiple
-                                           accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
-                                    <small class="text-muted">Max 5 MB each • Transport, e-way bill, clearance, etc.</small>
+                                <div class="col-md-6" data-address-block>
+                                    <div class="mb-3">
+                                        <label for="shippingAddress" class="form-label">Shipping Address</label>
+                                        <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
+                                            <option value="">— Pick saved address —</option>
+                                            <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
+                                        </select>
+                                        <textarea class="form-control" id="shippingAddress" name="shippingAddress" rows="2"
+                                                  maxlength="600" minlength="5" data-addr-text
+                                                  placeholder="Blank = party's billing address"></textarea>
+                                        <div class="input-group mt-1" style="max-width: 240px;">
+                                            <span class="input-group-text">Pincode</span>
+                                            <input type="text" maxlength="6" class="form-control" data-pincode
+                                                   placeholder="→ auto city/state" pattern="[0-9]{6}">
+                                        </div>
+                                        <div class="form-text">New addresses are saved automatically for reuse.</div>
+                                    </div>
                                 </div>
-                                <div class="col-md-3">
-                                    <input type="text" name="docCategory" class="form-control" placeholder="Category (Transport, E-way…)" maxlength="100">
-                                </div>
-                                <div class="col-md-4">
-                                    <input type="text" name="docNotes" class="form-control" placeholder="Notes (optional)" maxlength="500">
+                                <div class="col-md-6" data-address-block>
+                                    <div class="mb-3">
+                                        <label for="dispatchFrom" class="form-label">Dispatch From</label>
+                                        <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
+                                            <option value="">— Pick saved address —</option>
+                                            <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
+                                        </select>
+                                        <textarea class="form-control" id="dispatchFrom" name="dispatchFrom" rows="2"
+                                                  maxlength="600" minlength="5" data-addr-text
+                                                  placeholder="Blank = firm address from Settings"></textarea>
+                                        <div class="input-group mt-1" style="max-width: 240px;">
+                                            <span class="input-group-text">Pincode</span>
+                                            <input type="text" maxlength="6" class="form-control" data-pincode
+                                                   placeholder="→ auto city/state" pattern="[0-9]{6}">
+                                        </div>
+                                        <div class="form-text">New addresses are saved automatically for reuse.</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
+                    </details>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Attachments</div>
+                <div class="card-body p-4">
+                    <!-- Primary Bill / Tax Invoice (0 or 1) -->
+                    <div class="mb-4">
+                        <label class="form-label"><i data-lucide="receipt" class="icon-sm"></i> Bill / Tax Invoice <span class="text-muted fw-normal">(optional, one file)</span></label>
+                        <input type="file" name="billFile" class="form-control"
+                               accept=".pdf,.jpg,.jpeg,.png">
+                        <div class="form-text">The actual invoice PDF/image. If attached, "View Invoice" shows this instead of an app-generated one.</div>
                     </div>
 
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <button type="submit" class="btn btn-primary" id="submitBtn"><i class="bi bi-check-circle"></i> Create Transaction</button>
-                        <a th:href="@{/transactions}" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancel</a>
+                    <!-- Supporting Documents (0..N) -->
+                    <label class="form-label"><i data-lucide="paperclip" class="icon-sm"></i> Supporting Documents <span class="text-muted fw-normal">(optional, multiple)</span></label>
+                    <div class="row">
+                        <div class="col-md-5">
+                            <input type="file" name="files" class="form-control" multiple
+                                   accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+                            <div class="form-text">Max 5 MB each • Transport, e-way bill, clearance, etc.</div>
+                        </div>
+                        <div class="col-md-3">
+                            <input type="text" name="docCategory" class="form-control" placeholder="Category (Transport, E-way…)" maxlength="100">
+                        </div>
+                        <div class="col-md-4">
+                            <input type="text" name="docNotes" class="form-control" placeholder="Notes (optional)" maxlength="500">
+                        </div>
                     </div>
-                </form>
+                </div>
             </div>
-        </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a th:href="@{/transactions}" class="btn btn-ghost">Cancel</a>
+                <button type="submit" class="btn btn-primary btn-lg" id="submitBtn"><i data-lucide="check"></i> Create Transaction</button>
+            </div>
+        </form>
 
         <script>
             // State variables

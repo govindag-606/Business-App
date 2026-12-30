@@ -3,47 +3,56 @@
       th:replace="~{layout :: html(title='Journal Reconciliation', content=~{::.content})}">
 <body>
 <div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3><i class="bi bi-check2-circle"></i> Journal Reconciliation</h3>
+    <style>
+        .table tbody tr.table-warning td { background: var(--warning-soft); }
+    </style>
+
+    <div class="page-header">
+        <div>
+            <h1>Journal Reconciliation</h1>
+            <div class="page-subtitle">
+                Counts source rows vs journal entries per tenant. A positive gap means source rows exist
+                without matching journal entries — click <strong>Re-run Backfill</strong> to heal.
+            </div>
+        </div>
         <form method="post" th:action="@{/admin/accounting/backfill}">
             <button type="submit" class="btn btn-outline-primary"
                     onclick="return confirm('Replay historical rows into the journal? Idempotent — safe to run.');">
-                <i class="bi bi-arrow-repeat"></i> Re-run Backfill
+                <i data-lucide="refresh-cw"></i> Re-run Backfill
             </button>
         </form>
     </div>
 
-    <p class="text-muted small">
-        Counts source rows vs journal entries per tenant. A positive gap means source rows exist
-        without matching journal entries — click <strong>Re-run Backfill</strong> above to heal.
-    </p>
-
-    <table class="table table-sm table-bordered">
-        <thead class="table-dark">
-            <tr><th>Firm</th><th>Source</th><th class="text-end">Source rows</th><th class="text-end">Journal entries</th><th class="text-end">Gap</th><th class="text-end">Source amount</th><th class="text-end">Journal amount</th><th class="text-end">Amount gap</th></tr>
-        </thead>
-        <tbody>
-            <tr th:each="row : ${rows}"
-                th:classappend="${(row['gap'] != null and row['gap'] != 0) or (row['amountGap'] != null and row['amountGap'] != 0)} ? 'table-warning' : ''">
-                <td th:text="${firmNames.get(row['tenantId']) ?: 'Unknown firm'}"></td>
-                <td th:text="${row['source']}"></td>
-                <td class="text-end" th:text="${row['srcCount'] ?: '-'}"></td>
-                <td class="text-end" th:text="${row['jrnCount'] ?: '-'}"></td>
-                <td class="text-end">
-                    <strong th:if="${row['gap'] != null and row['gap'] != 0}" class="text-danger" th:text="${row['gap']}"></strong>
-                    <span th:if="${row['gap'] != null and row['gap'] == 0}" class="text-success">0</span>
-                    <span th:if="${row['error']}" class="text-warning small" >Error — see logs</span>
-                </td>
-                <td class="text-end" th:text="${row['srcAmount'] != null} ? |₹${@inr.fmt(row['srcAmount'])}| : '-'"></td>
-                <td class="text-end" th:text="${row['jrnAmount'] != null} ? |₹${@inr.fmt(row['jrnAmount'])}| : '-'"></td>
-                <td class="text-end">
-                    <strong th:if="${row['amountGap'] != null and row['amountGap'] != 0}" class="text-danger" th:text="|₹${@inr.fmt(row['amountGap'])}|"></strong>
-                    <span th:if="${row['amountGap'] != null and row['amountGap'] == 0}" class="text-success">₹0.00</span>
-                </td>
-            </tr>
-            <tr th:if="${rows.empty}"><td colspan="8" class="text-muted text-center">No firm tenants yet.</td></tr>
-        </tbody>
-    </table>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead>
+                    <tr><th>Firm</th><th>Source</th><th class="text-end">Source rows</th><th class="text-end">Journal entries</th><th class="text-end">Gap</th><th class="text-end">Source amount</th><th class="text-end">Journal amount</th><th class="text-end">Amount gap</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${rows}"
+                        th:classappend="${(row['gap'] != null and row['gap'] != 0) or (row['amountGap'] != null and row['amountGap'] != 0)} ? 'table-warning' : ''">
+                        <td th:text="${firmNames.get(row['tenantId']) ?: 'Unknown firm'}"></td>
+                        <td th:text="${row['source']}"></td>
+                        <td class="text-end" th:text="${row['srcCount'] ?: '-'}"></td>
+                        <td class="text-end" th:text="${row['jrnCount'] ?: '-'}"></td>
+                        <td class="text-end">
+                            <strong th:if="${row['gap'] != null and row['gap'] != 0}" class="text-danger" th:text="${row['gap']}"></strong>
+                            <span th:if="${row['gap'] != null and row['gap'] == 0}" class="text-success">0</span>
+                            <span th:if="${row['error']}" class="text-warning small" >Error — see logs</span>
+                        </td>
+                        <td class="text-end" th:text="${row['srcAmount'] != null} ? |₹${@inr.fmt(row['srcAmount'])}| : '-'"></td>
+                        <td class="text-end" th:text="${row['jrnAmount'] != null} ? |₹${@inr.fmt(row['jrnAmount'])}| : '-'"></td>
+                        <td class="text-end">
+                            <strong th:if="${row['amountGap'] != null and row['amountGap'] != 0}" class="text-danger" th:text="|₹${@inr.fmt(row['amountGap'])}|"></strong>
+                            <span th:if="${row['amountGap'] != null and row['amountGap'] == 0}" class="text-success">₹0.00</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${rows.empty}"><td colspan="8" class="text-muted text-center">No firm tenants yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 </body>
 </html>

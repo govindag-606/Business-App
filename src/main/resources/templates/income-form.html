@@ -3,28 +3,36 @@
       th:replace="~{layout :: html(title='New Income', content=~{::.content})}">
 <body>
 <div class="content">
-<div class="container my-4">
-  <h1 class="mb-3">Record Income</h1>
-  <p class="text-muted">Bank interest, owner capital, refunds, asset sales — anything that lands in a cash/bank account but isn't a sale to a party.</p>
+<div style="max-width: 760px;">
+  <div class="page-header">
+    <div>
+      <h1>Record Income</h1>
+      <p class="page-subtitle">Bank interest, owner capital, refunds, asset sales — anything that lands in a cash/bank account but isn't a sale to a party.</p>
+    </div>
+    <div class="page-actions">
+      <a th:href="@{/income}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+    </div>
+  </div>
 
   <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
     <span th:text="${error}"></span>
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   </div>
 
-  <form method="post" th:action="@{/income}" th:object="${income}">
+  <form method="post" th:action="@{/income}" th:object="${income}" class="card">
+    <div class="card-body">
     <div class="row">
-      <div class="col-md-4 mb-3">
+      <div class="col-12 col-md-4 mb-3">
         <label for="incomeDate" class="form-label">Date *</label>
         <input type="date" class="form-control" id="incomeDate" required
                th:field="*{incomeDate}"
                th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
       </div>
-      <div class="col-md-4 mb-3">
+      <div class="col-12 col-md-4 mb-3">
         <label for="amount" class="form-label">Amount (₹) *</label>
         <input type="number" step="0.01" min="1" class="form-control" id="amount" th:field="*{amount}" required>
       </div>
-      <div class="col-md-4 mb-3">
+      <div class="col-12 col-md-4 mb-3">
         <label for="category" class="form-label">Category *</label>
         <select class="form-control" id="category" th:field="*{category}" required>
           <option value="">Select category</option>
@@ -40,12 +48,12 @@
     </div>
 
     <div class="row">
-      <div class="col-md-6 mb-3">
+      <div class="col-12 col-md-6 mb-3">
         <label for="receivedFrom" class="form-label">Received From</label>
         <input type="text" class="form-control" id="receivedFrom" th:field="*{receivedFrom}" maxlength="100"
                placeholder="Optional">
       </div>
-      <div class="col-md-6 mb-3">
+      <div class="col-12 col-md-6 mb-3">
         <label for="accountId" class="form-label">Deposited To *</label>
         <select class="form-control" id="accountId" name="accountId" required>
           <option value="">Select account</option>
@@ -55,21 +63,22 @@
     </div>
 
     <div class="row">
-      <div class="col-md-4 mb-3">
+      <div class="col-12 col-md-4 mb-3">
         <label for="referenceNumber" class="form-label">Voucher No.</label>
         <input type="text" class="form-control" id="referenceNumber" th:field="*{referenceNumber}" maxlength="100"
                placeholder="Optional">
       </div>
-      <div class="col-md-8 mb-3">
+      <div class="col-12 col-md-8 mb-3">
         <label for="remarks" class="form-label">Remarks</label>
         <input type="text" class="form-control" id="remarks" th:field="*{remarks}" maxlength="500"
                placeholder="Optional">
       </div>
     </div>
 
-    <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Record Income</button>
+    </div>
+    <div class="card-footer d-flex justify-content-end gap-2">
       <a th:href="@{/income}" class="btn btn-outline-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary"><i data-lucide="check"></i> Record Income</button>
     </div>
   </form>
 </div>

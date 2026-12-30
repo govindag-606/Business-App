@@ -6,9 +6,14 @@
 <head><title>Backup &amp; Restore</title></head>
 <body>
 <div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="bi bi-hdd"></i> Backup &amp; Restore</h2>
-        <a th:href="@{/}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Dashboard</a>
+    <div class="page-header">
+        <div>
+            <h1>Backup &amp; Restore</h1>
+            <p class="page-subtitle">Export, restore and manage auto-backups.</p>
+        </div>
+        <div class="page-actions">
+            <a th:href="@{/}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Dashboard</a>
+        </div>
     </div>
 
     <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
@@ -22,21 +27,21 @@
 
     <div class="row g-4">
         <div class="col-md-6">
-            <div class="card">
+            <div class="card h-100">
                 <div class="card-body">
-                    <h4 class="card-title"><i class="bi bi-download"></i> Universal Backup / Export</h4>
+                    <h4 class="card-title d-flex align-items-center gap-2"><i data-lucide="download"></i> Universal Backup / Export</h4>
                     <p class="text-muted small">CSV Bundle (.zip) — portable across all databases.</p>
-                    <a th:href="@{/admin/backup/csv}" class="btn btn-success btn-lg w-100">
-                        <i class="bi bi-download"></i> Download Universal Backup (.zip)
+                    <a th:href="@{/admin/backup/csv}" class="btn btn-primary w-100">
+                        <i data-lucide="download"></i> Download Universal Backup (.zip)
                     </a>
                 </div>
             </div>
         </div>
 
         <div class="col-md-6">
-            <div class="card border-warning">
+            <div class="card h-100" style="border-color: var(--warning);">
                 <div class="card-body">
-                    <h4 class="card-title text-warning"><i class="bi bi-upload"></i> Restore / Import</h4>
+                    <h4 class="card-title text-warning d-flex align-items-center gap-2"><i data-lucide="upload"></i> Restore / Import</h4>
                     <p class="text-muted small"><strong>⚠️ Replaces ALL data.</strong> Safety snapshot taken automatically.</p>
                     <form th:action="@{/admin/restore/csv}" method="post" enctype="multipart/form-data" id="restoreForm"
                           onsubmit="return validateAndConfirmRestore(event);">
@@ -96,33 +101,35 @@
 
     <div class="card mt-4">
         <div class="card-body">
-            <h5 class="card-title"><i class="bi bi-clock-history"></i> Auto-backups</h5>
+            <h5 class="card-title d-flex align-items-center gap-2"><i data-lucide="history"></i> Auto-backups</h5>
             <p class="text-muted small">Scheduled backups in <code th:text="${settings?.backupDirectory}">./backups</code>:
                 <code>all-firms</code> holds the whole database; each <code>firm-{id}</code> holds only that firm's data.</p>
-            <table class="table table-sm align-middle" th:if="${autoBackups != null and !autoBackups.isEmpty()}">
+            <div class="table-responsive border" th:if="${autoBackups != null and !autoBackups.isEmpty()}">
+            <table class="table table-sm align-middle">
                 <thead><tr><th>Folder</th><th>File</th><th class="text-end">Size</th><th>Modified</th><th class="text-end">Actions</th></tr></thead>
                 <tbody>
                     <tr th:each="b : ${autoBackups}">
                         <td><code th:text="${b.folder != '' ? b.folder : '(root)'}"></code></td>
                         <td><code th:text="${b.name}"></code></td>
-                        <td class="text-end" th:text="${b.size}"></td>
+                        <td class="text-end text-muted text-nowrap" th:text="${b.size}"></td>
                         <td th:text="${#dates.format(b.modified, 'dd MMM yyyy HH:mm:ss')}"></td>
-                        <td class="text-end">
-                            <a th:href="@{/admin/backup-file(name=${b.name},folder=${b.folder})}" class="btn btn-sm btn-outline-primary" title="Download">
-                                <i class="bi bi-download"></i>
+                        <td class="text-end text-nowrap">
+                            <a th:href="@{/admin/backup-file(name=${b.name},folder=${b.folder})}" class="btn btn-ghost btn-sm btn-icon" title="Download">
+                                <i data-lucide="download"></i>
                             </a>
                             <form th:action="@{/admin/backup-file/delete}" method="post" class="d-inline"
                                   onsubmit="return confirm('Delete this backup file? This cannot be undone.');">
                                 <input type="hidden" name="name" th:value="${b.name}">
                                 <input type="hidden" name="folder" th:value="${b.folder}">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
-                                    <i class="bi bi-trash"></i>
+                                <button type="submit" class="btn btn-outline-danger btn-sm btn-icon" title="Delete">
+                                    <i data-lucide="trash-2"></i>
                                 </button>
                             </form>
                         </td>
                     </tr>
                 </tbody>
             </table>
+            </div>
             <div class="text-muted small" th:if="${autoBackups == null or autoBackups.isEmpty()}">No auto-backups yet.</div>
         </div>
     </div>

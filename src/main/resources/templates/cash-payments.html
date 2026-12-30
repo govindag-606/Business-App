@@ -8,75 +8,88 @@
 </head>
 <body>
     <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-cash-coin"></i> Cash Payments</h2>
-            <a th:href="@{/cash-payments/new}" class="btn btn-primary">
-                <i class="bi bi-plus-circle"></i> New Payment
-            </a>
+        <style>
+            .cp-amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+            .cp-remarks { max-width: 220px; }
+            .badge:empty { display: none; }
+        </style>
+
+        <div class="page-header">
+            <div>
+                <h1>Cash Payments</h1>
+                <div class="page-subtitle">Money received from and paid to parties</div>
+            </div>
+            <div class="page-actions">
+                <a th:href="@{/cash-payments/new}" class="btn btn-primary">
+                    <i data-lucide="plus"></i> New Payment
+                </a>
+            </div>
         </div>
 
         <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i class="bi bi-exclamation-triangle"></i>
+            <i data-lucide="alert-triangle"></i>
             <span th:text="${error}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
         <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
-            <i class="bi bi-check-circle"></i>
+            <i data-lucide="check-circle"></i>
             <span th:text="${success}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
         <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">All Cash Payments</h5>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Party</th>
-                                <th>Account</th>
-                                <th>Type</th>
-                                <th>Amount</th>
-                                <th>Mode</th>
-                                <th>Purpose</th>
-                                <th>Reference</th>
-                                <th>Remarks</th>
-                                <th>Reconciliation</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:each="payment : ${payments}">
-                                <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
-                                <td th:text="${payment.partyName}"></td>
-                                <td th:text="${payment.accountName}"></td>
-                                <td>
-                                    <span th:if="${payment.type.name() == 'RECEIVED'}" class="badge bg-success">RECV</span>
-                                    <span th:if="${payment.type.name() == 'PAID'}" class="badge bg-danger">PAID</span>
-                                </td>
-                                <td th:text="${'₹' + @inr.fmt(payment.amount)}"
-                                    th:classappend="${payment.type.name() == 'RECEIVED'} ? 'text-success' : 'text-danger'"></td>
-                                <td th:text="${payment.paymentMode}"></td>
-                                <td>
-                                    <span th:text="${payment.description}"></span>
-                                    <small class="text-info d-block">Cash Payment</small>
-                                </td>
-                                <td th:text="${payment.referenceNumber}"></td>
-                                <td th:text="${payment.remarks}"></td>
-                                <td>
-                                    <span th:if="${payment.reconciliationStatus != null}"
-                                          th:class="${'badge bg-' + payment.reconciliationStatus.badgeColor}"
-                                          th:text="${payment.reconciliationStatus.label}"></span>
-                                </td>
-                            </tr>
-                            <tr th:if="${payments.empty}">
-                                <td colspan="10" class="text-center text-muted">No cash payments found</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Party</th>
+                            <th>Account</th>
+                            <th>Type</th>
+                            <th class="text-end">Amount</th>
+                            <th>Mode</th>
+                            <th>Purpose</th>
+                            <th>Reference</th>
+                            <th>Remarks</th>
+                            <th>Reconciliation</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="payment : ${payments}">
+                            <td class="text-nowrap" th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
+                            <td class="fw-semibold" th:text="${payment.partyName}"></td>
+                            <td class="text-muted" th:text="${payment.accountName}"></td>
+                            <td>
+                                <span th:if="${payment.type.name() == 'RECEIVED'}" class="badge bg-success">RECV</span>
+                                <span th:if="${payment.type.name() == 'PAID'}" class="badge bg-danger">PAID</span>
+                            </td>
+                            <td class="cp-amount text-end text-nowrap" th:text="${'₹' + @inr.fmt(payment.amount)}"
+                                th:classappend="${payment.type.name() == 'RECEIVED'} ? 'text-success' : 'text-danger'"></td>
+                            <td><span class="badge text-nowrap" th:text="${payment.paymentMode}"></span></td>
+                            <td>
+                                <span th:text="${payment.description}"></span>
+                                <small class="text-subtle d-block">Cash Payment</small>
+                            </td>
+                            <td class="text-muted" th:text="${payment.referenceNumber}"></td>
+                            <td>
+                                <div class="cp-remarks text-truncate text-muted" th:text="${payment.remarks}" th:title="${payment.remarks}"></div>
+                            </td>
+                            <td>
+                                <span th:if="${payment.reconciliationStatus != null}"
+                                      th:class="${'badge bg-' + payment.reconciliationStatus.badgeColor}"
+                                      th:text="${payment.reconciliationStatus.label}"></span>
+                            </td>
+                        </tr>
+                        <tr th:if="${payments.empty}">
+                            <td colspan="10">
+                                <div class="empty-state">
+                                    <i data-lucide="wallet"></i>
+                                    <div>No cash payments found</div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>

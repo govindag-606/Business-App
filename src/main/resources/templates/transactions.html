@@ -8,77 +8,85 @@
 </head>
 <body>
     <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-arrow-left-right"></i> Transactions</h2>
-            <div class="d-flex gap-2">
+        <div class="page-header">
+            <div>
+                <h1>Transactions</h1>
+                <p class="page-subtitle">Purchases, sales and what is still due.</p>
+            </div>
+            <div class="page-actions">
+                <button type="button" class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#exportModal">
+                    <i data-lucide="download"></i> Export
+                </button>
                 <a th:href="@{/transactions/import-bill}" class="btn btn-outline-primary">
-                    <i class="bi bi-upload"></i> Import Bill
+                    <i data-lucide="upload"></i> Import Bill
                 </a>
                 <a th:href="@{/transactions/new}" class="btn btn-primary">
-                    <i class="bi bi-plus-circle"></i> New Transaction
+                    <i data-lucide="plus"></i> New Transaction
                 </a>
             </div>
         </div>
 
         <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i class="bi bi-exclamation-triangle"></i>
+            <i data-lucide="alert-triangle"></i>
             <span th:text="${error}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
         <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
-            <i class="bi bi-check-circle"></i>
+            <i data-lucide="check-circle"></i>
             <span th:text="${success}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
         <!-- FILTER -->
-        <form class="row g-2 mb-3" method="get" action="/transactions">
-            <div class="col-auto">
-                <select name="type" class="form-select">
-                    <option value="" th:selected="${filterType == null}">All Types</option>
-                    <option value="PURCHASE" th:selected="${filterType == 'PURCHASE'}">Purchase</option>
-                    <option value="SALE"     th:selected="${filterType == 'SALE'}">Sale</option>
-                </select>
-            </div>
-            <div class="col-auto">
-                <select name="partyId" class="form-select">
-                    <option value="" th:selected="${filterPartyId == null}">All Parties</option>
-                    <option th:each="p : ${parties}" th:value="${p.id}" th:text="${p.name}"
-                            th:selected="${filterPartyId == p.id}"></option>
-                </select>
-            </div>
-            <div class="col-auto">
-                <input type="date" name="fromDate" class="form-control"
-                       th:value="${filterFromDate}" placeholder="From Date">
-            </div>
-            <div class="col-auto">
-                <input type="date" name="toDate" class="form-control"
-                       th:value="${filterToDate}" placeholder="To Date">
-            </div>
-            <div class="col-auto">
-                <select name="financialYear" class="form-select">
-                    <option value="">All Financial Years</option>
-                    <option th:each="fy : ${financialYears}" th:value="${fy}" th:text="${'FY ' + fy}"
-                            th:selected="${filterFinancialYear == fy}"></option>
-                </select>
-            </div>
-            <div class="col-auto">
-                <button class="btn btn-primary"><i class="bi bi-funnel"></i> Filter</button>
-                <a href="/transactions" class="btn btn-outline-secondary"><i class="bi bi-x"></i> Clear</a>
-            </div>
-            <div class="col-auto ms-auto">
-                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#exportModal">
-                    <i class="bi bi-download"></i> Export
-                </button>
-            </div>
-        </form>
+        <div class="card mb-4">
+            <form class="card-body d-flex flex-wrap align-items-end gap-3" method="get" action="/transactions">
+                <div>
+                    <label class="form-label">Type</label>
+                    <select name="type" class="form-select">
+                        <option value="" th:selected="${filterType == null}">All Types</option>
+                        <option value="PURCHASE" th:selected="${filterType == 'PURCHASE'}">Purchase</option>
+                        <option value="SALE"     th:selected="${filterType == 'SALE'}">Sale</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Party</label>
+                    <select name="partyId" class="form-select">
+                        <option value="" th:selected="${filterPartyId == null}">All Parties</option>
+                        <option th:each="p : ${parties}" th:value="${p.id}" th:text="${p.name}"
+                                th:selected="${filterPartyId == p.id}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">From</label>
+                    <input type="date" name="fromDate" class="form-control"
+                           th:value="${filterFromDate}" placeholder="From Date">
+                </div>
+                <div>
+                    <label class="form-label">To</label>
+                    <input type="date" name="toDate" class="form-control"
+                           th:value="${filterToDate}" placeholder="To Date">
+                </div>
+                <div>
+                    <label class="form-label">Financial year</label>
+                    <select name="financialYear" class="form-select">
+                        <option value="">All Financial Years</option>
+                        <option th:each="fy : ${financialYears}" th:value="${fy}" th:text="${'FY ' + fy}"
+                                th:selected="${filterFinancialYear == fy}"></option>
+                    </select>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-secondary"><i data-lucide="filter"></i> Filter</button>
+                    <a href="/transactions" class="btn btn-ghost"><i data-lucide="x"></i> Clear</a>
+                </div>
+            </form>
+        </div>
 
         <!-- Export Modal -->
         <div class="modal fade" id="exportModal" tabindex="-1">
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title"><i class="bi bi-download"></i> Export Transactions</h5>
+                        <h5 class="modal-title"><i data-lucide="download"></i> Export Transactions</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
@@ -92,8 +100,8 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <a id="exportBtn" href="#" class="btn btn-success">
-                            <i class="bi bi-download"></i> Download CSV
+                        <a id="exportBtn" href="#" class="btn btn-primary">
+                            <i data-lucide="download"></i> Download CSV
                         </a>
                     </div>
                 </div>
@@ -125,178 +133,180 @@
         </script>
 
         <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">All Transactions</h5>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Invoice No</th>
-                                <th>Party</th>
-                                <th>Product</th>
-                                <th>Type</th>
-                                <th>Quantity</th>
-                                <th>Rate</th>
-                                <th>GST Amount</th>
-                                <th>Amount</th>
-                                <th>Paid</th>
-                                <th>Due Amount</th>
-                                <th>Payments</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:each="transaction : ${transactions}">
-                                <td th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
-                                <td th:text="${transaction.invoiceNumber ?: '-'}"></td>
-                                <td th:text="${transaction.partyName}"></td>
-                                <td th:text="${transaction.productName}"></td>
-                                <td>
-                                    <span th:if="${transaction.type.name() == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
-                                    <span th:if="${transaction.type.name() == 'SALE'}" class="badge bg-success">Sale</span>
-                                </td>
-                                <td th:text="${@inr.fmt(transaction.quantity) + ' ' + transaction.productUnit}"></td>
-                                <td th:text="${'₹' + @inr.fmt(transaction.rate)}"></td>
-                                <td th:text="${'₹' + @inr.fmt(transaction.gstAmount)}"></td>
-                                <td th:text="${'₹' + @inr.fmt(transaction.amount)}"></td>
-                                <td th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></td>
-                                <td>
-                                    <span th:if="${transaction.type.name() == 'PURCHASE'}"
-                                          th:class="${transaction.dueAmount > 0} ? 'text-danger fw-bold' : 'text-success fw-bold'">
-                                        <span th:if="${transaction.dueAmount > 0}">
-                                            I Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
-                                        </span>
-                                        <span th:if="${transaction.dueAmount <= 0}">
-                                            Paid Fully
-                                        </span>
+            <div class="card-header">All Transactions</div>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Invoice No</th>
+                            <th>Party</th>
+                            <th>Product</th>
+                            <th>Type</th>
+                            <th style="text-align: right;">Quantity</th>
+                            <th style="text-align: right;">Rate</th>
+                            <th style="text-align: right;">GST Amount</th>
+                            <th style="text-align: right;">Amount</th>
+                            <th style="text-align: right;">Paid</th>
+                            <th>Due Amount</th>
+                            <th>Payments</th>
+                            <th style="text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="transaction : ${transactions}">
+                            <td th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                            <td class="text-nowrap" th:text="${transaction.invoiceNumber ?: '-'}"></td>
+                            <td class="fw-semibold" th:text="${transaction.partyName}"></td>
+                            <td th:text="${transaction.productName}"></td>
+                            <td>
+                                <span th:if="${transaction.type.name() == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
+                                <span th:if="${transaction.type.name() == 'SALE'}" class="badge bg-success">Sale</span>
+                            </td>
+                            <td class="text-nowrap" style="text-align: right;" th:text="${@inr.fmt(transaction.quantity) + ' ' + transaction.productUnit}"></td>
+                            <td class="text-nowrap" style="text-align: right;" th:text="${'₹' + @inr.fmt(transaction.rate)}"></td>
+                            <td class="text-nowrap" style="text-align: right;" th:text="${'₹' + @inr.fmt(transaction.gstAmount)}"></td>
+                            <td class="text-nowrap fw-bold" style="text-align: right;" th:text="${'₹' + @inr.fmt(transaction.amount)}"></td>
+                            <td class="text-nowrap" style="text-align: right;" th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></td>
+                            <td class="text-nowrap">
+                                <span th:if="${transaction.type.name() == 'PURCHASE'}"
+                                      th:class="${transaction.dueAmount > 0} ? 'text-danger fw-bold' : 'text-success fw-bold'">
+                                    <span th:if="${transaction.dueAmount > 0}">
+                                        I Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
                                     </span>
-
-                                    <span th:if="${transaction.type.name() == 'SALE'}"
-                                          th:class="${transaction.dueAmount > 0} ? 'text-warning fw-bold' : 'text-success fw-bold'">
-                                        <span th:if="${transaction.dueAmount > 0}">
-                                            They Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
-                                        </span>
-                                        <span th:if="${transaction.dueAmount <= 0}">
-                                            Received Fully
-                                        </span>
+                                    <span th:if="${transaction.dueAmount <= 0}">
+                                        Paid Fully
                                     </span>
-                                </td>
-                                <td>
-                                    <!-- Payment History Badge -->
-                                    <div th:if="${not transaction.paymentHistory?.empty}">
-                                        <span class="badge bg-info"
-                                              title="View Payment History"
-                                              data-bs-toggle="collapse"
-                                              th:attr="data-bs-target='#paymentHistory_' + ${transaction.id}">
-                                            <i class="bi bi-clock-history"></i>
-                                            <span th:text="${transaction.paymentHistory.size()}"></span> payments
-                                        </span>
-                                    </div>
-                                    <div th:if="${transaction.paymentHistory?.empty}">
-                                        <span class="text-muted">No payments</span>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="btn-group btn-group-sm">
-                                        <a th:href="@{/transactions/{id}/edit(id=${transaction.id})}" class="btn btn-outline-secondary" title="Edit">
-                                            <i class="bi bi-pencil"></i>
-                                        </a>
-        <!-- Only show cash payment button when due amount exists -->
-        <a th:if="${transaction.dueAmount > 0}"
-           th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
-           class="btn btn-outline-success"
-           title="Add Payment">
-            <i class="bi bi-cash"></i>
-        </a>
-                                        <a th:if="${transaction.isInvoiceViewable()}"
-                                           th:href="@{/transactions/{id}/invoice(id=${transaction.id})}"
-                                           class="btn btn-outline-info"
-                                           target="_blank"
-                                           th:title="${transaction.hasPrimaryBill ? 'View Uploaded Bill' : 'View Invoice'}">
-                                            <i class="bi" th:classappend="${transaction.hasPrimaryBill ? 'bi-file-earmark-pdf' : 'bi-file-text'}"></i>
-                                        </a>
-                                        <button type="button"
-                                                class="btn btn-outline-secondary"
-                                                title="Attach Document"
-                                                th:attr="onclick='openUploadModal(' + ${transaction.id} + ', \'' + ${transaction.partyName} + ' – ' + ${transaction.productName} + '\')'">
-                                            <i class="bi bi-paperclip"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
+                                </span>
 
-                            <!-- Payment History Rows -->
-                            <tr th:each="transaction : ${transactions}" th:if="${not transaction.paymentHistory?.empty}">
-                                <td colspan="13" class="p-0">
-                                    <div class="collapse" th:id="'paymentHistory_' + ${transaction.id}">
-                                        <div class="card card-body bg-light">
-                                            <h6 class="mb-3">
-                                                <i class="bi bi-clock-history"></i>
-                                                Payment History for
-                                                <span th:text="${transaction.productName}"></span>
-                                                (<span th:text="${transaction.partyName}"></span>)
-                                            </h6>
-                                            <div class="table-responsive">
-                                                <table class="table table-sm table-borderless">
-                                                    <thead>
-                                                        <tr>
-                                                            <th>Date</th>
-                                                            <th>Amount</th>
-                                                            <th>Mode</th>
-                                                            <th>Reference</th>
-                                                            <th>Remarks</th>
-                                                            <th>Remaining Balance</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        <tr th:each="payment, iter : ${transaction.paymentHistory}">
-                                                            <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
-                                                            <td>
-                                                                <span class="fw-bold" th:text="${'₹' + @inr.fmt(payment.amount)}"></span>
-                                                            </td>
-                                                            <td>
-                                                                <span class="badge bg-secondary" th:text="${payment.paymentMode}"></span>
-                                                            </td>
-                                                            <td th:text="${payment.referenceNumber} ?: '-'"></td>
-                                                            <td th:text="${payment.remarks} ?: '-'"></td>
-                                                            <td>
-                                                                <!-- Simple remaining balance calculation -->
-                                                                <span th:text="${'₹' + @inr.fmt(transaction.amount - (transaction.paidAmount ?: 0))}"></span>
-                                                            </td>
-                                                        </tr>
+                                <span th:if="${transaction.type.name() == 'SALE'}"
+                                      th:class="${transaction.dueAmount > 0} ? 'text-warning fw-bold' : 'text-success fw-bold'">
+                                    <span th:if="${transaction.dueAmount > 0}">
+                                        They Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
+                                    </span>
+                                    <span th:if="${transaction.dueAmount <= 0}">
+                                        Received Fully
+                                    </span>
+                                </span>
+                            </td>
+                            <td class="text-nowrap">
+                                <!-- Payment History Badge -->
+                                <div th:if="${not transaction.paymentHistory?.empty}">
+                                    <span class="badge bg-info cursor-pointer"
+                                          title="View Payment History"
+                                          data-bs-toggle="collapse"
+                                          th:attr="data-bs-target='#paymentHistory_' + ${transaction.id}">
+                                        <i data-lucide="history" class="icon-sm"></i>
+                                        <span th:text="${transaction.paymentHistory.size()}"></span> payments
+                                    </span>
+                                </div>
+                                <div th:if="${transaction.paymentHistory?.empty}">
+                                    <span class="text-subtle small">No payments</span>
+                                </div>
+                            </td>
+                            <td class="text-nowrap" style="text-align: right;">
+                                <div class="d-inline-flex gap-1">
+                                    <a th:href="@{/transactions/{id}/edit(id=${transaction.id})}" class="btn btn-icon btn-ghost" title="Edit">
+                                        <i data-lucide="pencil"></i>
+                                    </a>
+                                    <!-- Only show cash payment button when due amount exists -->
+                                    <a th:if="${transaction.dueAmount > 0}"
+                                       th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
+                                       class="btn btn-icon btn-ghost"
+                                       title="Add Payment">
+                                        <i data-lucide="banknote"></i>
+                                    </a>
+                                    <a th:if="${transaction.isInvoiceViewable()}"
+                                       th:href="@{/transactions/{id}/invoice(id=${transaction.id})}"
+                                       class="btn btn-icon btn-ghost"
+                                       target="_blank"
+                                       th:title="${transaction.hasPrimaryBill ? 'View Uploaded Bill' : 'View Invoice'}">
+                                        <i class="bi" th:classappend="${transaction.hasPrimaryBill ? 'bi-file-earmark-pdf' : 'bi-file-text'}"></i>
+                                    </a>
+                                    <button type="button"
+                                            class="btn btn-icon btn-ghost"
+                                            title="Attach Document"
+                                            th:attr="onclick='openUploadModal(' + ${transaction.id} + ', \'' + ${transaction.partyName} + ' – ' + ${transaction.productName} + '\')'">
+                                        <i data-lucide="paperclip"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
 
-                                                        <!-- Final Row -->
-                                                        <tr class="border-top">
-                                                            <td><strong>Total</strong></td>
-                                                            <td>
-                                                                <strong th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></strong>
-                                                            </td>
-                                                            <td colspan="3"></td>
-                                                            <td>
-                                                                <strong th:class="${transaction.dueAmount > 0} ? 'text-danger' : 'text-success'"
-                                                                        th:text="${'₹' + @inr.fmt(transaction.dueAmount)}">
-                                                                </strong>
-                                                                <span th:if="${transaction.dueAmount > 0}" class="text-muted"> due</span>
-                                                                <span th:if="${transaction.dueAmount == 0}" class="text-muted"> settled</span>
-                                                            </td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
+                        <!-- Payment History Rows -->
+                        <tr th:each="transaction : ${transactions}" th:if="${not transaction.paymentHistory?.empty}">
+                            <td colspan="13" style="padding: 0; border: 0;">
+                                <div class="collapse" th:id="'paymentHistory_' + ${transaction.id}">
+                                    <div class="bg-light p-4">
+                                        <h6 class="mb-3">
+                                            <i data-lucide="history"></i>
+                                            Payment History for
+                                            <span th:text="${transaction.productName}"></span>
+                                            (<span th:text="${transaction.partyName}"></span>)
+                                        </h6>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Date</th>
+                                                        <th>Amount</th>
+                                                        <th>Mode</th>
+                                                        <th>Reference</th>
+                                                        <th>Remarks</th>
+                                                        <th>Remaining Balance</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <tr th:each="payment, iter : ${transaction.paymentHistory}">
+                                                        <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
+                                                        <td>
+                                                            <span class="fw-bold" th:text="${'₹' + @inr.fmt(payment.amount)}"></span>
+                                                        </td>
+                                                        <td>
+                                                            <span class="badge bg-secondary" th:text="${payment.paymentMode}"></span>
+                                                        </td>
+                                                        <td th:text="${payment.referenceNumber} ?: '-'"></td>
+                                                        <td th:text="${payment.remarks} ?: '-'"></td>
+                                                        <td>
+                                                            <!-- Simple remaining balance calculation -->
+                                                            <span th:text="${'₹' + @inr.fmt(transaction.amount - (transaction.paidAmount ?: 0))}"></span>
+                                                        </td>
+                                                    </tr>
+
+                                                    <!-- Final Row -->
+                                                    <tr class="border-top">
+                                                        <td><strong>Total</strong></td>
+                                                        <td>
+                                                            <strong th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></strong>
+                                                        </td>
+                                                        <td colspan="3"></td>
+                                                        <td>
+                                                            <strong th:class="${transaction.dueAmount > 0} ? 'text-danger' : 'text-success'"
+                                                                    th:text="${'₹' + @inr.fmt(transaction.dueAmount)}">
+                                                            </strong>
+                                                            <span th:if="${transaction.dueAmount > 0}" class="text-muted"> due</span>
+                                                            <span th:if="${transaction.dueAmount == 0}" class="text-muted"> settled</span>
+                                                        </td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
                                         </div>
                                     </div>
-                                </td>
-                            </tr>
+                                </div>
+                            </td>
+                        </tr>
 
-                            <tr th:if="${transactions.empty}">
-                                <td colspan="13" class="text-center text-muted">No transactions found</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                        <tr th:if="${transactions.empty}">
+                            <td colspan="13">
+                                <div class="empty-state">
+                                    <i data-lucide="arrow-left-right"></i>
+                                    <p class="mb-3">No transactions found</p>
+                                    <a th:href="@{/transactions/new}" class="btn btn-primary"><i data-lucide="plus"></i> New Transaction</a>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
 
@@ -305,7 +315,7 @@
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="uploadDocModalLabel"><i class="bi bi-paperclip"></i> Attach Document</h5>
+                        <h5 class="modal-title" id="uploadDocModalLabel"><i data-lucide="paperclip"></i> Attach Document</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <form id="uploadDocForm" method="post" action="/documents/upload" enctype="multipart/form-data">
@@ -336,7 +346,7 @@
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Upload</button>
+                            <button type="submit" class="btn btn-primary"><i data-lucide="upload"></i> Upload</button>
                         </div>
                     </form>
                 </div>

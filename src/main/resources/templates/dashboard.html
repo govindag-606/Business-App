@@ -8,311 +8,125 @@
 </head>
 <body>
     <div class="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-speedometer2"></i> Dashboard</h2>
-            <span class="text-muted" th:text="${'Today: ' + #dates.format(#dates.createNow(), 'dd MMM yyyy')}"></span>
+        <style>
+            .kpi-link { display: block; color: inherit; }
+            .kpi-link:hover { text-decoration: none; }
+            .kpi { height: 100%; }
+            .kpi.bg-primary { background: var(--accent-soft); }
+            .kpi.bg-danger  { background: var(--danger-soft); }
+            .kpi.bg-success { background: var(--success-soft); }
+            .kpi.bg-info    { background: var(--info-soft); }
+            .kpi.bg-warning { background: var(--warning-soft); }
+            .kpi .stat-value { font-size: 26px; color: var(--fg); }
+            .dash-col { margin-bottom: var(--s-4); }
+            .dash-col > .card { height: 100%; margin-top: 0; }
+        </style>
+
+        <div class="page-header">
+            <div>
+                <h1>Dashboard</h1>
+                <div class="page-subtitle" th:text="${'Today: ' + #dates.format(#dates.createNow(), 'dd MMM yyyy')}"></div>
+            </div>
         </div>
 
         <!-- ponytail: banner keyed on unsaved FirmSettings (id == null); saving /settings once dismisses it -->
-        <div class="alert alert-warning d-flex justify-content-between align-items-center" th:if="${firmSettings != null and firmSettings.id == null}">
-            <span><i class="bi bi-exclamation-triangle-fill me-1"></i>
+        <div class="alert alert-warning justify-content-between align-items-center" th:if="${firmSettings != null and firmSettings.id == null}">
+            <span><i data-lucide="alert-triangle" class="me-1"></i>
                 Firm details are not set up yet. Add your firm name, GST number and other details — saving once (even with GSTIN blank) dismisses this notice.</span>
             <a th:href="@{/settings}" class="btn btn-sm btn-warning ms-3 flex-shrink-0">Complete Settings</a>
         </div>
 
         <!-- Position tiles — accounting equation in plain English -->
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <a th:href="@{/balance-sheet}" class="text-decoration-none">
-                    <div class="card stat-card text-white bg-primary">
-                        <div class="card-body">
-                            <h6 class="mb-1 text-white-50">What you have (Assets)</h6>
-                            <h3 class="mb-0" th:text="${'₹' + @inr.fmt(bs.assetTotal)}">₹0</h3>
-                        </div>
+        <div class="grid-stats mb-4">
+            <a th:href="@{/balance-sheet}" class="kpi-link">
+                <div class="card stat-card kpi text-white bg-primary">
+                    <div class="stat-label">What you have (Assets)</div>
+                    <div class="stat-value" th:text="${'₹' + @inr.fmt(bs.assetTotal)}">₹0</div>
+                    <div class="stat-sub">From the balance sheet</div>
+                </div>
+            </a>
+            <a th:href="@{/balance-sheet}" class="kpi-link">
+                <div class="card stat-card kpi text-white bg-danger">
+                    <div class="stat-label">What you owe (Liabilities)</div>
+                    <div class="stat-value" th:text="${'₹' + @inr.fmt(bs.liabilityTotal)}">₹0</div>
+                    <div class="stat-sub">From the balance sheet</div>
+                </div>
+            </a>
+            <a th:href="@{/balance-sheet}" class="kpi-link">
+                <div class="card stat-card kpi text-white bg-success">
+                    <div class="stat-label">What's yours (Net Worth)</div>
+                    <div class="stat-value" th:text="${'₹' + @inr.fmt(bs.netWorth)}">₹0</div>
+                    <div class="stat-sub">Assets − Liabilities</div>
+                </div>
+            </a>
+            <a th:href="@{/pnl}" class="kpi-link">
+                <div class="card stat-card kpi text-white"
+                     th:classappend="${bs.currentPeriodProfit >= 0} ? 'bg-info' : 'bg-warning'">
+                    <div class="stat-label"
+                         th:text="${bs.currentPeriodProfit >= 0} ? 'Profit this FY' : 'Loss this FY'">Profit</div>
+                    <div class="stat-value">
+                        <span th:text="|₹${@inr.fmt(bs.currentPeriodProfit.abs())}|">₹0</span>
+                        <small th:text="${bs.currentPeriodProfit >= 0} ? '(Profit)' : '(Loss)'"></small>
                     </div>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a th:href="@{/balance-sheet}" class="text-decoration-none">
-                    <div class="card stat-card text-white bg-danger">
-                        <div class="card-body">
-                            <h6 class="mb-1 text-white-50">What you owe (Liabilities)</h6>
-                            <h3 class="mb-0" th:text="${'₹' + @inr.fmt(bs.liabilityTotal)}">₹0</h3>
-                        </div>
-                    </div>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a th:href="@{/balance-sheet}" class="text-decoration-none">
-                    <div class="card stat-card text-white bg-success">
-                        <div class="card-body">
-                            <h6 class="mb-1 text-white-50">What's yours (Net Worth)</h6>
-                            <h3 class="mb-0" th:text="${'₹' + @inr.fmt(bs.netWorth)}">₹0</h3>
-                        </div>
-                    </div>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a th:href="@{/pnl}" class="text-decoration-none">
-                    <div class="card stat-card text-white"
-                         th:classappend="${bs.currentPeriodProfit >= 0} ? 'bg-info' : 'bg-warning'">
-                        <div class="card-body">
-                            <h6 class="mb-1 text-white-50"
-                                th:text="${bs.currentPeriodProfit >= 0} ? 'Profit this FY' : 'Loss this FY'">Profit</h6>
-                            <h3 class="mb-0" >
-                                <span th:text="|₹${@inr.fmt(bs.currentPeriodProfit.abs())}|">₹0</span>
-                                <small th:text="${bs.currentPeriodProfit >= 0} ? '(Profit)' : '(Loss)'"></small>
-                            </h3>
-                        </div>
-                    </div>
-                </a>
-            </div>
+                    <div class="stat-sub">View profit &amp; loss</div>
+                </div>
+            </a>
         </div>
 
-        <!-- Firm Position -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card border-dark">
-                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">
-                            <i class="bi bi-building"></i>
-                            <span th:text="${firmSettings.firmName + ' — Firm Position'}">Firm Position</span>
-                        </h5>
-                        <a th:href="@{/accounts}" class="btn btn-sm btn-outline-light">Manage Accounts</a>
-                    </div>
-                    <div class="card-body">
-                        <div th:if="${accountSummary.accounts.empty}" class="text-muted">
-                            No accounts set up yet.
-                            <a th:href="@{/accounts/new}">Add opening cash balance</a> to see firm position.
-                        </div>
-                        <div th:unless="${accountSummary.accounts.empty}" class="row">
-                            <!-- Cash & Bank Balances -->
-                            <div class="col-md-4">
-                                <h6 class="text-muted mb-2">Cash &amp; Bank</h6>
-                                <div th:each="item : ${accountSummary.assetAccounts}" class="d-flex justify-content-between mb-1">
-                                    <span th:text="${item.account.accountHolderName}"></span>
-                                    <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
-                                          th:text="${'₹' + @inr.fmt(item.balance)}"></span>
-                                </div>
-                                <hr class="my-1">
-                                <div class="d-flex justify-content-between">
-                                    <strong>Total Liquid</strong>
-                                    <strong th:class="${accountSummary.grandTotal >= 0} ? 'text-success' : 'text-danger'"
-                                            th:text="${'₹' + @inr.fmt(accountSummary.grandTotal)}"></strong>
-                                </div>
-                                <div th:if="${accountSummary.liabilityTotal > 0}" class="d-flex justify-content-between mt-1">
-                                    <span class="small text-warning">Loans still owed</span>
-                                    <span class="small fw-bold text-warning"
-                                          th:text="${'− ₹' + @inr.fmt(accountSummary.liabilityTotal)}"></span>
-                                </div>
-                            </div>
-                            <!-- Stock Value -->
-                            <div class="col-md-4">
-                                <h6 class="text-muted mb-2">Stock Value</h6>
-                                <div class="d-flex justify-content-between">
-                                    <span>Current Stock</span>
-                                    <span class="fw-bold text-primary"
-                                          th:text="${'₹' + @inr.fmt(totalStockValue)}"></span>
-                                </div>
-                                <hr class="my-1">
-                                <div class="d-flex justify-content-between">
-                                    <strong>Total Assets</strong>
-                                    <strong class="text-primary"
-                                            th:text="${'₹' + @inr.fmt(accountSummary.grandTotal + totalStockValue)}"></strong>
-                                </div>
-                            </div>
-                            <!-- Quick Links -->
-                            <div class="col-md-4">
-                                <h6 class="text-muted mb-2">Quick Links</h6>
-                                <div class="d-grid gap-1">
-                                    <a th:href="@{/expenses/new}" class="btn btn-sm btn-outline-danger">
-                                        <i class="bi bi-receipt"></i> Record Expense / Drawing
-                                    </a>
-                                    <a th:href="@{/expenses}" class="btn btn-sm btn-outline-secondary">
-                                        <i class="bi bi-list-ul"></i> View All Expenses
-                                    </a>
-                                    <a th:href="@{/accounts/new}" class="btn btn-sm btn-outline-primary">
-                                        <i class="bi bi-bank"></i> Add Bank Account
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+        <!-- Quick Actions -->
+        <div class="card mb-4">
+            <div class="card-header">Quick Actions</div>
+            <div class="card-body">
+                <!-- common day-to-day actions -->
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <a th:href="@{/transactions/new}" class="btn btn-primary">
+                        <i data-lucide="arrow-left-right"></i> New Sale / Purchase
+                    </a>
+                    <a th:href="@{/cash-payments/new}" class="btn btn-outline-secondary">
+                        <i data-lucide="banknote"></i> Record Payment
+                    </a>
+                    <a th:href="@{/parties/new}" class="btn btn-outline-secondary">
+                        <i data-lucide="user-plus"></i> Add Party
+                    </a>
+                    <a th:href="@{/products/new}" class="btn btn-outline-secondary">
+                        <i data-lucide="plus-circle"></i> Add Product
+                    </a>
+                </div>
+                <!-- specialised money moves -->
+                <div class="d-flex flex-wrap gap-2">
+                    <a th:href="@{/transfers/new}" class="btn btn-sm btn-ghost"
+                       title="Loan from bank or hand loan — adds to a liability account">
+                        <i data-lucide="hand-coins"></i> Loan Received
+                    </a>
+                    <a th:href="@{/loan-repay}" class="btn btn-sm btn-ghost"
+                       title="EMI with principal and interest split — reduces liability, interest hits P&amp;L">
+                        <i data-lucide="hand-coins"></i> Loan Repaid
+                    </a>
+                    <a th:href="@{/income/new(category='OWNER_CAPITAL')}" class="btn btn-sm btn-ghost"
+                       title="Capital you put into the business from personal funds">
+                        <i data-lucide="wallet"></i> Owner Introduced
+                    </a>
+                    <a th:href="@{/expenses/new(category='OWNER_DRAWING')}" class="btn btn-sm btn-ghost"
+                       title="Money you took out of business for personal use">
+                        <i data-lucide="wallet"></i> Owner Took Money
+                    </a>
                 </div>
             </div>
         </div>
 
-       <!-- Quick Actions -->
-        <div class="row mb-4">
-            <div class="col-12">
+        <!-- Low stock + overdue parties -->
+        <div class="row">
+            <!-- Low-stock alerts (ISSUE-34) -->
+            <div class="col-lg-8 col-12 dash-col" th:if="${lowStockAlerts != null and !lowStockAlerts.empty}">
                 <div class="card">
                     <div class="card-header">
-                        <h5 class="card-title mb-0">Quick Actions</h5>
-                    </div>
-                    <div class="card-body">
-                        <!-- Row 1: common day-to-day actions -->
-                        <div class="row">
-                            <div class="col-md-3 mb-2">
-                                <a th:href="@{/parties/new}" class="btn btn-outline-primary w-100">
-                                    <i class="bi bi-person-plus"></i> Add Party
-                                </a>
-                            </div>
-                            <div class="col-md-3 mb-2">
-                                <a th:href="@{/products/new}" class="btn btn-outline-success w-100">
-                                    <i class="bi bi-plus-circle"></i> Add Product
-                                </a>
-                            </div>
-                            <div class="col-md-3 mb-2">
-                                <a th:href="@{/transactions/new}" class="btn btn-outline-info w-100">
-                                    <i class="bi bi-arrow-left-right"></i> New Sale / Purchase
-                                </a>
-                            </div>
-                            <div class="col-md-3 mb-2">
-                                <a th:href="@{/cash-payments/new}" class="btn btn-outline-dark w-100">
-                                    <i class="bi bi-cash-coin"></i> Record Payment
-                                </a>
-                            </div>
-                        </div>
-                        <!-- Row 2: specialised money moves -->
-                        <div class="row mt-2">
-                            <div class="col-md-3 mb-2">
-                                <a th:href="@{/transfers/new}" class="btn btn-outline-secondary w-100"
-                                   title="Loan from bank or hand loan — adds to a liability account">
-                                    <i class="bi bi-cash-stack"></i> Loan Received
-                                </a>
-                            </div>
-                            <div class="col-md-3 mb-2">
-                                <a th:href="@{/loan-repay}" class="btn btn-outline-secondary w-100"
-                                   title="EMI with principal and interest split — reduces liability, interest hits P&amp;L">
-                                    <i class="bi bi-cash-stack"></i> Loan Repaid
-                                </a>
-                            </div>
-                            <div class="col-md-3 mb-2">
-                                <a th:href="@{/income/new(category='OWNER_CAPITAL')}" class="btn btn-outline-success w-100"
-                                   title="Capital you put into the business from personal funds">
-                                    <i class="bi bi-wallet2"></i> Owner Introduced
-                                </a>
-                            </div>
-                            <div class="col-md-3 mb-2">
-                                <a th:href="@{/expenses/new(category='OWNER_DRAWING')}" class="btn btn-outline-danger w-100"
-                                   title="Money you took out of business for personal use">
-                                    <i class="bi bi-wallet2"></i> Owner Took Money
-                                </a>
-                            </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <i data-lucide="alert-triangle" class="text-danger"></i>
+                            <span>Low-stock alerts
+                            (<span th:text="${lowStockAlerts.size()}">0</span>)</span>
                         </div>
                     </div>
-                </div>
-            </div>
-        </div>
-
-
-        <!-- Recent Parties -->
-        <div class="row mb-4">
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="card-title mb-0">Recent Parties</h5>
-                        <a th:href="@{/parties}" class="btn btn-sm btn-outline-primary">View All</a>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-sm">
-                                <thead>
-                                    <tr>
-                                        <th>Name</th>
-                                        <th>Type</th>
-                                        <th>Transaction Due</th>
-                                        <th>Advance</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="party : ${recentParties}">
-                                        <td th:text="${party.name}"></td>
-                                        <td>
-                                            <span th:switch="${party.type?.name()}" class="badge">
-                                                <span th:case="'SUPPLIER'" class="bg-warning">Supplier</span>
-                                                <span th:case="'BUYER'" class="bg-success">Buyer</span>
-                                                <span th:case="'BOTH'" class="bg-info">Both</span>
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <!-- Universal sign convention: +ve = they owe us, -ve = we owe them -->
-                                            <span th:if="${party.currentBalance > 0}" class="text-success">
-                                                They owe: ₹<span th:text="${@inr.fmt(party.currentBalance)}"></span>
-                                            </span>
-                                            <span th:if="${party.currentBalance < 0}" class="text-danger">
-                                                We owe: ₹<span th:text="${@inr.fmt(-party.currentBalance)}"></span>
-                                            </span>
-                                            <span th:if="${party.currentBalance == 0}" class="text-muted">
-                                                Settled
-                                            </span>
-                                        </td>
-                                        <!-- Advance Balance - Show absolute value with red color when negative -->
-                                        <td>
-                                            <span th:if="${party.advanceBalance > 0}" class="text-danger">
-                                                They paid: ₹<span th:text="${@inr.fmt(party.advanceBalance)}"></span>
-                                            </span>
-                                            <span th:if="${party.advanceBalance < 0}" class="text-success">
-                                                We paid: ₹<span th:text="${@inr.fmt(-party.advanceBalance)}"></span>
-                                            </span>
-                                            <span th:if="${party.advanceBalance == 0}" class="text-muted">
-                                                No advance
-                                            </span>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Stock Overview -->
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="card-title mb-0">Stock Overview</h5>
-                        <a th:href="@{/inventory}" class="btn btn-sm btn-outline-primary">View Details</a>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-sm">
-                                <thead>
-                                    <tr>
-                                        <th>Product</th>
-                                        <th>Quantity</th>
-                                        <th>Avg Price</th>
-                                        <th>Value</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="item : ${stockItems}">
-                                        <td th:text="${item.productName}"></td>
-                                        <td th:text="${@inr.fmt(item.quantity) + ' ' + item.unit}"></td>
-                                        <td th:text="${'₹' + @inr.fmt(item.averagePrice)}"></td>
-                                        <td th:text="${'₹' + @inr.fmt(item.stockValue)}"></td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Low-stock alerts (ISSUE-34) -->
-        <div class="row mb-4" th:if="${lowStockAlerts != null and !lowStockAlerts.empty}">
-            <div class="col-12">
-                <h5 class="mb-2">Stock Alerts</h5>
-                <div class="card border-danger">
-                    <div class="card-header bg-danger text-white">
-                        <h5 class="card-title mb-0">
-                            <i class="bi bi-exclamation-triangle"></i>
-                            Low-stock alerts
-                            (<span th:text="${lowStockAlerts.size()}">0</span>)
-                        </h5>
-                    </div>
-                    <div class="card-body p-0">
+                    <div class="table-responsive">
                         <table class="table table-sm mb-0">
                             <thead>
                                 <tr>
@@ -338,67 +152,210 @@
                     </div>
                 </div>
             </div>
+            <div class="col-lg-4 col-12 dash-col">
+                <div class="card stat-card">
+                    <div class="stat-label">Overdue parties</div>
+                    <div class="stat-value" th:text="${overduePartyCount}">0</div>
+                    <div class="stat-sub" th:text="|(over ${firmSettings.overdueThresholdDays ?: 30} days)|"></div>
+                </div>
+            </div>
         </div>
 
-        <!-- Parties with dues -->
-        <h5 class="mb-2">Parties with Dues</h5>
-        <div class="row mb-3">
-            <div class="col-md-4">
-                <div class="card border-warning">
-                    <div class="card-body d-flex justify-content-between align-items-center">
-                        <span>Overdue parties
-                            <small class="text-muted" th:text="|(over ${firmSettings.overdueThresholdDays ?: 30} days)|"></small></span>
-                        <strong class="fs-4" th:text="${overduePartyCount}">0</strong>
+        <!-- Firm Position -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <span th:text="${firmSettings.firmName + ' — Firm Position'}">Firm Position</span>
+                <a th:href="@{/accounts}" class="btn btn-sm btn-outline-secondary">Manage Accounts</a>
+            </div>
+            <div class="card-body">
+                <div th:if="${accountSummary.accounts.empty}" class="text-muted">
+                    No accounts set up yet.
+                    <a th:href="@{/accounts/new}">Add opening cash balance</a> to see firm position.
+                </div>
+                <div th:unless="${accountSummary.accounts.empty}" class="row">
+                    <!-- Cash & Bank Balances -->
+                    <div class="col-md-4 col-12 mb-3">
+                        <div class="text-uppercase text-subtle fw-bold mb-2">Cash &amp; Bank</div>
+                        <div th:each="item : ${accountSummary.assetAccounts}" class="d-flex justify-content-between mb-1">
+                            <span th:text="${item.account.accountHolderName}"></span>
+                            <span th:class="${item.balance >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'"
+                                  th:text="${'₹' + @inr.fmt(item.balance)}"></span>
+                        </div>
+                        <hr class="my-2">
+                        <div class="d-flex justify-content-between">
+                            <strong>Total Liquid</strong>
+                            <strong th:class="${accountSummary.grandTotal >= 0} ? 'text-success' : 'text-danger'"
+                                    th:text="${'₹' + @inr.fmt(accountSummary.grandTotal)}"></strong>
+                        </div>
+                        <div th:if="${accountSummary.liabilityTotal > 0}" class="d-flex justify-content-between mt-1">
+                            <span class="small text-warning">Loans still owed</span>
+                            <span class="small fw-bold text-warning"
+                                  th:text="${'− ₹' + @inr.fmt(accountSummary.liabilityTotal)}"></span>
+                        </div>
+                    </div>
+                    <!-- Stock Value -->
+                    <div class="col-md-4 col-12 mb-3">
+                        <div class="text-uppercase text-subtle fw-bold mb-2">Stock Value</div>
+                        <div class="d-flex justify-content-between">
+                            <span>Current Stock</span>
+                            <span class="fw-bold text-primary"
+                                  th:text="${'₹' + @inr.fmt(totalStockValue)}"></span>
+                        </div>
+                        <hr class="my-2">
+                        <div class="d-flex justify-content-between">
+                            <strong>Total Assets</strong>
+                            <strong class="text-primary"
+                                    th:text="${'₹' + @inr.fmt(accountSummary.grandTotal + totalStockValue)}"></strong>
+                        </div>
+                    </div>
+                    <!-- Quick Links -->
+                    <div class="col-md-4 col-12">
+                        <div class="text-uppercase text-subtle fw-bold mb-2">Quick Links</div>
+                        <div class="d-grid gap-1">
+                            <a th:href="@{/expenses/new}" class="btn btn-sm btn-outline-secondary">
+                                <i data-lucide="receipt"></i> Record Expense / Drawing
+                            </a>
+                            <a th:href="@{/expenses}" class="btn btn-sm btn-outline-secondary">
+                                <i data-lucide="list"></i> View All Expenses
+                            </a>
+                            <a th:href="@{/accounts/new}" class="btn btn-sm btn-outline-secondary">
+                                <i data-lucide="landmark"></i> Add Bank Account
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Parties + Stock Overview -->
+        <div class="row">
+            <div class="col-lg-6 col-12 dash-col">
+                <div class="card">
+                    <div class="card-header">
+                        <span>Recent Parties</span>
+                        <a th:href="@{/parties}" class="btn btn-sm btn-ghost">View All</a>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Type</th>
+                                    <th>Transaction Due</th>
+                                    <th>Advance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="party : ${recentParties}">
+                                    <td th:text="${party.name}"></td>
+                                    <td>
+                                        <span th:switch="${party.type?.name()}">
+                                            <span th:case="'SUPPLIER'" class="badge bg-warning">Supplier</span>
+                                            <span th:case="'BUYER'" class="badge bg-success">Buyer</span>
+                                            <span th:case="'BOTH'" class="badge bg-info">Both</span>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <!-- Universal sign convention: +ve = they owe us, -ve = we owe them -->
+                                        <span th:if="${party.currentBalance > 0}" class="text-success">
+                                            They owe: ₹<span th:text="${@inr.fmt(party.currentBalance)}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance < 0}" class="text-danger">
+                                            We owe: ₹<span th:text="${@inr.fmt(-party.currentBalance)}"></span>
+                                        </span>
+                                        <span th:if="${party.currentBalance == 0}" class="text-muted">
+                                            Settled
+                                        </span>
+                                    </td>
+                                    <!-- Advance Balance - Show absolute value with red color when negative -->
+                                    <td>
+                                        <span th:if="${party.advanceBalance > 0}" class="text-danger">
+                                            They paid: ₹<span th:text="${@inr.fmt(party.advanceBalance)}"></span>
+                                        </span>
+                                        <span th:if="${party.advanceBalance < 0}" class="text-success">
+                                            We paid: ₹<span th:text="${@inr.fmt(-party.advanceBalance)}"></span>
+                                        </span>
+                                        <span th:if="${party.advanceBalance == 0}" class="text-muted">
+                                            No advance
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stock Overview -->
+            <div class="col-lg-6 col-12 dash-col">
+                <div class="card">
+                    <div class="card-header">
+                        <span>Stock Overview</span>
+                        <a th:href="@{/inventory}" class="btn btn-sm btn-ghost">View Details</a>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th class="text-end">Quantity</th>
+                                    <th class="text-end">Avg Price</th>
+                                    <th class="text-end">Value</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="item : ${stockItems}">
+                                    <td th:text="${item.productName}"></td>
+                                    <td class="text-end" th:text="${@inr.fmt(item.quantity) + ' ' + item.unit}"></td>
+                                    <td class="text-end" th:text="${'₹' + @inr.fmt(item.averagePrice)}"></td>
+                                    <td class="text-end" th:text="${'₹' + @inr.fmt(item.stockValue)}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Party rankings (ISSUE-07) -->
-        <div class="row mb-4">
-            <div class="col-md-4" th:if="${topDebtors != null and !topDebtors.empty}">
+        <div class="row">
+            <div class="col-md-4 col-12 dash-col" th:if="${topDebtors != null and !topDebtors.empty}">
                 <div class="card">
-                    <div class="card-header"><h6 class="card-title mb-0">Top Debtors (they owe us)</h6></div>
-                    <div class="card-body p-0">
-                        <table class="table table-sm mb-0">
-                            <tbody>
-                                <tr th:each="d : ${topDebtors}">
-                                    <td><a th:href="@{/parties/{id}/history(id=${d.partyId})}" th:text="${d.partyName}"></a></td>
-                                    <td class="text-end fw-bold text-success" th:text="${'₹' + @inr.fmt(d.totalDue)}"></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <div class="card-header">Top Debtors (they owe us)</div>
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <tr th:each="d : ${topDebtors}">
+                                <td><a th:href="@{/parties/{id}/history(id=${d.partyId})}" th:text="${d.partyName}"></a></td>
+                                <td class="text-end fw-bold text-success" th:text="${'₹' + @inr.fmt(d.totalDue)}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
-            <div class="col-md-4" th:if="${topCreditors != null and !topCreditors.empty}">
+            <div class="col-md-4 col-12 dash-col" th:if="${topCreditors != null and !topCreditors.empty}">
                 <div class="card">
-                    <div class="card-header"><h6 class="card-title mb-0">Top Creditors (we owe them)</h6></div>
-                    <div class="card-body p-0">
-                        <table class="table table-sm mb-0">
-                            <tbody>
-                                <tr th:each="c : ${topCreditors}">
-                                    <td><a th:href="@{/parties/{id}/history(id=${c.partyId})}" th:text="${c.partyName}"></a></td>
-                                    <td class="text-end fw-bold text-danger" th:text="${'₹' + @inr.fmt(c.totalDue)}"></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <div class="card-header">Top Creditors (we owe them)</div>
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <tr th:each="c : ${topCreditors}">
+                                <td><a th:href="@{/parties/{id}/history(id=${c.partyId})}" th:text="${c.partyName}"></a></td>
+                                <td class="text-end fw-bold text-danger" th:text="${'₹' + @inr.fmt(c.totalDue)}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
-            <div class="col-md-4" th:if="${topSalesCustomers != null and !topSalesCustomers.empty}">
+            <div class="col-md-4 col-12 dash-col" th:if="${topSalesCustomers != null and !topSalesCustomers.empty}">
                 <div class="card">
-                    <div class="card-header"><h6 class="card-title mb-0">Top Sales Customers</h6></div>
-                    <div class="card-body p-0">
-                        <table class="table table-sm mb-0">
-                            <tbody>
-                                <tr th:each="s : ${topSalesCustomers}">
-                                    <td><a th:href="@{/parties/{id}/history(id=${s.partyId})}" th:text="${s.partyName}"></a></td>
-                                    <td class="text-end fw-bold" th:text="${'₹' + @inr.fmt(s.totalSales)}"></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <div class="card-header">Top Sales Customers</div>
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <tr th:each="s : ${topSalesCustomers}">
+                                <td><a th:href="@{/parties/{id}/history(id=${s.partyId})}" th:text="${s.partyName}"></a></td>
+                                <td class="text-end fw-bold" th:text="${'₹' + @inr.fmt(s.totalSales)}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>

@@ -12,6 +12,9 @@
 <div class="content">
 
     <style>
+        .ledger-kv { display: flex; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-2); }
+        .dr-col { background: color-mix(in srgb, var(--success) 6%, transparent); }
+        .cr-col { background: color-mix(in srgb, var(--danger) 6%, transparent); }
         @media print {
             /* Hide everything except the ledger content */
             .navbar, .sidebar, nav.nav, #ledgerFilterForm, .no-print {
@@ -27,59 +30,58 @@
         }
     </style>
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="bi bi-journal-text"></i> Daily Ledger
-            <small class="text-muted fs-6"
-                   th:text="${ledger.fromDate} + ' to ' + ${ledger.toDate}"></small>
-        </h2>
+    <div class="page-header">
+        <div>
+            <h1>Daily Ledger</h1>
+            <div class="page-subtitle"
+                 th:text="${ledger.fromDate} + ' to ' + ${ledger.toDate}"></div>
+        </div>
         <button class="btn btn-outline-secondary no-print" onclick="window.print()">
-            <i class="bi bi-printer"></i> Print / Save as PDF
+            <i data-lucide="printer"></i> Print / Save as PDF
         </button>
     </div>
 
     <!-- FILTER -->
-    <form class="row g-2 mb-4 no-print" id="ledgerFilterForm">
-        <div class="col-auto">
+    <form class="d-flex flex-wrap align-items-center gap-2 mb-4 no-print" id="ledgerFilterForm">
+        <div>
             <input type="date" name="fromDate" class="form-control" th:value="${ledger.fromDate}">
         </div>
-        <div class="col-auto">
+        <div>
             <input type="date" name="toDate" class="form-control" th:value="${ledger.toDate}">
         </div>
-        <div class="col-auto">
-            <button class="btn btn-primary"><i class="bi bi-funnel"></i> Filter</button>
-        </div>
-        <div class="col-auto">
-            <a th:href="@{/daily-ledger/export(fromDate=${ledger.fromDate}, toDate=${ledger.toDate})}"
-               class="btn btn-outline-success">
-                <i class="bi bi-download"></i> Export CSV
-            </a>
-        </div>
+        <button class="btn btn-primary"><i data-lucide="filter"></i> Filter</button>
+        <a th:href="@{/daily-ledger/export(fromDate=${ledger.fromDate}, toDate=${ledger.toDate})}"
+           class="btn btn-outline-secondary ms-auto">
+            <i data-lucide="download"></i> Export CSV
+        </a>
     </form>
 
     <!-- CASH BOOK (from journal) -->
     <div class="card mb-4">
         <div class="card-header">Cash Book</div>
-        <div class="card-body">
-            <table class="table table-sm table-bordered mb-0">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
                 <thead>
                     <tr><th>Particulars</th><th class="text-end">Dr</th><th class="text-end">Cr</th><th class="text-end">Balance</th></tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td>Opening cash balance</td><td></td><td></td>
+                        <td>Opening cash balance</td><td class="dr-col"></td><td class="cr-col"></td>
                         <td class="text-end" th:text="|₹${@inr.fmt(cashBook.opening)}|"></td>
                     </tr>
                     <tr class="fw-bold">
                         <td>Totals</td>
-                        <td class="text-end" th:text="|₹${@inr.fmt(cashBook.dr)}|"></td>
-                        <td class="text-end" th:text="|₹${@inr.fmt(cashBook.cr)}|"></td>
+                        <td class="text-end dr-col" th:text="|₹${@inr.fmt(cashBook.dr)}|"></td>
+                        <td class="text-end cr-col" th:text="|₹${@inr.fmt(cashBook.cr)}|"></td>
                         <td></td>
                     </tr>
-                    <tr class="table-light fw-bold">
+                </tbody>
+                <tfoot>
+                    <tr>
                         <td>Closing cash balance</td><td></td><td></td>
                         <td class="text-end" th:text="|₹${@inr.fmt(cashBook.closing)}|"></td>
                     </tr>
-                </tbody>
+                </tfoot>
             </table>
         </div>
     </div>
@@ -87,7 +89,7 @@
     <div class="row">
 
         <!-- LEFT SIDE -->
-        <div class="col-md-4">
+        <div class="col-md-4 col-12">
 
             <div class="card mb-4">
                 <div class="card-header">
@@ -95,47 +97,47 @@
                 </div>
                 <div class="card-body">
 
-                    <p>Cash From Sales:
+                    <p class="ledger-kv"><span class="text-muted">Cash From Sales:</span>
                         <strong class="text-success"
                                 th:text="${'₹' + @inr.fmt(ledger.cash.saleCashReceived)}"></strong>
                     </p>
 
-                    <p>Advance Received:
+                    <p class="ledger-kv"><span class="text-muted">Advance Received:</span>
                         <strong class="text-success"
                                 th:text="${'₹' + @inr.fmt(ledger.cash.advanceReceived)}"></strong>
                     </p>
 
-                    <p>Cash Paid For Purchases:
+                    <p class="ledger-kv"><span class="text-muted">Cash Paid For Purchases:</span>
                         <strong class="text-danger"
                                 th:text="${'₹' + @inr.fmt(ledger.cash.purchaseCashPaid)}"></strong>
                     </p>
 
-                    <p>Advance Paid:
+                    <p class="ledger-kv"><span class="text-muted">Advance Paid:</span>
                         <strong class="text-danger"
                                 th:text="${'₹' + @inr.fmt(ledger.cash.advancePaid)}"></strong>
                     </p>
 
                     <hr>
 
-                    <h5>
+                    <h3 class="ledger-kv mb-0">
                         Net Cash:
                         <span th:text="${'₹' + @inr.fmt(ledger.cash.netCash)}"></span>
-                    </h5>
+                    </h3>
 
                 </div>
             </div>
 
-            <div class="card">
+            <div class="card mb-4">
                 <div class="card-header">
                     Stock Summary
                 </div>
                 <div class="card-body">
 
-                    <p>Total Quantity:
+                    <p class="ledger-kv"><span class="text-muted">Total Quantity:</span>
                         <strong th:text="${@inr.fmt(ledger.stock.totalQuantity)}"></strong>
                     </p>
 
-                    <p>Total Stock Value:
+                    <p class="ledger-kv mb-0"><span class="text-muted">Total Stock Value:</span>
                         <strong th:text="${'₹' + @inr.fmt(ledger.stock.totalValue)}"></strong>
                     </p>
 
@@ -145,7 +147,7 @@
         </div>
 
         <!-- RIGHT SIDE -->
-        <div class="col-md-8">
+        <div class="col-md-8 col-12">
 
             <div class="card">
                 <div class="card-header">
@@ -153,26 +155,26 @@
                 </div>
                 <div class="card-body">
 
-                    <h5 class="text-danger">Purchases</h5>
+                    <div class="text-uppercase text-danger fw-bold mb-2">Purchases</div>
                     <div class="table-responsive">
-                        <table class="table table-sm table-bordered">
+                        <table class="table table-sm">
                             <tr th:each="p : ${ledger.purchases}">
-                                <td th:text="${#temporals.format(p.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                                <td class="text-muted" th:text="${#temporals.format(p.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
                                 <td th:text="${p.party.name}"></td>
-                                <td th:text="${@inr.fmt(p.quantity)}"></td>
-                                <td th:text="${'₹' + @inr.fmt(p.amount)}"></td>
+                                <td class="text-end" th:text="${@inr.fmt(p.quantity)}"></td>
+                                <td class="text-end cr-col" th:text="${'₹' + @inr.fmt(p.amount)}"></td>
                             </tr>
                         </table>
                     </div>
 
-                    <h5 class="text-success mt-4">Sales</h5>
+                    <div class="text-uppercase text-success fw-bold mt-4 mb-2">Sales</div>
                     <div class="table-responsive">
-                        <table class="table table-sm table-bordered">
+                        <table class="table table-sm">
                             <tr th:each="s : ${ledger.sales}">
-                                <td th:text="${#temporals.format(s.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                                <td class="text-muted" th:text="${#temporals.format(s.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
                                 <td th:text="${s.party.name}"></td>
-                                <td th:text="${@inr.fmt(s.quantity)}"></td>
-                                <td th:text="${'₹' + @inr.fmt(s.amount)}"></td>
+                                <td class="text-end" th:text="${@inr.fmt(s.quantity)}"></td>
+                                <td class="text-end dr-col" th:text="${'₹' + @inr.fmt(s.amount)}"></td>
                             </tr>
                         </table>
                     </div>
