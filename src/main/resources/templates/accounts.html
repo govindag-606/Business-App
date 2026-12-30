@@ -105,7 +105,7 @@
                                 </a>
                                 <form method="post" th:action="@{/accounts/{id}/deactivate(id=${item.account.id})}" style="display:inline"
                                       th:data-name="${item.account.accountHolderName}"
-                                      onsubmit="return confirm('Hide account &quot;' + this.dataset.name + '&quot;? Existing bills will stay as-is; the account disappears from new forms.')">
+                                      onsubmit="return confirm('Hide account &quot;' + this.dataset.name + '&quot;? Only works if no payments, expenses, income, or transfers reference it; otherwise it will be refused.')">
                                     <button type="submit" class="btn btn-sm btn-ghost text-danger">
                                         <i data-lucide="eye-off"></i> Hide
                                     </button>
@@ -151,7 +151,7 @@
                                 </a>
                                 <form method="post" th:action="@{/accounts/{id}/deactivate(id=${item.account.id})}" style="display:inline"
                                       th:data-name="${item.account.accountHolderName}"
-                                      onsubmit="return confirm('Hide account &quot;' + this.dataset.name + '&quot;? Existing bills will stay as-is; the account disappears from new forms.')">
+                                      onsubmit="return confirm('Hide account &quot;' + this.dataset.name + '&quot;? Only works if no payments, expenses, income, or transfers reference it; otherwise it will be refused.')">
                                     <button type="submit" class="btn btn-sm btn-ghost text-danger">
                                         <i data-lucide="eye-off"></i> Hide
                                     </button>
