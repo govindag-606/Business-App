@@ -3,9 +3,11 @@ package com.trading.app.controller
 import com.trading.app.entity.account.AccountType
 import com.trading.app.entity.ledger.VoucherType
 import com.trading.app.exception.ValidationException
+import com.trading.app.repository.JournalEntryRepository
 import com.trading.app.service.AccountService
 import com.trading.app.service.FinancialYearService
 import com.trading.app.service.JournalService
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
@@ -31,11 +33,13 @@ class LoanRepaymentController {
     private final AccountService accountService
     private final JournalService journalService
     private final FinancialYearService financialYearService
+    private final JournalEntryRepository journalEntryRepository
 
-    LoanRepaymentController(AccountService accountService, JournalService journalService, FinancialYearService financialYearService) {
+    LoanRepaymentController(AccountService accountService, JournalService journalService, FinancialYearService financialYearService, JournalEntryRepository journalEntryRepository) {
         this.accountService = accountService
         this.journalService = journalService
         this.financialYearService = financialYearService
+        this.journalEntryRepository = journalEntryRepository
     }
 
     @GetMapping
@@ -51,6 +55,7 @@ class LoanRepaymentController {
                   @RequestParam BigDecimal principal,
                   @RequestParam(required = false, defaultValue = "0") BigDecimal interest,
                   @RequestParam(required = false) String remarks,
+                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paymentDate,
                   RedirectAttributes redirect) {
         try {
             if (principal == null || principal.signum() < 0 || interest == null || interest.signum() < 0)
@@ -67,10 +72,16 @@ class LoanRepaymentController {
             if (interest.signum() > 0 && interestLedger == null)
                 throw new ValidationException("Interest Paid chart account missing — restart app to seed.")
 
-            LocalDate today = LocalDate.now()
-            String fy = financialYearService.calculateFinancialYear(today)
+            LocalDate effective = paymentDate ?: LocalDate.now()
+            String fy = financialYearService.calculateFinancialYear(effective)
             if (financialYearService.getClosedFinancialYears().contains(fy)) {
                 throw new ValidationException("Cannot post loan repayment in closed financial year ${fy}.")
+            }
+
+            // Deterministic sourceRef: same (loan, date, principal, interest) can't be posted twice (prevents double-submit).
+            String sourceRef = "loanRepay:${loan.id}:${effective}:${principal}:${interest}" as String
+            if (!journalEntryRepository.findBySourceRef(sourceRef).isEmpty()) {
+                throw new ValidationException("An identical repayment has already been posted for this loan on ${effective}. Change amount or date to record another.")
             }
 
             BigDecimal total = principal + interest
@@ -80,9 +91,9 @@ class LoanRepaymentController {
             lines << journalService.credit(bank, total)
 
             journalService.post(
-                VoucherType.PAYMENT, today,
+                VoucherType.PAYMENT, effective,
                 remarks ?: "EMI on ${loan.accountHolderName}",
-                lines, null, "loanRepay:${loan.id}:${System.currentTimeMillis()}" as String, fy
+                lines, null, sourceRef, fy
             )
             redirect.addFlashAttribute("success", "Loan EMI recorded: ₹${principal} principal + ₹${interest} interest.")
         } catch (Exception e) {

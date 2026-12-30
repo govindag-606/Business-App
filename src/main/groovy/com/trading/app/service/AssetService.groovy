@@ -25,13 +25,16 @@ class AssetService {
     @PackageScope final Validator validator
     @PackageScope final JournalService journalService
     @PackageScope final AccountRepository accountRepository
+    @PackageScope final FinancialYearService financialYearService
 
     AssetService(AssetRepository assetRepository, Validator validator,
-                 JournalService journalService, AccountRepository accountRepository) {
+                 JournalService journalService, AccountRepository accountRepository,
+                 FinancialYearService financialYearService) {
         this.assetRepository = assetRepository
         this.validator = validator
         this.journalService = journalService
         this.accountRepository = accountRepository
+        this.financialYearService = financialYearService
     }
 
     List<Asset> getAll() {
@@ -207,6 +210,10 @@ class AssetService {
         }
         if (asset.acquiredOn != null && disposedOn.isBefore(asset.acquiredOn)) {
             throw new ValidationException("Disposal date cannot be before acquisition date.")
+        }
+        String disposalFy = financialYearService.calculateFinancialYear(disposedOn)
+        if (financialYearService.getClosedFinancialYears().contains(disposalFy)) {
+            throw new ValidationException("Cannot dispose an asset in closed financial year ${disposalFy}.")
         }
         BigDecimal procAmount = proceeds ?: 0.0G
         if (procAmount.signum() < 0) throw new ValidationException("Proceeds cannot be negative.")

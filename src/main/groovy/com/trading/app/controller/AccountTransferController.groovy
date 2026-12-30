@@ -33,12 +33,13 @@ class AccountTransferController {
                           @RequestParam Long toAccountId,
                           @RequestParam BigDecimal amount,
                           @RequestParam(required = false) String description,
+                          @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate transferDate,
                           org.springframework.web.servlet.mvc.support.RedirectAttributes redirectAttributes) {
         try {
             inputValidator.validateId(fromAccountId, "fromAccount")
             inputValidator.validateId(toAccountId, "toAccount")
             inputValidator.validateAmount(amount)
-            transferService.createTransfer(fromAccountId, toAccountId, amount, description ?: "")
+            transferService.createTransfer(fromAccountId, toAccountId, amount, description ?: "", transferDate)
             redirectAttributes.addFlashAttribute("success", "Transfer of ₹${amount} recorded.")
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("error", e.message)

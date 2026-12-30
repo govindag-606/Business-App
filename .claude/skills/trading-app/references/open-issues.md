@@ -33,21 +33,15 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | G40-JS | Duplicate form-validation JS across create/edit transaction templates | templates/transaction-form.html, transaction-edit-form.html |
 | NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590), JournalBackfillService (587) > 500 lines | service/ |
 | NEW8 | Flyway 9.22.3 warns H2 2.2.224 untested; works | pom.xml |
-| NEW-A | AccountTransfer uses `LocalDate.now()`; no date param, no FY guard, no edit/delete | service/AccountTransferService.groovy:70 |
-| NEW-B | Account opening posts on `LocalDate.now()` so it lands in current FY, not the firm's actual opening | service/AccountService.groovy:86 |
-| NEW-C | Loan EMI uses `LocalDate.now()` + `System.currentTimeMillis()` in sourceRef — duplicate submit posts twice | controller/LoanRepaymentController.groovy:48 |
-| NEW-D | Asset dispose has no closed-FY guard on `disposedOn` (F8b only covers edits) | service/AssetService.groovy (dispose) |
-| NEW-F | B2C inter-state forced to SGST+CGST; above ₹2.5L should be IGST per place-of-supply | service/GstCalculator.groovy:54 |
+| NEW-A | AccountTransfer: no edit/delete (date + FY guard fixed) | service/AccountTransferService.groovy |
 | NEW-G | No GST remittance journal; GST Output + GST Input never cleared | (missing) |
 | NEW-H | Opening Balance Equity never closed to Capital at FY close | service/FinancialYearService.groovy postClosingJournals |
-| NEW-I | Race on concurrent first-post of party ledger (no unique DB constraint on `account.party_id`; perf fixed) | service/PartyLedgerAccountService.groovy:62 |
 | NEW-J | CashPayment has no edit / no delete | service/CashPaymentService.groovy |
 | NEW-K | Expense / Income have no edit method | service/ExpenseService.groovy, IncomeService.groovy |
 | NEW-L | Form templates bind entities directly: party-form, product-form, asset-form, income-form, firm-settings-form | templates/ |
 | NEW-N | `backup.html` (BackupController) overlaps `data-admin.html` (AdminController) | templates/, controller/ |
 | NEW-P | Report data split: `daily-ledger` + dashboard KPIs read legacy tables via ReportService; five ledger reports read journal_line | controller/DailyLedgerController.groovy, DashboardController.groovy |
 | NEW-Q | 4 single-use exception classes could collapse into DomainException/ValidationException | exception/AdvanceBalanceException, BusinessRuleViolationException, InvalidProductException, ReconciliationException |
-| NEW-R | `application-prod.properties` exists but no `spring.profiles.active` ever selects it | src/main/resources/ |
 
 ## Fixed (recent)
 | ID | What | Commit |
@@ -58,7 +52,14 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW-E | TB/BS no longer drop inactive accounts with history | pending |
 | NEW-M | Destructive delete endpoints flipped GET→POST (expenses, income, products, delete-payment) | pending |
 | NEW-O | PartyController ModelAttribute consistent as `party` | pending |
-| NEW-I (perf) | Party-ledger lookup uses indexed `findFirstByPartyId` (race still open) | pending |
+| NEW-I (perf) | Party-ledger lookup uses indexed `findFirstByPartyId` | a7e5290 |
+| NEW-I (race) | Flyway V2 adds unique index `ux_account_owner_party` on (owner_user_id, party_id) | pending |
+| NEW-A | AccountTransfer accepts `transferDate` param; FY-closed refused | pending |
+| NEW-B | AccountService.postOpeningCapitalJournal accepts `openingDate`; default = firm FY start | pending |
+| NEW-C | Loan EMI accepts `paymentDate`; deterministic sourceRef; duplicate detection | pending |
+| NEW-D | Asset dispose refuses closed FY | pending |
+| NEW-F | GST: inter-state supply = IGST (B2B or B2C), intra-state = CGST+SGST | pending |
+| NEW-R | Unused `application-prod.properties` deleted | pending |
 | F1/F2/F3/F4/F5/F6/F7/F8/A1/A2/A6/G35/G41/JM6/JM49/JM60/SG60/SG62/SG64/OI36/OI37/OI38/OI39/OI43/OI44/NEW1/NEW2/NEW3/#04/#05/#07/#10 leak | see git log | 04785c8, 48a6e3a, 6f25d02, c9b196a, 5e2d2a0, 5828391, 22915ea |
 
 ## WONTFIX (owner)

@@ -21,21 +21,25 @@ class AccountTransferService {
     @PackageScope final AccountTransferRepository transferRepository
     @PackageScope final AccountRepository accountRepository
     @PackageScope final JournalService journalService
+    @PackageScope final FinancialYearService financialYearService
 
     AccountTransferService(AccountTransferRepository transferRepository,
                           AccountRepository accountRepository,
-                          JournalService journalService) {
+                          JournalService journalService,
+                          FinancialYearService financialYearService) {
         this.transferRepository = transferRepository
         this.accountRepository = accountRepository
         this.journalService = journalService
+        this.financialYearService = financialYearService
     }
 
     /**
      * Create internal transfer between two accounts.
      * Both accounts must exist. Creates reconcilable entry for bank statement matching.
+     * transferDate: null = today. Closed FY refused.
      */
     @Transactional
-    AccountTransfer createTransfer(Long fromAccountId, Long toAccountId, BigDecimal amount, String description) {
+    AccountTransfer createTransfer(Long fromAccountId, Long toAccountId, BigDecimal amount, String description, LocalDate transferDate = null) {
         def fromAccount = accountRepository.findById(fromAccountId)
             .orElseThrow { new IllegalArgumentException("From account not found: $fromAccountId") }
         def toAccount = accountRepository.findById(toAccountId)
@@ -45,11 +49,17 @@ class AccountTransferService {
             throw new IllegalArgumentException("Cannot transfer to the same account")
         }
 
+        LocalDate effectiveDate = transferDate ?: LocalDate.now()
+        String fy = financialYearService.calculateFinancialYear(effectiveDate)
+        if (financialYearService.getClosedFinancialYears().contains(fy)) {
+            throw new com.trading.app.exception.ValidationException("Cannot record a transfer in closed financial year ${fy}.")
+        }
+
         def transfer = new AccountTransfer(
             fromAccount: fromAccount,
             toAccount: toAccount,
             amount: amount,
-            transferDate: LocalDate.now(),
+            transferDate: effectiveDate,
             description: description,
             reconciliationStatus: ReconciliationStatus.PENDING
         )

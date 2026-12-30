@@ -45,39 +45,24 @@ class GstCalculator {
             )
         }
 
-        // Determine B2B vs B2C
-        boolean isB2B = isB2BTransaction(party)
-
-        // Determine intra-state vs inter-state
+        // IGST Act §5: inter-state supply bears IGST regardless of B2B/B2C.
+        // Intra-state (same state code) → CGST + SGST split. Missing/unknown state → treated as intra-state (NEW-F).
         boolean isSameState = isSameStateTransaction(party, firm)
-
-        if (!isB2B) {
-            // B2C: always split as SGST + CGST (even inter-state in B2C context)
+        if (isSameState) {
             BigDecimal halfRate = (product.gstRate / 2).setScale(2, java.math.RoundingMode.HALF_UP)
             return new GstBreakdown(
                 sgst: halfRate,
                 cgst: halfRate,
                 igst: 0.0G,
                 totalRate: product.gstRate.setScale(2, java.math.RoundingMode.HALF_UP)
-            )
-        } else if (isSameState) {
-            // B2B Intra-state: SGST + CGST split
-            BigDecimal halfRate = (product.gstRate / 2).setScale(2, java.math.RoundingMode.HALF_UP)
-            return new GstBreakdown(
-                sgst: halfRate,
-                cgst: halfRate,
-                igst: 0.0G,
-                totalRate: product.gstRate.setScale(2, java.math.RoundingMode.HALF_UP)
-            )
-        } else {
-            // B2B Inter-state: IGST (unified)
-            return new GstBreakdown(
-                sgst: 0.0G,
-                cgst: 0.0G,
-                igst: product.gstRate,
-                totalRate: product.gstRate
             )
         }
+        return new GstBreakdown(
+            sgst: 0.0G,
+            cgst: 0.0G,
+            igst: product.gstRate,
+            totalRate: product.gstRate
+        )
     }
 
     /**
@@ -89,16 +74,6 @@ class GstCalculator {
         if (gstRatePercent == null || gstRatePercent == 0.0G) return 0.0G
 
         return (taxableAmount * gstRatePercent / 100).setScale(2, java.math.RoundingMode.HALF_UP)
-    }
-
-    /**
-     * Determine if this is a B2B (business-to-business) transaction.
-     * B2B = party.category is BUSINESS (registered business)
-     * B2C = party.category is INDIVIDUAL (consumer)
-     */
-    private boolean isB2BTransaction(Party party) {
-        if (party == null) return false
-        return party.category == PartyCategory.BUSINESS
     }
 
     /**

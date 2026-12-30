@@ -34,6 +34,11 @@
             <label class="form-label">Note</label>
             <input type="text" name="remarks" class="form-control" placeholder="e.g. Oct EMI">
         </div>
+        <div class="col-md-4">
+            <label class="form-label">Payment date</label>
+            <input type="date" name="paymentDate" class="form-control">
+            <small class="form-text text-muted">Blank = today.</small>
+        </div>
         <div class="col-12">
             <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Record Repayment</button>
             <a th:href="@{/accounts}" class="btn btn-outline-secondary">Cancel</a>
