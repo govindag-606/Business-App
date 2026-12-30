@@ -31,7 +31,7 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | OI45 | No screen records asset depreciation | controller/AssetController.groovy:73 |
 | OI46 | Payment amount has no max; `validatePhone`/`validateStringMinLength` unused; no validator tests | util/InputValidator.groovy |
 | G40-JS | Duplicate form-validation JS across create/edit transaction templates | templates/transaction-form.html, transaction-edit-form.html |
-| NEW7 | TransactionService (651), DataPortabilityService (767), JournalBackfillService (587) > 500 lines | service/ |
+| NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590), JournalBackfillService (587) > 500 lines | service/ |
 | NEW8 | Flyway 9.22.3 warns H2 2.2.224 untested; works | pom.xml |
 
 ## Fixed (recent)
