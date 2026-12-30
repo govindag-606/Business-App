@@ -15,7 +15,6 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | A3 | Purchase cogs skipped at 0 avg; stock-in ignores discount; single-line only | service/TransactionService.groovy |
 | A4 | No delete for transactions / cash payments / transfers | controller/TransactionPaymentController.groovy |
 | A5 | Expenses carry no GST; no GST-to-government flow | service/ExpenseService.groovy |
-| G40 | Active-account filter and party-ledger lookup still duplicated | AccountingReportService, PartyLedgerAccountService:62, JournalBackfillService |
 | L46a | Cash receipt becomes advance instead of settling open dues | service/CashPaymentService.groovy:95 |
 | L46b | BOTH-party opening dues sit in Supplier Advances | service/PartyLedgerAccountService.groovy:101 |
 | L46c | No credit/debit notes | (missing) |
@@ -27,7 +26,6 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | OI42 | `AtomicDualWriteAuditTest` (3 err) + `IntensiveBusinessLogicTest` (1 err) baseline | src/test/groovy/com/trading/app/ |
 | OI45 | No screen records asset depreciation | controller/AssetController.groovy:73 |
 | OI46 | Payment amount has no max; no validator tests (unused `validatePhone`/`validateStringMinLength` deleted) | util/InputValidator.groovy |
-| G40-JS | Duplicate form-validation JS across create/edit transaction templates | templates/transaction-form.html, transaction-edit-form.html |
 | NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590), JournalBackfillService (587) > 500 lines | service/ |
 | NEW-A | AccountTransfer: no edit/delete (date + FY guard fixed) | service/AccountTransferService.groovy |
 | NEW-G | No GST remittance journal; GST Output + GST Input never cleared | (missing) |
@@ -44,29 +42,31 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW4 | Asset edit pre-fills Acquired on (ISO) | ad60b57 |
 | NEW5 | Firm import remaps FIRM_SETTINGS.DEFAULT_BANK_ACCOUNT_ID | ad60b57 |
 | G40 (line GST) | InvoiceLineItem uses GstCalculator.calculateGstAmount | ad60b57 |
-| NEW-E | TB/BS no longer drop inactive accounts with history | pending |
-| NEW-M | Destructive delete endpoints flipped GET→POST (expenses, income, products, delete-payment) | pending |
-| NEW-O | PartyController ModelAttribute consistent as `party` | pending |
+| NEW-E | TB/BS no longer drop inactive accounts with history | a7e5290, ad59097 |
+| NEW-M | Destructive delete endpoints flipped GET→POST (expenses, income, products, delete-payment) | a7e5290 |
+| NEW-O | PartyController ModelAttribute consistent as `party` | a7e5290 |
 | NEW-I (perf) | Party-ledger lookup uses indexed `findFirstByPartyId` | a7e5290 |
-| NEW-I (race) | Flyway V2 adds unique index `ux_account_owner_party` on (owner_user_id, party_id) | pending |
-| NEW-A | AccountTransfer accepts `transferDate` param; FY-closed refused | pending |
-| NEW-B | AccountService.postOpeningCapitalJournal accepts `openingDate`; default = firm FY start | pending |
-| NEW-C | Loan EMI accepts `paymentDate`; deterministic sourceRef; duplicate detection | pending |
-| NEW-D | Asset dispose refuses closed FY | pending |
-| NEW-F | GST: inter-state supply = IGST (B2B or B2C), intra-state = CGST+SGST | pending |
-| NEW-R | Unused `application-prod.properties` deleted | pending |
+| NEW-I (race) | Flyway V2 adds unique index `ux_account_owner_party` on (owner_user_id, party_id) | f368f46 |
+| NEW-A | AccountTransfer accepts `transferDate` param; FY-closed refused | f368f46 |
+| NEW-B | AccountService.postOpeningCapitalJournal accepts `openingDate`; default = firm FY start | f368f46, ba5f609 |
+| NEW-C | Loan EMI accepts `paymentDate`; deterministic sourceRef; duplicate detection | f368f46 |
+| NEW-D | Asset dispose refuses closed FY | f368f46 |
+| NEW-F | GST: inter-state supply = IGST (B2B or B2C), intra-state = CGST+SGST | f368f46 |
+| NEW-R | Unused `application-prod.properties` deleted | f368f46, 974e3ba |
 | F1/F2/F3/F4/F5/F6/F7/F8/A1/A2/A6/G35/G41/JM6/JM49/JM60/SG60/SG62/SG64/OI36/OI37/OI38/OI39/OI43/OI44/NEW1/NEW2/NEW3/#04/#05/#07/#10 leak | see git log | 04785c8, 48a6e3a, 6f25d02, c9b196a, 5e2d2a0, 5828391, 22915ea |
 | DASH-OOM | Dashboard `/`: `countOverdueParties` no longer calls getTopDebtors(Integer.MAX_VALUE); OOM fixed | b1726c7 |
 | LIMIT-CAP | PartyRankingService top-N capped at 1000 by construction | 4bb09fd |
 | FORM-6 | 6 misleading form fields (payment-type disabled-select, truthful transactionDate, product rate hint, FY dummy input, stateCode always visible) | fb43b23 |
 | CAT-DROP | Account-form Category dropdown dropped; server derives from type | e0eec08 |
 | JS-3 | 3 pre-existing JS bugs (delete-user confirm, firm-settings state-code toggle, payment-form onsubmit stray `}`) | 9e463c3 |
-| NEW8 | Flyway 9.22.3 → 10.22.0 (H2 2.x compatible); baseline 214/0/4/2 preserved | pending |
+| NEW8 | Flyway 9.22.3 → 10.22.0 (H2 2.x compatible); baseline 214/0/4/2 preserved | f1c8038 |
 | L46g | Transaction create form already had transactionDate field (stale) | n/a |
 | NEW-Q | 4 single-use exceptions collapsed to ValidationException (AdvanceBalance/BusinessRuleViolation/InvalidProduct/Reconciliation deleted) | 90f5a02 |
 | #09 | Deactivate confirm text now honest ("Only works if no payments…reference it; otherwise refused") | b2643d0 |
-| #08b | `createAdjustmentEntry` + its test deleted (no production caller, posted no journal) | pending |
+| #08b | `createAdjustmentEntry` + its test deleted (no production caller, posted no journal) | 2fb1f6a |
 | OI46 (unused) | validatePhone + validateStringMinLength deleted (no callers) | b2643d0 |
+| G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
+| G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
 
 ## WONTFIX (owner)
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, round-off, intra-state e-way bill)
