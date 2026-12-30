@@ -1,7 +1,5 @@
 package com.trading.app.service
 import groovy.transform.PackageScope
-import com.trading.app.exception.InvalidProductException
-
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.Product
 import com.trading.app.repository.ProductRepository
@@ -43,7 +41,7 @@ class ProductService {
     }
 
     Product getById(Long id) {
-        productRepository.findById(id).orElseThrow { new InvalidProductException("Product not found: $id") }
+        productRepository.findById(id).orElseThrow { new ValidationException("Product not found: $id") }
     }
 
     /**
@@ -89,7 +87,7 @@ class ProductService {
      * Delete a product only if no transactions reference it.
      * Prevents orphaned transaction records.
      * @param id Product ID to delete
-     * @throws BusinessRuleViolationException if transactions exist for this product
+     * @throws ValidationException if transactions exist for this product
      */
     @Transactional
     void deleteProduct(Long id) {

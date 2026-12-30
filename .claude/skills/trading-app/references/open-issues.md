@@ -21,7 +21,6 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | L46c | No credit/debit notes | (missing) |
 | L46d | Bulk-import UPDATE never re-posts journal | service/BulkImportService.groovy:235 |
 | L46e | PROPRIETOR cash payments go to advances | service/PartyLedgerAccountService.groovy:95 |
-| L46g | Transaction create form has no date field | controller/TransactionController.groovy:140 |
 | #08b | `createAdjustmentEntry` has no caller, posts no journal | service/FinancialYearService.groovy:190 |
 | #09 | In-use account can't be deactivated; confirm text contradicts | service/AccountService.groovy, templates/accounts.html:129 |
 | #15 | `TransactionStatus` has one value; use case unknown | entity/ledger/TransactionStatus.groovy |
@@ -40,7 +39,6 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW-L | Form templates bind entities directly: party-form, product-form, asset-form, income-form, firm-settings-form | templates/ |
 | NEW-N | `backup.html` (BackupController) overlaps `data-admin.html` (AdminController) | templates/, controller/ |
 | NEW-P | Report data split: `daily-ledger` + dashboard KPIs read legacy tables via ReportService; five ledger reports read journal_line | controller/DailyLedgerController.groovy, DashboardController.groovy |
-| NEW-Q | 4 single-use exception classes could collapse into DomainException/ValidationException | exception/AdvanceBalanceException, BusinessRuleViolationException, InvalidProductException, ReconciliationException |
 
 ## Fixed (recent)
 | ID | What | Commit |
@@ -66,6 +64,8 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | CAT-DROP | Account-form Category dropdown dropped; server derives from type | e0eec08 |
 | JS-3 | 3 pre-existing JS bugs (delete-user confirm, firm-settings state-code toggle, payment-form onsubmit stray `}`) | 9e463c3 |
 | NEW8 | Flyway 9.22.3 → 10.22.0 (H2 2.x compatible); baseline 214/0/4/2 preserved | pending |
+| L46g | Transaction create form already had transactionDate field (stale) | n/a |
+| NEW-Q | 4 single-use exceptions collapsed to ValidationException (AdvanceBalance/BusinessRuleViolation/InvalidProduct/Reconciliation deleted) | pending |
 
 ## WONTFIX (owner)
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, round-off, intra-state e-way bill)
