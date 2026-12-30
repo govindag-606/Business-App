@@ -6,7 +6,6 @@ import com.trading.app.repository.UserRepository
 import com.trading.app.service.BackupSchedulerService
 import com.trading.app.service.DataPortabilityService
 import com.trading.app.service.FirmSettingsService
-import com.trading.app.service.JournalBackfillService
 import com.trading.app.service.JournalReconciliationService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -27,17 +26,15 @@ class AdminController {
     private final FirmSettingsService firmSettingsService
     private final DataPortabilityService dataPortabilityService
     private final BackupSchedulerService backupSchedulerService
-    private final JournalBackfillService journalBackfillService
     private final JournalReconciliationService journalReconciliationService
 
     private final UserRepository userRepository
 
-    AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService, JournalBackfillService journalBackfillService, JournalReconciliationService journalReconciliationService, UserRepository userRepository) {
+    AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService, JournalReconciliationService journalReconciliationService, UserRepository userRepository) {
         this.userRepository = userRepository
         this.firmSettingsService = firmSettingsService
         this.dataPortabilityService = dataPortabilityService
         this.backupSchedulerService = backupSchedulerService
-        this.journalBackfillService = journalBackfillService
         this.journalReconciliationService = journalReconciliationService
     }
 
@@ -48,19 +45,7 @@ class AdminController {
         return "journal-reconciliation"
     }
 
-    @PostMapping("/accounting/backfill")
-    String backfillJournal(RedirectAttributes redirect) {
-        try {
-            def stats = journalBackfillService.replayAll()
-            redirect.addFlashAttribute("success", "Journal backfill complete: ${stats}")
-        } catch (Exception e) {
-            log.error("Backfill failed", e)
-            redirect.addFlashAttribute("error", "Backfill failed: ${e.message}")
-        }
-        return "redirect:/admin/data"
-    }
-
-    @GetMapping("/data")
+@GetMapping("/data")
     String dataAdmin(Model model) {
         model.addAttribute("settings", firmSettingsService.getSettings())
         // copies: the listed maps are cached by the scheduler service

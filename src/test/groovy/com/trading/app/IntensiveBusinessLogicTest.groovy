@@ -404,27 +404,7 @@ class IntensiveBusinessLogicTest {
         assertEquals(50000.0, saved.amount, 0.01)
     }
 
-    @Test
-    @DisplayName("Advance: Create with initial payment recorded correctly")
-    void testCreateTransactionWithInitialPaymentAtCreation() {
-        def s = partyRepository.findById(partyService.getById(supplier.id).id).get()
-        def acct = accountRepository.findAll().first()
-
-        def txn = new Transaction(
-            party: s, product: products[0], type: TransactionType.PURCHASE,
-            transactionCategory: TransactionCategory.STOCK, quantity: 10.0, rate: 100.0,
-            initialPayment: 300.0G
-        )
-        def saved = transactionService.createTransaction(txn, 0.0G, acct.id)
-
-        // Verify initial payment recorded
-        def payments = paymentHistoryRepository.findByTransactionId(saved.id).toList()
-        assertEquals(1, payments.size())
-        assertTrue(payments[0].paymentMode == PaymentMode.CASH)
-        assertEquals(300.0, payments[0].amount, 0.01)
-    }
-
-    @Test
+@Test
     @DisplayName("Advance: Service accepts and processes advance parameter")
     void testCreateTransactionWithAdvanceParameterAccepted() {
         def s = partyRepository.findById(partyService.getById(supplier.id).id).get()

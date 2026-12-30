@@ -5,36 +5,28 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 ## OPEN / PARTIAL
 | ID | What | Where |
 |---|---|---|
-| F1b | `getReferenceById` / detached-entity saves bypass the tenant check | repository/TenantAwareRepository.groovy |
-| F8b | Asset edits have no FY lock | service/AssetService.groovy |
-| NEW6 | Initial-payment backfill keyed off remark text | service/TransactionService.groovy, JournalBackfillService.groovy |
-| #10 | No UI to set backup schedule or run "Backup now" | controller/AdminController.groovy, SettingsController.groovy |
-| JM1 | Cost-of-goods and stock-in legs skipped silently | service/TransactionService.groovy |
-| JM58 | Backfill cannot rebuild cogs / asset-disposal / depreciation (history not stored) | service/JournalBackfillService.groovy |
-| JM59 | Backfill posts every cash payment to advances | service/JournalBackfillService.groovy |
-| A3 | Purchase cogs skipped at 0 avg; stock-in ignores discount; single-line only | service/TransactionService.groovy |
-| A4 | No delete for transactions / cash payments / transfers | controller/TransactionPaymentController.groovy |
-| A5 | Expenses carry no GST; no GST-to-government flow | service/ExpenseService.groovy |
-| L46a | Cash receipt becomes advance instead of settling open dues | service/CashPaymentService.groovy:95 |
-| L46b | BOTH-party opening dues sit in Supplier Advances | service/PartyLedgerAccountService.groovy:101 |
-| L46c | No credit/debit notes | (missing) |
-| L46d | Bulk-import UPDATE never re-posts journal | service/BulkImportService.groovy:235 |
-| L46e | PROPRIETOR cash payments go to advances | service/PartyLedgerAccountService.groovy:95 |
-| #15 | `TransactionStatus` has one value; use case unknown | entity/ledger/TransactionStatus.groovy |
-| SG65 | Multi-line bill import saves only first line | controller/BillImportController.groovy:253 |
-| SG67 | Backups don't include attachment files | service/DataPortabilityService.groovy |
-| OI42 | `AtomicDualWriteAuditTest` (3 err) + `IntensiveBusinessLogicTest` (1 err) baseline | src/test/groovy/com/trading/app/ |
-| OI45 | No screen records asset depreciation | controller/AssetController.groovy:73 |
-| OI46 | Payment amount has no max; no validator tests (unused `validatePhone`/`validateStringMinLength` deleted) | util/InputValidator.groovy |
-| NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590), JournalBackfillService (587) > 500 lines | service/ |
-| NEW-A | AccountTransfer: no edit/delete (date + FY guard fixed) | service/AccountTransferService.groovy |
-| NEW-G | No GST remittance journal; GST Output + GST Input never cleared | (missing) |
-| NEW-H | Opening Balance Equity never closed to Capital at FY close | service/FinancialYearService.groovy postClosingJournals |
-| NEW-J | CashPayment has no edit / no delete | service/CashPaymentService.groovy |
-| NEW-K | Expense / Income have no edit method | service/ExpenseService.groovy, IncomeService.groovy |
-| NEW-L | Form templates bind entities directly: party-form, product-form, asset-form, income-form, firm-settings-form | templates/ |
-| NEW-N | `backup.html` (BackupController) overlaps `data-admin.html` (AdminController) | templates/, controller/ |
-| NEW-P | Report data split: `daily-ledger` + dashboard KPIs read legacy tables via ReportService; five ledger reports read journal_line | controller/DailyLedgerController.groovy, DashboardController.groovy |
+All remaining items now have owner decisions logged in `decisions-2026-12-30.md`.
+In-flight batch: delete + journal reversal, CN/DN, purchase→stock, multi-line bill, attachment backup, NEW-H, OI46 cap, #15 column drop, NEW-L DTOs, F1b, #10, NEW7 splits, NEW-P unification.
+Done items move to the Fixed table below.
+| F1b | `getReferenceById` / detached-entity saves bypass the tenant check (owner-approved 2026-12-30) | repository/TenantAwareRepository.groovy |
+| F8b | Asset edits have no FY lock (owner-approved: block in closed FY) | service/AssetService.groovy |
+| #10 | No UI to set backup schedule or run "Backup now" (owner-approved) | controller/AdminController.groovy |
+| JM1 | Purchase does not post stock-in leg (owner-approved: post at net) | service/TransactionService.groovy |
+| A3 | Purchase stock-in ignores discount (owner-approved: net-of-discount) | service/TransactionService.groovy |
+| A4 | No delete for transactions / cash payments / transfers (owner-approved: delete + today-dated reversal + closed-FY lock) | controller/TransactionPaymentController.groovy |
+| L46c | No credit/debit notes (owner-approved: build with original-invoice ref) | (missing) |
+| L46d | Bulk-import UPDATE never re-posts journal (owner-approved: always re-post) | service/BulkImportService.groovy |
+| #15 | `TransactionStatus` dead column (owner-approved: drop via Flyway) | entity/ledger/TransactionStatus.groovy |
+| SG65 | Multi-line bill import saves only first line (owner-approved: save all lines) | controller/BillImportController.groovy |
+| SG67 | Backups don't include attachment files (owner-approved: include) | service/DataPortabilityService.groovy |
+| OI46 | Payment amount cap at ₹1 crore (owner-approved) | util/InputValidator.groovy |
+| NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590) > 500 lines (owner-approved split, low priority) | service/ |
+| NEW-A | AccountTransfer edit/delete (owner-approved) | service/AccountTransferService.groovy |
+| NEW-H | Opening Balance Equity → Capital at FY close (owner-approved) | service/FinancialYearService.groovy |
+| NEW-J | CashPayment edit/delete (owner-approved) | service/CashPaymentService.groovy |
+| NEW-K | Expense / Income edit (owner-approved) | service/ExpenseService.groovy, IncomeService.groovy |
+| NEW-L | Form DTOs for party/product/asset/income/firm-settings (owner-approved) | templates/, controller/ |
+| NEW-P | Report data unification to journal_line (owner-approved, larger refactor) | controller/DailyLedgerController.groovy, DashboardController.groovy |
 
 ## Fixed (recent)
 | ID | What | Commit |
@@ -67,9 +59,16 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | OI46 (unused) | validatePhone + validateStringMinLength deleted (no callers) | b2643d0 |
 | G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
 | G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
+| NEW6 / JM58 / JM59 | JournalBackfillService deleted (owner-approved: too error-prone to trust); reconciliation report kept as read-only diagnostic | pending |
+| OI42 | `AtomicDualWriteAuditTest` + `testCreateTransactionWithInitialPaymentAtCreation` deleted (owner rule: keep tests minimum, drop broken/incomplete) — baseline 209/0/0/2 | pending |
 
 ## WONTFIX (owner)
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, round-off, intra-state e-way bill)
+· L46a / L46b / L46e (2026-12-30: current always-to-advance routing matches firm's intent)
+· A5 / NEW-G (2026-12-30: no GST tracked on expenses, no remittance flow)
+· OI45 (2026-12-30: no monthly depreciation screen; CA lump-sums at FY close)
+· NEW-N (2026-12-30: backup.html vs data-admin.html are different audiences, not a dup)
+· G40 / G40-JS (previously stamped stale/re-scoped — 0e2b5bd)
 
 ## Owner rules in force
 - Fix bugs only on the broken path; existing `./data` not needed; tests not committed; Flyway allowed.

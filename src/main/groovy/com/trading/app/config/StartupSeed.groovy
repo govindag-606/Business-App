@@ -4,7 +4,6 @@ import com.trading.app.entity.User
 import com.trading.app.repository.*
 import com.trading.app.service.AccountService
 import com.trading.app.service.ChartOfAccountsSeeder
-import com.trading.app.service.JournalBackfillService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -35,8 +34,6 @@ class StartupSeed implements CommandLineRunner {
     @Autowired PasswordEncoder          passwordEncoder
     @Autowired JdbcTemplate             jdbc
     @Autowired ChartOfAccountsSeeder    chartOfAccountsSeeder
-    @Autowired JournalBackfillService   journalBackfillService
-
     @Value('${app.admin.username:admin}')  String adminUsername
     @Value('${app.admin.password:}')       String adminPassword
 
@@ -49,13 +46,6 @@ class StartupSeed implements CommandLineRunner {
         backfillAccountCategory()
         migrateLedgerTypeToNull()
         chartOfAccountsSeeder.seedForAllFirmUsers()
-        try {
-            // Idempotent — each source is keyed on sourceRef; replays only missing rows.
-            def stats = journalBackfillService.replayAll()
-            log.info("Journal backfill stats on startup: {}", stats)
-        } catch (Exception e) {
-            log.warn("Journal backfill on startup failed: {}", e.message)
-        }
         logRowCounts()
     }
 
