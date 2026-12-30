@@ -9,7 +9,6 @@ All remaining items now have owner decisions logged in `decisions-2026-12-30.md`
 In-flight batch: delete + journal reversal, CN/DN, purchase→stock, multi-line bill, attachment backup, NEW-H, OI46 cap, #15 column drop, NEW-L DTOs, F1b, #10, NEW7 splits, NEW-P unification.
 Done items move to the Fixed table below.
 | F1b | `getReferenceById` / detached-entity saves bypass the tenant check (owner-approved 2026-12-30) | repository/TenantAwareRepository.groovy |
-| F8b | Asset edits have no FY lock (owner-approved: block in closed FY) | service/AssetService.groovy |
 | #10 | No UI to set backup schedule or run "Backup now" (owner-approved) | controller/AdminController.groovy |
 | JM1 | Purchase does not post stock-in leg (owner-approved: post at net) | service/TransactionService.groovy |
 | A3 | Purchase stock-in ignores discount (owner-approved: net-of-discount) | service/TransactionService.groovy |
@@ -56,7 +55,8 @@ Done items move to the Fixed table below.
 | #09 | Deactivate confirm text now honest ("Only works if no payments…reference it; otherwise refused") | b2643d0 |
 | #08b | `createAdjustmentEntry` + its test deleted (no production caller, posted no journal) | 2fb1f6a |
 | OI46 (unused) | validatePhone + validateStringMinLength deleted (no callers) | b2643d0 |
-| OI46 (cap) | InputValidator.validateAmount rejects > ₹1,00,00,000 (sanity cap, owner-approved); cash-payment form also carries max="10000000" | pending |
+| OI46 (cap) | InputValidator.validateAmount rejects > ₹1,00,00,000 (sanity cap, owner-approved); cash-payment form also carries max="10000000" | eebeb35 |
+| F8b | AssetService.update refuses when either the current or new acquiredOn sits in a closed FY | pending |
 | G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
 | G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
 | NEW6 / JM58 / JM59 | JournalBackfillService deleted (owner-approved: too error-prone to trust); reconciliation report kept as read-only diagnostic | pending |

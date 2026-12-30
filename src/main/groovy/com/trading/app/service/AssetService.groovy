@@ -150,6 +150,19 @@ class AssetService {
 
     Asset update(Long id, Asset details) {
         def asset = getById(id)
+        // F8b: block edits whose effect would touch a closed FY. The acquisition journal is dated
+        // acquiredOn, so if either the current acquiredOn OR the new one sits in a closed FY, the
+        // re-post below would mutate closed books. Owner decision 2026-12-30: refuse.
+        List<String> closed = financialYearService.getClosedFinancialYears()
+        [asset.acquiredOn, details.acquiredOn].findAll { it != null }.each { d ->
+            String fy = financialYearService.calculateFinancialYear(d)
+            if (closed.contains(fy)) {
+                throw new ValidationException(
+                    "Cannot edit asset '${asset.name}': its acquisition date ${d} falls in closed financial year ${fy}. " +
+                    "Pass an adjustment in the current FY instead."
+                )
+            }
+        }
         // A disposal voucher is posted only by dispose(); changing the date here would leave the books without one.
         if (details.disposedOn != asset.disposedOn) {
             throw new ValidationException("Disposal date cannot be changed by editing. Use Dispose on the Assets list; it posts the disposal voucher.")
