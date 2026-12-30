@@ -33,6 +33,24 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | G40-JS | Duplicate form-validation JS across create/edit transaction templates | templates/transaction-form.html, transaction-edit-form.html |
 | NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590), JournalBackfillService (587) > 500 lines | service/ |
 | NEW8 | Flyway 9.22.3 warns H2 2.2.224 untested; works | pom.xml |
+| NEW-A | AccountTransfer uses `LocalDate.now()`; no date param, no FY guard, no edit/delete | service/AccountTransferService.groovy:70 |
+| NEW-B | Account opening posts on `LocalDate.now()` so it lands in current FY, not the firm's actual opening | service/AccountService.groovy:86 |
+| NEW-C | Loan EMI uses `LocalDate.now()` + `System.currentTimeMillis()` in sourceRef — duplicate submit posts twice | controller/LoanRepaymentController.groovy:48 |
+| NEW-D | Asset dispose has no closed-FY guard on `disposedOn` (F8b only covers edits) | service/AssetService.groovy (dispose) |
+| NEW-E | Trial balance / balance sheet filter `active != false` — deactivating an account with activity unbalances TB | service/LedgerReportService.groovy |
+| NEW-F | B2C inter-state forced to SGST+CGST; above ₹2.5L should be IGST per place-of-supply | service/GstCalculator.groovy:54 |
+| NEW-G | No GST remittance journal; GST Output + GST Input never cleared | (missing) |
+| NEW-H | Opening Balance Equity never closed to Capital at FY close | service/FinancialYearService.groovy postClosingJournals |
+| NEW-I | `getOrCreateForParty` uses `findAll().find{}` full-table scan; race on concurrent first-post (no unique on partyId) | service/PartyLedgerAccountService.groovy:62 |
+| NEW-J | CashPayment has no edit / no delete | service/CashPaymentService.groovy |
+| NEW-K | Expense / Income have no edit method | service/ExpenseService.groovy, IncomeService.groovy |
+| NEW-L | Form templates bind entities directly: party-form, product-form, asset-form, income-form, firm-settings-form | templates/ |
+| NEW-M | Destructive GET endpoints: `/expenses/{id}/delete`, `/income/{id}/delete`, `/transactions/{tid}/delete-payment/{pid}` | ExpenseController, IncomeController, TransactionPaymentController |
+| NEW-N | `backup.html` (BackupController) overlaps `data-admin.html` (AdminController) | templates/, controller/ |
+| NEW-O | `@ModelAttribute` naming drift: PartyController uses `"party"` on create, `"partyDetails"` on update | controller/PartyController.groovy |
+| NEW-P | Report data split: `daily-ledger` + dashboard KPIs read legacy tables via ReportService; five ledger reports read journal_line | controller/DailyLedgerController.groovy, DashboardController.groovy |
+| NEW-Q | 4 single-use exception classes could collapse into DomainException/ValidationException | exception/AdvanceBalanceException, BusinessRuleViolationException, InvalidProductException, ReconciliationException |
+| NEW-R | `application-prod.properties` exists but no `spring.profiles.active` ever selects it | src/main/resources/ |
 
 ## Fixed (recent)
 | ID | What | Commit |
