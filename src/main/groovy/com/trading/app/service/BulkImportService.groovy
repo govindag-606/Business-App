@@ -234,17 +234,14 @@ class BulkImportService {
                         logger.info("Transaction '${dto.invoiceNumber}' already exists, skipping")
                         return
                     } else if (mode == ConflictMode.UPDATE) {
-                        // Find and update existing transaction
+                        // L46d: route through TransactionService so the journal is re-posted;
+                        // raw transactionRepository.save() used to leave the ledger out of sync.
                         def existing = transactionRepository.findAll()
                             .find { it.invoiceNumber?.equalsIgnoreCase(dto.invoiceNumber?.trim()) }
                         if (existing) {
-                            existing.quantity = dto.quantity ?: 0.0G
-                            existing.rate = dto.rate ?: 0.0G
-                            existing.discountAmount = dto.discountAmount ?: 0.0G
-                            existing.remarks = dto.remarks?.trim()
-                            existing.applyProductGst()   // GST follows the new taxable value
-                            existing.calculateAmount()
-                            transactionRepository.save(existing)
+                            transactionService.reimportTransactionFields(
+                                existing.id,
+                                dto.quantity, dto.rate, dto.discountAmount, dto.remarks)
                             imported++
                             logger.info("Updated transaction: ${dto.invoiceNumber}")
                         }

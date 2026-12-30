@@ -316,6 +316,37 @@ class TransactionService {
 
     // ─── UPDATE ──────────────────────────────────────────────────────────────
 
+    /**
+     * L46d (owner-approved 2026-12-30): bulk-import UPDATE path. Rewrites the
+     * narrow set of fields a CSV can touch (quantity/rate/discount/remarks),
+     * reapplies GST, recomputes amount, and re-posts the main + COGS +
+     * inventoryIn journal legs so balances match the new figures.
+     * Closed-FY txns are refused by validateNotClosed().
+     */
+    @Transactional
+    Transaction reimportTransactionFields(Long transactionId,
+                                          BigDecimal quantity,
+                                          BigDecimal rate,
+                                          BigDecimal discountAmount,
+                                          String remarks) {
+        def tx = transactionRepository.findById(transactionId)
+            .orElseThrow { new InvalidTransactionException("Transaction not found: ${transactionId}") }
+        validateNotClosed(tx)
+        tx.quantity = quantity ?: 0.0G
+        tx.rate = rate ?: 0.0G
+        tx.discountAmount = discountAmount ?: 0.0G
+        tx.remarks = remarks?.trim()
+        tx.applyProductGst()
+        tx.calculateAmount()
+        def saved = transactionRepository.save(tx)
+        // Re-post journal from scratch — same machinery the UI edit path uses.
+        deleteJournalForTransaction(saved.id)
+        // initialPayment is unchanged by a CSV re-import; pass 0 + null and the
+        // helper skips the payment leg.
+        postJournalForNewTransaction(saved, 0.0G, null)
+        return saved
+    }
+
     @Transactional
     Transaction updateTransaction(Long transactionId,
                                   Transaction details,
