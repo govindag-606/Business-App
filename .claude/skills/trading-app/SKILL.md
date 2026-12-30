@@ -44,6 +44,7 @@ any profile under `~/.claude/profiles/` or auto-memory for it, and do not load o
 6. Owner wants root-cause fixes, explained in plain terms; for Indian GST/accounting semantics ask rather than guess.
 7. Multi-step job: keep a state file in `.claude/runs/<date>-<job>/state.md` (at most 60 lines) and re-read it after a compaction.
    A verifier reviews every diff before commit. One job per session.
+8. Issue/fix documentation is one line: `open-issues.md` rows stay a single short sentence (what + where), commit messages a single summary line (details go in the diff). Do not write per-fix notes, run logs or long "why" paragraphs. Focus is the code change, not its write-up.
 
 ## Keep this skill true
 - Code wins. When a fact here is wrong, fix the one line where it lives and note the date.
