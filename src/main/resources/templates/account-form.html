@@ -31,41 +31,25 @@
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
 
-                <div class="row">
-                    <div class="col-12 col-md-6">
-                        <div class="mb-3">
-                            <label for="type" class="form-label">Account Type *</label>
-                            <select class="form-control" th:classappend="${#fields.hasErrors('type')} ? 'is-invalid'"
-                                    id="type" th:field="*{type}" required
-                                    onchange="toggleBankFields(); document.getElementById('category').value = ''">
-                                <option value="">Select Type</option>
-                                <option th:unless="${hasCashAccount and !editingCashAccount}" value="CASH">Cash</option>
-                                <option value="BANK">Bank</option>
-                                <option value="LIABILITY">Loan (Liability)</option>
-                            </select>
-                            <div th:if="${#fields.hasErrors('type')}" class="invalid-feedback d-block">
-                                <span th:errors="*{type}"></span>
-                            </div>
-                            <div th:if="${hasCashAccount and !editingCashAccount}" class="form-text text-muted">
-                                <i data-lucide="info" class="icon-sm"></i> Cash account already exists — only one allowed. Deactivate it first to replace.
-                            </div>
-                        </div>
+                <div class="mb-3">
+                    <label for="type" class="form-label">Account Type *</label>
+                    <select class="form-control" th:classappend="${#fields.hasErrors('type')} ? 'is-invalid'"
+                            id="type" th:field="*{type}" required
+                            onchange="toggleBankFields()">
+                        <option value="">Select Type</option>
+                        <option th:unless="${hasCashAccount and !editingCashAccount}" value="CASH">Cash</option>
+                        <option value="BANK">Bank</option>
+                        <option value="LIABILITY">Loan (Liability)</option>
+                    </select>
+                    <div th:if="${#fields.hasErrors('type')}" class="invalid-feedback d-block">
+                        <span th:errors="*{type}"></span>
                     </div>
-                    <div class="col-12 col-md-6">
-                        <div class="mb-3">
-                            <label for="category" class="form-label">Category</label>
-                            <select class="form-control" th:classappend="${#fields.hasErrors('category')} ? 'is-invalid'"
-                                    id="category" th:field="*{category}">
-                                <option value="">Auto (from account type)</option>
-                                <option th:each="c : ${categories}" th:value="${c.name()}" th:text="${c.name()}"></option>
-                            </select>
-                            <div th:if="${#fields.hasErrors('category')}" class="invalid-feedback d-block">
-                                <span th:errors="*{category}"></span>
-                            </div>
-                            <div class="form-text">Cash and Bank accounts are ASSET; loans are LIABILITY.</div>
-                        </div>
+                    <div th:if="${hasCashAccount and !editingCashAccount}" class="form-text text-muted">
+                        <i data-lucide="info" class="icon-sm"></i> Cash account already exists — only one allowed. Deactivate it first to replace.
                     </div>
+                    <div class="form-text">Reporting category is set from this: Cash and Bank post to ASSET, Loans to LIABILITY.</div>
                 </div>
+                <input type="hidden" th:field="*{category}">
 
                 <div class="mb-3">
                     <label for="accountHolderName" class="form-label">Account Holder Name *</label>
