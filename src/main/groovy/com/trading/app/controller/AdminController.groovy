@@ -45,7 +45,7 @@ class AdminController {
         return "journal-reconciliation"
     }
 
-@GetMapping("/data")
+    @GetMapping("/data")
     String dataAdmin(Model model) {
         model.addAttribute("settings", firmSettingsService.getSettings())
         // copies: the listed maps are cached by the scheduler service

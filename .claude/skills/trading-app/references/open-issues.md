@@ -19,7 +19,6 @@ Done items move to the Fixed table below.
 | #15 | `TransactionStatus` dead column (owner-approved: drop via Flyway) | entity/ledger/TransactionStatus.groovy |
 | SG65 | Multi-line bill import saves only first line (owner-approved: save all lines) | controller/BillImportController.groovy |
 | SG67 | Backups don't include attachment files (owner-approved: include) | service/DataPortabilityService.groovy |
-| OI46 | Payment amount cap at ₹1 crore (owner-approved) | util/InputValidator.groovy |
 | NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590) > 500 lines (owner-approved split, low priority) | service/ |
 | NEW-A | AccountTransfer edit/delete (owner-approved) | service/AccountTransferService.groovy |
 | NEW-H | Opening Balance Equity → Capital at FY close (owner-approved) | service/FinancialYearService.groovy |
@@ -57,6 +56,7 @@ Done items move to the Fixed table below.
 | #09 | Deactivate confirm text now honest ("Only works if no payments…reference it; otherwise refused") | b2643d0 |
 | #08b | `createAdjustmentEntry` + its test deleted (no production caller, posted no journal) | 2fb1f6a |
 | OI46 (unused) | validatePhone + validateStringMinLength deleted (no callers) | b2643d0 |
+| OI46 (cap) | InputValidator.validateAmount rejects > ₹1,00,00,000 (sanity cap, owner-approved); cash-payment form also carries max="10000000" | pending |
 | G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
 | G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
 | NEW6 / JM58 / JM59 | JournalBackfillService deleted (owner-approved: too error-prone to trust); reconciliation report kept as read-only diagnostic | pending |

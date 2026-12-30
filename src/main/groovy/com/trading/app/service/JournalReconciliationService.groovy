@@ -15,7 +15,7 @@ import java.math.RoundingMode
  * Dual-write errors used to be swallowed; now they propagate (Fix C2). This report
  * is the safety net: if a prior silent-skip left a source row without a journal
  * entry, it shows up here as "source > journal" count difference, so admin can
- * re-run `/admin/accounting/backfill` or investigate.
+ * investigate (the backfill replay was removed on 2026-12-30).
  *
  * ponytail: COUNT(*) per source table — not per-row inspection. Spot checks for
  * drift. Full source-to-journal row diff would be the upgrade when a reader

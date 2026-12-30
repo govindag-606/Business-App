@@ -37,6 +37,10 @@ class InputValidator {
         }
     }
 
+    // Sanity cap on single-transaction / single-payment amounts — catches extra-zero typos
+    // (e.g. 500000 instead of 50000). Owner decision 2026-12-30: ₹1,00,00,000 (1 crore).
+    static final BigDecimal MAX_AMOUNT = 10000000.0G
+
     /**
      * Validate a numeric amount.
      * @param amount Amount to validate
@@ -54,6 +58,13 @@ class InputValidator {
 
         if (!allowZero && amount <= 0) {
             throw new ValidationException("Amount must be greater than zero")
+        }
+
+        if (amount > MAX_AMOUNT) {
+            throw new ValidationException(
+                "Amount ₹${amount} exceeds sanity cap of ₹1,00,00,000 (1 crore). " +
+                "If this is a real payment, split it or raise the cap in InputValidator."
+            )
         }
     }
 
