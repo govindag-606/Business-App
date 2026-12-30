@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='GST Remittance', content=~{::.content})}">
+<body>
+<div class="content">
+    <h3><i class="bi bi-bank"></i> Record GST Remittance</h3>
+    <p class="text-muted">
+        After you file GSTR-3B on the GST portal and pay the net cash on gst.gov.in, record the accounting entry here.
+        This posts: <strong>Dr GST Output</strong>, <strong>Cr GST Input</strong> (ITC used), <strong>Cr Bank</strong> (cash paid).
+    </p>
+
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}"   class="alert alert-danger"  th:text="${error}"></div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <small class="text-muted">Current GST Output (liability)</small>
+                    <h4 class="text-danger" th:text="'₹' + @inr.fmt(outputBalance)">₹0</h4>
+                </div>
+                <div class="col-md-6">
+                    <small class="text-muted">Current GST Input (ITC available)</small>
+                    <h4 class="text-success" th:text="'₹' + @inr.fmt(inputBalance)">₹0</h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" action="/gst-remittance" class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Return period (yyyy-MM) *</label>
+            <input type="month" name="period" class="form-control" th:value="${defaultPeriod}" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Payment date</label>
+            <input type="date" name="paymentDate" class="form-control">
+            <small class="form-text text-muted">Blank = today.</small>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Note</label>
+            <input type="text" name="remarks" class="form-control" placeholder="e.g. 3B Oct 2026">
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Output GST cleared (₹) *</label>
+            <input type="number" step="0.01" min="0.01" name="outputToClear" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">ITC used (₹)</label>
+            <input type="number" step="0.01" min="0" name="inputToUse" class="form-control" value="0">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Cash paid (₹)</label>
+            <input type="number" step="0.01" min="0" name="cashPaid" class="form-control" value="0">
+            <small class="form-text text-muted">ITC + Cash must equal Output cleared.</small>
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label">Paid from (bank/cash)</label>
+            <select name="bankAccountId" class="form-select">
+                <option value="">— none (full set-off with ITC) —</option>
+                <option th:each="a : ${bankAccounts}" th:value="${a.id}" th:text="${a.accountHolderName}"></option>
+            </select>
+            <small class="form-text text-muted">Required when Cash paid &gt; 0.</small>
+        </div>
+
+        <div class="col-12">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Record Remittance</button>
+            <a th:href="@{/reports}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+</body>
+</html>
