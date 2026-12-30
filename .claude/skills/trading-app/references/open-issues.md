@@ -32,7 +32,6 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | OI46 | Payment amount has no max; `validatePhone`/`validateStringMinLength` unused; no validator tests | util/InputValidator.groovy |
 | G40-JS | Duplicate form-validation JS across create/edit transaction templates | templates/transaction-form.html, transaction-edit-form.html |
 | NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590), JournalBackfillService (587) > 500 lines | service/ |
-| NEW8 | Flyway 9.22.3 warns H2 2.2.224 untested; works | pom.xml |
 | NEW-A | AccountTransfer: no edit/delete (date + FY guard fixed) | service/AccountTransferService.groovy |
 | NEW-G | No GST remittance journal; GST Output + GST Input never cleared | (missing) |
 | NEW-H | Opening Balance Equity never closed to Capital at FY close | service/FinancialYearService.groovy postClosingJournals |
@@ -66,6 +65,7 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | FORM-6 | 6 misleading form fields (payment-type disabled-select, truthful transactionDate, product rate hint, FY dummy input, stateCode always visible) | fb43b23 |
 | CAT-DROP | Account-form Category dropdown dropped; server derives from type | e0eec08 |
 | JS-3 | 3 pre-existing JS bugs (delete-user confirm, firm-settings state-code toggle, payment-form onsubmit stray `}`) | 9e463c3 |
+| NEW8 | Flyway 9.22.3 → 10.22.0 (H2 2.x compatible); baseline 214/0/4/2 preserved | pending |
 
 ## WONTFIX (owner)
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, round-off, intra-state e-way bill)
