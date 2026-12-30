@@ -231,6 +231,40 @@ class BillImportController {
             Long acctId = paidAmount > 0.0G ? (initialAccountId ?: accountService.getDefaultCashAccount().id) : null
             def saved = transactionService.createTransaction(txn, 0.0G, acctId)
 
+            // SG65 (owner-approved 2026-12-30): save every parsed line as its own transaction,
+            // not just line 0. Lines 2..N reuse the UI-edited party/invoice/date/type but take
+            // their own product/qty/rate/description straight from the parsed draft. A line
+            // whose parser did not resolve a productId is skipped (collected into skipWarning).
+            int extraCreated = 0
+            List<String> unmatchedLineNames = []
+            if (draft.lines?.size() > 1) {
+                draft.lines.drop(1).each { BillDraftDTO.LineDraft line ->
+                    if (line.productId == null) {
+                        unmatchedLineNames << (line.rawName ?: 'unnamed')
+                        return
+                    }
+                    if (line.quantity == null || line.quantity <= 0.0G) return
+                    if (line.rate == null || line.rate <= 0.0G) return
+                    def lineProduct = productService.getById(line.productId)
+                    def lineTxn = new Transaction(
+                        party: partyEntity,
+                        product: lineProduct,
+                        quantity: line.quantity,
+                        rate: line.rate,
+                        discountAmount: 0.0G,
+                        transactionDate: txnDate,
+                        type: txnType,
+                        invoiceNumber: cleanInvNo,
+                        initialPayment: 0.0G,         // Initial payment stays on line 1 only.
+                        remarks: line.description?.trim()?.take(500) ?: null
+                    )
+                    lineTxn.applyProductGst()
+                    lineTxn.calculateAmount()
+                    transactionService.createTransaction(lineTxn, 0.0G, null)
+                    extraCreated++
+                }
+            }
+
             // Persist the uploaded PDF as the transaction's PRIMARY_BILL so View Invoice
             // serves the real bill instead of the app-generated template.
             String billWarning = null
@@ -250,13 +284,16 @@ class BillImportController {
             }
 
             session.removeAttribute(DRAFT_ATTR_PREFIX + draftId)
-            def extraLines = draft.lines?.size() > 1 ? " (${draft.lines.size() - 1} additional line(s) not imported — edit transaction to add)" : ""
-            def msg = "Transaction #${saved.id} created from bill${extraLines}"
+            def extraSuffix = extraCreated > 0 ? " + ${extraCreated} line(s)" : ""
+            def msg = "Transaction #${saved.id} created from bill${extraSuffix}"
             def warns = []
             if (typeWarning) warns << typeWarning
             if (dupeWarning) warns << dupeWarning
             if (gstWarning) warns << gstWarning
             if (billWarning) warns << billWarning
+            if (unmatchedLineNames) {
+                warns << "${unmatchedLineNames.size()} line(s) skipped (no matching product): ${unmatchedLineNames.take(3).join(', ')}${unmatchedLineNames.size() > 3 ? '…' : ''} — add them manually from the transaction edit page."
+            }
             if (warns) msg += " — " + warns.join(" | ")
             redirectAttributes.addFlashAttribute("success", msg)
             return "redirect:/transactions"
