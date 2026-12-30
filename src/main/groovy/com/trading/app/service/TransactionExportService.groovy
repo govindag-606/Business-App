@@ -26,7 +26,7 @@ class TransactionExportService {
         // Header row
         rows << [
             "ID", "Date", "Party", "Type", "Product", "Quantity", "Unit", "Rate",
-            "Amount", "Paid", "Due", "Status", "Payments", "Invoice#", "Vehicle#", "Remarks"
+            "Amount", "Paid", "Due", "Payments", "Invoice#", "Vehicle#", "Remarks"
         ].collect { escapeCsv(it) }.join(",")
 
         // Data rows
@@ -43,7 +43,6 @@ class TransactionExportService {
                 formatAmount(t.amount),
                 formatAmount(t.paidAmount),
                 formatAmount(t.dueAmount),
-                t.status?.name() ?: "",
                 t.paymentHistory?.size() ?: 0,
                 escapeCsv(t.invoiceNumber),
                 escapeCsv(t.vehicleNumber),

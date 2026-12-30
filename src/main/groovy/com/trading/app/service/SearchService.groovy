@@ -54,7 +54,7 @@ class SearchService {
                     type: "Transaction",
                     id: t.id,
                     title: "${t.type} - ${t.party?.name ?: 'N/A'}",
-                    description: "${t.product?.name ?: 'N/A'} • ₹${t.amount} • ${t.status}",
+                    description: "${t.product?.name ?: 'N/A'} • ₹${t.amount}",
                     link: "/transactions/${t.id}/edit",
                     date: t.transactionDate.toDate()
                 )
