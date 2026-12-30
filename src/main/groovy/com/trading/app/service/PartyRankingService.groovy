@@ -61,7 +61,12 @@ class PartyRankingService {
 
     /** Parties that owe us (currentBalance > 0) and have a sale due older than the overdue threshold. */
     int countOverdueParties(List<Party> parties) {
-        def overdueIds = getTopDebtors(Integer.MAX_VALUE).findAll { it.overdueTxns > 0 }*.partyId as Set
+        Integer overdueThresholdDays = firmSettingsService.getSettings()?.overdueThresholdDays ?: 30
+        java.time.LocalDate thresholdDate = java.time.LocalDate.now().minusDays(overdueThresholdDays)
+        Set<Long> overdueIds = transactionRepository.findAll()
+            .findAll { it.type == TransactionType.SALE && (it.dueAmount ?: 0.0G) > 0.0G && thresholdDate.isAfter(it.transactionDate.toLocalDate()) }
+            .collect { it.party?.id }
+            .findAll { it != null } as Set
         return parties.count { (it.currentBalance ?: 0.0G) > 0.0G && it.id in overdueIds } as int
     }
 
