@@ -99,6 +99,63 @@
         </div>
     </div>
 
+    <!-- #10 (owner-approved 2026-12-30): per-firm backup schedule. Each firm picks its own
+         frequency, retention and directory; a manual "Backup now" triggers one immediately. -->
+    <div class="card mt-4">
+        <div class="card-body">
+            <h5 class="card-title d-flex align-items-center gap-2"><i data-lucide="calendar-clock"></i> Backup schedule</h5>
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <form th:action="@{/admin/schedule}" method="post" class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">Frequency</label>
+                            <select name="backupFrequency" class="form-select">
+                                <option value="NONE"    th:selected="${settings?.backupFrequency?.name() == 'NONE'}">Off (no auto-backup)</option>
+                                <option value="DAILY"   th:selected="${settings?.backupFrequency?.name() == 'DAILY'}">Daily</option>
+                                <option value="WEEKLY"  th:selected="${settings?.backupFrequency?.name() == 'WEEKLY'}">Weekly</option>
+                                <option value="MONTHLY" th:selected="${settings?.backupFrequency?.name() == 'MONTHLY'}">Monthly (30-day)</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Keep last</label>
+                            <input type="number" name="backupRetentionCount" min="0" max="365" class="form-control"
+                                   th:value="${settings?.backupRetentionCount ?: 7}">
+                            <div class="form-text">0 = keep all</div>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Folder</label>
+                            <input type="text" name="backupDirectory" class="form-control"
+                                   th:value="${settings?.backupDirectory ?: './backups'}">
+                        </div>
+                        <div class="col-12 d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i data-lucide="save"></i> Save schedule
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="col-md-7">
+                    <div class="stat-card p-3 mb-2">
+                        <div class="stat-label">Last auto-backup</div>
+                        <div class="stat-value" style="font-size: 20px;"
+                             th:text="${settings?.lastAutoBackupAt != null} ? ${#dates.format(settings.lastAutoBackupAt, 'dd MMM yyyy HH:mm:ss')} : 'Never'"></div>
+                        <div class="text-muted small mt-1">
+                            Current schedule: <strong th:text="${settings?.backupFrequency?.name() ?: 'NONE'}">NONE</strong>
+                            &middot; retention <strong th:text="${settings?.backupRetentionCount != null and settings.backupRetentionCount > 0} ? ${settings.backupRetentionCount} : 'all'">all</strong>
+                            &middot; folder <code th:text="${settings?.backupDirectory ?: './backups'}">./backups</code>
+                        </div>
+                    </div>
+                    <form th:action="@{/admin/backup-now}" method="post" class="d-inline"
+                          onsubmit="return confirm('Run a full backup now? Writes to the configured folder.');">
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i data-lucide="play"></i> Backup now
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="card mt-4">
         <div class="card-body">
             <h5 class="card-title d-flex align-items-center gap-2"><i data-lucide="history"></i> Auto-backups</h5>
