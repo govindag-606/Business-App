@@ -18,7 +18,6 @@ Done items move to the Fixed table below.
 | SG67 | Backups don't include attachment files (owner-approved: include) | service/DataPortabilityService.groovy |
 | NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590) > 500 lines (owner-approved split, low priority) | service/ |
 | NEW-A | AccountTransfer edit/delete (owner-approved) | service/AccountTransferService.groovy |
-| NEW-H | Opening Balance Equity → Capital at FY close (owner-approved) | service/FinancialYearService.groovy |
 | NEW-J | CashPayment edit/delete (owner-approved) | service/CashPaymentService.groovy |
 | NEW-K | Expense / Income edit (owner-approved) | service/ExpenseService.groovy, IncomeService.groovy |
 | NEW-L | Form DTOs for party/product/asset/income/firm-settings (owner-approved) | templates/, controller/ |
@@ -56,7 +55,8 @@ Done items move to the Fixed table below.
 | OI46 (cap) | InputValidator.validateAmount rejects > ₹1,00,00,000 (sanity cap, owner-approved); cash-payment form also carries max="10000000" | eebeb35 |
 | F8b | AssetService.update refuses when either the current or new acquiredOn sits in a closed FY | 31a9b65 |
 | #15 | TransactionStatus column + enum + guard + test dropped; Flyway V5 alter table drops column | 6846a79 |
-| L46d | BulkImport UPDATE now routes through new TransactionService.reimportTransactionFields which re-posts the journal | pending |
+| L46d | BulkImport UPDATE now routes through new TransactionService.reimportTransactionFields which re-posts the journal | 75e11f9 |
+| NEW-H | postClosingJournals now also closes Opening Balance Equity → Capital A/c (idempotent, keyed on fyOpeningEquity:<fy>) | pending |
 | G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
 | G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
 | NEW6 / JM58 / JM59 | JournalBackfillService deleted (owner-approved: too error-prone to trust); reconciliation report kept as read-only diagnostic | pending |

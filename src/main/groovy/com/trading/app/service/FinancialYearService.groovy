@@ -169,6 +169,30 @@ class FinancialYearService {
                 null, "fyDrawings:${financialYear}" as String, financialYear
             )
         }
+
+        // 3. NEW-H (owner-approved 2026-12-30): close Opening Balance Equity → Capital A/c
+        // so the balance sheet reads one clean capital number instead of two parallel equity rows.
+        // Idempotent via sourceRef; a FY that is reopened and re-closed will not double-post.
+        def openingEquity = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Opening Balance Equity")
+        if (openingEquity != null) {
+            BigDecimal openingBalance = ledgerReportService.accountBalance(
+                openingEquity, LocalDate.of(1900,1,1), fyEndDate)
+            if (openingBalance.signum() != 0) {
+                // Opening Balance Equity is natural-credit (equity). A positive balance means we owe
+                // ourselves money (seed capital): debit it to zero, credit Capital A/c. Negative flips.
+                def lines = openingBalance.signum() > 0
+                    ? [ journalService.debit (openingEquity, openingBalance),
+                        journalService.credit(capital,       openingBalance) ]
+                    : [ journalService.credit(openingEquity, openingBalance.abs()),
+                        journalService.debit (capital,       openingBalance.abs()) ]
+                journalService.post(
+                    com.trading.app.entity.ledger.VoucherType.JOURNAL,
+                    fyEndDate,
+                    "FY ${financialYear} closing: Opening Balance Equity → Capital",
+                    lines, null, "fyOpeningEquity:${financialYear}" as String, financialYear
+                )
+            }
+        }
     }
 
     private static LocalDate fyEnd(String fy) {
