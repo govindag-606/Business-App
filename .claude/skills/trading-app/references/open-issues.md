@@ -10,13 +10,11 @@ Owner, 2026-12-28: existing data in `./data` is not needed; schema changes are a
 | ID | Status | What is wrong | Where | Severity | Proof |
 |---|---|---|---|---|---|
 | F1b | OPEN | The by-id firm check (F1 fix) covers `findById`/`deleteById` only; `getReferenceById`, lazy association loads and saving a detached entity with a client-sent id are not covered. None shown reachable. Tenancy: human review. | repository/TenantAwareRepository.groovy | Low | code-reading |
-| NEW5 | OPEN | Firm import remaps party and parent ids on accounts, but not `FIRM_SETTINGS.DEFAULT_BANK_ACCOUNT_ID`, so a restored firm's default bank can point to a stale id. | service/DataPortabilityService.groovy (FK map ~:434) | Low | code-reading |
 
 ## Accounting bugs
 | ID | Status | What is wrong | Where | Severity | Proof |
 |---|---|---|---|---|---|
 | F8b | OPEN | Asset entries have no financial-year lock (rest of F8 fixed). Locking on the acquired year would block edits that work today: owner to decide. | service/AssetService.groovy | Medium | code-reading |
-| NEW4 | OPEN | Asset edit form shows Acquired on blank (locale date format), so it must be re-entered on every edit. disposedOn got ISO format in 04785c8; acquiredOn did not. | templates/asset-form.html:21; entity/Asset.groovy | Low | code-reading |
 | NEW6 | OPEN | The initial payment is found by its remark text "Initial payment" (live re-post and backfill). A later payment typed with the same remark is excluded only when it already has its own `payment:<id>` voucher. | service/TransactionService.groovy (INITIAL_PAYMENT_REMARK); service/JournalBackfillService.groovy | Low | code-reading |
 | #10 | PARTIAL | The cross-firm backup leak is fixed (48a6e3a). Still missing: no screen sets a backup schedule or runs "Backup now" at all (no template posts to /admin/schedule or /admin/backup-now; the form was removed in b20b3f4), so scheduled backups run only if backupFrequency is already set in the DB; a firm cannot set its own schedule; there is no time of day. | controller/AdminController.groovy:105-111; controller/SettingsController.groovy:66-110; entity/FirmSettings.groovy:35 | Medium | code-reading |
 | JM1 | PARTIAL | Some journal legs are skipped with no error: cost of goods when there is no average price, stock-in when the Inventory account is missing. Other skips listed in journal.md are not checked. Needs the owner's cost rule. | service/TransactionService.groovy | Medium | code-reading |
@@ -25,7 +23,7 @@ Owner, 2026-12-28: existing data in `./data` is not needed; schema changes are a
 | A3 | PARTIAL | Purchase and cost of goods: cost is skipped when the average price is 0, stock-in ignores the discount, and only single-line bills are handled. | service/TransactionService.groovy | Medium | code-reading |
 | A4 | PARTIAL | Deleting an initial payment now re-posts the invoice voucher (G41). Still no delete for transactions, cash payments or transfers (new feature). | controller/TransactionPaymentController.groovy | Low | code-reading |
 | A5 | PARTIAL | GST is in the ledger for sales and purchases only; expenses carry no GST and no GST payment to the government was found. | service/TransactionService.groovy; service/ExpenseService.groovy (no GST field) | Medium | code-reading |
-| G40 | PARTIAL | Duplicated logic left: invoice lines do their own GST maths; active-account filter differs; party ledger looked up by loading all accounts. | entity/ledger/InvoiceLineItem.groovy:102-103; service/AccountingReportService.groovy; service/PartyLedgerAccountService.groovy:62; service/JournalBackfillService.groovy | Low | code-reading |
+| G40 | PARTIAL | Invoice-line GST maths now goes through GstCalculator.calculateGstAmount (2026-12-30). Still duplicated: active-account filter differs; party ledger looked up by loading all accounts. | service/AccountingReportService.groovy; service/PartyLedgerAccountService.groovy:62; service/JournalBackfillService.groovy | Low | code-reading |
 | L46d | OPEN | Bulk import in UPDATE mode never re-posts the journal. No caller exists, and TransactionImportDTO has no invoiceNumber/remarks; left as is. | service/BulkImportService.groovy:235-248 | Low | code-reading |
 
 ## Owner decisions needed
@@ -55,6 +53,9 @@ Owner, 2026-12-28: existing data in `./data` is not needed; schema changes are a
 ## Fixed
 | ID | Status | What | Commit |
 |---|---|---|---|
+| NEW4 | DONE | Asset edit form Acquired on now renders as ISO (parallel to disposedOn fix) | 2026-12-30 |
+| NEW5 | DONE | Firm import remaps FIRM_SETTINGS.DEFAULT_BANK_ACCOUNT_ID via softFks | 2026-12-30 |
+| G40 (invoice line GST) | DONE | InvoiceLineItem GST maths uses GstCalculator.calculateGstAmount | 2026-12-30 |
 | F1 | DONE | Loading a record by id (findById/deleteById) of another firm returns "not found" (residual: F1b) | 04785c8 |
 | F2 | DONE | Firm backup and restore cover all 19 firm tables; old 11-CSV bundles still import | 04785c8 |
 | F3 | DONE | Admin can delete a firm that has vouchers (also removes its journals, assets, income) | 04785c8 |

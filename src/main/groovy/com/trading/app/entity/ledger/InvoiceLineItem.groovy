@@ -1,6 +1,7 @@
 package com.trading.app.entity.ledger
 
 import com.trading.app.entity.Product
+import com.trading.app.service.GstCalculator
 import jakarta.persistence.*
 import jakarta.validation.constraints.*
 import org.hibernate.annotations.TenantId
@@ -98,14 +99,12 @@ class InvoiceLineItem {
         this.lineAmount = ((quantity ?: 0.0G) * (rate ?: 0.0G) - (discountAmount ?: 0.0G)).setScale(2, RoundingMode.HALF_UP)
         if (this.lineAmount < 0.0G) this.lineAmount = 0.0G
 
-        // Total GST (sum of SGST+CGST or IGST)
+        // GST components (single helper; percent fields keep their own scale for audit)
         BigDecimal totalGstRate = ((sgstPercent ?: 0.0G) + (cgstPercent ?: 0.0G) + (igstPercent ?: 0.0G)).setScale(2, RoundingMode.HALF_UP)
-        this.gstAmount = (lineAmount * totalGstRate / 100).setScale(2, RoundingMode.HALF_UP)
-
-        // Individual GST components
-        this.sgstAmount = (lineAmount * (sgstPercent ?: 0.0G) / 100).setScale(2, RoundingMode.HALF_UP)
-        this.cgstAmount = (lineAmount * (cgstPercent ?: 0.0G) / 100).setScale(2, RoundingMode.HALF_UP)
-        this.igstAmount = (lineAmount * (igstPercent ?: 0.0G) / 100).setScale(2, RoundingMode.HALF_UP)
+        this.gstAmount  = GstCalculator.calculateGstAmount(lineAmount, totalGstRate)
+        this.sgstAmount = GstCalculator.calculateGstAmount(lineAmount, sgstPercent)
+        this.cgstAmount = GstCalculator.calculateGstAmount(lineAmount, cgstPercent)
+        this.igstAmount = GstCalculator.calculateGstAmount(lineAmount, igstPercent)
     }
 
     /** Total amount for this line including GST: lineAmount + gstAmount */

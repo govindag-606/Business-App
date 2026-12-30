@@ -457,7 +457,7 @@ class DataPortabilityService {
         [name: 'PARTY',                       fks: [:]],
         [name: 'PRODUCT',                     fks: [:]],
         [name: 'ACCOUNT',                     fks: [:], softFks: ['PARTY_ID': 'PARTY', 'PARENT_ACCOUNT_ID': 'ACCOUNT']],
-        [name: 'FIRM_SETTINGS',               fks: [:]],
+        [name: 'FIRM_SETTINGS',               fks: [:], softFks: ['DEFAULT_BANK_ACCOUNT_ID': 'ACCOUNT']],
         [name: 'SAVED_ADDRESS',               fks: [:], optional: true],
         [name: 'INVOICE_COUNTER',             fks: [:], optional: true],
         [name: 'ASSET',                       fks: [:], optional: true],

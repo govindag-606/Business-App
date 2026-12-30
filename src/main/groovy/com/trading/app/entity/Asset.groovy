@@ -33,6 +33,7 @@ class Asset {
 
     @NotNull(message = "Acquisition date cannot be null")
     @PastOrPresent(message = "Acquisition date cannot be in the future")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)  // edit form must render it back as yyyy-MM-dd
     LocalDate acquiredOn
 
     @NotNull(message = "Cost cannot be null")
