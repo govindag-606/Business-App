@@ -235,8 +235,8 @@ class PaymentService {
 
         // Journal for additional payments uses sourceRef "payment:${paymentId}"; the
         // Sale/Purchase voucher's initial-payment leg is embedded in sourceRef
-        // "transaction:${transactionId}"; the TransactionService.deletePayment / clearAllPayments
-        // facades re-post it.
+        // "transaction:${transactionId}"; the TransactionService.deletePayment
+        // facade re-posts it.
         journalService.deleteBySourceRef("payment:${paymentId}" as String)
         // ADVANCE payments post via "advance:${txId}" (one advance per tx, enforced above).
         if (payment.paymentMode == PaymentMode.ADVANCE) {
@@ -257,62 +257,6 @@ class PaymentService {
         partyRepository.save(lockedParty)
 
         return Optional.ofNullable(reversal)
-    }
-
-    /**
-     * Clear all payments from a transaction.
-     * Collects advance-reversal info and removes all payment records, recalculates balances.
-     * Advance reversals delegated to caller to break AdvanceService ↔ PaymentService cycle.
-     * All operations are atomic.
-     */
-    @Transactional
-    PaymentClearResult clearAllPayments(Long transactionId) {
-        def transaction = transactionRepository.findById(transactionId)
-            .orElseThrow { new InvalidTransactionException("Transaction not found") }
-
-        if (transaction.closedAt != null)
-            throw new InvalidTransactionException("Cannot clear payments from closed transaction. Financial year has been locked.")
-
-        def party = partyRepository.findById(transaction.party.id)
-            .orElseThrow { new InvalidTransactionException("Party not found") }
-
-        // Force-load payment history, collect reversal info instead of calling advanceService
-        def payments = paymentHistoryRepository.findByTransactionId(transactionId)
-        def reversals = payments.findAll { it.paymentMode == PaymentMode.ADVANCE }.collect { p ->
-            new AdvanceReversal(party, transaction.type, p.amount)
-        }
-
-        // Clean journal entries for each payment first so none dangle after bulk delete.
-        payments.each { p -> journalService.deleteBySourceRef("payment:${p.id}" as String) }
-        // If any ADVANCE payments were in the batch, drop the matching advance journal.
-        if (payments.any { it.paymentMode == PaymentMode.ADVANCE }) {
-            advanceService.deleteAdvanceApplicationJournal(transactionId)
-        }
-
-        paymentHistoryRepository.deleteAll(payments)
-        paymentHistoryRepository.flush()
-        transaction.paymentHistory.clear()
-        transaction.updatePaymentState()  // recalculates paidAmount=0, dueAmount=amount from empty history
-
-        def saved = transactionRepository.save(transaction)
-        // Use pessimistic lock when recalculating party balance
-        def lockedParty = partyRepository.findByIdForUpdate(party.id)
-            .orElseThrow { new InvalidTransactionException("Party not found") }
-        def transactions = transactionRepository.findByPartyId(lockedParty.id)
-        balanceCalculator.recalculatePartyBalance(lockedParty, transactions)
-        partyRepository.save(lockedParty)
-
-        return new PaymentClearResult(saved, reversals)
-    }
-
-    static class PaymentClearResult {
-        final Transaction transaction
-        final List<AdvanceReversal> reversals
-
-        PaymentClearResult(Transaction transaction, List<AdvanceReversal> reversals) {
-            this.transaction = transaction
-            this.reversals = reversals
-        }
     }
 
     /**

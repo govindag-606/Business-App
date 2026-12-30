@@ -95,12 +95,4 @@ class TransactionPaymentController {
         redirectAttributes.addFlashAttribute("success", "Payment deleted successfully.")
         return "redirect:/transactions/${transactionId}/edit"
     }
-
-    @PostMapping("/{id}/clear-payments")
-    String clearAllPayments(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        inputValidator.validateId(id, "transaction")
-        transactionService.clearAllPayments(id)
-        redirectAttributes.addFlashAttribute("success", "All payments cleared successfully.")
-        return "redirect:/transactions/${id}/edit"
-    }
 }

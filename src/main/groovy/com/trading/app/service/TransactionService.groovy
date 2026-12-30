@@ -529,7 +529,7 @@ class TransactionService {
 
     /**
      * Back-compat facade — external callers (WebController) still
-     * call addPaymentToTransaction / deletePayment / clearAllPayments / addPaymentRecord
+     * call addPaymentToTransaction / deletePayment / addPaymentRecord
      * on TransactionService. The actual implementation lives in PaymentService.
      */
     Transaction addPaymentToTransaction(Long transactionId,
@@ -555,22 +555,6 @@ class TransactionService {
             advanceService.reverseAdvanceOnTransaction(r.party, r.transactionType, r.amount)
         }
         if (initial) repostInvoiceVoucher(transactionId)
-    }
-
-    /**
-     * Clear all payments and reverse any advances. Must be atomic: if any reversal
-     * fails, all payment deletions roll back. @Transactional ensures the entire
-     * operation (deletion + reversals) runs in one transaction.
-     */
-    @Transactional
-    Transaction clearAllPayments(Long transactionId) {
-        boolean initial = isInitialPayment(transactionId) { true }
-        def result = paymentService.clearAllPayments(transactionId)
-        result.reversals.each { reversal ->
-            advanceService.reverseAdvanceOnTransaction(reversal.party, reversal.transactionType, reversal.amount)
-        }
-        if (initial) repostInvoiceVoucher(transactionId)
-        return result.transaction
     }
 
     private boolean isInitialPayment(Long transactionId, Closure<Boolean> removed) {
