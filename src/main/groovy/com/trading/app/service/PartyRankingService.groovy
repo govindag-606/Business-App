@@ -17,6 +17,11 @@ class PartyRankingService {
     @Autowired TransactionRepository transactionRepository
     @Autowired FirmSettingsService firmSettingsService
 
+    // Cap any caller-supplied limit at 1000. Groovy's .take(n) preallocates new ArrayList(n),
+    // so .take(Integer.MAX_VALUE) OOMs the JVM; this guards every ranking method by construction.
+    private static final int MAX_LIMIT = 1000
+    private static int cap(int limit) { Math.min(Math.max(1, limit), MAX_LIMIT) }
+
     // NOTE: For consistency in multi-method reports, all methods should use the same asOfDate
     // If caller needs aging report + debtors report, pass asOfDate=LocalDate.now() explicitly to both
     // Calling within seconds will have similar dates; calling minutes apart may show different debtors
@@ -26,6 +31,7 @@ class PartyRankingService {
      * Uses firm's overdueThresholdDays (default 30) to determine overdue status.
      */
     List<DebtorDTO> getTopDebtors(int limit = 10) {
+        limit = cap(limit)
         List<Party> allParties = partyRepository.findAll()
         Integer overdueThresholdDays = firmSettingsService.getSettings()?.overdueThresholdDays ?: 30
 
@@ -75,6 +81,7 @@ class PartyRankingService {
      * Uses firm's overdueThresholdDays (default 30) to determine overdue status.
      */
     List<CreditorDTO> getTopCreditors(int limit = 10) {
+        limit = cap(limit)
         List<Party> allParties = partyRepository.findAll()
         Integer overdueThresholdDays = firmSettingsService.getSettings()?.overdueThresholdDays ?: 30
 
@@ -112,6 +119,7 @@ class PartyRankingService {
      * Top N customers by total sales amount.
      */
     List<CustomerSalesDTO> getTopSalesCustomers(int limit = 10) {
+        limit = cap(limit)
         List<Party> allParties = partyRepository.findAll()
 
         // Load ALL SALE transactions ONCE (not per party)
@@ -187,6 +195,7 @@ class PartyRankingService {
      * No N+1 issue here since Party is already loaded with all fields.
      */
     List<AdvanceDTO> getPartyAdvances(int limit = 10) {
+        limit = cap(limit)
         partyRepository.findAll()
             .findAll { (it.advanceReceived ?: 0.0G) > 0.0G || (it.advanceGiven ?: 0.0G) > 0.0G }
             .collect { party ->
