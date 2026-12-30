@@ -195,10 +195,9 @@ sequenceDiagram
 <ul>
   <li><code>addPaymentToTransaction</code> → <code>PaymentService.addPaymentToTransaction</code></li>
   <li><code>deletePayment</code> → <code>PaymentService.deletePayment</code> + <code>AdvanceService.reverseAdvanceOnTransaction</code> for reversed ADVANCE rows</li>
-  <li><code>clearAllPayments</code> → <code>PaymentService.clearAllPayments</code> + reversal loop</li>
   <li><code>addPaymentRecord</code> → <code>PaymentService.addPaymentRecord</code></li>
 </ul>
-<p>Both wrappers are <code>@Transactional</code> so advance reversal runs in the same tx as payment deletion.</p>
+<p>The <code>deletePayment</code> wrapper is <code>@Transactional</code> so advance reversal runs in the same tx as payment deletion.</p>
 </div>
 </details>
 
@@ -263,7 +262,7 @@ sequenceDiagram
 <table>
 <tr><th>closedAt</th><th>Editable?</th><th>Payments</th><th>Entry mode</th></tr>
 <tr><td>null</td><td>yes</td><td>yes</td><td>normal CRUD</td></tr>
-<tr><td>set</td><td>no</td><td>add: yes, if dated in an open year; delete: by the payment date's year; clear all: no</td><td>adjustment entries only (<a href="../glossary.html#term-adjustment">Adjustment Entry</a>)</td></tr>
+<tr><td>set</td><td>no</td><td>add: yes, if dated in an open year; delete: by the payment date's year</td><td>adjustment entries only (<a href="../glossary.html#term-adjustment">Adjustment Entry</a>)</td></tr>
 </table>
 
 <h2>Depends on</h2>

@@ -7,7 +7,7 @@ No new dependencies without the owner's approval.
 
 ## Layers
 ```
-browser ─▶ controller (31) ─▶ service (48) ─▶ repository (20) ─▶ H2 ./data/tradingdb
+browser ─▶ controller (31) ─▶ service (50) ─▶ repository (20) ─▶ H2 ./data/tradingdb
                 │                  └─▶ JournalService.post (same @Transactional) ─▶ journal_entry / journal_line
                 └─▶ Thymeleaf template (47, all wrapped by layout.html)
 ```
@@ -36,6 +36,7 @@ Old event/saga pattern was removed in 7d63511; everything is plain ACID service 
 | `src/test/resources/application.properties` | in-memory H2, `create-drop` |
 | `messages.properties`, `messages_es.properties` | i18n strings |
 Schema = Flyway (since 2026-12-28): `src/main/resources/db/migration/V1__baseline.sql` (generated from the entities; enum CHECK lists left out on purpose) is an IF-NOT-EXISTS script: it builds an empty DB and fills in missing tables/columns/FKs on an existing DB without history (baselined at 0, then V1 runs). Hibernate only validates.
+`V3__transaction_invoice_fields.sql` adds `payment_terms`, `due_date`, `eway_bill_number` to transaction; `V4__income_expense_ref_remarks.sql` adds `reference_number`, `remarks` to income and expense.
 Rule for every entity change: add `V<n+1>__what.sql` (never edit a released file); a new NOT NULL column needs a DEFAULT. Otherwise the app stops at startup with "Schema-validation: missing column".
 Backups carry their schema version (full: `flyway_schema_history` table; firm: `schemaVersion` in manifest). Restore (`BackupVersionService`): no version or newer than the app = refused, DB unchanged; older = migrated forward by the same V scripts (firm bundle: upgraded in a temporary in-memory H2 first, then imported). The migration scripts are the rules (new column DEFAULT = value old rows get). Backups made before 2026-12-28 have no version and are refused (owner: none needed). A new tenant table must also be added to `DataPortabilityService` TENANT_TABLES.
 `StartupSeed` still runs data clean-ups and logs row counts at boot.
@@ -46,10 +47,10 @@ Backups carry their schema version (full: `flyway_schema_history` table; firm: `
 | Firm | `User` (app_user), `FirmSettings` (firm_settings: firmName, ownerName, gstNumber=GSTIN, isRegistered, state/stateCode, financialYearStart, backupFrequency/RetentionCount/Directory, invoiceNotes/Terms, overdueThresholdDays, defaultBankAccountId) |
 | Parties | `Party` (party: openingBalance(+Date), currentBalance, advanceGiven, advanceReceived, getAdvanceBalance(), gstNumber, isRegistered, maxTransactionAmount), `SavedAddress`; enums `PartyType` SUPPLIER/BUYER/BOTH/PROPRIETOR, `PartyCategory` INDIVIDUAL(B2C)/BUSINESS(B2B) |
 | Products / stock | `Product` (gstRate, hsnCode, unit, openingStock, openingStockRate, minStockLevel; no costPrice field), `Inventory` |
-| Trading | `Transaction` (transaction; `TransactionType` SALE/PURCHASE, `TransactionCategory` STOCK/CASH_ONLY, `TransactionStatus` ACTIVE), `InvoiceLineItem`, `InvoiceCounter` |
+| Trading | `Transaction` (transaction; `TransactionType` SALE/PURCHASE, `TransactionCategory` STOCK/CASH_ONLY, `TransactionStatus` ACTIVE; payment_terms, due_date, eway_bill_number), `InvoiceLineItem`, `InvoiceCounter` |
 | Money | `PaymentHistory` (payments against a transaction; `PaymentMode` CASH/CHEQUE/ONLINE/BANK_TRANSFER/OPENING/ADVANCE), `CashPayment` (party-level RECEIVED/PAID, advances, opening), `Account` (`AccountType` CASH/BANK/LIABILITY/LEDGER, `AccountCategory`), `AccountTransfer` |
 | Ledger | `JournalEntry` (`VoucherType` SALE/PURCHASE/RECEIPT/PAYMENT/CONTRA/JOURNAL), `JournalLine` (Dr/Cr per account) |
-| Other books | `Expense` (`ExpenseCategory`), `Income` (`IncomeCategory`), `Asset` |
+| Other books | `Expense` (`ExpenseCategory`), `Income` (`IncomeCategory`), `Asset`; expense and income have reference_number, remarks |
 | Bank recon | `TransactionReconciliation` (`ReconciliationStatus` PENDING/MATCHED/UNMATCHED/AMBIGUOUS/MANUAL_OVERRIDE) |
 | Files | `Document` (`DocumentKind` PRIMARY_BILL/SUPPORTING) |
 `MoneyMovement` is a shared non-entity helper type.

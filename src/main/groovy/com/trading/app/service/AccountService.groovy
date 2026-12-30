@@ -55,9 +55,7 @@ class AccountService {
         account.ownerUserId = currentUserId
 
         if (account.type == AccountType.CASH) {
-            def existingCash = accountRepository.findAll()
-                .findAll { it.active != false && it.type == AccountType.CASH }
-            if (!existingCash.isEmpty()) {
+            if (!activeCashAccounts().isEmpty()) {
                 throw new ValidationException(
                     "A CASH account already exists. Only one cash account is allowed. " +
                     "Please use the existing 'Cash in Hand' account or deactivate it first."
@@ -145,9 +143,7 @@ class AccountService {
 
         // Check if trying to change to CASH type when a different CASH account exists
         if (type == AccountType.CASH && account.type != AccountType.CASH) {
-            def existingCash = accountRepository.findAll()
-                .findAll { it.active != false && it.type == AccountType.CASH }
-            if (!existingCash.isEmpty()) {
+            if (!activeCashAccounts().isEmpty()) {
                 throw new ValidationException(
                     "Cannot change account type to CASH. A CASH account already exists. " +
                     "Only one cash account is allowed."
@@ -234,10 +230,14 @@ class AccountService {
     // Returns the default cash account ("Cash in Hand") used as the implicit destination
     // for transaction initial payments. Seeded at app startup via StartupSeed.
     Optional<Account> findDefaultCashAccount() {
-        Optional.ofNullable(accountRepository.findAll()
-            .findAll { it.active != false && it.type == AccountType.CASH }
+        Optional.ofNullable(activeCashAccounts()
             .sort { it.id }
             .find { true })
+    }
+
+    private List<Account> activeCashAccounts() {
+        accountRepository.findAll()
+            .findAll { it.active != false && it.type == AccountType.CASH }
     }
 
     Account getDefaultCashAccount() {
@@ -410,7 +410,10 @@ class AccountService {
         def assetAccounts     = cashAccounts + bankAccounts
 
         // Chart rows (type = NULL): group by category, read balance from the ledger.
-        def chartRows = getAllAccounts().findAll { it.type == null && it.category != null }
+        // Not getAllAccounts(): a deactivated chart row keeps its journal lines, so it stays listed.
+        def chartRows = accountRepository.findAll()
+            .findAll { it.type == null && it.category != null }
+            .sort { it.accountHolderName }
         def chartByCategory = [:].withDefault { [] }
         chartRows.each { a ->
             BigDecimal bal = ledgerBalance(a)

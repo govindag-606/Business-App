@@ -28,4 +28,6 @@ Paths are under `src/main/groovy/com/trading/app/`. Verify the name still exists
 | Firm settings (returns unsaved default if none) | `FirmSettingsService.getSettings`, `saveSettings` |
 | Bill / document files | `DocumentService.uploadDocument`, `uploadBillBytes`, `getPrimaryBill` |
 | Party/transaction lookups for update | repositories' `findByIdForUpdate` (pessimistic write lock) before changing balances |
+| Backfill vouchers for payments made after the invoice | `JournalPaymentReplayService.replayPayments` (called from `JournalBackfillService.replayForCurrentTenant`) |
+| Validate transaction export date range / format | `TransactionExportValidator.validateDateRange`, `validateFormat` |
 | Errors | `exception/*`: `ValidationException`, `DomainException`, `InvalidTransactionException`, `InvalidPartyException`, `BusinessRuleViolationException`, `AdvanceBalanceException`, `ReconciliationException`, `InvalidProductException`; `GlobalExceptionHandler` renders them |

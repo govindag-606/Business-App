@@ -23,7 +23,7 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 
 ## Payments and locking
 - `Transaction.paidAmount` and `dueAmount` are `@Formula` sums over `payment_history` (only `@Formula` fields in the app).
-- Later payment on an invoice carries a user-chosen date (`PaymentService.validatePaymentDate`): not future, not before the invoice, not in a closed FY. A closed-year invoice can be paid in an open year. Delete locks by the payment's own date FY; clear-all still blocked on closed invoices. Initial payment is dated with the invoice.
+- Later payment on an invoice carries a user-chosen date (`PaymentService.validatePaymentDate`): not future, not before the invoice, not in a closed FY. A closed-year invoice can be paid in an open year. Delete locks by the payment's own date FY. Initial payment is dated with the invoice.
 - Before changing a party's balance, lock it: `PartyRepository.findByIdForUpdate` (PESSIMISTIC_WRITE). Used in AdvanceService, PaymentService, TransactionService, PartyReconciliationService, PartyBalanceService, PartyService. `CashPaymentService` gets the party from its caller.
 - Transaction type (SALE/PURCHASE) and party cannot change on edit (owner: expected).
 - Only one CASH account is allowed (owner: intentional). Payments, expenses etc. cannot be booked against a LIABILITY (loan) account; money to/from a loan goes through account transfer (`AccountService.assertNotLiability`).

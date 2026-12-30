@@ -61,6 +61,11 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW-F | GST: inter-state supply = IGST (B2B or B2C), intra-state = CGST+SGST | pending |
 | NEW-R | Unused `application-prod.properties` deleted | pending |
 | F1/F2/F3/F4/F5/F6/F7/F8/A1/A2/A6/G35/G41/JM6/JM49/JM60/SG60/SG62/SG64/OI36/OI37/OI38/OI39/OI43/OI44/NEW1/NEW2/NEW3/#04/#05/#07/#10 leak | see git log | 04785c8, 48a6e3a, 6f25d02, c9b196a, 5e2d2a0, 5828391, 22915ea |
+| DASH-OOM | Dashboard `/`: `countOverdueParties` no longer calls getTopDebtors(Integer.MAX_VALUE); OOM fixed | b1726c7 |
+| LIMIT-CAP | PartyRankingService top-N capped at 1000 by construction | 4bb09fd |
+| FORM-6 | 6 misleading form fields (payment-type disabled-select, truthful transactionDate, product rate hint, FY dummy input, stateCode always visible) | fb43b23 |
+| CAT-DROP | Account-form Category dropdown dropped; server derives from type | e0eec08 |
+| JS-3 | 3 pre-existing JS bugs (delete-user confirm, firm-settings state-code toggle, payment-form onsubmit stray `}`) | 9e463c3 |
 
 ## WONTFIX (owner)
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, round-off, intra-state e-way bill)

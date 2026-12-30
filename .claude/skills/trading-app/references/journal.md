@@ -45,7 +45,7 @@ Received-side / given-side account = `PartyLedgerAccountService.advanceBalanceAc
 
 ## Edit / delete
 - Transaction edit: `deleteJournalForTransaction` removes `transaction:`, `cogs:`, `inventoryIn:`, `advance:` (errors only logged), then re-posts; a failed delete now throws and rolls the edit back (A2). No transaction delete exists.
-- Payment delete / clear: deletes `payment:ID` (+ advance journal if ADVANCE). Deleting the initial payment re-posts only the `transaction:ID` voucher without its leg (`TransactionService.repostInvoiceVoucher`; skipped in a closed FY).
+- Payment delete: deletes `payment:ID` (+ advance journal if ADVANCE). Deleting the initial payment re-posts only the `transaction:ID` voucher without its leg (`TransactionService.repostInvoiceVoucher`; skipped in a closed FY).
 - Expense / income delete: delete their `expense:`/`income:` voucher. Asset edit re-posts with the original paid-from account; asset delete removes `asset:`, `assetDispose:` and `assetDep:*`.
 - Product edit of opening stock/rate re-posts `openingStock:ID` with its original date; product delete removes it; both skip a voucher dated in a closed FY.
 - Account opening edit re-posts only while account unused. `AccountService.computeBalance` (Accounts page, dashboard) adds journal-only movements `loanRepay:`, `asset:`, `assetDispose:` (F4). No edit/delete for cash payments or transfers.

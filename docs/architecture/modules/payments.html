@@ -38,7 +38,7 @@
 
 <h2>Controllers</h2>
 <ul>
-  <li><code>TransactionPaymentController.groovy</code> — <code>GET/POST /transactions/{id}/add-payment</code>, <code>GET /transactions/{tid}/delete-payment/{pid}</code>, <code>POST /transactions/{id}/clear-payments</code></li>
+  <li><code>TransactionPaymentController.groovy</code> — <code>GET/POST /transactions/{id}/add-payment</code>, <code>POST /transactions/{tid}/delete-payment/{pid}</code></li>
   <li><code>CashPaymentController.groovy</code> — <code>GET /cash-payments</code>, <code>GET /cash-payments/new</code> (form), <code>POST /cash-payments</code></li>
 </ul>
 
@@ -114,22 +114,6 @@ sequenceDiagram
 </details>
 
 <details>
-<summary>clearAllPayments(txnId) → PaymentClearResult(transaction, reversals)</summary>
-<div class="body">
-<p class="src">Service: <code>PaymentService.clearAllPayments</code> → <code>PaymentService</code> (<code>@Transactional</code>). Facade: <code>TransactionService.clearAllPayments</code>.</p>
-<ul>
-  <li>Reject if <code>txn.closedAt != null</code>.</li>
-  <li>Delete the per-payment and advance journals first.</li>
-  <li>Fetch all payments, collect ADVANCE reversals before deletion.</li>
-  <li><code>deleteAll</code> + <code>flush()</code> → <code>paymentHistory.clear()</code> → <code>updatePaymentState()</code> → <code>save(txn)</code>.</li>
-  <li>Pessimistic-lock party, recompute balance, save.</li>
-  <li>Return reversals so facade applies them (<code>AdvanceService.reverseAdvanceOnTransaction</code> loop).</li>
-  <li>If an initial payment was cleared, the facade re-posts <code>transaction:{id}</code> without its leg (not when the invoice's financial year is closed).</li>
-</ul>
-</div>
-</details>
-
-<details>
 <summary>addPaymentRecord(txn, amount, date, mode, ref, remarks, account) — low-level helper</summary>
 <div class="body">
 <p class="src"><code>PaymentService.addPaymentRecord</code>. No <code>@Transactional</code>; runs inside caller's tx. No flush, no balance recalc. Pure in-memory append onto <code>txn.paymentHistory</code>; cascade handles INSERT at caller's commit.</p>
@@ -170,7 +154,7 @@ sequenceDiagram
   <li>Delegate to <code>AdvanceBalanceCalculator.reverseConsumption(party, type.name(), amount)</code>: SALE restores <code>advanceReceived</code>; PURCHASE restores <code>advanceGiven</code>.</li>
   <li>Save party.</li>
 </ul>
-<p>Caller handles the <code>PaymentHistory</code> row deletion (so the two concerns stay separable — breaks the <code>AdvanceService ↔ PaymentService</code> cycle). See <code>PaymentService.deletePayment</code> / <code>clearAllPayments</code> return values.</p>
+<p>Caller handles the <code>PaymentHistory</code> row deletion (so the two concerns stay separable — breaks the <code>AdvanceService ↔ PaymentService</code> cycle). See <code>PaymentService.deletePayment</code> return value.</p>
 </div>
 </details>
 

@@ -70,13 +70,12 @@
 <p><strong>Rule:</strong> either <code>lineItems</code> populated OR <code>product != null OR quantity &gt; 0</code>; never both.</p>
 <p><strong>Enforced-by:</strong> <code>Transaction.validateLineItemsXorProductFields()</code> → <code>Transaction.groovy:291</code>.</p></section>
 <section id="inv-tx-closedat"><h3>INV-TX-CLOSEDAT-01 — closedAt immutable; blocks edits</h3>
-<p><strong>Rule:</strong> once <code>closedAt</code> is set the invoice cannot be edited. A later payment is still allowed if its payment date is in an open FY; deleting a payment is locked by the payment's own date; clear-all stays blocked on a closed invoice.</p>
+<p><strong>Rule:</strong> once <code>closedAt</code> is set the invoice cannot be edited. A later payment is still allowed if its payment date is in an open FY; deleting a payment is locked by the payment's own date.</p>
 <p><strong>Enforced-by:</strong></p>
 <ul>
   <li><code>TransactionService.validateNotClosed()</code> → <code>TransactionService.groovy:301</code> (edit)</li>
   <li><code>PaymentService.validatePaymentDate</code> → <code>PaymentService.groovy:163</code> (add payment)</li>
   <li><code>PaymentService.deletePayment</code> → <code>PaymentService.groovy:212</code></li>
-  <li><code>PaymentService.clearAllPayments</code> → <code>PaymentService.groovy:268</code></li>
   <li><code>Transaction.validateClosedAtImmutable()</code> throws <code>IllegalStateException</code> → <code>Transaction.groovy:184</code></li>
 </ul></section>
 <section id="inv-tx-one-advance"><h3>INV-TX-ONE-ADVANCE-01 — at most one ADVANCE PaymentHistory per transaction</h3>
