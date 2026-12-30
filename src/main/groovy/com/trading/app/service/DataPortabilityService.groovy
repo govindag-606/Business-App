@@ -271,13 +271,75 @@ class DataPortabilityService {
     private byte[] zipDirectory(File tmpDir) {
         ByteArrayOutputStream baos = new ByteArrayOutputStream()
         new ZipOutputStream(baos).withCloseable { zip ->
-            tmpDir.listFiles()?.each { f ->
-                zip.putNextEntry(new ZipEntry(f.name))
+            java.nio.file.Path root = tmpDir.toPath()
+            tmpDir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                String name = root.relativize(f.toPath()).toString().replace(File.separatorChar, (char) '/')
+                zip.putNextEntry(new ZipEntry(name))
                 zip.write(f.bytes)
                 zip.closeEntry()
             }
         }
         return baos.toByteArray()
+    }
+
+    // SG67 (owner-approved 2026-12-30): include DOCUMENT attachments in firm backups.
+    // Lays files under attachments/<docId>/<basename> inside tmpDir so zipDirectory picks them up.
+    // The subdir carries the old document id; import reads it back and remaps to the new id.
+    private void copyAttachmentsForFirm(File tmpDir, long ownerUserId) {
+        File attachRoot = new File(tmpDir, "attachments")
+        runOnFreshConnection { s ->
+            def rs = s.executeQuery("SELECT ID, STORAGE_PATH FROM \"PUBLIC\".\"DOCUMENT\" WHERE OWNER_USER_ID = ${ownerUserId}")
+            try {
+                while (rs.next()) {
+                    long docId = rs.getLong("ID")
+                    String path = rs.getString("STORAGE_PATH")
+                    if (!path) continue
+                    File src = new File(path)
+                    if (!src.exists() || !src.isFile()) {
+                        log.warn("Attachment for document {} missing on disk at {}; skipping", docId, path)
+                        continue
+                    }
+                    File dstDir = new File(attachRoot, docId.toString())
+                    dstDir.mkdirs()
+                    java.nio.file.Files.copy(src.toPath(), new File(dstDir, src.name).toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+            } finally {
+                rs.close()
+            }
+        }
+    }
+
+    // SG67 restore side: after the CSV insert has committed (remap populated),
+    // copy each attachments/<oldDocId>/<basename> to ./documents/restored/<newDocId>/<basename>
+    // and UPDATE the inserted DOCUMENT row's STORAGE_PATH.
+    private void restoreAttachmentsForFirm(File tmpDir, long targetOwnerUserId,
+                                           Map<String, Map<Long, Long>> remap) {
+        File attachRoot = new File(tmpDir, "attachments")
+        if (!attachRoot.exists() || !attachRoot.isDirectory()) return
+        Map<Long, Long> docRemap = remap['DOCUMENT'] ?: [:]
+        File localRoot = new File("./documents/restored")
+        runOnFreshConnection { s ->
+            attachRoot.listFiles({ File f -> f.isDirectory() } as java.io.FileFilter)?.each { File oldDir ->
+                Long oldId = oldDir.name.isLong() ? oldDir.name as Long : null
+                if (oldId == null) return
+                Long newId = docRemap[oldId]
+                if (newId == null) {
+                    log.warn("Firm import: attachment for old document id {} has no remap entry; skipping", oldId)
+                    return
+                }
+                File newDir = new File(localRoot, newId.toString())
+                newDir.mkdirs()
+                File[] files = oldDir.listFiles({ File f -> f.isFile() } as java.io.FileFilter)
+                if (files == null || files.length == 0) return
+                File srcFile = files[0]
+                File dstFile = new File(newDir, srcFile.name)
+                java.nio.file.Files.copy(srcFile.toPath(), dstFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                s.execute("UPDATE \"PUBLIC\".\"DOCUMENT\" SET STORAGE_PATH = '${escape(dstFile.absolutePath)}' " +
+                          "WHERE ID = ${newId} AND OWNER_USER_ID = ${targetOwnerUserId}")
+            }
+        }
     }
 
     /** Import CSV bundle (.zip): extract, recreate schema, load data. On failure, restore from snapshot. */
@@ -522,10 +584,10 @@ class DataPortabilityService {
                     }
                 }
                 writeFirmManifest(tmpDir, tables, ownerUserId)
+                copyAttachmentsForFirm(tmpDir, safeOwnerId)   // SG67
                 return zipDirectory(tmpDir)
             } finally {
-                tmpDir.listFiles()?.each { it.delete() }
-                tmpDir.delete()
+                tmpDir.deleteDir()   // was listFiles()+delete() — needs recursion for attachments/
             }
         } finally {
             LOCK.unlock()
@@ -567,13 +629,13 @@ class DataPortabilityService {
                 new BackupVersionService(flyway).upgradeFirmBundle(tmpDir, TENANT_TABLES.collect { it.name as String })
                 verifyFirmBundleTables(tmpDir)
 
+                Map<String, Map<Long, Long>> remap = [:]
                 boolean txRollbackFailed = false
                 try {
                     dataSource.connection.withCloseable { conn ->
                         conn.autoCommit = false
                         try {
                             purgeFirm(conn, tmpDir, targetOwnerUserId)
-                            Map<String, Map<Long, Long>> remap = [:]
                             TENANT_TABLES.each { tableSpec ->
                                 importTableFromCsv(conn, tmpDir, tableSpec, targetOwnerUserId, remap)
                             }
@@ -587,9 +649,16 @@ class DataPortabilityService {
                     if (txRollbackFailed) rollbackFromSnapshot(snapshot, e)
                     throw new ValidationException("Firm import failed and rolled back: ${e.message}", e)
                 }
+                // SG67: attachments are side data (files on disk), restored after the TX commits.
+                // A failure here does not roll the DB back; it is logged and the row keeps the
+                // original export-side path, which the user can fix by re-uploading the bill.
+                try {
+                    restoreAttachmentsForFirm(tmpDir, targetOwnerUserId, remap)
+                } catch (Exception e) {
+                    log.warn("Firm import: attachment restore failed partially: {}", e.message)
+                }
             } finally {
-                tmpDir.listFiles()?.each { it.delete() }
-                tmpDir.delete()
+                tmpDir.deleteDir()   // was listFiles()+delete() — needs recursion for attachments/
                 snapshot.delete()
             }
         } finally {

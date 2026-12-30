@@ -14,7 +14,6 @@ Done items move to the Fixed table below.
 | A4 | No delete for transactions / cash payments / transfers (owner-approved: delete + today-dated reversal + closed-FY lock) | controller/TransactionPaymentController.groovy |
 | L46c | No credit/debit notes (owner-approved: build with original-invoice ref) | (missing) |
 | SG65 | Multi-line bill import saves only first line (owner-approved: save all lines) | controller/BillImportController.groovy |
-| SG67 | Backups don't include attachment files (owner-approved: include) | service/DataPortabilityService.groovy |
 | NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590) > 500 lines (owner-approved split, low priority) | service/ |
 | NEW-A | AccountTransfer edit/delete (owner-approved) | service/AccountTransferService.groovy |
 | NEW-J | CashPayment edit/delete (owner-approved) | service/CashPaymentService.groovy |
@@ -57,7 +56,8 @@ Done items move to the Fixed table below.
 | L46d | BulkImport UPDATE now routes through new TransactionService.reimportTransactionFields which re-posts the journal | 75e11f9 |
 | NEW-H | postClosingJournals now also closes Opening Balance Equity → Capital A/c (idempotent, keyed on fyOpeningEquity:<fy>) | a0b04ec |
 | #15 fix | SearchService/TransactionExportService stopped reading `t.status` after column drop (verifier catch) | 03750c4 |
-| F1b | TenantAwareRepository now overrides getReferenceById/getOne/getById to route through tenant-checked findById | pending |
+| F1b | TenantAwareRepository now overrides getReferenceById/getOne/getById to route through tenant-checked findById | 4f15a73 |
+| SG67 | Firm backup ZIP now carries attachments/<docId>/<basename>; restore side copies files back and updates STORAGE_PATH | pending |
 | G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
 | G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
 | NEW6 / JM58 / JM59 | JournalBackfillService deleted (owner-approved: too error-prone to trust); reconciliation report kept as read-only diagnostic | pending |
