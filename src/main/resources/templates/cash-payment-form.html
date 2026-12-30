@@ -17,7 +17,6 @@
                     <option value="RECEIVED">Received (Customer paid us)</option>
                     <option value="PAID">Paid (We paid supplier)</option>
                 `;
-                typeSelect.disabled = false;
                 return;
             }
 
@@ -29,17 +28,14 @@
 
             if (partyType === 'SUPPLIER') {
                 typeSelect.innerHTML = '<option value="PAID">Paid to Supplier</option>';
-                typeSelect.disabled = true;
             } else if (partyType === 'BUYER') {
                 typeSelect.innerHTML = '<option value="RECEIVED">Received from Buyer</option>';
-                typeSelect.disabled = true;
             } else if (partyType === 'BOTH') {
                 typeSelect.innerHTML = `
                     <option value="">Select Type</option>
                     <option value="RECEIVED">We Received (payment or advance received)</option>
                     <option value="PAID">We Paid (payment or advance given)</option>
                 `;
-                typeSelect.disabled = false;
             }
         }
     </script>

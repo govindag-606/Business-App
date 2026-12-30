@@ -339,7 +339,6 @@
                         <option value="PURCHASE">Purchase</option>
                         <option value="SALE">Sale</option>
                     `;
-                    typeSelect.disabled = false;
                     return;
                 }
 
@@ -348,17 +347,14 @@
 
                 if (partyType === 'SUPPLIER') {
                     typeSelect.innerHTML = '<option value="PURCHASE">Purchase (From Supplier)</option>';
-                    typeSelect.disabled = true;
                 } else if (partyType === 'BUYER') {
                     typeSelect.innerHTML = '<option value="SALE">Sale (To Buyer)</option>';
-                    typeSelect.disabled = true;
                 } else if (partyType === 'BOTH') {
                     typeSelect.innerHTML = `
                         <option value="">Select Type</option>
                         <option value="PURCHASE">Purchase</option>
                         <option value="SALE">Sale</option>
                     `;
-                    typeSelect.disabled = false;
                 }
 
                 // Trigger type change to update stock visibility

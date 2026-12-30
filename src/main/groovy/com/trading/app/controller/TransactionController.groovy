@@ -22,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional
 import jakarta.validation.Valid
 
 import java.time.LocalDate
-import java.time.LocalDateTime
 
 @Controller
 @RequestMapping("/transactions")
@@ -153,7 +152,7 @@ class TransactionController {
             quantity        : quantity,
             rate            : rate,
             discountAmount  : discountAmount ?: 0.0G,
-            transactionDate : date == LocalDate.now() ? LocalDateTime.now() : date.atStartOfDay(),
+            transactionDate : date.atStartOfDay(),
             paymentTerms    : paymentTerms?.trim() ?: null,
             dueDate         : dueDate,
             ewayBillNumber  : ewayBillNumber?.trim() ?: null,
