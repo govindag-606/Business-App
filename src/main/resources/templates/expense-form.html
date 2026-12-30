@@ -41,11 +41,9 @@
                             <label for="category" class="form-label">Category *</label>
                             <select class="form-control" th:classappend="${#fields.hasErrors('category')} ? 'is-invalid'"
                                     id="category" th:field="*{category}" required>
-                                <option value="" disabled selected>Choose one…</option>
-                                <option value="TRANSPORT">Transport / Freight</option>
-                                <option value="RENT">Rent</option>
-                                <option value="SALARY">Salary / Labour</option>
-                                <option value="MISC">Miscellaneous</option>
+                                <option value="">Choose one…</option>
+                                <option th:each="c : ${categories}" th:value="${c.name()}"
+                                        th:text="${ {'OWNER_DRAWING':'Owner Drawing (personal use)', 'TRANSPORT':'Transport / Freight', 'RENT':'Rent', 'SALARY':'Salary / Labour', 'MISC':'Miscellaneous'}.get(c.name()) }"></option>
                             </select>
                             <div th:if="${#fields.hasErrors('category')}" class="invalid-feedback d-block">
                                 <span th:errors="*{category}"></span>
@@ -107,6 +105,23 @@
                                 <span th:errors="*{accountId}"></span>
                             </div>
                             <div class="form-text">This amount will be deducted from the selected account's balance.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="referenceNumber" class="form-label">Voucher No. <span class="text-muted">(optional)</span></label>
+                            <input type="text" class="form-control" th:classappend="${#fields.hasErrors('referenceNumber')} ? 'is-invalid'"
+                                   id="referenceNumber" th:field="*{referenceNumber}" maxlength="100">
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="mb-3">
+                            <label for="remarks" class="form-label">Remarks <span class="text-muted">(optional)</span></label>
+                            <input type="text" class="form-control" th:classappend="${#fields.hasErrors('remarks')} ? 'is-invalid'"
+                                   id="remarks" th:field="*{remarks}" maxlength="500">
                         </div>
                     </div>
                 </div>

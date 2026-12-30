@@ -56,6 +56,13 @@
                        th:value="${filterToDate}" placeholder="To Date">
             </div>
             <div class="col-auto">
+                <select name="financialYear" class="form-select">
+                    <option value="">All Financial Years</option>
+                    <option th:each="fy : ${financialYears}" th:value="${fy}" th:text="${'FY ' + fy}"
+                            th:selected="${filterFinancialYear == fy}"></option>
+                </select>
+            </div>
+            <div class="col-auto">
                 <button class="btn btn-primary"><i class="bi bi-funnel"></i> Filter</button>
                 <a href="/transactions" class="btn btn-outline-secondary"><i class="bi bi-x"></i> Clear</a>
             </div>
@@ -127,11 +134,13 @@
                         <thead>
                             <tr>
                                 <th>Date</th>
+                                <th>Invoice No</th>
                                 <th>Party</th>
                                 <th>Product</th>
                                 <th>Type</th>
                                 <th>Quantity</th>
                                 <th>Rate</th>
+                                <th>GST Amount</th>
                                 <th>Amount</th>
                                 <th>Paid</th>
                                 <th>Due Amount</th>
@@ -142,6 +151,7 @@
                         <tbody>
                             <tr th:each="transaction : ${transactions}">
                                 <td th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                                <td th:text="${transaction.invoiceNumber ?: '-'}"></td>
                                 <td th:text="${transaction.partyName}"></td>
                                 <td th:text="${transaction.productName}"></td>
                                 <td>
@@ -150,6 +160,7 @@
                                 </td>
                                 <td th:text="${@inr.fmt(transaction.quantity) + ' ' + transaction.productUnit}"></td>
                                 <td th:text="${'₹' + @inr.fmt(transaction.rate)}"></td>
+                                <td th:text="${'₹' + @inr.fmt(transaction.gstAmount)}"></td>
                                 <td th:text="${'₹' + @inr.fmt(transaction.amount)}"></td>
                                 <td th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></td>
                                 <td>
@@ -219,7 +230,7 @@
 
                             <!-- Payment History Rows -->
                             <tr th:each="transaction : ${transactions}" th:if="${not transaction.paymentHistory?.empty}">
-                                <td colspan="11" class="p-0">
+                                <td colspan="13" class="p-0">
                                     <div class="collapse" th:id="'paymentHistory_' + ${transaction.id}">
                                         <div class="card card-body bg-light">
                                             <h6 class="mb-3">
@@ -281,7 +292,7 @@
                             </tr>
 
                             <tr th:if="${transactions.empty}">
-                                <td colspan="11" class="text-center text-muted">No transactions found</td>
+                                <td colspan="13" class="text-center text-muted">No transactions found</td>
                             </tr>
                         </tbody>
                     </table>

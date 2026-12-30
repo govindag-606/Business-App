@@ -138,7 +138,7 @@ class BillImportController {
         try {
             // ── Hard gate: user must confirm they've verified ──
             if (!verified) {
-                throw new ValidationException("Tick 'I have verified the details' before saving.")
+                throw new ValidationException("Tick 'I have reviewed and confirm these details' before saving.")
             }
 
             def txnType = TransactionType.valueOf(direction)

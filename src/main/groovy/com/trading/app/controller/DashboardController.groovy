@@ -63,6 +63,7 @@ class DashboardController {
         model.addAttribute("stockItems",        stock.stockSummary)
         model.addAttribute("accountSummary",    accountSum)
         model.addAttribute("firmSettings",      firmSettings)
+        model.addAttribute("overduePartyCount", partyRankingService.countOverdueParties(parties))
         model.addAttribute("lowStockAlerts",    stockAlertService.getLowStockAlerts())
         model.addAttribute("topDebtors",        partyRankingService.getTopDebtors(5))
         model.addAttribute("topCreditors",      partyRankingService.getTopCreditors(5))

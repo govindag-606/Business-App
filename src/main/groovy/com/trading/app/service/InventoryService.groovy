@@ -188,12 +188,16 @@ class InventoryService {
             BigDecimal q = inv.quantity ?: 0.0G
             // ponytail: zero stock → zero avg at display time, so stale rows (last written before the recalculate fix) render correctly without re-triggering recalculate()
             BigDecimal avg = q > 0 ? (inv.averagePrice ?: 0.0G) : 0.0G
+            BigDecimal min = inv.product.minStockLevel
             [
                 productName : inv.product.name,
                 unit        : inv.product.unit,
+                hsnCode     : inv.product.hsnCode,
+                gstRate     : inv.product.gstRate,
+                lowStock    : min != null && q < min,
                 quantity    : q,
-                averagePrice: avg,
-                stockValue  : q * avg,
+                averagePrice: avg.setScale(2, BigDecimal.ROUND_HALF_UP),
+                stockValue  : (q * avg).setScale(2, BigDecimal.ROUND_HALF_UP),
                 lastUpdated : inv.lastUpdated
             ]
         }.sort { it.productName?.toLowerCase() }
@@ -203,6 +207,13 @@ class InventoryService {
             totalProducts  : summary.size(),
             productsInStock: summary.count { it.quantity > 0 }
         ]
+    }
+
+    // On-hand quantity per product id, in one query. Products without an inventory row are absent.
+    @Transactional(readOnly = true)
+    Map<Long, BigDecimal> getQuantitiesByProductId(Collection<Long> productIds) {
+        if (!productIds) return [:]
+        inventoryRepository.findByProductIdIn(productIds).collectEntries { [it.product.id, it.quantity ?: 0.0G] }
     }
 
     // Stock info map for the API endpoint used by the edit-transaction form.

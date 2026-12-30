@@ -32,7 +32,11 @@
 
     <div class="card mb-4">
         <div class="card-body">
-            <h4 th:text="${ledger.party.name}"></h4>
+            <h4 class="mb-1" th:text="${ledger.party.name}"></h4>
+            <div class="text-muted small">
+                GSTIN: <span th:text="${ledger.party.gstNumber ?: '-'}"></span>
+                &nbsp;|&nbsp; Phone: <span th:text="${ledger.party.phone ?: '-'}"></span>
+            </div>
         </div>
     </div>
 
@@ -52,6 +56,8 @@
                 </div>
             </div>
 
+            <div class="small text-muted mb-2">Running balance includes the opening balance: Dr = they owe us, Cr = we owe them.</div>
+
             <div class="table-responsive">
                 <table class="table table-bordered">
 
@@ -61,6 +67,7 @@
                         <th>Description</th>
                         <th class="text-end">Dr</th>
                         <th class="text-end">Cr</th>
+                        <th class="text-end">Running Balance</th>
                     </tr>
                     </thead>
 
@@ -71,10 +78,12 @@
                         <td th:text="${entry.description}"></td>
                         <td class="text-end" th:text="${entry.debit &gt; 0 ? '₹' + @inr.fmt(entry.debit) : '-'}"></td>
                         <td class="text-end" th:text="${entry.credit &gt; 0 ? '₹' + @inr.fmt(entry.credit) : '-'}"></td>
+                        <td class="text-end fw-bold"
+                            th:text="${entry.runningBalance == 0 ? 'Nil' : '₹' + @inr.fmt(entry.runningBalance.abs()) + (entry.runningBalance > 0 ? ' Dr' : ' Cr')}"></td>
                     </tr>
 
                     <tr th:if="${ledger.entries.empty}">
-                        <td colspan="4" class="text-center text-muted">
+                        <td colspan="5" class="text-center text-muted">
                             No activity found.
                         </td>
                     </tr>

@@ -98,6 +98,14 @@
                                 </select>
                             </div>
                         </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="transactionDate" class="form-label">Transaction Date *</label>
+                                <input type="date" class="form-control" id="transactionDate" name="transactionDate" required
+                                       th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}"
+                                       th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Quantity, Rate, Discount -->
@@ -230,6 +238,27 @@
                             <div class="mb-3">
                                 <label for="vehicleNumber" class="form-label">Vehicle Number</label>
                                 <input type="text" class="form-control" id="vehicleNumber" name="vehicleNumber" maxlength="50">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="paymentTerms" class="form-label">Payment Terms</label>
+                                <input type="text" class="form-control" id="paymentTerms" name="paymentTerms" maxlength="100">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="dueDate" class="form-label">Due Date</label>
+                                <input type="date" class="form-control" id="dueDate" name="dueDate">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
+                                <input type="text" class="form-control" id="ewayBillNumber" name="ewayBillNumber" maxlength="20">
                             </div>
                         </div>
                     </div>

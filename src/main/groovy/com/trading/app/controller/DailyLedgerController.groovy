@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.exception.ValidationException
+import com.trading.app.service.LedgerReportService
 import com.trading.app.service.ReportService
 import com.trading.app.util.InputValidator
 import com.trading.app.util.LedgerCsvExporter
@@ -21,9 +22,12 @@ class DailyLedgerController {
 
     private final ReportService reportService
     private final InputValidator inputValidator
+    private final LedgerReportService ledgerReportService
 
-    DailyLedgerController(ReportService reportService, InputValidator inputValidator) {
+    DailyLedgerController(ReportService reportService, InputValidator inputValidator,
+                          LedgerReportService ledgerReportService) {
         this.reportService = reportService
+        this.ledgerReportService = ledgerReportService
         this.inputValidator = inputValidator
     }
 
@@ -37,6 +41,7 @@ class DailyLedgerController {
             throw new ValidationException("From date cannot be after To date")
         }
         model.addAttribute("ledger", reportService.getDailyLedger(from, to))
+        model.addAttribute("cashBook", ledgerReportService.getCashBook(from, to))
         return "daily-ledger"
     }
 

@@ -105,7 +105,7 @@
                     <tr th:each="b : ${autoBackups}">
                         <td><code th:text="${b.folder != '' ? b.folder : '(root)'}"></code></td>
                         <td><code th:text="${b.name}"></code></td>
-                        <td class="text-end" th:text="${#numbers.formatInteger(b.sizeBytes, 0, 'COMMA')} + ' B'"></td>
+                        <td class="text-end" th:text="${b.size}"></td>
                         <td th:text="${#dates.format(b.modified, 'dd MMM yyyy HH:mm:ss')}"></td>
                         <td class="text-end">
                             <a th:href="@{/admin/backup-file(name=${b.name},folder=${b.folder})}" class="btn btn-sm btn-outline-primary" title="Download">

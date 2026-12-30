@@ -64,6 +64,14 @@
                         </div>
                         <div class="col-md-3">
                             <div class="mb-3">
+                                <label for="transactionDate" class="form-label">Transaction Date *</label>
+                                <input type="date" class="form-control" id="transactionDate" th:field="*{transactionDate}" required
+                                       th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
+                                <small class="text-muted">Must stay in the same financial year.</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
                                 <label for="quantity" class="form-label">Quantity *</label>
                                 <input type="number" class="form-control" id="quantity" th:field="*{quantity}"
                                        step="0.01" min="0.01" required
@@ -212,6 +220,27 @@
                             <div class="mb-3">
                                 <label for="vehicleNumber" class="form-label">Vehicle Number</label>
                                 <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="paymentTerms" class="form-label">Payment Terms</label>
+                                <input type="text" class="form-control" id="paymentTerms" th:field="*{paymentTerms}" maxlength="100">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="dueDate" class="form-label">Due Date</label>
+                                <input type="date" class="form-control" id="dueDate" th:field="*{dueDate}">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
+                                <input type="text" class="form-control" id="ewayBillNumber" th:field="*{ewayBillNumber}" maxlength="20">
                             </div>
                         </div>
                     </div>

@@ -56,6 +56,34 @@
         </div>
     </form>
 
+    <!-- CASH BOOK (from journal) -->
+    <div class="card mb-4">
+        <div class="card-header">Cash Book</div>
+        <div class="card-body">
+            <table class="table table-sm table-bordered mb-0">
+                <thead>
+                    <tr><th>Particulars</th><th class="text-end">Dr</th><th class="text-end">Cr</th><th class="text-end">Balance</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Opening cash balance</td><td></td><td></td>
+                        <td class="text-end" th:text="|₹${@inr.fmt(cashBook.opening)}|"></td>
+                    </tr>
+                    <tr class="fw-bold">
+                        <td>Totals</td>
+                        <td class="text-end" th:text="|₹${@inr.fmt(cashBook.dr)}|"></td>
+                        <td class="text-end" th:text="|₹${@inr.fmt(cashBook.cr)}|"></td>
+                        <td></td>
+                    </tr>
+                    <tr class="table-light fw-bold">
+                        <td>Closing cash balance</td><td></td><td></td>
+                        <td class="text-end" th:text="|₹${@inr.fmt(cashBook.closing)}|"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <div class="row">
 
         <!-- LEFT SIDE -->

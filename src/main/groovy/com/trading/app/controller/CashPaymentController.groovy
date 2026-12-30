@@ -4,6 +4,7 @@ import com.trading.app.dto.CashPaymentForm
 import com.trading.app.entity.account.Account
 import com.trading.app.entity.ledger.CashPayment
 import com.trading.app.entity.party.Party
+import com.trading.app.exception.ValidationException
 import com.trading.app.service.AccountService
 import com.trading.app.service.CashPaymentFactory
 import com.trading.app.service.CashPaymentService
@@ -22,6 +23,8 @@ import java.time.LocalDate
 class CashPaymentController {
 
     private static final Logger log = LoggerFactory.getLogger(CashPaymentController.class)
+
+    private static final List<String> USER_PAYMENT_MODES = ['CASH', 'BANK_TRANSFER', 'ONLINE', 'CHEQUE']
 
     private final AccountService accountService
     private final CashPaymentService cashPaymentService
@@ -75,6 +78,11 @@ class CashPaymentController {
     private LocalDate validate(CashPaymentForm form) {
         inputValidator.validateId(form.partyId, "party")
         inputValidator.validatePaymentType(form.type)
+        inputValidator.validatePaymentMode(form.paymentMode)
+        // OPENING and ADVANCE are system-set: OPENING skips the party cap and moves no money.
+        if (!(form.paymentMode in USER_PAYMENT_MODES)) {
+            throw new ValidationException("Payment mode must be one of: ${USER_PAYMENT_MODES.join(', ')}")
+        }
         inputValidator.validateRequired(form.description, "Description")
         inputValidator.validateId(form.accountId, "account")
         inputValidator.validateAmount(form.amount)

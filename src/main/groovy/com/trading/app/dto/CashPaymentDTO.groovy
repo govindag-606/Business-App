@@ -1,5 +1,6 @@
 package com.trading.app.dto
 
+import com.trading.app.entity.ReconciliationStatus
 import com.trading.app.entity.ledger.CashPayment
 import com.trading.app.entity.ledger.PaymentType
 import com.trading.app.entity.ledger.PaymentMode
@@ -23,6 +24,7 @@ class CashPaymentDTO implements Serializable {
     String remarks
     Long accountId
     String accountName
+    ReconciliationStatus reconciliationStatus
     Date dateCreated
     Date lastUpdated
 
@@ -39,6 +41,7 @@ class CashPaymentDTO implements Serializable {
         this.remarks = payment.remarks
         this.accountId = payment.account?.id
         this.accountName = payment.account?.accountHolderName
+        this.reconciliationStatus = payment.reconciliationStatus
         this.dateCreated = payment.dateCreated
         this.lastUpdated = payment.lastUpdated
     }

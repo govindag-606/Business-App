@@ -1,8 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.party.Party
-import com.trading.app.repository.AccountRepository
-import com.trading.app.service.LedgerReportService
+import com.trading.app.entity.party.PartyType
 import com.trading.app.service.PartyService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -10,6 +9,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.validation.BindingResult
+import org.springframework.web.bind.WebDataBinder
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import jakarta.validation.Valid
@@ -24,28 +24,24 @@ class PartyController {
 
     private final PartyService partyService
     private final InputValidator inputValidator
-    private final AccountRepository accountRepository
-    private final LedgerReportService ledgerReportService
 
-    PartyController(PartyService partyService, InputValidator inputValidator,
-                    AccountRepository accountRepository, LedgerReportService ledgerReportService) {
+    PartyController(PartyService partyService, InputValidator inputValidator) {
         this.partyService = partyService
         this.inputValidator = inputValidator
-        this.accountRepository = accountRepository
-        this.ledgerReportService = ledgerReportService
+    }
+
+    // openingBalance is read as a request param: it is signed, and the entity's @DecimalMin("0")
+    // would reject a negative value during @Valid binding.
+    @InitBinder("party")
+    void initPartyBinder(WebDataBinder binder) {
+        binder.setDisallowedFields("openingBalance")
     }
 
     @GetMapping
     String parties(Model model) {
-        model.addAttribute("parties", partyService.getAllPartiesWithRefreshedBalances())
-        // Proprietor party-ledger is always 0 (no SALE/PURCHASE touches it). Owner equity
-        // actually lives in the Capital A/c system account. Pass the Capital balance so the
-        // Proprietor row can show the owner's real stake rather than a misleading "Settled".
-        def capital = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
-        BigDecimal capitalBalance = capital != null
-            ? ledgerReportService.accountBalance(capital, java.time.LocalDate.of(1900,1,1), java.time.LocalDate.now())
-            : 0.0G
-        model.addAttribute("proprietorCapital", capitalBalance)
+        // The proprietor party is system-owned (auto-created from firm settings) — not listed.
+        model.addAttribute("parties",
+            partyService.getAllPartiesWithRefreshedBalances().findAll { it.type != PartyType.PROPRIETOR })
         return "parties"
     }
 
@@ -58,15 +54,14 @@ class PartyController {
         party.openingBalanceDate = LocalDate.now()
         model.addAttribute("party", party)
         model.addAttribute("hasOpening", false)
-        model.addAttribute("defaultOpeningType", "PAID")
         return "party-form"
     }
 
     @PostMapping
     String createParty(@Valid @ModelAttribute("party") Party party, BindingResult bindingResult,
-                       @RequestParam(name = "openingType", required = false) String openingType,
-                       @RequestParam(name = "openingAmount", required = false) BigDecimal openingAmount,
+                       @RequestParam(name = "openingBalance", required = false) BigDecimal openingBalance,
                        Model model, RedirectAttributes redirectAttributes) {
+        model.addAttribute("openingBalanceInput", openingBalance)
         if (bindingResult.hasErrors()) {
             model.addAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
             model.addAttribute("party", party)
@@ -80,9 +75,8 @@ class PartyController {
             return "party-form"
         }
 
-        if (openingType && openingAmount != null && openingAmount > 0) {
-            party.openingBalance = (openingType == "RECEIVED") ? openingAmount : openingAmount.negate()
-        }
+        // Signed: positive = we owe them, negative = they owe us (PartyService.createOpeningAdvance).
+        party.openingBalance = (openingBalance ?: 0.0G).setScale(2, java.math.RoundingMode.HALF_UP)
         inputValidator.validateParty(party)
         partyService.createParty(party)
         redirectAttributes.addFlashAttribute("success", "Party created successfully.")

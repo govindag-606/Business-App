@@ -37,31 +37,42 @@
                             <tr>
                                 <th>Date</th>
                                 <th>Party</th>
+                                <th>Account</th>
                                 <th>Type</th>
                                 <th>Amount</th>
                                 <th>Mode</th>
                                 <th>Purpose</th>
                                 <th>Reference</th>
+                                <th>Remarks</th>
+                                <th>Reconciliation</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr th:each="payment : ${payments}">
                                 <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
                                 <td th:text="${payment.partyName}"></td>
+                                <td th:text="${payment.accountName}"></td>
                                 <td>
-                                    <span th:if="${payment.type.name() == 'RECEIVED'}" class="badge bg-success">Received</span>
-                                    <span th:if="${payment.type.name() == 'PAID'}" class="badge bg-warning">Paid</span>
+                                    <span th:if="${payment.type.name() == 'RECEIVED'}" class="badge bg-success">RECV</span>
+                                    <span th:if="${payment.type.name() == 'PAID'}" class="badge bg-danger">PAID</span>
                                 </td>
-                                <td th:text="${'₹' + @inr.fmt(payment.amount)}"></td>
+                                <td th:text="${'₹' + @inr.fmt(payment.amount)}"
+                                    th:classappend="${payment.type.name() == 'RECEIVED'} ? 'text-success' : 'text-danger'"></td>
                                 <td th:text="${payment.paymentMode}"></td>
                                 <td>
                                     <span th:text="${payment.description}"></span>
                                     <small class="text-info d-block">Cash Payment</small>
                                 </td>
                                 <td th:text="${payment.referenceNumber}"></td>
+                                <td th:text="${payment.remarks}"></td>
+                                <td>
+                                    <span th:if="${payment.reconciliationStatus != null}"
+                                          th:class="${'badge bg-' + payment.reconciliationStatus.badgeColor}"
+                                          th:text="${payment.reconciliationStatus.label}"></span>
+                                </td>
                             </tr>
                             <tr th:if="${payments.empty}">
-                                <td colspan="7" class="text-center text-muted">No cash payments found</td>
+                                <td colspan="10" class="text-center text-muted">No cash payments found</td>
                             </tr>
                         </tbody>
                     </table>

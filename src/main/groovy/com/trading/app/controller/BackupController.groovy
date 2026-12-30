@@ -2,6 +2,7 @@ package com.trading.app.controller
 
 import com.trading.app.repository.UserRepository
 import com.trading.app.service.DataPortabilityService
+import com.trading.app.service.FirmSettingsService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.core.io.ByteArrayResource
@@ -24,16 +25,20 @@ class BackupController {
 
     private final DataPortabilityService dataPortability
     private final UserRepository userRepository
+    private final FirmSettingsService firmSettingsService
 
-    BackupController(DataPortabilityService dataPortability, UserRepository userRepository) {
+    BackupController(DataPortabilityService dataPortability, UserRepository userRepository,
+                     FirmSettingsService firmSettingsService) {
         this.dataPortability = dataPortability
         this.userRepository = userRepository
+        this.firmSettingsService = firmSettingsService
     }
 
     // ---- Firm user: download own data ----
 
     @GetMapping("/backup")
     String firmBackupPage(Model model) {
+        model.addAttribute("firmSettings", firmSettingsService.getSettings())
         return "backup"
     }
 

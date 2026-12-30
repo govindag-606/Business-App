@@ -42,6 +42,7 @@ class ExpenseController {
         if (category) form.category = category   // pre-fill from dashboard "Owner Took Money" link
         model.addAttribute("form", form)
         model.addAttribute("accounts", accountService.getAssetAccounts())
+        model.addAttribute("categories", ExpenseCategory.values())
         return "expense-form"
     }
 
@@ -52,6 +53,7 @@ class ExpenseController {
                          RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
             model.addAttribute("accounts", accountService.getAssetAccounts())
+            model.addAttribute("categories", ExpenseCategory.values())
             return "expense-form"
         }
 
@@ -61,6 +63,8 @@ class ExpenseController {
             category    : ExpenseCategory.valueOf(form.category),
             description : form.description,
             paidTo      : form.paidTo,
+            referenceNumber: form.referenceNumber,
+            remarks     : form.remarks,
             account     : accountService.getById(form.accountId)
         )
         expenseService.createExpense(expense)

@@ -168,17 +168,29 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="accountId" class="form-label">Account <span class="text-danger">*</span></label>
-                                <select class="form-control" id="accountId" name="accountId" required>
+                                <label for="paymentMode" class="form-label">Payment Mode <span class="text-danger">*</span></label>
+                                <select class="form-control" id="paymentMode" name="paymentMode" required onchange="syncAccountField()">
+                                    <option value="">— Select mode —</option>
+                                    <option value="CASH">Cash</option>
+                                    <option value="BANK_TRANSFER">Bank</option>
+                                    <option value="ONLINE">UPI</option>
+                                    <option value="CHEQUE">Cheque</option>
+                                </select>
+                                <small class="text-muted">Cash goes to the default cash account. Not used when "Use Advance Payment" is on.</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6" id="accountSection" style="display: none;">
+                            <div class="mb-3">
+                                <label for="accountId" class="form-label">Bank Account <span class="text-danger">*</span></label>
+                                <select class="form-control" id="accountId" name="accountId" disabled>
                                     <option value="">— Select account —</option>
                                     <option th:each="acc : ${accounts}"
+                                            th:if="${acc.type.name() == 'BANK'}"
                                             th:value="${acc.id}"
-                                            th:selected="${acc.id == defaultAccountId}"
-                                            th:text="${acc.accountHolderName + ' (' + acc.type + ')'}">
+                                            th:text="${acc.accountHolderName}">
                                     </option>
                                 </select>
-                                <small class="text-muted">Account determines payment mode (Cash vs Bank). Use Reference Number for cheque no / UTR. Not used when "Use Advance Payment" is on.</small>
-                                <div class="invalid-feedback">Account is required for cash/cheque/online payments.</div>
+                                <small class="text-muted">Use Reference Number for cheque no / UTR.</small>
                             </div>
                         </div>
                     </div>
@@ -224,6 +236,7 @@ function validatePaymentForm() {
     const useAdvance = document.getElementById('useAdvancePayment').checked;
     const advanceAmount = parseFloat(document.getElementById('advanceAmountPayment').value) || 0;
     const paymentAmount = parseFloat(document.getElementById('paymentAmount').value) || 0;
+    const paymentMode = document.getElementById('paymentMode').value;
     const accountId = document.getElementById('accountId').value;
 
     if (useAdvance && advanceAmount > 0) {
@@ -247,9 +260,9 @@ function validatePaymentForm() {
         return false;
     }
 
-    // Account is required for non-advance payments
-    if (!useAdvance && !accountId) {
-        alert('Account is required for cash/cheque/online payments.');
+    // Bank account is required for non-cash, non-advance payments
+    if (!useAdvance && paymentMode !== 'CASH' && !accountId) {
+        alert('Select a bank account for non-cash payments.');
         return false;
     }
 
@@ -324,7 +337,6 @@ function loadPartyAdvanceBalancePayment() {
 function updatePaymentAmountWithAdvance() {
     const advanceAmount = parseFloat(document.getElementById('advanceAmountPayment').value) || 0;
     const useAdvance = document.getElementById('useAdvancePayment').checked;
-    const accountField = document.getElementById('accountId');
 
     if (useAdvance) {
         // Sync payment amount with advance amount
@@ -334,17 +346,26 @@ function updatePaymentAmountWithAdvance() {
         // Set hidden fields
         document.getElementById('advanceAmountPaymentField').value = advanceAmount;
         document.getElementById('useAdvancePaymentField').value = "true";
-
-        // Account not required when using advance
-        accountField.required = false;
     } else {
         document.getElementById('paymentAmount').readOnly = false;
         document.getElementById('advanceAmountPaymentField').value = "0";
         document.getElementById('useAdvancePaymentField').value = "false";
-
-        // Account required for regular payments
-        accountField.required = true;
     }
+    syncAccountField();
+}
+
+// Bank account is shown (and submitted) only for a non-cash, non-advance payment.
+function syncAccountField() {
+    const useAdvance = document.getElementById('useAdvancePayment').checked;
+    const mode = document.getElementById('paymentMode');
+    const account = document.getElementById('accountId');
+    const needsAccount = !useAdvance && mode.value !== '' && mode.value !== 'CASH';
+
+    mode.required = !useAdvance;
+    mode.disabled = useAdvance;
+    account.required = needsAccount;
+    account.disabled = !needsAccount;
+    document.getElementById('accountSection').style.display = needsAccount ? '' : 'none';
 }
 
 

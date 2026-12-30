@@ -95,6 +95,7 @@
                                 <th>Bank Amount</th>
                                 <th>Bank Date</th>
                                 <th>Status</th>
+                                <th>Remarks</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -109,6 +110,7 @@
                                 <td>
                                     <span th:class="'badge bg-' + ${rec.status.badgeColor}" th:text="${rec.status.label}"></span>
                                 </td>
+                                <td th:text="${rec.notes ?: '-'}"></td>
                                 <td>
                                     <div class="btn-group btn-group-sm">
                                         <a th:href="@{/reconciliation/{id}/detail(id=${rec.id})}" class="btn btn-outline-secondary">
@@ -128,7 +130,7 @@
                                 </td>
                             </tr>
                             <tr th:if="${reconciliations.isEmpty()}">
-                                <td colspan="8" class="text-center text-muted">No reconciliation records</td>
+                                <td colspan="9" class="text-center text-muted">No reconciliation records</td>
                             </tr>
                         </tbody>
                     </table>
@@ -147,7 +149,6 @@
                         </div>
                         <div class="modal-body">
                             <p><strong>Transaction ID:</strong> <span th:text="${rec.transaction.id}"></span></p>
-                            <p><strong>Amount:</strong> ₹<span th:text="${rec.transaction.amount}"></span></p>
                             <p><strong>Payments:</strong></p>
                             <div class="list-group">
                                 <th:block th:each="p : ${rec.transaction.paymentHistory}">

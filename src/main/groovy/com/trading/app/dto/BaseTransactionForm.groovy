@@ -1,11 +1,13 @@
 package com.trading.app.dto
 
 import jakarta.validation.constraints.*
+import org.springframework.format.annotation.DateTimeFormat
 import java.math.BigDecimal
+import java.time.LocalDate
 
 /**
  * Shared field surface for the create + edit transaction forms.
- * Edit form extends this and adds the hidden `transactionDate` field.
+ * Edit form extends this and adds the `transactionDate` field.
  * Create path currently reads these fields as @RequestParam (not via DTO binding) because
  * migrating the template inputs would rename ids that the inline JS references by name.
  * See ISSUE-32 — partial unification: field definitions live here, binding duplication remains.
@@ -57,4 +59,13 @@ class BaseTransactionForm {
 
     @Size(max = 1000, message = "Notes cannot exceed 1000 characters")
     String notes
+
+    @Size(max = 100, message = "Payment terms cannot exceed 100 characters")
+    String paymentTerms
+
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    LocalDate dueDate
+
+    @Size(max = 20, message = "E-way bill number cannot exceed 20 characters")
+    String ewayBillNumber
 }

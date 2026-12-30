@@ -17,23 +17,24 @@
 
     <table class="table table-sm table-bordered">
         <thead class="table-dark">
-            <tr><th>Date</th><th>Voucher</th><th>Narration</th><th class="text-end">Dr</th><th class="text-end">Cr</th><th class="text-end">Balance</th></tr>
+            <tr><th>Date</th><th>Voucher</th><th>Voucher No.</th><th>Narration</th><th class="text-end">Dr</th><th class="text-end">Cr</th><th class="text-end">Balance</th></tr>
         </thead>
         <tbody>
             <tr class="table-light">
-                <td colspan="5"><em>Opening balance</em></td>
+                <td colspan="6"><em>Opening balance</em></td>
                 <td class="text-end" th:text="${'₹' + @inr.fmt(ledger.openingNatural)}"></td>
             </tr>
             <tr th:each="row : ${ledger.rows}">
-                <td th:text="${row.line.journalEntry.entryDate}"></td>
+                <td th:text="${#temporals.format(row.line.journalEntry.entryDate, 'dd MMM yyyy')}"></td>
                 <td th:text="${row.line.journalEntry.voucherType}"></td>
+                <td th:text="${row.line.journalEntry.voucherNumber ?: '—'}"></td>
                 <td th:text="${row.line.journalEntry.narration}"></td>
                 <td class="text-end" th:text="${row.line.debit.signum() > 0 ? '₹' + @inr.fmt(row.line.debit) : ''}"></td>
                 <td class="text-end" th:text="${row.line.credit.signum() > 0 ? '₹' + @inr.fmt(row.line.credit) : ''}"></td>
                 <td class="text-end" th:text="${'₹' + @inr.fmt(row.running)}"></td>
             </tr>
             <tr class="table-light">
-                <td colspan="5"><strong>Closing balance</strong></td>
+                <td colspan="6"><strong>Closing balance</strong></td>
                 <td class="text-end"><strong th:text="${'₹' + @inr.fmt(ledger.closingNatural)}"></strong></td>
             </tr>
         </tbody>

@@ -420,6 +420,10 @@ class TransactionService {
         transaction.rate = details.rate
         transaction.discountAmount = newDiscount
         transaction.type = details.type
+        applyDateChange(transaction, details.transactionDate)
+        transaction.paymentTerms = details.paymentTerms
+        transaction.dueDate = details.dueDate
+        transaction.ewayBillNumber = details.ewayBillNumber
         if (context.productChanged) transaction.product = details.product
         // GST is recomputed only when the taxable value or product changes, so editing remarks on an
         // old invoice keeps the GST it was issued with even if the product's rate changed since.
@@ -441,6 +445,25 @@ class TransactionService {
             transaction.notesUpdatedAt = details.notesUpdatedAt ?: new Date()
         }
         transaction.calculateAmount()
+    }
+
+    // The invoice number is {FY}/{sequence}, so a date may only move inside its financial year.
+    // Initial and advance payments are dated with the invoice and move with it.
+    private void applyDateChange(Transaction transaction, LocalDateTime newDateTime) {
+        LocalDate oldDate = transaction.transactionDate.toLocalDate()
+        LocalDate newDate = newDateTime?.toLocalDate()
+        if (newDate == null || newDate == oldDate) return
+        String fy = transaction.financialYear ?: financialYearService.calculateFinancialYear(oldDate)
+        if (financialYearService.calculateFinancialYear(newDate) != fy)
+            throw new ValidationException("Transaction date must stay within financial year ${fy}.")
+        def withInvoice = transaction.paymentHistory.findAll {
+            it.paymentDate == oldDate && (it.remarks == INITIAL_PAYMENT_REMARK || it.paymentMode == PaymentMode.ADVANCE)
+        }
+        def earlier = transaction.paymentHistory.find { !withInvoice.contains(it) && it.paymentDate?.isBefore(newDate) }
+        if (earlier)
+            throw new ValidationException("Transaction date cannot be after a payment already dated ${earlier.paymentDate}.")
+        withInvoice.each { it.paymentDate = newDate }
+        transaction.transactionDate = newDateTime
     }
 
     private void reconcileInitialPayment(Transaction transaction, BigDecimal newInitialAmount, Long initialPaymentAccountId) {

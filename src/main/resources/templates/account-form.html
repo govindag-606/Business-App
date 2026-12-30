@@ -43,7 +43,8 @@
                         <div class="mb-3">
                             <label for="type" class="form-label">Account Type *</label>
                             <select class="form-control" th:classappend="${#fields.hasErrors('type')} ? 'is-invalid'"
-                                    id="type" th:field="*{type}" required onchange="toggleBankFields()">
+                                    id="type" th:field="*{type}" required
+                                    onchange="toggleBankFields(); document.getElementById('category').value = ''">
                                 <option value="">Select Type</option>
                                 <option th:unless="${hasCashAccount and !editingCashAccount}" value="CASH">Cash</option>
                                 <option value="BANK">Bank</option>
@@ -72,6 +73,20 @@
                 </div>
 
                 <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="category" class="form-label">Category</label>
+                            <select class="form-control" th:classappend="${#fields.hasErrors('category')} ? 'is-invalid'"
+                                    id="category" th:field="*{category}">
+                                <option value="">Auto (from account type)</option>
+                                <option th:each="c : ${categories}" th:value="${c.name()}" th:text="${c.name()}"></option>
+                            </select>
+                            <div th:if="${#fields.hasErrors('category')}" class="invalid-feedback d-block">
+                                <span th:errors="*{category}"></span>
+                            </div>
+                            <div class="form-text">Cash and Bank accounts are ASSET; loans are LIABILITY.</div>
+                        </div>
+                    </div>
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label for="openingBalance" class="form-label">Opening Balance (₹)</label>

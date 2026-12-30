@@ -1,6 +1,8 @@
 package com.trading.app.service
 
 import groovy.transform.PackageScope
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -21,6 +23,8 @@ import java.math.RoundingMode
  */
 @Service
 class JournalReconciliationService {
+
+    private static final Logger log = LoggerFactory.getLogger(JournalReconciliationService.class)
 
     @PackageScope final JdbcTemplate jdbc
 
@@ -69,6 +73,7 @@ class JournalReconciliationService {
                         amountGap: srcAmount - jrnAmount
                     ]
                 } catch (Exception e) {
+                    log.error("Journal reconciliation failed for tenant {} source {}", uid, spec.source, e)
                     rows << [tenantId: uid, source: spec.source, error: e.message]
                 }
             }

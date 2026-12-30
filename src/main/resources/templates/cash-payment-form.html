@@ -104,6 +104,17 @@
                         </div>
                     </div>
 
+                    <div class="mb-3">
+                        <label for="paymentMode" class="form-label">Payment Mode *</label>
+                        <select class="form-control" id="paymentMode" name="paymentMode" required>
+                            <option value="">Select Mode</option>
+                            <option value="CASH">Cash</option>
+                            <option value="BANK_TRANSFER">Bank Transfer</option>
+                            <option value="ONLINE">UPI / Online</option>
+                            <option value="CHEQUE">Cheque</option>
+                        </select>
+                    </div>
+
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
@@ -137,7 +148,7 @@
                                     th:text="${acc.accountHolderName + ' (' + acc.type + ')'}">
                             </option>
                         </select>
-                        <div class="form-text">Cash or Bank account this payment moves through. Payment mode is taken from the account type — use Reference Number for cheque no / UTR.</div>
+                        <div class="form-text">Cash or Bank account this payment moves through. Use Reference Number for cheque no / UTR.</div>
                     </div>
 
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">

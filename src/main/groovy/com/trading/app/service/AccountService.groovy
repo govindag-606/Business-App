@@ -66,13 +66,16 @@ class AccountService {
         }
         normalizeBankFields(account)
         // Same mapping as StartupSeed, so reports include the account before the next restart.
-        if (account.category == null) {
-            if (account.type in [AccountType.CASH, AccountType.BANK]) account.category = AccountCategory.ASSET
-            else if (account.type == AccountType.LIABILITY)          account.category = AccountCategory.LIABILITY
-        }
+        if (account.category == null) account.category = categoryFor(account.type)
         def saved = accountRepository.save(account)
         postOpeningCapitalJournal(saved)
         return saved
+    }
+
+    /** The only category a Cash / Bank / Loan sub-type can post to; null for any other type. */
+    static AccountCategory categoryFor(AccountType type) {
+        if (type in [AccountType.CASH, AccountType.BANK]) return AccountCategory.ASSET
+        return type == AccountType.LIABILITY ? AccountCategory.LIABILITY : null
     }
 
     // Opening balance = pre-existing position when the firm started using the app.
@@ -153,6 +156,7 @@ class AccountService {
         }
 
         account.type              = type
+        account.category          = categoryFor(type) ?: account.category
         account.accountHolderName = accountHolderName
         account.bankName          = bankName
         account.accountNumber     = accountNumber

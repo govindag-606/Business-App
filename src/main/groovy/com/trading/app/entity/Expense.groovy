@@ -41,6 +41,12 @@ class Expense {
     @Size(max = 100, message = "Paid to name cannot exceed 100 characters")
     String paidTo       // optional: person / vendor who received the payment
 
+    @Size(max = 100, message = "Voucher number cannot exceed 100 characters")
+    String referenceNumber
+
+    @Size(max = 500, message = "Remarks cannot exceed 500 characters")
+    String remarks
+
     // Which account (cash/bank) the money was taken from. Nullable — expense
     // recorded without account tracking if left blank.
     @ManyToOne(fetch = FetchType.EAGER)

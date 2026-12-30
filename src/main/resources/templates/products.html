@@ -30,18 +30,26 @@
                     <table class="table table-striped">
                         <thead>
                             <tr>
-                                <th>S.No</th>
                                 <th>Name</th>
                                 <th>Unit</th>
+                                <th>HSN Code</th>
+                                <th>GST Rate</th>
+                                <th>Opening Stock</th>
+                                <th>Min Stock</th>
+                                <th>Current Stock</th>
                                 <th>Created Date</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="product, iter : ${products}">
-                                <td th:text="${iter.count}"></td>
+                            <tr th:each="product : ${products}">
                                 <td th:text="${product.name}"></td>
                                 <td th:text="${product.unit}"></td>
+                                <td th:text="${product.hsnCode ?: '—'}"></td>
+                                <td th:text="${product.gstRate != null ? product.gstRate.stripTrailingZeros().toPlainString() + '%' : '—'}"></td>
+                                <td th:text="${@inr.fmt(product.openingStock)}"></td>
+                                <td th:text="${product.minStockLevel != null ? @inr.fmt(product.minStockLevel) : '—'}"></td>
+                                <td th:text="${@inr.fmt(stockByProductId[product.id])}"></td>
                                 <td th:text="${#dates.format(product.dateCreated, 'dd MMM yyyy')}"></td>
                                 <td>
                                     <a th:href="@{'/products/' + ${product.id} + '/edit'}"
@@ -57,7 +65,7 @@
                                 </td>
                             </tr>
                             <tr th:if="${products.empty}">
-                                <td colspan="5" class="text-center text-muted">
+                                <td colspan="9" class="text-center text-muted">
                                     No products found. <a th:href="@{/products/new}">Add your first product</a>
                                 </td>
                             </tr>

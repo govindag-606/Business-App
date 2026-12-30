@@ -12,6 +12,8 @@ class AccountForm {
     @NotNull(message = "Account type is required")
     String type
 
+    String category              // AccountCategory name; blank = derived from type
+
     @Size(max = 100, message = "Bank name cannot exceed 100 characters")
     String bankName
 

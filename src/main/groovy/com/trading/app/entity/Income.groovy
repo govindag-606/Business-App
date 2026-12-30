@@ -28,6 +28,7 @@ class Income {
 
     @NotNull(message = "Income date cannot be null")
     @PastOrPresent(message = "Income date cannot be in the future")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)  // th:field must render it as yyyy-MM-dd
     LocalDate incomeDate = LocalDate.now()
 
     @NotNull(message = "Income amount cannot be null")
@@ -43,6 +44,12 @@ class Income {
 
     @Size(max = 100, message = "Received from cannot exceed 100 characters")
     String receivedFrom       // optional: who paid us
+
+    @Size(max = 100, message = "Voucher number cannot exceed 100 characters")
+    String referenceNumber
+
+    @Size(max = 500, message = "Remarks cannot exceed 500 characters")
+    String remarks
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "account_id")

@@ -275,7 +275,7 @@
     </div>
 
     <!-- Accounting Reports (ISSUE-07 wire-up) -->
-    <div th:if="${trialBalance != null or pnl != null or cashFlow != null}" class="mt-4">
+    <div th:if="${pnl != null or cashFlow != null}" class="mt-4">
         <h3 class="mb-3"><i class="bi bi-journal-text"></i> Accounting Reports</h3>
 
         <div class="row">
@@ -287,12 +287,12 @@
                     </div>
                     <div class="card-body">
                         <table class="table table-sm mb-0">
-                            <tr><td>Sales</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.sales)}"></td></tr>
-                            <tr><td>− Cost of Goods Sold</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.cogs)}"></td></tr>
-                            <tr class="table-info fw-bold"><td>Gross Profit</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.grossProfit)}"></td></tr>
-                            <tr><td>+ Other Income</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.otherIncome)}"></td></tr>
-                            <tr><td>− Operating Expenses</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.operatingExpenses)}"></td></tr>
-                            <tr class="table-success fw-bold"><td>Net Profit</td><td class="text-end" th:text="${'₹' + @inr.fmt(pnl.netProfit)}"></td></tr>
+                            <tr><td>Sales</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.sales)}|"></td></tr>
+                            <tr><td>− Cost of Goods Sold</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.cogs)}|"></td></tr>
+                            <tr class="table-info fw-bold"><td>Gross Profit</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.grossProfit)}|"></td></tr>
+                            <tr><td>+ Other Income</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.otherIncome)}|"></td></tr>
+                            <tr><td>− Operating Expenses</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.operatingExpenses)}|"></td></tr>
+                            <tr class="table-success fw-bold"><td>Net Profit</td><td class="text-end" th:text="|₹${@inr.fmt(pnl.netProfit)}|"></td></tr>
                             <tr><td class="text-muted small">Gross Margin</td><td class="text-end text-muted small" th:text="${pnl.grossMarginPercent + '%'}"></td></tr>
                         </table>
                     </div>
@@ -307,87 +307,19 @@
                     </div>
                     <div class="card-body">
                         <table class="table table-sm mb-0">
-                            <tr><td>Cash In</td><td class="text-end text-success" th:text="${'₹' + @inr.fmt(cashFlow.cashIn)}"></td></tr>
-                            <tr><td>Cash Out</td><td class="text-end text-danger" th:text="${'₹' + @inr.fmt(cashFlow.cashOut)}"></td></tr>
-                            <tr class="table-info fw-bold"><td>Net Cash Flow</td><td class="text-end" th:text="${'₹' + @inr.fmt(cashFlow.netCashFlow)}"></td></tr>
+                            <tr><td>Cash In</td><td class="text-end text-success" th:text="|₹${@inr.fmt(cashFlow.cashIn)}|"></td></tr>
+                            <tr><td>Cash Out</td><td class="text-end text-danger" th:text="|₹${@inr.fmt(cashFlow.cashOut)}|"></td></tr>
+                            <tr class="table-info fw-bold"><td>Net Cash Flow</td><td class="text-end" th:text="|₹${@inr.fmt(cashFlow.netCashFlow)}|"></td></tr>
                         </table>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Balance Sheet -->
-        <div class="card mb-4" th:if="${balanceSheet != null}">
-            <div class="card-header bg-dark text-white">
-                <h5 class="card-title mb-0">Balance Sheet (as of <span th:text="${toDate}">today</span>)</h5>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <h6 class="text-success">Assets (what the business owns)</h6>
-                        <table class="table table-sm">
-                            <tr><td>Cash + Bank balances</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.cashAndBank)}"></td></tr>
-                            <tr><td>Stock on hand (at avg cost)</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.inventoryValue)}"></td></tr>
-                            <tr><td>Customers owe us</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.partyReceivables)}"></td></tr>
-                            <tr><td>Advances given to suppliers</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.advancesToSuppliers)}"></td></tr>
-                            <tr><td>Fixed assets (book value)</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.fixedAssets)}"></td></tr>
-                            <tr class="table-success fw-bold"><td>Total Assets</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.totalAssets)}"></td></tr>
-                        </table>
-                    </div>
-                    <div class="col-md-6">
-                        <h6 class="text-warning">Liabilities (what the business owes)</h6>
-                        <table class="table table-sm">
-                            <tr><td>Loans still owed</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.loansPayable)}"></td></tr>
-                            <tr><td>We owe suppliers</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.partyPayables)}"></td></tr>
-                            <tr><td>Advances from customers</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.advancesFromCustomers)}"></td></tr>
-                            <tr class="table-warning fw-bold"><td>Total Liabilities</td><td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.totalLiabilities)}"></td></tr>
-                        </table>
-                        <h6 class="text-primary mt-3">Owner's share in the business</h6>
-                        <table class="table table-sm">
-                            <tr class="table-primary fw-bold">
-                                <td>Owner's Equity (Assets − Liabilities)</td>
-                                <td class="text-end" th:text="${'₹' + @inr.fmt(balanceSheet.ownersEquity)}"></td>
-                            </tr>
-                        </table>
-                        <small class="text-muted">This is <em>not</em> cash you can withdraw — it's the owner's residual claim after all debts.</small>
-                    </div>
-                </div>
-                <div class="alert alert-light mt-2 mb-0 small" th:text="${balanceSheet.note}"></div>
-            </div>
-        </div>
-
-        <!-- Trial Balance -->
-        <div class="card mb-4" th:if="${trialBalance != null and trialBalance.accounts != null and !trialBalance.accounts.empty}">
-            <div class="card-header bg-dark text-white">
-                <h5 class="card-title mb-0">Trial Balance (as of <span th:text="${toDate}">today</span>)</h5>
-            </div>
-            <div class="card-body p-0">
-                <table class="table table-sm mb-0">
-                    <thead>
-                        <tr><th>Account</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="a : ${trialBalance.accounts}">
-                            <td th:text="${a.accountName}"></td>
-                            <td class="text-end" th:text="${a.debit != null and a.debit > 0 ? '₹' + @inr.fmt(a.debit) : '-'}"></td>
-                            <td class="text-end" th:text="${a.credit != null and a.credit > 0 ? '₹' + @inr.fmt(a.credit) : '-'}"></td>
-                        </tr>
-                    </tbody>
-                    <tfoot class="table-light fw-bold">
-                        <tr>
-                            <td>Totals</td>
-                            <td class="text-end" th:text="${'₹' + @inr.fmt(trialBalance.totalDebit)}"></td>
-                            <td class="text-end" th:text="${'₹' + @inr.fmt(trialBalance.totalCredit)}"></td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </div>
-
-        <!-- Ledger-driven Balance Sheet (new; sourced from journal_line, lists accounts by name) -->
+        <!-- Balance Sheet (sourced from journal_line, lists accounts by name) -->
         <div class="card mb-4" th:if="${ledgerBalanceSheet != null}">
             <div class="card-header bg-dark text-white">
-                <h5 class="card-title mb-0"><i class="bi bi-journal-check"></i> Balance Sheet (ledger-driven, as of <span th:text="${toDate}">today</span>)</h5>
+                <h5 class="card-title mb-0"><i class="bi bi-journal-check"></i> Balance Sheet (as of <span th:text="${toDate}">today</span>)</h5>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -396,9 +328,9 @@
                         <table class="table table-sm">
                             <tr th:each="row : ${ledgerBalanceSheet.assets}">
                                 <td th:text="${row.account.accountHolderName}"></td>
-                                <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                                <td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td>
                             </tr>
-                            <tr class="table-success fw-bold"><td>Total Assets</td><td class="text-end" th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.assetTotal)}"></td></tr>
+                            <tr class="table-success fw-bold"><td>Total Assets</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.assetTotal)}|"></td></tr>
                         </table>
                     </div>
                     <div class="col-md-6">
@@ -406,33 +338,33 @@
                         <table class="table table-sm">
                             <tr th:each="row : ${ledgerBalanceSheet.liabilities}">
                                 <td th:text="${row.account.accountHolderName}"></td>
-                                <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                                <td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td>
                             </tr>
-                            <tr class="table-warning fw-bold"><td>Total Liabilities</td><td class="text-end" th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.liabilityTotal)}"></td></tr>
+                            <tr class="table-warning fw-bold"><td>Total Liabilities</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.liabilityTotal)}|"></td></tr>
                         </table>
                         <h6 class="text-primary mt-3">Equity</h6>
                         <table class="table table-sm">
                             <tr th:each="row : ${ledgerBalanceSheet.equity}">
                                 <td th:text="${row.account.accountHolderName}"></td>
-                                <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                                <td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td>
                             </tr>
-                            <tr><td>+ Current period P&amp;L</td><td class="text-end" th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.currentPeriodProfit)}"></td></tr>
-                            <tr class="table-primary fw-bold"><td>Net Worth</td><td class="text-end" th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.netWorth)}"></td></tr>
+                            <tr><td>+ Current period P&amp;L</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.currentPeriodProfit)}|"></td></tr>
+                            <tr class="table-primary fw-bold"><td>Net Worth</td><td class="text-end" th:text="|₹${@inr.fmt(ledgerBalanceSheet.netWorth)}|"></td></tr>
                         </table>
                     </div>
                 </div>
                 <div th:if="${ledgerBalanceSheet.imbalance != null and ledgerBalanceSheet.imbalance.signum() != 0}"
                      class="alert alert-danger mt-2 mb-0 small">
-                    <strong>Imbalance detected:</strong> <span th:text="${'₹' + @inr.fmt(ledgerBalanceSheet.imbalance)}"></span>.
+                    <strong>Imbalance detected:</strong> <span th:text="|₹${@inr.fmt(ledgerBalanceSheet.imbalance)}|"></span>.
                     This means the journal is unbalanced — report a bug.
                 </div>
             </div>
         </div>
 
-        <!-- Ledger-driven Trial Balance (every account with non-zero balance) -->
+        <!-- Trial Balance (every account with non-zero balance) -->
         <div class="card mb-4" th:if="${ledgerTrialBalance != null and ledgerTrialBalance.rows != null and !ledgerTrialBalance.rows.empty}">
             <div class="card-header bg-dark text-white">
-                <h5 class="card-title mb-0"><i class="bi bi-journal-check"></i> Trial Balance (ledger-driven, as of <span th:text="${toDate}">today</span>)</h5>
+                <h5 class="card-title mb-0"><i class="bi bi-journal-check"></i> Trial Balance (as of <span th:text="${toDate}">today</span>)</h5>
             </div>
             <div class="card-body p-0">
                 <table class="table table-sm mb-0">
@@ -443,15 +375,15 @@
                         <tr th:each="r : ${ledgerTrialBalance.rows}">
                             <td th:text="${r.account.accountHolderName}"></td>
                             <td th:text="${r.account.category}" class="text-muted small"></td>
-                            <td class="text-end" th:text="${r.dr.signum() > 0 ? '₹' + @inr.fmt(r.dr) : '-'}"></td>
-                            <td class="text-end" th:text="${r.cr.signum() > 0 ? '₹' + @inr.fmt(r.cr) : '-'}"></td>
+                            <td class="text-end" th:text="${r.dr.signum() > 0} ? |₹${@inr.fmt(r.dr)}| : '-'"></td>
+                            <td class="text-end" th:text="${r.cr.signum() > 0} ? |₹${@inr.fmt(r.cr)}| : '-'"></td>
                         </tr>
                     </tbody>
                     <tfoot class="table-light fw-bold">
                         <tr>
                             <td colspan="2">Totals</td>
-                            <td class="text-end" th:text="${'₹' + @inr.fmt(ledgerTrialBalance.drTotal)}"></td>
-                            <td class="text-end" th:text="${'₹' + @inr.fmt(ledgerTrialBalance.crTotal)}"></td>
+                            <td class="text-end" th:text="|₹${@inr.fmt(ledgerTrialBalance.drTotal)}|"></td>
+                            <td class="text-end" th:text="|₹${@inr.fmt(ledgerTrialBalance.crTotal)}|"></td>
                         </tr>
                     </tfoot>
                 </table>

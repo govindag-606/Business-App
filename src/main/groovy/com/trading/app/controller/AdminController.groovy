@@ -2,6 +2,7 @@ package com.trading.app.controller
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.BackupFrequency
+import com.trading.app.repository.UserRepository
 import com.trading.app.service.BackupSchedulerService
 import com.trading.app.service.DataPortabilityService
 import com.trading.app.service.FirmSettingsService
@@ -29,7 +30,10 @@ class AdminController {
     private final JournalBackfillService journalBackfillService
     private final JournalReconciliationService journalReconciliationService
 
-    AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService, JournalBackfillService journalBackfillService, JournalReconciliationService journalReconciliationService) {
+    private final UserRepository userRepository
+
+    AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService, JournalBackfillService journalBackfillService, JournalReconciliationService journalReconciliationService, UserRepository userRepository) {
+        this.userRepository = userRepository
         this.firmSettingsService = firmSettingsService
         this.dataPortabilityService = dataPortabilityService
         this.backupSchedulerService = backupSchedulerService
@@ -40,6 +44,7 @@ class AdminController {
     @GetMapping("/accounting/reconciliation")
     String reconciliation(Model model) {
         model.addAttribute("rows", journalReconciliationService.report())
+        model.addAttribute("firmNames", userRepository.findAll().collectEntries { [(it.id): it.firmName ?: it.username] })
         return "journal-reconciliation"
     }
 
@@ -58,8 +63,22 @@ class AdminController {
     @GetMapping("/data")
     String dataAdmin(Model model) {
         model.addAttribute("settings", firmSettingsService.getSettings())
-        model.addAttribute("autoBackups", backupSchedulerService.listAutoBackups())
+        // copies: the listed maps are cached by the scheduler service
+        model.addAttribute("autoBackups", backupSchedulerService.listAutoBackups()
+            .collect { it + [size: formatSize(it.sizeBytes as long)] })
         return "data-admin"
+    }
+
+    private static String formatSize(long bytes) {
+        if (bytes < 1024) return "${bytes} B"
+        List<String> units = ["KB", "MB", "GB"]
+        double value = bytes / 1024d
+        int i = 0
+        while (value >= 1024 && i < units.size() - 1) {
+            value /= 1024
+            i++
+        }
+        return String.format(Locale.ROOT, "%.1f %s", value, units[i])
     }
 
     @GetMapping("/backup-file")

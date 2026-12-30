@@ -17,6 +17,14 @@
                 inventory, accounts, expenses, and reconciliations) as CSV files. Keep this file
                 somewhere safe — your admin can import it back if you need to restore.
             </p>
+            <dl class="row small">
+                <dt class="col-sm-3">Last auto-backup</dt>
+                <dd class="col-sm-9"
+                    th:text="${firmSettings.lastAutoBackupAt != null} ? ${#dates.format(firmSettings.lastAutoBackupAt, 'dd MMM yyyy HH:mm')} : 'Never'"></dd>
+                <dt class="col-sm-3">Backups retained</dt>
+                <dd class="col-sm-9"
+                    th:text="${firmSettings.backupRetentionCount != null and firmSettings.backupRetentionCount > 0} ? ${firmSettings.backupRetentionCount} : 'All'"></dd>
+            </dl>
             <a th:href="@{/backup/download}" class="btn btn-primary">
                 <i class="bi bi-download"></i> Download Backup
             </a>

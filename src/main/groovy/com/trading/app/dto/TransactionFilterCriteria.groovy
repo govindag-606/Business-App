@@ -11,8 +11,9 @@ class TransactionFilterCriteria {
     Long partyId
     LocalDate fromDate
     LocalDate toDate
+    String financialYear
 
     boolean isEmpty() {
-        !type && !partyId && !fromDate && !toDate
+        !type && !partyId && !fromDate && !toDate && !financialYear
     }
 }

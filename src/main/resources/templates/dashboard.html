@@ -59,7 +59,10 @@
                         <div class="card-body">
                             <h6 class="mb-1 text-white-50"
                                 th:text="${bs.currentPeriodProfit >= 0} ? 'Profit this FY' : 'Loss this FY'">Profit</h6>
-                            <h3 class="mb-0" th:text="${'₹' + @inr.fmt(bs.currentPeriodProfit.abs())}">₹0</h3>
+                            <h3 class="mb-0" >
+                                <span th:text="|₹${@inr.fmt(bs.currentPeriodProfit.abs())}|">₹0</span>
+                                <small th:text="${bs.currentPeriodProfit >= 0} ? '(Profit)' : '(Loss)'"></small>
+                            </h3>
                         </div>
                     </div>
                 </a>
@@ -204,7 +207,7 @@
 
 
         <!-- Recent Parties -->
-        <div class="row">
+        <div class="row mb-4">
             <div class="col-md-6">
                 <div class="card">
                     <div class="card-header d-flex justify-content-between align-items-center">
@@ -300,6 +303,7 @@
         <!-- Low-stock alerts (ISSUE-34) -->
         <div class="row mb-4" th:if="${lowStockAlerts != null and !lowStockAlerts.empty}">
             <div class="col-12">
+                <h5 class="mb-2">Stock Alerts</h5>
                 <div class="card border-danger">
                     <div class="card-header bg-danger text-white">
                         <h5 class="card-title mb-0">
@@ -331,6 +335,20 @@
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Parties with dues -->
+        <h5 class="mb-2">Parties with Dues</h5>
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <div class="card border-warning">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <span>Overdue parties
+                            <small class="text-muted" th:text="|(over ${firmSettings.overdueThresholdDays ?: 30} days)|"></small></span>
+                        <strong class="fs-4" th:text="${overduePartyCount}">0</strong>
                     </div>
                 </div>
             </div>

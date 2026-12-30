@@ -9,4 +9,5 @@ class CashPaymentForm {
     String referenceNumber
     String remarks
     Long accountId
+    String paymentMode
 }

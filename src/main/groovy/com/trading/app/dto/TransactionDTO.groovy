@@ -35,6 +35,9 @@ class TransactionDTO implements Serializable {
     String dispatchFrom
     String remarks
     String notes
+    String paymentTerms
+    LocalDate dueDate
+    String ewayBillNumber
     Date notesUpdatedAt
     Date dateCreated
     Date lastUpdated
@@ -70,6 +73,9 @@ class TransactionDTO implements Serializable {
         this.dispatchFrom = txn.dispatchFrom
         this.remarks = txn.remarks
         this.notes = txn.notes
+        this.paymentTerms = txn.paymentTerms
+        this.dueDate = txn.dueDate
+        this.ewayBillNumber = txn.ewayBillNumber
         this.notesUpdatedAt = txn.notesUpdatedAt
         this.dateCreated = txn.dateCreated
         this.lastUpdated = txn.lastUpdated

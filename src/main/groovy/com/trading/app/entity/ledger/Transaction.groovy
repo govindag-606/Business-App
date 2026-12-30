@@ -103,6 +103,16 @@ class Transaction extends MoneyMovement {
     @Temporal(TemporalType.TIMESTAMP)
     Date notesUpdatedAt
 
+    @Size(max = 100, message = "Payment terms cannot exceed 100 characters")
+    @Column(length = 100)
+    String paymentTerms
+
+    LocalDate dueDate
+
+    @Size(max = 20, message = "E-way bill number cannot exceed 20 characters")
+    @Column(length = 20)
+    String ewayBillNumber
+
     // Financial year closing: marks which FY this txn belongs to (e.g. "2024-25")
     // Set automatically when transaction is created from transactionDate (FY 1 April – 31 March)
     @Size(max = 10, message = "Financial year cannot exceed 10 characters")

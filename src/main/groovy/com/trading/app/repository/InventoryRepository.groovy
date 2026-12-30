@@ -2,6 +2,7 @@ package com.trading.app.repository
 
 import com.trading.app.entity.Inventory
 import com.trading.app.entity.Product
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
@@ -16,7 +17,11 @@ interface InventoryRepository extends JpaRepository<Inventory, Long> {
     /**
      * Get all inventory items
      */
+    @EntityGraph(attributePaths = ["product"])   // one join, not one select per product
     List<Inventory> findAll()
+
+    @EntityGraph(attributePaths = ["product"])
+    List<Inventory> findByProductIdIn(Collection<Long> productIds)
 
     /**
      * Find inventory by product with pessimistic WRITE lock.

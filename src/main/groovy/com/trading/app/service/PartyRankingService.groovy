@@ -59,6 +59,12 @@ class PartyRankingService {
             .take(limit)
     }
 
+    /** Parties that owe us (currentBalance > 0) and have a sale due older than the overdue threshold. */
+    int countOverdueParties(List<Party> parties) {
+        def overdueIds = getTopDebtors(Integer.MAX_VALUE).findAll { it.overdueTxns > 0 }*.partyId as Set
+        return parties.count { (it.currentBalance ?: 0.0G) > 0.0G && it.id in overdueIds } as int
+    }
+
     /**
      * Top N parties we owe money to (PURCHASE transactions with due amount).
      * Uses firm's overdueThresholdDays (default 30) to determine overdue status.

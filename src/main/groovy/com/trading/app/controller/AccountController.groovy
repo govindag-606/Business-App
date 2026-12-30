@@ -2,6 +2,7 @@ package com.trading.app.controller
 
 import com.trading.app.dto.AccountForm
 import com.trading.app.entity.account.Account
+import com.trading.app.entity.account.AccountCategory
 import com.trading.app.entity.account.AccountType
 import com.trading.app.service.AccountService
 import org.slf4j.Logger
@@ -27,6 +28,20 @@ class AccountController {
         this.accountTransferService = accountTransferService
     }
 
+    @ModelAttribute("categories")
+    AccountCategory[] categories() {
+        AccountCategory.values()
+    }
+
+    // A category that contradicts the type would put the account on the wrong side of the reports.
+    private static void checkCategory(AccountForm form, BindingResult result) {
+        def type = AccountType.values().find { it.name() == form.type }
+        if (type && form.category && form.category != AccountService.categoryFor(type)?.name()) {
+            result.rejectValue("category", "category.mismatch",
+                "Category does not match the account type: Cash and Bank are ASSET, Loan is LIABILITY.")
+        }
+    }
+
     @GetMapping("/accounts")
     String accounts(Model model) {
         model.addAttribute("summary", accountService.getBalanceSummary())
@@ -49,6 +64,7 @@ class AccountController {
                          BindingResult result,
                          Model model,
                          RedirectAttributes redirectAttributes) {
+        checkCategory(form, result)
         if (result.hasErrors()) {
             def hasCashAccount = accountService.getAllAccounts().any { it.type == AccountType.CASH }
             model.addAttribute("hasCashAccount", hasCashAccount)
@@ -60,6 +76,7 @@ class AccountController {
         def account = new Account(
             accountHolderName: form.accountHolderName,
             type: AccountType.valueOf(form.type),
+            category: form.category ? AccountCategory.valueOf(form.category) : null,
             bankName: form.bankName,
             accountNumber: form.accountNumber,
             ifscCode: form.ifscCode,
@@ -79,6 +96,7 @@ class AccountController {
         def form = new AccountForm(
             accountHolderName: account.accountHolderName,
             type: account.type.name(),
+            category: account.category?.name(),
             bankName: account.bankName,
             accountNumber: account.accountNumber,
             ifscCode: account.ifscCode,
@@ -102,6 +120,7 @@ class AccountController {
                          BindingResult result,
                          Model model,
                          RedirectAttributes redirectAttributes) {
+        checkCategory(form, result)
         if (result.hasErrors()) {
             def account = accountService.getById(id)
             def hasCashAccount = accountService.getAllAccounts().any { it.type == AccountType.CASH }

@@ -28,7 +28,9 @@ class ProductController {
 
     @GetMapping
     String products(Model model) {
-        model.addAttribute("products", productService.getAllProducts())
+        def products = productService.getAllProducts()
+        model.addAttribute("products", products)
+        model.addAttribute("stockByProductId", productService.getQuantitiesByProductId(products*.id))
         return "products"
     }
 

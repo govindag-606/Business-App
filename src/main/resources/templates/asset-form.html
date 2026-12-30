@@ -37,14 +37,14 @@
             <small class="form-text text-muted">Blank = still in use. To sell or scrap, use Dispose on the Assets list.</small>
         </div>
 
-        <div class="col-md-6" th:if="${accounts != null}">
+        <div class="col-md-6" th:if="${accounts != null and asset.id == null}">
             <label class="form-label">Paid from</label>
             <select name="paidFromAccountId" class="form-select">
                 <option value="">— Owner contributed (treat as Capital) —</option>
                 <option th:each="acc : ${accounts}" th:value="${acc.id}"
                         th:text="${acc.accountHolderName + ' (₹' + @inr.fmt(acc.openingBalance ?: 0.0) + ' opening)'}"></option>
             </select>
-            <small class="form-text text-muted">Pick the bank/cash account that paid. Blank = owner-contributed-in-kind.</small>
+            <small class="form-text text-muted">Account the purchase was paid from (credited in the journal). Blank = owner-contributed-in-kind.</small>
         </div>
 
         <div class="col-12">

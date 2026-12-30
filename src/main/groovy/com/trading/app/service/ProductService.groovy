@@ -112,4 +112,8 @@ class ProductService {
     Map getProductWiseSummary() {
         inventoryService.getProductWiseSummary()
     }
+
+    Map<Long, BigDecimal> getQuantitiesByProductId(Collection<Long> productIds) {
+        inventoryService.getQuantitiesByProductId(productIds)
+    }
 }

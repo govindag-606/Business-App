@@ -50,9 +50,12 @@
     <thead>
         <tr>
             <th>Product</th>
+            <th>HSN Code</th>
+            <th>GST Rate</th>
             <th>Quantity</th>
             <th>Average Price</th>
             <th>Stock Value</th>
+            <th>Min Stock</th>
             <th>Last Updated</th>
         </tr>
     </thead>
@@ -60,13 +63,16 @@
         <tr th:each="item : ${inventory}"
             th:classappend="${item.quantity == 0 ? 'text-muted' : ''}">
             <td th:text="${item.productName}"></td>
+            <td th:text="${item.hsnCode ?: '—'}"></td>
+            <td th:text="${item.gstRate != null ? item.gstRate.stripTrailingZeros().toPlainString() + '%' : '—'}"></td>
             <td th:text="${@inr.fmt(item.quantity) + ' ' + item.unit}"></td>
             <td th:text="${'₹' + @inr.fmt(item.averagePrice)}"></td>
             <td th:text="${'₹' + @inr.fmt(item.stockValue)}"></td>
+            <td><span th:if="${item.lowStock}" class="badge bg-warning text-dark">Reorder</span></td>
             <td th:text="${item.lastUpdated != null ? #dates.format(item.lastUpdated, 'dd MMM yyyy HH:mm:ss') : '—'}"></td>
         </tr>
         <tr th:if="${inventory.empty}">
-            <td colspan="5" class="text-center text-muted">No inventory items found</td>
+            <td colspan="8" class="text-center text-muted">No inventory items found</td>
         </tr>
     </tbody>
 </table>

@@ -134,21 +134,12 @@
                     <!-- Opening Balance — the party's position when the books start, NOT tied to any
                          cash/bank account. Immutable after creation; edit screen disables it. -->
                     <div class="row" th:if="${party.id == null}">
-                        <div class="col-md-4">
+                        <div class="col-md-8">
                             <div class="mb-3">
-                                <label for="openingType" class="form-label">Opening Balance Type</label>
-                                <select class="form-control" id="openingType" name="openingType">
-                                    <option value="">— None —</option>
-                                    <option value="RECEIVED" th:selected="${defaultOpeningType == 'RECEIVED'}">We owe them (our payable, or advance they paid us)</option>
-                                    <option value="PAID" th:selected="${defaultOpeningType == 'PAID'}">They owe us (old dues, or advance we paid them)</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="openingAmount" class="form-label">Amount (₹)</label>
-                                <input type="number" step="0.01" min="0" class="form-control"
-                                       id="openingAmount" name="openingAmount" placeholder="0.00">
+                                <label for="openingBalance" class="form-label">Opening Balance (₹)</label>
+                                <input type="number" step="0.01" class="form-control" id="openingBalance"
+                                       name="openingBalance" th:value="${openingBalanceInput}" placeholder="0.00">
+                                <div class="form-text"><strong>Positive</strong> = we owe them (supplier credit, or advance they paid us). <strong>Negative</strong> = they owe us (old dues, or advance we paid them). Blank or 0 = none.</div>
                             </div>
                         </div>
                         <div class="col-md-4">

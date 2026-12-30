@@ -2,10 +2,13 @@ package com.trading.app.controller
 
 import com.trading.app.service.AccountService
 import com.trading.app.service.PartyReconciliationService
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
+
+import java.time.LocalDate
 
 @Controller
 @RequestMapping("/parties/{id}/reconciliation")
@@ -21,13 +24,15 @@ class PartyReconciliationController {
     }
 
     /**
-     * Party-statement reconciliation view. Optional ?claimedBalance= to compute variance.
+     * Party-statement reconciliation view. Optional ?claimedBalance= to compute variance, ?asOfDate= (default today).
      */
     @GetMapping
     String report(@PathVariable("id") Long id,
                   @RequestParam(name = "claimedBalance", required = false) BigDecimal claimedBalance,
+                  @RequestParam(name = "asOfDate", required = false)
+                  @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOfDate,
                   Model model) {
-        model.addAttribute("report", reconciliationService.getReconciliationReport(id, claimedBalance))
+        model.addAttribute("report", reconciliationService.getReconciliationReport(id, claimedBalance, asOfDate))
         model.addAttribute("accounts", accountService.getAssetAccounts())
         return "party-reconciliation"
     }
@@ -38,8 +43,10 @@ class PartyReconciliationController {
     @GetMapping(produces = "application/json")
     @ResponseBody
     Map reportJson(@PathVariable("id") Long id,
-                   @RequestParam(name = "claimedBalance", required = false) BigDecimal claimedBalance) {
-        return reconciliationService.getReconciliationReport(id, claimedBalance)
+                   @RequestParam(name = "claimedBalance", required = false) BigDecimal claimedBalance,
+                   @RequestParam(name = "asOfDate", required = false)
+                   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOfDate) {
+        return reconciliationService.getReconciliationReport(id, claimedBalance, asOfDate)
     }
 
     /**

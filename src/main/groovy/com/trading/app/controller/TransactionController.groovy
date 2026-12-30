@@ -62,9 +62,12 @@ class TransactionController {
                         @RequestParam(name = "type", required = false) String type,
                         @RequestParam(name = "partyId", required = false) Long partyId,
                         @RequestParam(name = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-                        @RequestParam(name = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+                        @RequestParam(name = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+                        @RequestParam(name = "financialYear", required = false) String financialYear) {
+        inputValidator.validateStringLength(financialYear, "Financial year", 10)
         def all = transactionService.getAllTransactions()
-        def criteria = new TransactionFilterCriteria(type: type, partyId: partyId, fromDate: fromDate, toDate: toDate)
+        model.addAttribute("financialYears", all*.financialYear.findAll().unique().sort().reverse())
+        def criteria = new TransactionFilterCriteria(type: type, partyId: partyId, fromDate: fromDate, toDate: toDate, financialYear: financialYear)
         all = filterService.filter(all, criteria)
         model.addAttribute("transactions",   all)
         model.addAttribute("parties",        partyService.getAllParties())
@@ -72,6 +75,7 @@ class TransactionController {
         model.addAttribute("filterPartyId",  partyId)
         model.addAttribute("filterFromDate", fromDate)
         model.addAttribute("filterToDate",   toDate)
+        model.addAttribute("filterFinancialYear", financialYear)
         return "transactions"
     }
 
@@ -117,6 +121,10 @@ class TransactionController {
                              @RequestParam(name = "shippingAddress", required = false) String shippingAddress,
                              @RequestParam(name = "dispatchFrom", required = false) String dispatchFrom,
                              @RequestParam(name = "notes", required = false) String notes,
+                             @RequestParam(name = "transactionDate", required = false) String transactionDate,
+                             @RequestParam(name = "paymentTerms", required = false) String paymentTerms,
+                             @RequestParam(name = "dueDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueDate,
+                             @RequestParam(name = "ewayBillNumber", required = false) String ewayBillNumber,
                              @RequestParam(name = "billFile", required = false) org.springframework.web.multipart.MultipartFile billFile,
                              @RequestParam(name = "files", required = false) org.springframework.web.multipart.MultipartFile[] files,
                              @RequestParam(name = "docNotes", required = false) String docNotes,
@@ -131,13 +139,22 @@ class TransactionController {
         String transactionType = type ?: (partyEntity.type == PartyType.SUPPLIER ? "PURCHASE" : "SALE")
         transactionValidator.validateTransactionType(transactionType)
 
+        // validateLocalDate rejects malformed and future dates; blank means today.
+        LocalDate date = transactionDate?.trim() ? inputValidator.validateLocalDate(transactionDate) : LocalDate.now()
+        String fy = financialYearService.calculateFinancialYear(date)
+        if (financialYearService.getClosedFinancialYears().contains(fy))
+            throw new ValidationException("Transaction date ${date} falls in closed financial year ${fy}.")
+
         def transaction = new Transaction(
             party           : partyEntity,
             product         : product,
             quantity        : quantity,
             rate            : rate,
             discountAmount  : discountAmount ?: 0.0G,
-            transactionDate : LocalDateTime.now(),
+            transactionDate : date == LocalDate.now() ? LocalDateTime.now() : date.atStartOfDay(),
+            paymentTerms    : paymentTerms?.trim() ?: null,
+            dueDate         : dueDate,
+            ewayBillNumber  : ewayBillNumber?.trim() ?: null,
             initialPayment  : paidAmount ?: 0.0,
             type            : transactionType,
             invoiceNumber   : invoiceNumber,
@@ -153,6 +170,7 @@ class TransactionController {
         autoSaveAddress(dispatchFrom)
 
         inputValidator.validateTransaction(transaction)
+        validateInvoiceTerms(transaction)
         transactionValidator.validateInitialPayment(paidAmount, 0.0)
         transaction.applyProductGst()
         transaction.calculateAmount()
@@ -219,7 +237,10 @@ class TransactionController {
         form.quantity = transaction.quantity
         form.rate = transaction.rate
         form.discountAmount = transaction.discountAmount ?: 0.0G
-        form.transactionDate = transaction.transactionDate
+        form.transactionDate = transaction.transactionDate.toLocalDate()
+        form.paymentTerms = transaction.paymentTerms
+        form.dueDate = transaction.dueDate
+        form.ewayBillNumber = transaction.ewayBillNumber
         form.initialAmount = initialAmount
         form.initialAccountId = initialAccountId
         form.invoiceNumber = transaction.invoiceNumber
@@ -259,7 +280,6 @@ class TransactionController {
         inputValidator.validateId(form.partyId, "party")
         inputValidator.validateId(form.productId, "product")
 
-        // Date isn't editable from the form — reuse the existing transaction's date.
         def existing = transactionService.findById(id)
         if (existing == null) throw new InvalidTransactionException("Transaction not found: $id")
 
@@ -269,7 +289,12 @@ class TransactionController {
         transactionDetails.quantity = form.quantity
         transactionDetails.rate = form.rate
         transactionDetails.discountAmount = form.discountAmount ?: 0.0G
-        transactionDetails.transactionDate = form.transactionDate ?: existing.transactionDate
+        // Unchanged date keeps its original time of day.
+        transactionDetails.transactionDate = (form.transactionDate == null || form.transactionDate == existing.transactionDate.toLocalDate())
+            ? existing.transactionDate : form.transactionDate.atStartOfDay()
+        transactionDetails.paymentTerms = form.paymentTerms?.trim() ?: null
+        transactionDetails.dueDate = form.dueDate
+        transactionDetails.ewayBillNumber = form.ewayBillNumber?.trim() ?: null
         transactionDetails.party = partyService.getEntityById(form.partyId)
         transactionDetails.product = productService.getById(form.productId)
         transactionDetails.invoiceNumber = form.invoiceNumber
@@ -285,6 +310,7 @@ class TransactionController {
         autoSaveAddress(form.dispatchFrom)
 
         inputValidator.validateTransaction(transactionDetails)
+        validateInvoiceTerms(transactionDetails)
         if (form.initialAmount != null) {
             inputValidator.validateAmount(form.initialAmount, true)
         }
@@ -415,6 +441,13 @@ class TransactionController {
             igstAmountFormatted: String.format("%.2f", isInterState ? tax : 0.0G)
         ])
         return "invoice"
+    }
+
+    private void validateInvoiceTerms(Transaction tx) {
+        inputValidator.validateStringLength(tx.paymentTerms, "Payment terms", 100)
+        inputValidator.validateStringLength(tx.ewayBillNumber, "E-way bill number", 20)
+        if (tx.dueDate && tx.dueDate.isBefore(tx.transactionDate.toLocalDate()))
+            throw new ValidationException("Due date cannot be before the transaction date.")
     }
 
     // Silently add a new address to the book so it appears in the pick-list next time.

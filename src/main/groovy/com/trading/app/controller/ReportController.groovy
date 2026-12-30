@@ -61,16 +61,10 @@ class ReportController {
             model.addAttribute("period",     period)
             model.addAttribute("fromDate",   from.toString())
             model.addAttribute("toDate",     to.toString())
-            // DUAL-SYSTEM TRANSITION: legacy entity-based reports (AccountingReportService) and
-            // ledger-driven reports (LedgerReportService) are rendered side-by-side on the page.
-            // Legacy derives equity as A − L; ledger reads journal_line directly and lists Capital
-            // and Opening Balance Equity by name. Once users confirm the ledger view matches, the
-            // legacy service and its template blocks can be deleted (see @Deprecated note on
-            // AccountingReportService).
-            model.addAttribute("trialBalance", accountingReportService.getTrialBalance(to))
+            // P&L and cash flow still come from the legacy AccountingReportService; balance sheet and
+            // trial balance are ledger-driven (LedgerReportService).
             model.addAttribute("pnl",          accountingReportService.getProfitAndLoss(from, to))
             model.addAttribute("cashFlow",     accountingReportService.getCashFlow(from, to))
-            model.addAttribute("balanceSheet", accountingReportService.getBalanceSheet(to))
             model.addAttribute("ledgerBalanceSheet", ledgerReportService.getBalanceSheet(to))
             model.addAttribute("ledgerPnl",          ledgerReportService.getProfitAndLoss(from, to))
             model.addAttribute("ledgerTrialBalance", ledgerReportService.getTrialBalance(to))

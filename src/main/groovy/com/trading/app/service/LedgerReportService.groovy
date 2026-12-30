@@ -2,6 +2,7 @@ package com.trading.app.service
 
 import com.trading.app.entity.account.Account
 import com.trading.app.entity.account.AccountCategory
+import com.trading.app.entity.account.AccountType
 import com.trading.app.entity.ledger.JournalEntry
 import com.trading.app.entity.ledger.JournalLine
 import com.trading.app.repository.AccountRepository
@@ -115,6 +116,15 @@ class LedgerReportService {
         BigDecimal incomeTotal  = incomes .sum { it.balance } ?: 0.0G
         BigDecimal expenseTotal = expenses.sum { it.balance } ?: 0.0G
         BigDecimal netProfit    = incomeTotal - expenseTotal
+
+        // Trading-account view. "Purchases" holds what was not moved to Inventory, so it is a direct cost with COGS.
+        BigDecimal revenue     = incomes.findAll { it.account.isSystem && it.account.accountHolderName == 'Sales' }
+                                        .sum { it.balance } ?: 0.0G
+        BigDecimal directCosts = expenses.findAll { it.account.isSystem && it.account.accountHolderName in ['Cost of Goods Sold', 'Purchases'] }
+                                         .sum { it.balance } ?: 0.0G
+        BigDecimal grossProfit = (revenue - directCosts).setScale(2, RoundingMode.HALF_UP)
+        BigDecimal grossMarginPercent = revenue.signum() > 0 ?
+            (grossProfit * 100.0G).divide(revenue, 2, RoundingMode.HALF_UP) : null
         return [
             from         : from,
             to           : to,
@@ -122,7 +132,10 @@ class LedgerReportService {
             expenses     : expenses,
             incomeTotal  : incomeTotal,
             expenseTotal : expenseTotal,
-            netProfit    : netProfit
+            netProfit    : netProfit,
+            revenue      : revenue,
+            grossProfit  : grossProfit,
+            grossMarginPercent : grossMarginPercent
         ]
     }
 
@@ -158,6 +171,25 @@ class LedgerReportService {
         return entries
     }
 
+    /** Total debit and credit over the day book's entries. */
+    Map getDayBookTotals(List<JournalEntry> entries) {
+        def lines = entries.collectMany { it.lines }
+        return [dr: money(lines.sum { it.debit ?: 0.0G }), cr: money(lines.sum { it.credit ?: 0.0G })]
+    }
+
+    /** Cash-account opening balance, debits, credits and closing balance for a period. */
+    @Transactional(readOnly = true)
+    Map getCashBook(LocalDate from, LocalDate to) {
+        def cashAccounts = accountRepository.findAll().findAll { it.type == AccountType.CASH }
+        def lines = cashAccounts.collectMany { journalLineRepository.findForAccount(it.id, from, to) }
+        BigDecimal opening = money(cashAccounts.sum {
+            journalLineRepository.sumSignedBalance(it.id, LocalDate.of(1900, 1, 1), from.minusDays(1)) ?: 0.0G
+        })
+        BigDecimal dr = money(lines.sum { it.debit ?: 0.0G })
+        BigDecimal cr = money(lines.sum { it.credit ?: 0.0G })
+        return [opening: opening, dr: dr, cr: cr, closing: money(opening + dr - cr)]
+    }
+
     /** Running ledger for one account — opening + each line in order with running balance. */
     @Transactional(readOnly = true)
     Map getAccountLedger(Long accountId, LocalDate from, LocalDate to) {
@@ -167,15 +199,18 @@ class LedgerReportService {
         def lines = journalLineRepository.findForAccount(accountId, from, to).reverse() // oldest first for running balance
         // force-load lazy references under session
         lines.each { it.journalEntry?.voucherType; it.account?.accountHolderName }
-        // Running balance starts from zero — opening is captured as a journal line now.
-        BigDecimal running = 0.0G
+        // Opening = every journal line before `from`. Account.openingBalance is itself posted
+        // as a journal line, so it must not be added again.
+        BigDecimal running = journalLineRepository.sumSignedBalance(
+            accountId, LocalDate.of(1900, 1, 1), from.minusDays(1)) ?: 0.0G
+        BigDecimal openingNatural = normaliseToNaturalSide(a.category, running).setScale(2, RoundingMode.HALF_UP)
         List rows = lines.collect { l ->
             running += (l.debit ?: 0.0G) - (l.credit ?: 0.0G)
             [line: l, running: normaliseToNaturalSide(a.category, running).setScale(2, RoundingMode.HALF_UP)]
         }
         return [
             account        : a,
-            openingNatural : 0.0G,
+            openingNatural : openingNatural,
             rows           : rows,
             closingNatural : normaliseToNaturalSide(a.category, running).setScale(2, RoundingMode.HALF_UP),
             from           : from,
@@ -184,6 +219,10 @@ class LedgerReportService {
     }
 
     // ─── Internals ───────────────────────────────────────────────────────────
+
+    private static BigDecimal money(def v) {
+        ((v ?: 0.0G) as BigDecimal).setScale(2, RoundingMode.HALF_UP)
+    }
 
     // Opening balance is stored as a positive magnitude; sign depends on category.
     // ASSET/EXPENSE have debit opening → +1; LIABILITY/EQUITY/INCOME credit → −1 (so

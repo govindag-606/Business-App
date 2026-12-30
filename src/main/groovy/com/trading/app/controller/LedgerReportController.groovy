@@ -52,7 +52,9 @@ class LedgerReportController {
         LocalDate today = LocalDate.now()
         LocalDate f = from ? LocalDate.parse(from) : today.minusDays(30)
         LocalDate t = to   ? LocalDate.parse(to)   : today
-        model.addAttribute("entries", ledgerReports.getDayBook(f, t))
+        def entries = ledgerReports.getDayBook(f, t)
+        model.addAttribute("entries", entries)
+        model.addAttribute("totals", ledgerReports.getDayBookTotals(entries))
         model.addAttribute("from", f)
         model.addAttribute("to", t)
         return "day-book"

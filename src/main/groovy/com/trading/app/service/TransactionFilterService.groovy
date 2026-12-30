@@ -24,12 +24,16 @@ class TransactionFilterService {
 
         def result = transactions
 
-        // Filter by date range
-        if (criteria.fromDate && criteria.toDate) {
-            result = result.findAll { txn ->
-                def txnDate = txn.transactionDate.toLocalDate()
-                !txnDate.isBefore(criteria.fromDate) && !txnDate.isAfter(criteria.toDate)
-            }
+        // Filter by date range; either bound works on its own
+        if (criteria.fromDate) {
+            result = result.findAll { !it.transactionDate.toLocalDate().isBefore(criteria.fromDate) }
+        }
+        if (criteria.toDate) {
+            result = result.findAll { !it.transactionDate.toLocalDate().isAfter(criteria.toDate) }
+        }
+
+        if (criteria.financialYear) {
+            result = result.findAll { it.financialYear == criteria.financialYear }
         }
 
         // Filter by type

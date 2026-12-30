@@ -17,8 +17,7 @@
       <div class="col-md-4 mb-3">
         <label for="incomeDate" class="form-label">Date *</label>
         <input type="date" class="form-control" id="incomeDate" required
-               name="incomeDate"
-               th:value="${#temporals.format(income.incomeDate, 'yyyy-MM-dd')}"
+               th:field="*{incomeDate}"
                th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
       </div>
       <div class="col-md-4 mb-3">
@@ -52,6 +51,19 @@
           <option value="">Select account</option>
           <option th:each="a : ${accounts}" th:value="${a.id}" th:text="${a.accountHolderName}"></option>
         </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-4 mb-3">
+        <label for="referenceNumber" class="form-label">Voucher No.</label>
+        <input type="text" class="form-control" id="referenceNumber" th:field="*{referenceNumber}" maxlength="100"
+               placeholder="Optional">
+      </div>
+      <div class="col-md-8 mb-3">
+        <label for="remarks" class="form-label">Remarks</label>
+        <input type="text" class="form-control" id="remarks" th:field="*{remarks}" maxlength="500"
+               placeholder="Optional">
       </div>
     </div>
 

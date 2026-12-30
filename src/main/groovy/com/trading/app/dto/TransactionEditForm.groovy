@@ -2,7 +2,7 @@ package com.trading.app.dto
 
 import jakarta.validation.constraints.*
 import org.springframework.format.annotation.DateTimeFormat
-import java.time.LocalDateTime
+import java.time.LocalDate
 
 /**
  * Form DTO for editing existing transactions.
@@ -11,9 +11,8 @@ import java.time.LocalDateTime
  */
 class TransactionEditForm extends BaseTransactionForm {
 
-    // Not editable from the form (no date picker); populated from the existing
-    // transaction on POST. Kept nullable so a missing hidden field doesn't fail validation.
+    // Nullable: a blank value keeps the transaction's existing date.
     @PastOrPresent(message = "Transaction date cannot be in the future")
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-    LocalDateTime transactionDate
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    LocalDate transactionDate
 }

@@ -210,6 +210,8 @@ class PartyBalanceService {
 
         BigDecimal cumulativeInvoice = 0.0G
         BigDecimal currentAdvance = openingBalanceAmount.abs()
+        // Signed net position: +ve = they owe us (Dr), -ve = we owe them (Cr).
+        BigDecimal runningBalance = openingBalanceAmount
 
         entries.each { e ->
             // Route by structural kind, not description text — a product named "Cashew"
@@ -233,6 +235,11 @@ class PartyBalanceService {
                 default:
                     break
             }
+            // Applying an advance moves no money: it was counted when received or paid.
+            if (e.entryKind != 'advance-adjusted') {
+                runningBalance += (e.debit ?: 0.0G) - (e.credit ?: 0.0G)
+            }
+            e.runningBalance = runningBalance.setScale(2, java.math.RoundingMode.HALF_UP)
             e.invoiceDue = cumulativeInvoice.max(0.0G)
             e.advance    = currentAdvance.max(0.0G)
 

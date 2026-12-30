@@ -50,15 +50,23 @@ class PartyReconciliationService {
      *
      * @param partyId Party ID
      * @param claimedBalance Party's claimed balance (from external statement)
+     * @param asOfDate Only events up to this date count; null or a future date means today
      * @return Reconciliation details and variance analysis
      */
     @Transactional(readOnly = true)
-    Map getReconciliationReport(Long partyId, BigDecimal claimedBalance = null) {
+    Map getReconciliationReport(Long partyId, BigDecimal claimedBalance = null, LocalDate asOfDate = null) {
         def party = partyRepository.findById(partyId)
             .orElseThrow { new InvalidPartyException("Party not found: $partyId") }
 
+        LocalDate today = LocalDate.now()
+        LocalDate asOf = (asOfDate == null || asOfDate.isAfter(today)) ? today : asOfDate
         def transactions = transactionRepository.findByPartyId(partyId)
+            .findAll { !it.transactionDate.toLocalDate().isAfter(asOf) }
         def cashPayments = cashPaymentRepository.findByPartyIdWithAccounts(partyId)
+            .findAll { !it.paymentDate.isAfter(asOf) }
+        def paidAsOf = { txn ->
+            (txn.paymentHistory?.findAll { !it.paymentDate.isAfter(asOf) }?.sum { it.amount } ?: 0.0G) as BigDecimal
+        }
 
         // Build a single chronological event stream from txns + payments, then sort once
         // and accumulate the running balance in true date order. (Earlier versions sorted
@@ -74,8 +82,9 @@ class PartyReconciliationService {
                 transactionType: txn.type,
                 reference: "Txn #$txn.id",
                 amount: txn.amount,
-                paid: txn.paidAmount,
-                due: txn.dueAmount,
+                paid: paidAsOf(txn),
+                due: txn.amount - paidAsOf(txn),
+                remarks: txn.remarks,
                 movement: movement
             ]
         }
@@ -88,6 +97,7 @@ class PartyReconciliationService {
                 paymentType: p.type,
                 reference: p.referenceNumber ?: "Payment #$p.id",
                 amount: p.amount,
+                remarks: p.remarks,
                 movement: movement
             ]
         }
@@ -100,22 +110,37 @@ class PartyReconciliationService {
             ev + [balance: runningBalance]
         }
 
+        // Today's figure is the stored balance; a past date is rebuilt the same way
+        // BalanceCalculator does it (invoice dues by party type).
+        BigDecimal ourBalance = party.currentBalance
+        if (asOf.isBefore(today)) {
+            BigDecimal saleDue = (transactions.findAll { it.type == TransactionType.SALE }
+                .sum { it.amount - paidAsOf(it) } ?: 0.0G) as BigDecimal
+            BigDecimal purchaseDue = (transactions.findAll { it.type == TransactionType.PURCHASE }
+                .sum { it.amount - paidAsOf(it) } ?: 0.0G) as BigDecimal
+            ourBalance = party.type == PartyType.SUPPLIER ? -purchaseDue
+                : party.type == PartyType.BUYER ? saleDue : saleDue - purchaseDue
+            ourBalance = ourBalance.setScale(2, BigDecimal.ROUND_HALF_UP)
+        }
+
         // Calculate variance
-        BigDecimal variance = claimedBalance != null ? (claimedBalance - party.currentBalance) : null
+        BigDecimal variance = claimedBalance != null ? (claimedBalance - ourBalance) : null
 
         return [
             party: party,
-            ourCalculatedBalance: party.currentBalance,
+            asOfDate: asOf,
+            historical: asOf.isBefore(today),
+            ourCalculatedBalance: ourBalance,
             claimedBalance: claimedBalance,
             variance: variance,
-            variancePercent: calculateVariancePercent(variance, party.currentBalance),
+            variancePercent: calculateVariancePercent(variance, ourBalance),
             reconciled: variance == null || variance == 0,
             transactionCount: transactions.size(),
             paymentCount: cashPayments.size(),
             totalSales: transactions.findAll { it.type == TransactionType.SALE }.sum { it.amount } ?: 0.0,
             totalPurchases: transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.amount } ?: 0.0,
-            totalPaid: transactions.sum { it.paidAmount } ?: 0.0,
-            totalDue: transactions.sum { it.dueAmount } ?: 0.0,
+            totalPaid: transactions.sum { paidAsOf(it) } ?: 0.0,
+            totalDue: transactions.sum { it.amount - paidAsOf(it) } ?: 0.0,
             balanceHistory: balanceHistory
         ]
     }
