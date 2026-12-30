@@ -103,8 +103,9 @@ class AccountService {
                       journalService.credit(capital, opening) ]
             narration = "Opening balance for ${account.accountHolderName} — owner's capital"
         }
-        LocalDate fyStart = firmSettingsRepository.findFirst().orElse(null)?.financialYearStart
-        LocalDate postingDate = openingDate ?: fyStart ?: LocalDate.now()
+        // Opening date = when this account joined the books. Default = today (account created now);
+        // caller passes an explicit date for a back-dated opening.
+        LocalDate postingDate = openingDate ?: LocalDate.now()
         journalService.post(
             com.trading.app.entity.ledger.VoucherType.JOURNAL,
             postingDate,
