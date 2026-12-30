@@ -33,7 +33,6 @@ Old event/saga pattern was removed in 7d63511; everything is plain ACID service 
 | File | Key facts |
 |---|---|
 | `application.properties` | H2 `jdbc:h2:file:./data/tradingdb`; `ddl-auto=${JPA_DDL_AUTO:validate}` (never `create-drop`: wipes data on devtools restart); `spring.flyway.baseline-on-migrate=true`, `baseline-version=0` (so V1 runs on an existing DB); isolation READ_COMMITTED; lock timeout 5 s; Hikari 20; Caffeine 500/1h; locale `en-IN` fixed; port 8080 on 127.0.0.1; multipart 200 MB; logs WARN except `StartupSeed`, `BackupSchedulerService` |
-| `application-prod.properties` | `ddl-auto=validate`, H2 console off, datasource + admin password from env vars (`DB_URL`, `DB_USER`, others named in the file) |
 | `src/test/resources/application.properties` | in-memory H2, `create-drop` |
 | `messages.properties`, `messages_es.properties` | i18n strings |
 Schema = Flyway (since 2026-12-28): `src/main/resources/db/migration/V1__baseline.sql` (generated from the entities; enum CHECK lists left out on purpose) is an IF-NOT-EXISTS script: it builds an empty DB and fills in missing tables/columns/FKs on an existing DB without history (baselined at 0, then V1 runs). Hibernate only validates.

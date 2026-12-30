@@ -3,8 +3,6 @@ package com.trading.app.service
 import com.trading.app.entity.FirmSettings
 import com.trading.app.entity.Product
 import com.trading.app.entity.party.Party
-import com.trading.app.entity.party.PartyType
-import com.trading.app.entity.party.PartyCategory
 import com.trading.app.entity.ledger.Transaction
 import com.trading.app.entity.ledger.TransactionType
 import org.springframework.security.core.context.SecurityContextHolder
