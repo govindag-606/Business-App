@@ -326,23 +326,6 @@ class BusinessLogicVerificationTest {
     }
 
     // ═════════════════════════════════════════════════════════════════════
-    // TRANSACTION STATE
-    // ═════════════════════════════════════════════════════════════════════
-
-    @Test
-    void testTransactionStatusDefaults() {
-        def b = partyRepository.findById(partyService.getById(buyer.id).id).get()
-        def txn = new Transaction(party: b, product: product,
-            type: TransactionType.SALE, transactionCategory: TransactionCategory.STOCK,
-            quantity: 100.0, rate: 100.0)
-        def saved = transactionRepository.save(txn)
-
-        assertEquals(TransactionStatus.ACTIVE, saved.status,
-            "New transaction should have ACTIVE status by default")
-    }
-
-
-    // ═════════════════════════════════════════════════════════════════════
     // NUMERIC EDGE CASES
     // ═════════════════════════════════════════════════════════════════════
 

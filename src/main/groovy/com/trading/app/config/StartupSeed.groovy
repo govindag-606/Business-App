@@ -96,7 +96,7 @@ class StartupSeed implements CommandLineRunner {
     // enum value needs no migration; drop the stale ones here. The entity layer enforces the values
     // (@Enumerated STRING). Range checks such as firm_settings.overdue_threshold_days have no IN-list
     // and stay. H2 2.2 stores the clause as `col IN(...)`, with or without a space; a one-value enum
-    // (TransactionStatus) becomes `"STATUS" = 'ACTIVE'`. Only H2's automatic names (CONSTRAINT_<n>, which
+    // columns like TransactionCategory become `"CATEGORY" = '…'`. Only H2's automatic names (CONSTRAINT_<n>, which
     // Hibernate's unnamed checks get) are touched; checks named in a V script are kept.
     private void relaxEnumCheckConstraints() {
         try {

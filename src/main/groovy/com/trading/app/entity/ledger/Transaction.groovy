@@ -60,11 +60,7 @@ class Transaction extends MoneyMovement {
     @Enumerated(EnumType.STRING)
     TransactionCategory transactionCategory = TransactionCategory.STOCK
 
-    @NotNull(message = "Transaction status must be specified")
-    @Enumerated(EnumType.STRING)
-    TransactionStatus status = TransactionStatus.ACTIVE
-
-    // SQL-derived via @Formula — Hibernate computes once per load, eager-resolved as a scalar column
+// SQL-derived via @Formula — Hibernate computes once per load, eager-resolved as a scalar column
     // (works with spring.jpa.open-in-view=false). In-memory mutations of paymentHistory need
     // updatePaymentState() to refresh the cached values; loaded entities are always fresh.
     @Formula("(SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id)")
@@ -271,18 +267,6 @@ def validatePartyTypeConstraints() {
     }
 }
 
-def validateStatusConstraints() {
-    if (this.status == null) {
-        throw new IllegalStateException("Transaction status cannot be null")
-    }
-    // Only enforce ACTIVE constraint on NEW transactions (id == null)
-    if (this.id == null && this.status != TransactionStatus.ACTIVE) {
-        throw new IllegalStateException(
-            "Invalid transaction status: $status. Only ACTIVE status is valid for new transactions."
-        )
-    }
-}
-
 /**
  * Fix #37: Validate all semantic constraints together.
  * Called before save to ensure transaction integrity.
@@ -290,7 +274,6 @@ def validateStatusConstraints() {
 def validateAllSemanticConstraints() {
     validateCashOnlyConstraints()
     validatePartyTypeConstraints()
-    validateStatusConstraints()
     validateLineItemsXorProductFields()
 }
 
