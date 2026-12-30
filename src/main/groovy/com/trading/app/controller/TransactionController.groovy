@@ -9,6 +9,7 @@ import com.trading.app.service.*
 import com.trading.app.util.InputValidator
 import com.trading.app.dto.TransactionFilterCriteria
 import com.trading.app.dto.TransactionEditForm
+import com.trading.app.dto.BaseTransactionForm
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.format.annotation.DateTimeFormat
@@ -111,16 +112,13 @@ class TransactionController {
                              @RequestParam("rate") BigDecimal rate,
                              @RequestParam(name = "discountAmount", required = false, defaultValue = "0") BigDecimal discountAmount,
                              @RequestParam(name = "type", required = false) String type,
-                             @RequestParam(name = "paidAmount", required = false, defaultValue = "0") BigDecimal paidAmount,
-                             @RequestParam(name = "initialAccountId", required = false) Long initialAccountId,
-                             @RequestParam(name = "useAdvance", required = false, defaultValue = "false") Boolean useAdvance,
-                             @RequestParam(name = "advanceAmount", required = false, defaultValue = "0") BigDecimal advanceAmount,
+                             @RequestParam(name = "amountReceivedNow", required = false) BigDecimal amountReceivedNow,
+                             @RequestParam(name = "paymentSource", required = false) String paymentSource,
                              @RequestParam(name = "invoiceNumber", required = false) String invoiceNumber,
                              @RequestParam(name = "vehicleNumber", required = false) String vehicleNumber,
                              @RequestParam(name = "remarks", required = false) String remarks,
                              @RequestParam(name = "shippingAddress", required = false) String shippingAddress,
                              @RequestParam(name = "dispatchFrom", required = false) String dispatchFrom,
-                             @RequestParam(name = "notes", required = false) String notes,
                              @RequestParam(name = "transactionDate", required = false) String transactionDate,
                              @RequestParam(name = "paymentTerms", required = false) String paymentTerms,
                              @RequestParam(name = "dueDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueDate,
@@ -145,6 +143,10 @@ class TransactionController {
         if (financialYearService.getClosedFinancialYears().contains(fy))
             throw new ValidationException("Transaction date ${date} falls in closed financial year ${fy}.")
 
+        def payment = new BaseTransactionForm(amountReceivedNow: amountReceivedNow, paymentSource: paymentSource)
+        payment.applyPaymentSource()
+        BigDecimal paidAmount = payment.initialAmount
+
         def transaction = new Transaction(
             party           : partyEntity,
             product         : product,
@@ -161,9 +163,7 @@ class TransactionController {
             vehicleNumber   : vehicleNumber,
             remarks         : remarks,
             shippingAddress : shippingAddress?.trim() ?: null,
-            dispatchFrom    : dispatchFrom?.trim() ?: null,
-            notes           : notes?.trim() ?: null,
-            notesUpdatedAt  : notes?.trim() ? new Date() : null
+            dispatchFrom    : dispatchFrom?.trim() ?: null
         )
 
         autoSaveAddress(shippingAddress)
@@ -176,14 +176,14 @@ class TransactionController {
         transaction.calculateAmount()
 
         BigDecimal advance = 0.0
-        if (useAdvance && advanceAmount && advanceAmount > 0) {
-            transactionValidator.validateAdvanceAmount(partyEntity, transactionType, advanceAmount, transaction.amount, paidAmount)
-            advance = advanceAmount
+        if (payment.useAdvance) {
+            transactionValidator.validateAdvanceAmount(partyEntity, transactionType, payment.advanceAmount, transaction.amount, paidAmount)
+            advance = payment.advanceAmount
         } else {
             transactionValidator.validateInitialPayment(paidAmount, transaction.amount)
         }
 
-        Long acctId = (paidAmount ?: 0.0G) > 0 ? (initialAccountId ?: accountService.getDefaultCashAccount().id) : null
+        Long acctId = (paidAmount ?: 0.0G) > 0 ? (payment.initialAccountId ?: accountService.getDefaultCashAccount().id) : null
         // ponytail: must use returned managed entity — @Version=0L default makes Spring Data treat the
         // passed-in instance as non-new, so save() goes through merge() and leaves the passed-in id null.
         def created = transactionService.createTransaction(transaction, advance, acctId)
@@ -248,7 +248,6 @@ class TransactionController {
         form.remarks = transaction.remarks
         form.shippingAddress = transaction.shippingAddress
         form.dispatchFrom = transaction.dispatchFrom
-        form.notes = transaction.notes
 
         model.addAttribute("form",              form)
         model.addAttribute("transaction",       transaction)
@@ -302,10 +301,6 @@ class TransactionController {
         transactionDetails.remarks = form.remarks
         transactionDetails.shippingAddress = form.shippingAddress?.trim() ?: null
         transactionDetails.dispatchFrom = form.dispatchFrom?.trim() ?: null
-        if (form.notes) {
-            transactionDetails.notes = form.notes
-            transactionDetails.notesUpdatedAt = new Date()
-        }
         autoSaveAddress(form.shippingAddress)
         autoSaveAddress(form.dispatchFrom)
 

@@ -202,10 +202,6 @@
                            class="btn btn-success" th:if="${transaction.dueAmount > 0}">
                             <i class="bi bi-plus-circle"></i> Add New Payment
                         </a>
-                        <button type="button" class="btn btn-danger" th:if="${transaction.paymentHistory?.size() > 0}"
-                                onclick="clearAllPayments()">
-                            <i class="bi bi-trash"></i> Clear All Payments
-                        </button>
                     </div>
 
                     <!-- Additional Details -->
@@ -218,32 +214,35 @@
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="vehicleNumber" class="form-label">Vehicle Number</label>
-                                <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="paymentTerms" class="form-label">Payment Terms</label>
-                                <input type="text" class="form-control" id="paymentTerms" th:field="*{paymentTerms}" maxlength="100">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="mb-3">
                                 <label for="dueDate" class="form-label">Due Date</label>
                                 <input type="date" class="form-control" id="dueDate" th:field="*{dueDate}">
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
-                                <input type="text" class="form-control" id="ewayBillNumber" th:field="*{ewayBillNumber}" maxlength="20">
+                    </div>
+
+                    <details class="mb-3">
+                        <summary class="fw-semibold mb-2">Transport &amp; terms (optional)</summary>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="vehicleNumber" class="form-label">Vehicle Number</label>
+                                    <input type="text" class="form-control" id="vehicleNumber" th:field="*{vehicleNumber}">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="paymentTerms" class="form-label">Payment Terms</label>
+                                    <input type="text" class="form-control" id="paymentTerms" th:field="*{paymentTerms}" maxlength="100">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
+                                    <input type="text" class="form-control" id="ewayBillNumber" th:field="*{ewayBillNumber}" maxlength="20">
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    </details>
 
                     <div class="mb-3">
                         <label for="remarks" class="form-label">Remarks</label>
@@ -251,171 +250,174 @@
                     </div>
 
                     <!-- Invoice addresses (optional). Blank = invoice falls back to party / firm address. -->
-                    <div class="row">
-                        <div class="col-md-6" data-address-block>
-                            <div class="mb-3">
-                                <label for="shippingAddress" class="form-label">Shipping Address</label>
-                                <select class="form-select mb-2" data-addr-pick th:if="${savedAddresses != null and !savedAddresses.isEmpty()}">
-                                    <option value="">— Pick saved address —</option>
-                                    <option th:each="s : ${savedAddresses}" th:value="${s.address}" th:text="${s.label}"></option>
-                                </select>
-                                <textarea class="form-control" id="shippingAddress" th:field="*{shippingAddress}" rows="2"
-                                          maxlength="600" placeholder="Blank → uses party address"></textarea>
+                    <details class="mb-3">
+                        <summary class="fw-semibold mb-2">Ship to / dispatch from a different address (optional)</summary>
+                        <div class="row">
+                            <div class="col-md-6" data-address-block>
+                                <div class="mb-3">
+                                    <label for="shippingAddress" class="form-label">Shipping Address</label>
+                                    <select class="form-select mb-2" data-addr-pick th:if="${savedAddresses != null and !savedAddresses.isEmpty()}">
+                                        <option value="">— Pick saved address —</option>
+                                        <option th:each="s : ${savedAddresses}" th:value="${s.address}" th:text="${s.label}"></option>
+                                    </select>
+                                    <textarea class="form-control" id="shippingAddress" th:field="*{shippingAddress}" rows="2"
+                                              maxlength="600" placeholder="Blank → uses party address"></textarea>
+                                </div>
+                            </div>
+                            <div class="col-md-6" data-address-block>
+                                <div class="mb-3">
+                                    <label for="dispatchFrom" class="form-label">Dispatch From</label>
+                                    <select class="form-select mb-2" data-addr-pick th:if="${savedAddresses != null and !savedAddresses.isEmpty()}">
+                                        <option value="">— Pick saved address —</option>
+                                        <option th:each="s : ${savedAddresses}" th:value="${s.address}" th:text="${s.label}"></option>
+                                    </select>
+                                    <textarea class="form-control" id="dispatchFrom" th:field="*{dispatchFrom}" rows="2"
+                                              maxlength="600" placeholder="Blank → uses firm address"></textarea>
+                                </div>
                             </div>
                         </div>
-                        <div class="col-md-6" data-address-block>
-                            <div class="mb-3">
-                                <label for="dispatchFrom" class="form-label">Dispatch From</label>
-                                <select class="form-select mb-2" data-addr-pick th:if="${savedAddresses != null and !savedAddresses.isEmpty()}">
-                                    <option value="">— Pick saved address —</option>
-                                    <option th:each="s : ${savedAddresses}" th:value="${s.address}" th:text="${s.label}"></option>
-                                </select>
-                                <textarea class="form-control" id="dispatchFrom" th:field="*{dispatchFrom}" rows="2"
-                                          maxlength="600" placeholder="Blank → uses firm address"></textarea>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="notes" class="form-label"><i class="bi bi-sticky"></i> Quick Notes / Memo</label>
-                        <textarea class="form-control" id="notes" th:field="*{notes}" rows="3" maxlength="1000"
-                                  placeholder="Add internal notes, follow-ups, or context..."></textarea>
-                        <small class="text-muted" th:if="${transaction.notesUpdatedAt}">
-                            Last updated: <span th:text="${#dates.format(transaction.notesUpdatedAt, 'dd MMM yyyy HH:mm')}"></span>
-                        </small>
-                    </div>
+                    </details>
 
                 </form>
             </div>
         </div>
 
-        <!-- Primary Bill / Tax Invoice (0 or 1) -->
-        <div class="card mt-4 border-primary">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h6 class="card-title mb-0"><i class="bi bi-receipt"></i> Bill / Tax Invoice</h6>
-                <span th:if="${primaryBill != null}" class="badge bg-success">Attached — served by "View Invoice"</span>
-                <span th:if="${primaryBill == null}" class="badge bg-secondary">None attached — app will generate</span>
+        <!-- Attachments: primary bill (0 or 1) and supporting documents (0..N) -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#billPane"
+                                role="tab" aria-controls="billPane" aria-selected="true">
+                            <i class="bi bi-receipt"></i> Bill / Tax Invoice
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#supportingPane"
+                                role="tab" aria-controls="supportingPane" aria-selected="false">
+                            <i class="bi bi-paperclip"></i> Supporting Documents
+                        </button>
+                    </li>
+                </ul>
             </div>
-            <div class="card-body">
-                <div th:if="${primaryBill != null}" class="d-flex align-items-center justify-content-between mb-3 p-2 bg-light rounded">
-                    <div>
-                        <i class="bi bi-file-earmark-pdf"></i>
-                        <strong th:text="${primaryBill.fileName}"></strong>
-                        <small class="text-muted ms-2">
-                            <span th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(primaryBill.fileSize / 1024), ',', '')} + ' KB'"></span>
-                            &nbsp;•&nbsp;
-                            <span th:text="${#dates.format(primaryBill.uploadedAt, 'dd MMM yyyy')}"></span>
-                        </small>
+            <div class="card-body tab-content">
+                <div class="tab-pane fade show active" id="billPane" role="tabpanel">
+                    <div class="mb-2">
+                        <span th:if="${primaryBill != null}" class="badge bg-success">Attached — served by "View Invoice"</span>
+                        <span th:if="${primaryBill == null}" class="badge bg-secondary">None attached — app will generate</span>
                     </div>
-                    <div class="btn-group btn-group-sm">
-                        <a th:href="@{/documents/{id}/view(id=${primaryBill.id})}" target="_blank" class="btn btn-outline-info">
-                            <i class="bi bi-eye"></i> View
-                        </a>
-                        <a th:href="@{/documents/{id}/download(id=${primaryBill.id})}" class="btn btn-outline-primary">
-                            <i class="bi bi-download"></i>
-                        </a>
-                        <form method="post" th:action="@{/documents/{id}/delete(id=${primaryBill.id})}" style="display:inline;">
+                    <div th:if="${primaryBill != null}" class="d-flex align-items-center justify-content-between mb-3 p-2 bg-light rounded">
+                        <div>
+                            <i class="bi bi-file-earmark-pdf"></i>
+                            <strong th:text="${primaryBill.fileName}"></strong>
+                            <small class="text-muted ms-2">
+                                <span th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(primaryBill.fileSize / 1024), ',', '')} + ' KB'"></span>
+                                &nbsp;•&nbsp;
+                                <span th:text="${#dates.format(primaryBill.uploadedAt, 'dd MMM yyyy')}"></span>
+                            </small>
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <a th:href="@{/documents/{id}/view(id=${primaryBill.id})}" target="_blank" class="btn btn-outline-info">
+                                <i class="bi bi-eye"></i> View
+                            </a>
+                            <a th:href="@{/documents/{id}/download(id=${primaryBill.id})}" class="btn btn-outline-primary">
+                                <i class="bi bi-download"></i>
+                            </a>
+                            <form method="post" th:action="@{/documents/{id}/delete(id=${primaryBill.id})}" style="display:inline;">
+                                <input type="hidden" name="transactionId" th:value="${transaction.id}">
+                                <button type="submit" class="btn btn-outline-danger"
+                                        onclick="return confirm('Remove the stored bill? The app-generated invoice will be shown instead.')">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    <div th:if="${transaction.id}">
+                        <form method="post" action="/documents/upload" enctype="multipart/form-data">
                             <input type="hidden" name="transactionId" th:value="${transaction.id}">
-                            <button type="submit" class="btn btn-outline-danger"
-                                    onclick="return confirm('Remove the stored bill? The app-generated invoice will be shown instead.')">
-                                <i class="bi bi-trash"></i>
-                            </button>
+                            <input type="hidden" name="kind" value="PRIMARY_BILL">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <input type="file" name="file" class="form-control" required accept=".pdf,.jpg,.jpeg,.png">
+                                    <small class="text-muted" th:if="${primaryBill == null}">Upload the real invoice PDF/image. "View Invoice" will serve this.</small>
+                                    <small class="text-muted" th:if="${primaryBill != null}">Uploading a new file <strong>replaces</strong> the current bill above.</small>
+                                </div>
+                                <div class="col-md-4">
+                                    <button type="submit" class="btn btn-sm btn-primary w-100">
+                                        <i class="bi bi-upload"></i> <span th:text="${primaryBill == null ? 'Attach Bill' : 'Replace Bill'}"></span>
+                                    </button>
+                                </div>
+                            </div>
                         </form>
                     </div>
                 </div>
-                <div th:if="${transaction.id}">
-                    <form method="post" action="/documents/upload" enctype="multipart/form-data">
-                        <input type="hidden" name="transactionId" th:value="${transaction.id}">
-                        <input type="hidden" name="kind" value="PRIMARY_BILL">
-                        <div class="row">
-                            <div class="col-md-8">
-                                <input type="file" name="file" class="form-control" required accept=".pdf,.jpg,.jpeg,.png">
-                                <small class="text-muted" th:if="${primaryBill == null}">Upload the real invoice PDF/image. "View Invoice" will serve this.</small>
-                                <small class="text-muted" th:if="${primaryBill != null}">Uploading a new file <strong>replaces</strong> the current bill above.</small>
+                <div class="tab-pane fade" id="supportingPane" role="tabpanel">
+                    <p class="small text-muted">Transport, e-way, clearance, etc.</p>
+                    <div th:if="${transaction.id}" class="mb-3">
+                        <form method="post" action="/documents/upload" enctype="multipart/form-data">
+                            <input type="hidden" name="transactionId" th:value="${transaction.id}">
+                            <input type="hidden" name="kind" value="SUPPORTING">
+                            <div class="row g-2">
+                                <div class="col-md-5">
+                                    <input type="file" name="file" class="form-control" required
+                                           accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+                                    <small class="text-muted">Max 5MB</small>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="text" name="category" class="form-control" placeholder="Category" maxlength="100">
+                                </div>
+                                <div class="col-md-3">
+                                    <input type="text" name="notes" class="form-control" placeholder="Notes (optional)" maxlength="500">
+                                </div>
+                                <div class="col-md-2">
+                                    <button type="submit" class="btn btn-sm btn-success w-100">
+                                        <i class="bi bi-upload"></i> Upload
+                                    </button>
+                                </div>
                             </div>
-                            <div class="col-md-4">
-                                <button type="submit" class="btn btn-sm btn-primary w-100">
-                                    <i class="bi bi-upload"></i> <span th:text="${primaryBill == null ? 'Attach Bill' : 'Replace Bill'}"></span>
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
+                        </form>
+                    </div>
 
-        <!-- Supporting Documents (0..N) -->
-        <div class="card mt-4">
-            <div class="card-header">
-                <h6 class="card-title mb-0"><i class="bi bi-paperclip"></i> Supporting Documents
-                    <small class="text-muted fw-normal">(transport, e-way, clearance, etc.)</small>
-                </h6>
-            </div>
-            <div class="card-body">
-                <div th:if="${transaction.id}" class="mb-3">
-                    <form method="post" action="/documents/upload" enctype="multipart/form-data">
-                        <input type="hidden" name="transactionId" th:value="${transaction.id}">
-                        <input type="hidden" name="kind" value="SUPPORTING">
-                        <div class="row g-2">
-                            <div class="col-md-5">
-                                <input type="file" name="file" class="form-control" required
-                                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
-                                <small class="text-muted">Max 5MB</small>
-                            </div>
-                            <div class="col-md-2">
-                                <input type="text" name="category" class="form-control" placeholder="Category" maxlength="100">
-                            </div>
-                            <div class="col-md-3">
-                                <input type="text" name="notes" class="form-control" placeholder="Notes (optional)" maxlength="500">
-                            </div>
-                            <div class="col-md-2">
-                                <button type="submit" class="btn btn-sm btn-success w-100">
-                                    <i class="bi bi-upload"></i> Upload
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-
-                <div th:if="${supportingDocs != null and not supportingDocs.empty}" class="table-responsive">
-                    <table class="table table-sm mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>File Name</th>
-                                <th>Category</th>
-                                <th>Size</th>
-                                <th>Uploaded</th>
-                                <th>Notes</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:each="doc : ${supportingDocs}">
-                                <td><i class="bi bi-file"></i> <span th:text="${doc.fileName}"></span></td>
-                                <td><small th:text="${doc.category ?: '-'}"></small></td>
-                                <td><small th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(doc.fileSize / 1024), ',', '')} + ' KB'"></small></td>
-                                <td><small th:text="${#dates.format(doc.uploadedAt, 'dd MMM yyyy')}"></small></td>
-                                <td><small th:text="${doc.notes ?: '-'}" class="text-muted"></small></td>
-                                <td>
-                                    <a th:href="@{/documents/{id}/view(id=${doc.id})}" target="_blank" class="btn btn-sm btn-outline-info">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-sm btn-outline-primary">
-                                        <i class="bi bi-download"></i>
-                                    </a>
-                                    <form method="post" th:action="@{/documents/{id}/delete(id=${doc.id})}" style="display: inline;">
-                                        <input type="hidden" name="transactionId" th:value="${transaction.id}">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this document?')">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div th:if="${supportingDocs == null or supportingDocs.empty}" class="text-muted small">
-                    No supporting documents attached.
+                    <div th:if="${supportingDocs != null and not supportingDocs.empty}" class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>File Name</th>
+                                    <th>Category</th>
+                                    <th>Size</th>
+                                    <th>Uploaded</th>
+                                    <th>Notes</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="doc : ${supportingDocs}">
+                                    <td><i class="bi bi-file"></i> <span th:text="${doc.fileName}"></span></td>
+                                    <td><small th:text="${doc.category ?: '-'}"></small></td>
+                                    <td><small th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(doc.fileSize / 1024), ',', '')} + ' KB'"></small></td>
+                                    <td><small th:text="${#dates.format(doc.uploadedAt, 'dd MMM yyyy')}"></small></td>
+                                    <td><small th:text="${doc.notes ?: '-'}" class="text-muted"></small></td>
+                                    <td>
+                                        <a th:href="@{/documents/{id}/view(id=${doc.id})}" target="_blank" class="btn btn-sm btn-outline-info">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-download"></i>
+                                        </a>
+                                        <form method="post" th:action="@{/documents/{id}/delete(id=${doc.id})}" style="display: inline;">
+                                            <input type="hidden" name="transactionId" th:value="${transaction.id}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this document?')">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div th:if="${supportingDocs == null or supportingDocs.empty}" class="text-muted small">
+                        No supporting documents attached.
+                    </div>
                 </div>
             </div>
         </div>
@@ -624,28 +626,6 @@ function hideStockInfo() {
                 if (!confirm('Are you sure you want to delete this payment?')) return;
                 fetch('/transactions/' + transactionId + '/delete-payment/' + paymentId, { method: 'POST' })
                     .then(r => { if (r.ok) window.location.reload(); else alert('Delete failed'); });
-            }
-
-            function clearAllPayments() {
-                if (confirm('Are you sure you want to clear ALL payments?')) {
-                    fetch('/transactions/' + transactionId + '/clear-payments', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded',
-                        }
-                    })
-                    .then(response => {
-                        if (response.ok) {
-                            window.location.reload();
-                        } else {
-                            alert('Error clearing payments');
-                        }
-                    })
-                    .catch(error => {
-                        console.error('Error:', error);
-                        alert('Error clearing payments');
-                    });
-                }
             }
 
             // SINGLE toggle function

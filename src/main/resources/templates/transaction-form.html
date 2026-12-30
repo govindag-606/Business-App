@@ -16,12 +16,6 @@
         .stock-error {
             color: #dc3545;
         }
-        .advance-section {
-            background-color: #f8f9fa;
-            padding: 15px;
-            border-radius: 5px;
-            margin: 15px 0;
-        }
     </style>
 </head>
 <body>
@@ -42,10 +36,6 @@
                 <form th:action="@{/transactions}" method="post" enctype="multipart/form-data" onsubmit="return validateTransactionForm()">
                 <div id="validationErrors" style="display: none;"></div>
 
-
-                    <!-- Hidden fields for advance usage -->
-                    <input type="hidden" id="useAdvanceField" name="useAdvance" value="false">
-                    <input type="hidden" id="advanceAmountField" name="advanceAmount" value="0">
 
                     <div class="row">
                         <div class="col-md-6">
@@ -165,57 +155,25 @@
                         </div>
                     </div>
 
-                    <!-- Initial Payment Section -->
+                    <!-- Payment Section -->
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="initialAmount" class="form-label">Initial Payment (₹)</label>
-                                <input type="number" class="form-control" id="initialAmount" name="paidAmount"
+                                <label for="amountReceivedNow" class="form-label">Amount received now (₹)</label>
+                                <input type="number" class="form-control" id="amountReceivedNow" name="amountReceivedNow"
                                        step="0.01" min="0" value="0" oninput="updateAmounts()">
-                                <small class="text-muted">Cash paid at transaction time.</small>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="initialAccountId" class="form-label">Payment Account</label>
-                                <select class="form-control" id="initialAccountId" name="initialAccountId">
-                                    <option value="">— Default Cash in Hand —</option>
-                                    <option th:each="acct : ${accounts}"
-                                            th:value="${acct.id}"
-                                            th:text="${acct.accountHolderName + ' (' + acct.type + ')'}"></option>
+                                <label for="paymentSource" class="form-label">Source</label>
+                                <select class="form-control" id="paymentSource" name="paymentSource" onchange="updateAmounts()">
+                                    <option value="CASH">CASH</option>
+                                    <option th:each="acct : ${accounts}" th:if="${acct.type.name() == 'BANK'}"
+                                            th:value="${acct.id}" th:text="${acct.accountHolderName}"></option>
+                                    <option value="ADVANCE" id="advanceOption" hidden disabled>ADVANCE</option>
                                 </select>
-                                <small class="text-muted">Cash/Bank account where this payment lands.</small>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Advance Payment Section -->
-                    <div class="advance-section">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-check form-switch mb-3">
-                                    <input class="form-check-input" type="checkbox" id="useAdvanceCheck"
-                                           onchange="toggleAdvance()">
-                                    <label class="form-check-label fw-bold" for="useAdvanceCheck">
-                                        Use Advance Payment
-                                    </label>
-                                </div>
-                                <div id="advanceBalanceInfo" style="display: none;">
-                                    <small class="text-muted">
-                                        Available Advance: <span id="availableAdvance" class="fw-bold text-success">₹0.00</span>
-                                    </small>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="mb-3" id="advanceAmountSection" style="display: none;">
-                                    <label for="advanceAmount" class="form-label fw-bold">Advance Amount (₹)</label>
-                                    <input type="number" class="form-control" id="advanceAmount"
-                                           step="0.01" min="0" value="0" oninput="updateAmounts()">
-                                    <small class="text-danger" id="advanceError" style="display: none;"></small>
-                                    <small class="text-muted">
-                                        Maximum: <span id="maxAdvanceAmount" class="fw-bold">₹0.00</span>
-                                    </small>
-                                </div>
+                                <small class="text-muted" id="advanceHelp"></small>
                             </div>
                         </div>
                     </div>
@@ -236,83 +194,83 @@
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="vehicleNumber" class="form-label">Vehicle Number</label>
-                                <input type="text" class="form-control" id="vehicleNumber" name="vehicleNumber" maxlength="50">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="paymentTerms" class="form-label">Payment Terms</label>
-                                <input type="text" class="form-control" id="paymentTerms" name="paymentTerms" maxlength="100">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="mb-3">
                                 <label for="dueDate" class="form-label">Due Date</label>
                                 <input type="date" class="form-control" id="dueDate" name="dueDate">
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
-                                <input type="text" class="form-control" id="ewayBillNumber" name="ewayBillNumber" maxlength="20">
+                    </div>
+
+                    <details class="mb-3">
+                        <summary class="fw-semibold mb-2">Transport &amp; terms (optional)</summary>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="vehicleNumber" class="form-label">Vehicle Number</label>
+                                    <input type="text" class="form-control" id="vehicleNumber" name="vehicleNumber" maxlength="50">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="paymentTerms" class="form-label">Payment Terms</label>
+                                    <input type="text" class="form-control" id="paymentTerms" name="paymentTerms" maxlength="100">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="ewayBillNumber" class="form-label">E-Way Bill Number</label>
+                                    <input type="text" class="form-control" id="ewayBillNumber" name="ewayBillNumber" maxlength="20">
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    </details>
 
                     <div class="mb-3">
                         <label for="remarks" class="form-label">Remarks</label>
                         <textarea class="form-control" id="remarks" name="remarks" rows="3" maxlength="500"></textarea>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="notes" class="form-label"><i class="bi bi-sticky"></i> Quick Notes / Memo</label>
-                        <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="1000"
-                                  placeholder="Internal notes, follow-ups, or context (not shown on invoice)"></textarea>
-                    </div>
-
                     <!-- Invoice addresses (optional). Blank = invoice falls back to party / firm address. -->
-                    <div class="row">
-                        <div class="col-md-6" data-address-block>
-                            <div class="mb-3">
-                                <label for="shippingAddress" class="form-label">Shipping Address</label>
-                                <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
-                                    <option value="">— Pick saved address —</option>
-                                    <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
-                                </select>
-                                <textarea class="form-control" id="shippingAddress" name="shippingAddress" rows="2"
-                                          maxlength="600" minlength="5" data-addr-text
-                                          placeholder="Blank = party's billing address"></textarea>
-                                <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
-                                    <span class="input-group-text">Pincode</span>
-                                    <input type="text" maxlength="6" class="form-control" data-pincode
-                                           placeholder="→ auto city/state" pattern="[0-9]{6}">
+                    <details class="mb-3">
+                        <summary class="fw-semibold mb-2">Ship to / dispatch from a different address (optional)</summary>
+                        <div class="row">
+                            <div class="col-md-6" data-address-block>
+                                <div class="mb-3">
+                                    <label for="shippingAddress" class="form-label">Shipping Address</label>
+                                    <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
+                                        <option value="">— Pick saved address —</option>
+                                        <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
+                                    </select>
+                                    <textarea class="form-control" id="shippingAddress" name="shippingAddress" rows="2"
+                                              maxlength="600" minlength="5" data-addr-text
+                                              placeholder="Blank = party's billing address"></textarea>
+                                    <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
+                                        <span class="input-group-text">Pincode</span>
+                                        <input type="text" maxlength="6" class="form-control" data-pincode
+                                               placeholder="→ auto city/state" pattern="[0-9]{6}">
+                                    </div>
+                                    <div class="form-text">New addresses are saved automatically for reuse.</div>
                                 </div>
-                                <div class="form-text">New addresses are saved automatically for reuse.</div>
+                            </div>
+                            <div class="col-md-6" data-address-block>
+                                <div class="mb-3">
+                                    <label for="dispatchFrom" class="form-label">Dispatch From</label>
+                                    <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
+                                        <option value="">— Pick saved address —</option>
+                                        <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
+                                    </select>
+                                    <textarea class="form-control" id="dispatchFrom" name="dispatchFrom" rows="2"
+                                              maxlength="600" minlength="5" data-addr-text
+                                              placeholder="Blank = firm address from Settings"></textarea>
+                                    <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
+                                        <span class="input-group-text">Pincode</span>
+                                        <input type="text" maxlength="6" class="form-control" data-pincode
+                                               placeholder="→ auto city/state" pattern="[0-9]{6}">
+                                    </div>
+                                    <div class="form-text">New addresses are saved automatically for reuse.</div>
+                                </div>
                             </div>
                         </div>
-                        <div class="col-md-6" data-address-block>
-                            <div class="mb-3">
-                                <label for="dispatchFrom" class="form-label">Dispatch From</label>
-                                <select class="form-select mb-2" data-addr-pick th:if="${!savedAddresses.isEmpty()}">
-                                    <option value="">— Pick saved address —</option>
-                                    <option th:each="addr : ${savedAddresses}" th:value="${addr.address}" th:text="${addr.label}"></option>
-                                </select>
-                                <textarea class="form-control" id="dispatchFrom" name="dispatchFrom" rows="2"
-                                          maxlength="600" minlength="5" data-addr-text
-                                          placeholder="Blank = firm address from Settings"></textarea>
-                                <div class="input-group input-group-sm mt-1" style="max-width: 240px;">
-                                    <span class="input-group-text">Pincode</span>
-                                    <input type="text" maxlength="6" class="form-control" data-pincode
-                                           placeholder="→ auto city/state" pattern="[0-9]{6}">
-                                </div>
-                                <div class="form-text">New addresses are saved automatically for reuse.</div>
-                            </div>
-                        </div>
-                    </div>
+                    </details>
 
                     <!-- Primary Bill / Tax Invoice (0 or 1) -->
                     <div class="card mt-3 mb-3 border-primary">
@@ -360,7 +318,7 @@
             // State variables
             window.currentStock = 0;
             let stockUnit = 'KG';
-            let partyAdvanceTotal = 0;
+            let partyAdvance = 0;
             // Helper to format currency
             function formatCurrency(amount) {
                 return '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -479,7 +437,6 @@ function loadProductStock() {
                 updateAmounts();
             }
 
-            // Validate and clamp advance amount input
             // Update total, paid, due amounts and validate stock
             function updateAmounts() {
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
@@ -490,18 +447,17 @@ function loadProductStock() {
                 // Mirrors Transaction.applyProductGst (server is the source of truth).
                 const gst = Math.round(Math.max(0, quantity * rate - discount) * gstRate) / 100;
                 document.getElementById('gstAmount').value = gst.toFixed(2);
-                const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
-                const useAdvance = document.getElementById('useAdvanceCheck').checked;
-                const advance = useAdvance ? (parseFloat(document.getElementById('advanceAmount').value) || 0) : 0;
+                const amountInput = document.getElementById('amountReceivedNow');
+                const paid = parseFloat(amountInput.value) || 0;
 
                 const total = Math.max(0, quantity * rate - discount + gst);
-                const paid = initial + advance;
                 const due = total - paid;
 
                 document.getElementById('totalAmount').textContent = formatCurrency(total);
                 document.getElementById('paidAmount').textContent = formatCurrency(paid);
                 document.getElementById('dueAmount').textContent = formatCurrency(due);
-                document.getElementById('initialAmount').max = total || '';
+                const fromAdvance = document.getElementById('paymentSource').value === 'ADVANCE';
+                amountInput.max = (fromAdvance ? Math.min(total, partyAdvance) : total) || '';
 
                 const paidAmountDisplay = document.getElementById('paidAmount');
                 if (paid > total) {
@@ -511,10 +467,6 @@ function loadProductStock() {
                     paidAmountDisplay.classList.remove('text-danger');
                     paidAmountDisplay.classList.add('text-success');
                 }
-
-                // Update hidden fields for submission
-                document.getElementById('useAdvanceField').value = useAdvance ? 'true' : 'false';
-                document.getElementById('advanceAmountField').value = advance;
 
                 // Stock validation for SALE
                 const type = document.getElementById('type').value;
@@ -528,69 +480,38 @@ function loadProductStock() {
                         document.getElementById('availableStock').classList.remove('stock-error');
                     }
                 }
-
-                // If advance is enabled, reload advance balance with new due
-                if (useAdvance) {
-                    loadAdvanceBalance();
-                }
             }
 
-            // Toggle advance section and load balance
-            function toggleAdvance() {
-                const useAdvance = document.getElementById('useAdvanceCheck').checked;
-                const advanceSection = document.getElementById('advanceAmountSection');
-                const advanceInfo = document.getElementById('advanceBalanceInfo');
-
-                if (useAdvance) {
-                    advanceSection.style.display = 'block';
-                    advanceInfo.style.display = 'block';
-                    loadAdvanceBalance();
-                } else {
-                    advanceSection.style.display = 'none';
-                    advanceInfo.style.display = 'none';
-                    document.getElementById('advanceAmount').value = 0;
-                    updateAmounts();
-                }
-            }
-
-            // Load advance balance from party
+            // Offer ADVANCE as a source only when this party has a usable advance for this type
             function loadAdvanceBalance() {
                 const partyId = document.getElementById('party').value;
                 const type = document.getElementById('type').value;
-                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
-                const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const discount = parseFloat(document.getElementById('discountAmount').value) || 0;
-                const initial = parseFloat(document.getElementById('initialAmount').value) || 0;
-                // Unpaid balance BEFORE applying the typed advance — so the server's
-                // maxAdvance reflects the real ceiling, not a moving target that goes
-                // negative when the user overshoots.
-                const dueBeforeAdvance = Math.max(0, (quantity * rate - discount) - initial);
+
+                const show = available => {
+                    partyAdvance = available;
+                    const option = document.getElementById('advanceOption');
+                    option.hidden = option.disabled = available <= 0;
+                    if (option.disabled && option.selected) document.getElementById('paymentSource').value = 'CASH';
+                    document.getElementById('advanceHelp').textContent =
+                        available > 0 ? 'Available advance (ADVANCE): ' + formatCurrency(available) : '';
+                    updateAmounts();
+                };
 
                 if (!partyId || !type) {
+                    show(0);
                     return;
                 }
 
-                fetch(`/api/parties/${partyId}/available-advance?dueAmount=${dueBeforeAdvance}&transactionType=${type}`)
+                fetch(`/api/parties/${partyId}/available-advance?transactionType=${type}`)
                     .then(response => response.json())
                     .then(data => {
-                        const available = data.availableAdvance || 0;
-                        const maxAdvance = Math.max(0, data.maxAdvance || 0);
-
-                        document.getElementById('availableAdvance').textContent = formatCurrency(available);
-                        document.getElementById('maxAdvanceAmount').textContent = formatCurrency(maxAdvance);
-                        // Only set max when it's positive; clearing the attribute
-                        // avoids the browser's native "min > max" error when no
-                        // advance is allowed.
-                        if (maxAdvance > 0) {
-                            document.getElementById('advanceAmount').max = maxAdvance;
-                        } else {
-                            document.getElementById('advanceAmount').removeAttribute('max');
-                        }
-
-                        partyAdvanceTotal = available;
+                        // Ignore a late reply for a party/type no longer selected
+                        if (partyId !== document.getElementById('party').value || type !== document.getElementById('type').value) return;
+                        show(data.availableAdvance || 0);
                     })
                     .catch(error => {
                         console.error('Error loading advance balance:', error);
+                        show(0);
                     });
             }
 
@@ -607,19 +528,9 @@ function loadProductStock() {
                     updateTransactionType();
                 }
 
-                // Add listener to party change to reload advance if advance section open
-                document.getElementById('party').addEventListener('change', function() {
-                    if (document.getElementById('useAdvanceCheck').checked) {
-                        loadAdvanceBalance();
-                    }
-                });
-
-                // Add listener to type change for advance
-                document.getElementById('type').addEventListener('change', function() {
-                    if (document.getElementById('useAdvanceCheck').checked) {
-                        loadAdvanceBalance();
-                    }
-                });
+                document.getElementById('party').addEventListener('change', loadAdvanceBalance);
+                document.getElementById('type').addEventListener('change', loadAdvanceBalance);
+                loadAdvanceBalance();
 
                 // Initial update
                 updateAmounts();
@@ -644,9 +555,8 @@ function validateTransactionForm(formId) {
     const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
     const rate = parseFloat(document.getElementById('rate')?.value) || 0;
     const discount = parseFloat(document.getElementById('discountAmount')?.value) || 0;
-    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
-    const useAdvance = document.getElementById('useAdvanceCheck')?.checked;
-    const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmount')?.value) || 0) : 0;
+    const received = parseFloat(document.getElementById('amountReceivedNow')?.value) || 0;
+    const fromAdvance = document.getElementById('paymentSource')?.value === 'ADVANCE';
     
     // Validation rules (mirrors backend InputValidator)
     if (!party) {
@@ -677,15 +587,13 @@ function validateTransactionForm(formId) {
     }
 
     // CRITICAL VALIDATION: Paid amount cannot exceed transaction amount
-    const totalPaid = initialAmount + advanceAmount;
-    if (totalPaid > amount) {
-        errors.push(`❌ OVERPAYMENT ERROR: Total paid (₹${totalPaid.toFixed(2)}) exceeds transaction amount (₹${amount.toFixed(2)}) by ₹${(totalPaid - amount).toFixed(2)}`);
+    if (received > amount) {
+        errors.push(`❌ OVERPAYMENT ERROR: Total paid (₹${received.toFixed(2)}) exceeds transaction amount (₹${amount.toFixed(2)}) by ₹${(received - amount).toFixed(2)}`);
     }
 
     // Advance validation
-    const maxAdvance = parseFloat(document.getElementById('advanceAmount')?.max) || 0;
-    if (useAdvance && advanceAmount > maxAdvance && maxAdvance > 0) {
-        errors.push(`Advance amount (₹${advanceAmount.toFixed(2)}) exceeds maximum (₹${maxAdvance.toFixed(2)})`);
+    if (fromAdvance && received > partyAdvance) {
+        errors.push(`Advance amount (₹${received.toFixed(2)}) exceeds available advance (₹${partyAdvance.toFixed(2)})`);
     }
 
     // Stock validation for SALE
@@ -737,64 +645,6 @@ function displayValidationErrors(errors) {
     errorContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
     
     return false;
-}
-
-// Similar validator for edit form
-function validateTransactionEditForm(formId) {
-    const errors = [];
-
-    const party = document.getElementById('party')?.value;
-    const product = document.getElementById('product')?.value;
-    const type = document.getElementById('type')?.value;
-    const quantity = parseFloat(document.getElementById('quantity')?.value) || 0;
-    const rate = parseFloat(document.getElementById('rate')?.value) || 0;
-    const discount = parseFloat(document.getElementById('discountAmount')?.value) || 0;
-    const initialAmount = parseFloat(document.getElementById('initialAmount')?.value) || 0;
-    const useAdvance = document.getElementById('useAdvanceEdit')?.checked;
-    const advanceAmount = useAdvance ? (parseFloat(document.getElementById('advanceAmountEdit')?.value) || 0) : 0;
-
-    if (!party) {
-        errors.push("Party must be selected");
-    }
-
-    if (!product) {
-        errors.push("Product must be selected");
-    }
-
-    if (!type) {
-        errors.push("Transaction type must be specified");
-    } else if (!['PURCHASE', 'SALE'].includes(type)) {
-        errors.push("Invalid transaction type");
-    }
-
-    if (quantity <= 0) {
-        errors.push("Quantity must be greater than zero");
-    }
-
-    if (rate <= 0) {
-        errors.push("Rate must be greater than zero");
-    }
-
-    const amount = Math.max(0, quantity * rate - discount);
-    if (amount <= 0) {
-        errors.push("Amount must be greater than zero");
-    }
-
-    // Advance validation
-    const maxAdvance = parseFloat(document.getElementById('advanceAmountEdit')?.max) || 0;
-    if (useAdvance && advanceAmount > maxAdvance && maxAdvance > 0) {
-        errors.push(`Advance amount exceeds maximum`);
-    }
-
-    // Stock validation
-    if (type === 'SALE') {
-        const availableForEdit = window.availableForEdit || 0;
-        if (quantity > availableForEdit) {
-            errors.push(`Quantity exceeds available stock for editing`);
-        }
-    }
-
-    return displayValidationErrors(errors);
 }
 
         </script>
