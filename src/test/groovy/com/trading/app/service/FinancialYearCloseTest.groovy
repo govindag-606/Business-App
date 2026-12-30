@@ -122,20 +122,6 @@ class FinancialYearCloseTest {
     }
 
     @Test
-    void adjustmentEntryCanBeCreatedForClosedYear() {
-        financialYearService.closeFinancialYear(PAST_FY)
-
-        // createAdjustmentEntry always books a PURCHASE, so only a supplier party passes validation
-        // (open design point: direction for buyers, and it posts no journal yet).
-        def supplier = partyRepository.findById(partyService.createParty(
-            new Party(name: "FY Supplier ${System.nanoTime()}" as String, type: PartyType.SUPPLIER)).id).get()
-        def adj = financialYearService.createAdjustmentEntry(PAST_FY, "Rate correction", 50.0G, supplier)
-
-        assertEquals(TransactionCategory.CASH_ONLY, adj.transactionCategory)
-        assertNotNull(adj.closedAt)
-    }
-
-    @Test
     void closingMovesProfitToCapitalAndClosedYearPnlStillShowsItsFigures() {
         financialYearService.closeFinancialYear(PAST_FY)
 

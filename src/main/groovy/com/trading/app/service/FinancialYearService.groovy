@@ -180,59 +180,6 @@ class FinancialYearService {
     }
 
     /**
-     * Create an adjustment entry for a closed FY.
-     * Used for corrections/reversals after financial year is locked.
-     * Marked clearly as an adjustment so it appears separately in reports.
-     * @param party Required: the party this adjustment affects (buyer/supplier being corrected)
-     * @throws IllegalStateException if FY not closed, amount invalid, or party null
-     */
-    @Transactional
-    Transaction createAdjustmentEntry(String financialYear, String description, BigDecimal amount, com.trading.app.entity.party.Party party) {
-        // Validate party
-        if (party == null) {
-            throw new IllegalStateException("Adjustment entry requires party (buyer/supplier being corrected)")
-        }
-
-        // Validate amount
-        if (amount == null || amount <= 0.0G) {
-            throw new IllegalStateException("Adjustment amount must be positive, got: $amount")
-        }
-        if (amount > 99999999.0G) {
-            throw new IllegalStateException("Adjustment amount exceeds maximum allowed: $amount")
-        }
-
-        // Validate FY is closed
-        List<String> closedYears = getClosedFinancialYears()
-        if (!closedYears.contains(financialYear)) {
-            throw new IllegalStateException("Cannot create adjustment: financial year $financialYear is not closed. Closed years: ${closedYears}")
-        }
-
-        // Validate description (trim and check for empty/spaces)
-        String trimmedDesc = description?.trim() ?: ""
-        if (trimmedDesc.isEmpty()) {
-            throw new IllegalStateException("Adjustment description required (cannot be blank or whitespace-only)")
-        }
-
-        // Create a special CASH_ONLY adjustment transaction marked with prefix
-        // Type: PURCHASE for debits (corrections reducing sales), SALE for credits (adding back)
-        def adjustment = new Transaction(
-            invoiceNumber: "ADJ-${financialYear}-${System.currentTimeMillis().toString()[-6..-1]}",
-            party: party,  // Required: the party this adjustment affects
-            type: com.trading.app.entity.ledger.TransactionType.PURCHASE,  // Correction type: debits reduce revenue
-            transactionCategory: com.trading.app.entity.ledger.TransactionCategory.CASH_ONLY,
-            // Transaction derives amount from quantity × rate on save, so book it as 1 × amount.
-            quantity: 1.0G,
-            rate: amount,
-            amount: amount,
-            remarks: "ADJUSTMENT (FY ${financialYear}): ${trimmedDesc}",
-            financialYear: financialYear,
-            closedAt: new Date()  // Mark as part of closed FY
-        )
-
-        return transactionRepository.save(adjustment)
-    }
-
-    /**
      * List all closed financial years (sorted newest first).
      * Cached to avoid repeated full-table scans. Invalidated when FY is closed.
      */

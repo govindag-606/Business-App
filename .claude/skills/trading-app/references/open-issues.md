@@ -21,7 +21,6 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | L46c | No credit/debit notes | (missing) |
 | L46d | Bulk-import UPDATE never re-posts journal | service/BulkImportService.groovy:235 |
 | L46e | PROPRIETOR cash payments go to advances | service/PartyLedgerAccountService.groovy:95 |
-| #08b | `createAdjustmentEntry` has no caller, posts no journal | service/FinancialYearService.groovy:190 |
 | #15 | `TransactionStatus` has one value; use case unknown | entity/ledger/TransactionStatus.groovy |
 | SG65 | Multi-line bill import saves only first line | controller/BillImportController.groovy:253 |
 | SG67 | Backups don't include attachment files | service/DataPortabilityService.groovy |
@@ -65,8 +64,9 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW8 | Flyway 9.22.3 → 10.22.0 (H2 2.x compatible); baseline 214/0/4/2 preserved | pending |
 | L46g | Transaction create form already had transactionDate field (stale) | n/a |
 | NEW-Q | 4 single-use exceptions collapsed to ValidationException (AdvanceBalance/BusinessRuleViolation/InvalidProduct/Reconciliation deleted) | 90f5a02 |
-| #09 | Deactivate confirm text now honest ("Only works if no payments…reference it; otherwise refused") | pending |
-| OI46 (unused) | validatePhone + validateStringMinLength deleted (no callers) | pending |
+| #09 | Deactivate confirm text now honest ("Only works if no payments…reference it; otherwise refused") | b2643d0 |
+| #08b | `createAdjustmentEntry` + its test deleted (no production caller, posted no journal) | pending |
+| OI46 (unused) | validatePhone + validateStringMinLength deleted (no callers) | b2643d0 |
 
 ## WONTFIX (owner)
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, round-off, intra-state e-way bill)
