@@ -45,8 +45,9 @@ class TransactionService {
     @PackageScope final PartyLedgerAccountService partyLedgerAccountService
     @PackageScope final AccountRepository accountRepository
     @PackageScope final com.trading.app.repository.JournalEntryRepository journalEntryRepository
+    @PackageScope final TransactionQueryService transactionQueryService
 
-    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService, InvoiceSequenceService invoiceSequenceService, DocumentService documentService, JournalService journalService, PartyLedgerAccountService partyLedgerAccountService, AccountRepository accountRepository, com.trading.app.repository.JournalEntryRepository journalEntryRepository) {
+    TransactionService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductService productService, InventoryService inventoryService, AccountService accountService, InputValidator inputValidator, BalanceCalculator balanceCalculator, TransactionValidator transactionValidator, PaymentService paymentService, AdvanceService advanceService, FinancialYearService financialYearService, InvoiceSequenceService invoiceSequenceService, DocumentService documentService, JournalService journalService, PartyLedgerAccountService partyLedgerAccountService, AccountRepository accountRepository, com.trading.app.repository.JournalEntryRepository journalEntryRepository, TransactionQueryService transactionQueryService) {
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
         this.productService = productService
@@ -64,6 +65,7 @@ class TransactionService {
         this.partyLedgerAccountService = partyLedgerAccountService
         this.accountRepository = accountRepository
         this.journalEntryRepository = journalEntryRepository
+        this.transactionQueryService = transactionQueryService
     }
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
@@ -628,62 +630,23 @@ class TransactionService {
     }
 
     // ─── QUERIES ─────────────────────────────────────────────────────────────
+    // NEW7: logic lives in TransactionQueryService; these are thin delegators so existing
+    // callers (TransactionController, TransactionPaymentController, …) need no change.
 
-    @Transactional(readOnly = true)
     List<TransactionDTO> getAllTransactions() {
-        def transactions = transactionRepository.findAllByOrderByTransactionDateDesc()
-        transactions.each { t ->
-            t.paymentHistory?.size() // force-load lazy collection
-            // Templates and edit-form controller read payment.account.id/.name; with OSIV
-            // off, each PaymentHistory's LAZY @ManyToOne account must be touched here.
-            t.paymentHistory?.each { p -> p.account?.accountHolderName }
-            t.updatePaymentState()
-        }
-        def dtos = transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
-        decoratePrimaryBillFlag(dtos)
-        return dtos
+        transactionQueryService.getAllTransactions()
     }
 
-    /** One batch query → O(1) marks dtos that have a stored primary bill (avoids N+1 on list page). */
-    private void decoratePrimaryBillFlag(List<TransactionDTO> dtos) {
-        if (!dtos) return
-        def ids = dtos.collect { it.id }.findAll { it != null }
-        if (!ids) return
-        def withBill = documentService.findTxnIdsWithPrimaryBill(ids)
-        dtos.each { it.hasPrimaryBill = withBill.contains(it.id) }
-    }
-
-    @Transactional(readOnly = true)
     Transaction findById(Long id) {
-        transactionRepository.findById(id).orElse(null)
+        transactionQueryService.findById(id)
     }
 
-    @Transactional(readOnly = true)
     TransactionDTO getById(Long id) {
-        def t = transactionRepository.findById(id)
-            .orElseThrow { new InvalidTransactionException("Transaction not found: $id") }
-        t.paymentHistory?.size()
-        // Same lazy-account force-load as getAllTransactions — the edit controller
-        // reads initialPayment.account.id outside the tx boundary.
-        t.paymentHistory?.each { p -> p.account?.accountHolderName }
-        t.updatePaymentState()
-        def dto = new TransactionDTO(t, t.paymentHistory?.size() ?: 0)
-        dto.hasPrimaryBill = documentService.getPrimaryBill(id) != null
-        return dto
+        transactionQueryService.getById(id)
     }
 
-    @Transactional(readOnly = true)
     List<TransactionDTO> findByDateRange(LocalDate fromDate, LocalDate toDate) {
-        LocalDateTime startOfDay = fromDate.atStartOfDay()
-        LocalDateTime endOfDay = toDate.plusDays(1).atStartOfDay()
-
-        def transactions = transactionRepository.findByTransactionDateBetweenWithPayments(startOfDay, endOfDay)
-        transactions.each { t ->
-            t.updatePaymentState()
-        }
-        def dtos = transactions.collect { new TransactionDTO(it, it.paymentHistory?.size() ?: 0) }
-        decoratePrimaryBillFlag(dtos)
-        return dtos
+        transactionQueryService.findByDateRange(fromDate, toDate)
     }
 
     // ─── PRIVATE HELPERS ─────────────────────────────────────────────────────
@@ -698,6 +661,6 @@ class TransactionService {
         transactionValidator.validateStock(transaction.product, allowed, transaction.quantity)
     }
     Long countTransactionsForUser() {
-        return transactionRepository.count() ?: 0L
+        transactionQueryService.countTransactionsForUser()
     }
 }
