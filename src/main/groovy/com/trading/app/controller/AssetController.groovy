@@ -49,6 +49,7 @@ class AssetController {
     }
 
     @PostMapping("/assets")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String create(@ModelAttribute("asset") Asset asset,
                   @RequestParam(name = "paidFromAccountId", required = false) Long paidFromAccountId,
                   RedirectAttributes redirect) {
@@ -65,6 +66,7 @@ class AssetController {
     }
 
     @PostMapping("/assets/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String update(@PathVariable("id") Long id, @ModelAttribute("asset") Asset asset, RedirectAttributes redirect) {
         assetService.update(id, asset)
         redirect.addFlashAttribute("success", "Asset updated.")
@@ -82,6 +84,7 @@ class AssetController {
     // Phase 4b: record straight-line depreciation for all held assets for a period.
     // Posts Dr Depreciation / Cr Fixed Assets for each asset proportional to days held.
     @PostMapping("/assets/record-depreciation")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String recordDepreciation(RedirectAttributes redirect) {
         try {
             int posted = assetService.recordDepreciationForCurrentMonth()
@@ -93,6 +96,7 @@ class AssetController {
     }
 
     @PostMapping("/assets/{id}/dispose")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String dispose(@PathVariable("id") Long id,
                    @RequestParam("disposedOn") String disposedOnStr,
                    @RequestParam(value = "proceeds", required = false, defaultValue = "0") BigDecimal proceeds,

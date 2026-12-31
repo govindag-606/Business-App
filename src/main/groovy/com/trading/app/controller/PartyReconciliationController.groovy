@@ -53,6 +53,7 @@ class PartyReconciliationController {
      * Apply an adjustment to reconcile a confirmed variance.
      */
     @PostMapping("/adjust")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String adjust(@PathVariable("id") Long id,
                   @RequestParam("variance") BigDecimal variance,
                   @RequestParam("reason") String reason,

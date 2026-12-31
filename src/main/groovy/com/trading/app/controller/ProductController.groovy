@@ -58,6 +58,7 @@ class ProductController {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String createProduct(@Valid @ModelAttribute("product") Product product, BindingResult bindingResult,
                          @RequestParam(name = "openingStockTotal", required = false) BigDecimal openingStockTotal,
                          RedirectAttributes redirectAttributes) {
@@ -75,6 +76,7 @@ class ProductController {
     // JSON create for inline add-product from bill-import review (no page reload).
     // ponytail: mirrors createProduct() minus opening stock — bill import doesn't set it.
     @PostMapping(value = "/api", consumes = "application/json", produces = "application/json")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     @ResponseBody
     Map createProductJson(@RequestBody Map body) {
         try {
@@ -107,6 +109,7 @@ class ProductController {
     }
 
     @PostMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String updateProduct(@PathVariable("id") Long id, @Valid @ModelAttribute("product") Product details, BindingResult bindingResult,
                          @RequestParam(name = "openingStockTotal", required = false) BigDecimal openingStockTotal,
                          RedirectAttributes redirectAttributes) {

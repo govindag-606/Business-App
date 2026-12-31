@@ -29,6 +29,7 @@ class AccountTransferController {
 
     /** Create new internal transfer. */
     @PostMapping
+    @PreAuthorize("hasRole('FIRM_EDITOR')")
     String createTransfer(@RequestParam Long fromAccountId,
                           @RequestParam Long toAccountId,
                           @RequestParam BigDecimal amount,
@@ -64,6 +65,7 @@ class AccountTransferController {
 
     /** Mark transfer as reconciled (matched to bank statement). */
     @PostMapping("/{transferId}/reconcile")
+    @PreAuthorize("hasRole('FIRM_EDITOR')")
     String reconcileTransfer(@PathVariable Long transferId,
                              org.springframework.web.servlet.mvc.support.RedirectAttributes redirectAttributes) {
         try {
@@ -77,6 +79,7 @@ class AccountTransferController {
 
     /** Bulk reconcile — kept for programmatic callers. */
     @PostMapping("/api/bulk-reconcile")
+    @PreAuthorize("hasRole('FIRM_EDITOR')")
     @ResponseBody
     Map<String, Object> bulkReconcile(@Valid @RequestBody BulkReconcileRequest request) {
         def reconciled = []

@@ -43,6 +43,7 @@ class TransactionPaymentController {
     }
 
     @PostMapping("/{id}/add-payment")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String addPayment(@PathVariable("id") Long id,
                       @RequestParam("paymentAmount") BigDecimal paymentAmount,
                       @RequestParam(name = "referenceNumber", required = false) String referenceNumber,

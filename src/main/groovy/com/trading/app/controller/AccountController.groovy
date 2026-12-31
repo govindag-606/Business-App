@@ -60,6 +60,7 @@ class AccountController {
     }
 
     @PostMapping("/accounts")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String createAccount(@ModelAttribute("form") @Valid AccountForm form,
                          BindingResult result,
                          Model model,
@@ -115,6 +116,7 @@ class AccountController {
     }
 
     @PostMapping("/accounts/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String updateAccount(@PathVariable("id") Long id,
                          @ModelAttribute("form") @Valid AccountForm form,
                          BindingResult result,
@@ -144,6 +146,7 @@ class AccountController {
     }
 
     @PostMapping("/accounts/{id}/deactivate")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String deactivateAccount(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
             def account = accountService.getById(id)

@@ -47,6 +47,7 @@ class ExpenseController {
     }
 
     @PostMapping("/expenses")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String createExpense(@ModelAttribute("form") @Valid ExpenseForm form,
                          BindingResult result,
                          Model model,
@@ -93,6 +94,7 @@ class ExpenseController {
     }
 
     @PostMapping("/expenses/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String updateExpense(@PathVariable("id") Long id,
                          @ModelAttribute("form") @Valid ExpenseForm form,
                          BindingResult result,

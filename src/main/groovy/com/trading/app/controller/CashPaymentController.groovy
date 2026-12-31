@@ -62,6 +62,7 @@ class CashPaymentController {
     }
 
     @PostMapping("/cash-payments")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String createCashPayment(@ModelAttribute CashPaymentForm form, RedirectAttributes flash) {
         log.info("Creating cash payment - partyId: {}, type: {}, amount: {}, paymentDate: {}, accountId: {}, description: {}",
             form.partyId, form.type, form.amount, form.paymentDate, form.accountId, form.description)

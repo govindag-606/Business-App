@@ -63,6 +63,7 @@ class PartyController {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String createParty(@Valid @ModelAttribute("party") Party party, BindingResult bindingResult,
                        @RequestParam(name = "openingBalance", required = false) BigDecimal openingBalance,
                        Model model, RedirectAttributes redirectAttributes) {
@@ -97,6 +98,7 @@ class PartyController {
     }
 
     @PostMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String updateParty(@PathVariable("id") Long id, @Valid @ModelAttribute("party") Party partyDetails, BindingResult bindingResult,
                        Model model, RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {

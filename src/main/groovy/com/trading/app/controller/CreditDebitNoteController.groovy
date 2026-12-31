@@ -57,6 +57,7 @@ class CreditDebitNoteController {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String create(@RequestParam String noteType,
                   @RequestParam(required = false) Long originalTransactionId,
                   @RequestParam(required = false) Long partyId,

@@ -105,6 +105,7 @@ class TransactionController {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String createTransaction(@RequestParam("partyId") Long partyId,
                              @RequestParam("productId") Long productId,
                              @RequestParam("quantity") BigDecimal quantity,
@@ -263,6 +264,7 @@ class TransactionController {
     }
 
     @PostMapping("/{id}/edit")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String updateTransaction(@PathVariable("id") Long id,
                              @ModelAttribute("form") @Valid TransactionEditForm form,
                              BindingResult result,

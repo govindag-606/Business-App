@@ -50,6 +50,7 @@ class LoanRepaymentController {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String submit(@RequestParam Long loanAccountId,
                   @RequestParam Long bankAccountId,
                   @RequestParam BigDecimal principal,

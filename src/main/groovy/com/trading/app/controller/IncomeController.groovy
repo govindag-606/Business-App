@@ -59,6 +59,7 @@ class IncomeController {
     }
 
     @PostMapping("/income")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String createIncome(@Valid @ModelAttribute("income") Income income,
                         BindingResult result,
                         @RequestParam("accountId") Long accountId,
@@ -92,6 +93,7 @@ class IncomeController {
     }
 
     @PostMapping("/income/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String updateIncome(@PathVariable("id") Long id,
                         @Valid @ModelAttribute("income") Income income,
                         BindingResult result,

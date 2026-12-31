@@ -46,6 +46,7 @@ class SettingsController {
     // (profit or loss into Capital, Drawings into Capital). FinancialYearService validates the
     // format, that the year has ended, is not closed already, and that the caller is a FIRM user.
     @PostMapping("/close-fy")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String closeFinancialYear(@RequestParam("financialYear") String financialYear, RedirectAttributes redirectAttributes) {
         try {
             financialYearService.closeFinancialYear(financialYear?.trim() ?: "")
@@ -64,6 +65,7 @@ class SettingsController {
     ]
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String saveFirmSettings(@RequestParam("firmName") String firmName,
                             @RequestParam(name = "ownerName", required = false) String ownerName,
                             @RequestParam(name = "gstNumber", required = false) String gstNumber,

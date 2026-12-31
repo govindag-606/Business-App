@@ -25,6 +25,7 @@ class DocumentController {
     }
 
     @PostMapping("/upload")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String uploadDocument(
             @RequestParam("file") MultipartFile file,
             @RequestParam(name = "partyId", required = false) Long partyId,

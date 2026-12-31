@@ -63,6 +63,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/import")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String importBankStatement(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttributes) {
         if (file.isEmpty()) throw new ValidationException("File is empty")
 
@@ -88,6 +89,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/{id}/match")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String matchReconciliation(@PathVariable("id") Long id, @RequestParam("paymentId") Long paymentId, RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "reconciliation")
         inputValidator.validateId(paymentId, "payment")
@@ -97,6 +99,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/{id}/unmatched")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String markUnmatched(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "reconciliation")
         reconciliationService.markUnmatched(id, reason)
@@ -105,6 +108,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/{id}/override")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String overrideReconciliation(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "reconciliation")
         reconciliationService.manualOverride(id, reason)
@@ -113,6 +117,7 @@ class ReconciliationController {
     }
 
     @PostMapping("/{id}/ambiguous")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String markAmbiguous(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "reconciliation")
         reconciliationService.markAmbiguous(id, reason)
