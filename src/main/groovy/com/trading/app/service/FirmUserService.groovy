@@ -86,6 +86,22 @@ class FirmUserService {
     }
 
     @Transactional
+    void changeRole(User owner, Long targetId, String newRole) {
+        requireOwner(owner)
+        requireAssignableRole(newRole)
+        User target = requireSubUser(owner, targetId)
+        if (target.id == owner.id) {
+            throw new IllegalArgumentException("Cannot change your own role here")
+        }
+        if (target.role == newRole) return
+        String old = target.role
+        target.role = newRole
+        userRepository.save(target)
+        audit.record(owner.id, target.id, owner.id,
+            PermissionAudit.TYPE_ROLE_CHANGE, old, newRole)
+    }
+
+    @Transactional
     void setActive(User owner, Long targetId, boolean active) {
         requireOwner(owner)
         User target = requireSubUser(owner, targetId)

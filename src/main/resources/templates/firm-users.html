@@ -42,7 +42,15 @@
                 <tbody>
                     <tr th:each="u : ${users}">
                         <td class="fw-semibold" th:text="${u.username}"></td>
-                        <td><span class="badge bg-primary" th:text="${u.role}"></span></td>
+                        <td>
+                            <form th:action="@{/firm/users/{id}/role(id=${u.id})}" method="post" class="d-inline">
+                                <select name="role" class="form-select form-select-sm" style="width: auto; display: inline-block;"
+                                        onchange="this.form.submit()" title="Change access level">
+                                    <option value="FIRM_VIEWER" th:selected="${u.role == 'FIRM_VIEWER'}">Viewer — read-only</option>
+                                    <option value="FIRM_EDITOR" th:selected="${u.role == 'FIRM_EDITOR'}">Editor — view + create/edit</option>
+                                </select>
+                            </form>
+                        </td>
                         <td>
                             <span class="badge" th:classappend="${u.active} ? 'bg-success' : 'bg-secondary'"
                                   th:text="${u.active} ? 'Yes' : 'No'"></span>

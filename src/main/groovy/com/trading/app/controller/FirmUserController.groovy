@@ -107,6 +107,21 @@ class FirmUserController {
         return "redirect:/firm/users"
     }
 
+    @PostMapping("/{id}/role")
+    String changeRole(@PathVariable Long id,
+                      @RequestParam String role,
+                      RedirectAttributes flash) {
+        def owner = currentOwner()
+        if (owner == null) return denied(flash)
+        try {
+            firmUserService.changeRole(owner, id, role)
+            flash.addFlashAttribute("success", "Access level updated.")
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            flash.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/firm/users"
+    }
+
     @PostMapping("/{id}/deactivate")
     String deactivate(@PathVariable Long id, RedirectAttributes flash) {
         return setActive(id, false, flash)
