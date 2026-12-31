@@ -9,17 +9,17 @@
     <div class="mx-auto" style="max-width: 560px;">
         <div class="page-header">
             <div>
-                <h1 th:text="${mode == 'new'} ? 'New Sub-user' : 'Edit Sub-user'"></h1>
-                <p class="page-subtitle">Pick a role and the independent capabilities this user gets.</p>
+                <h1 th:text="${mode == 'new'} ? 'New User' : 'Edit User'"></h1>
+                <p class="page-subtitle" th:text="${firm != null} ? |For firm: ${firm.name}. Pick a role and the independent capabilities this user gets.| : 'Pick a role and the independent capabilities this user gets.'"></p>
             </div>
             <div class="page-actions">
-                <a th:href="@{/firm/users}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+                <a th:href="@{${basePath}}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
             </div>
         </div>
 
         <div class="card">
             <form th:object="${form}"
-                  th:action="${mode == 'new'} ? @{/firm/users} : @{/firm/users/{id}/update(id=${targetId})}"
+                  th:action="${mode == 'new'} ? @{${basePath}} : @{${basePath + '/' + targetId + '/update'}}"
                   method="post">
                 <div class="card-body">
                     <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger">
@@ -63,7 +63,7 @@
                 </div>
 
                 <div class="card-footer d-flex gap-2 justify-content-end">
-                    <a th:href="@{/firm/users}" class="btn btn-outline-secondary">Cancel</a>
+                    <a th:href="@{${basePath}}" class="btn btn-outline-secondary">Cancel</a>
                     <button type="submit" class="btn btn-primary">
                         <i data-lucide="check"></i> <span th:text="${mode == 'new'} ? 'Create' : 'Save'"></span>
                     </button>

@@ -8,16 +8,21 @@
 <div class="content">
     <div class="page-header">
         <div>
-            <h1>Firm Users</h1>
-            <p class="page-subtitle">Sub-users who share this firm's data. Pick a role and the extra capabilities they get.</p>
+            <h1 th:text="${firm != null} ? |Users — ${firm.name}| : 'Firm Users'">Firm Users</h1>
+            <p class="page-subtitle">Users who share this firm's data. Pick a role and the extra capabilities they get.</p>
         </div>
         <div class="page-actions">
-            <a th:href="@{/firm/users/new}" class="btn btn-primary">
+            <a th:if="${backPath}" th:href="@{${backPath}}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+            <a th:href="@{${basePath + '/new'}}" class="btn btn-primary">
                 <i data-lucide="user-plus"></i> Add User
             </a>
         </div>
     </div>
 
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
     <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
         <span th:text="${error}"></span>
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -26,7 +31,7 @@
     <div class="card">
         <div th:if="${users.empty}" class="empty-state">
             <i data-lucide="users" class="mx-auto"></i>
-            <div>No sub-users yet. <a th:href="@{/firm/users/new}">Add one.</a></div>
+            <div>No users yet. <a th:href="@{${basePath + '/new'}}">Add one.</a></div>
         </div>
         <div class="table-responsive" th:unless="${users.empty}">
             <table class="table table-hover">
@@ -43,7 +48,7 @@
                     <tr th:each="u : ${users}">
                         <td class="fw-semibold" th:text="${u.username}"></td>
                         <td>
-                            <form th:action="@{/firm/users/{id}/role(id=${u.id})}" method="post" class="d-inline">
+                            <form th:action="@{${basePath + '/' + u.id + '/role'}}" method="post" class="d-inline">
                                 <select name="role" class="form-select form-select-sm" style="width: auto; display: inline-block;"
                                         onchange="this.form.submit()" title="Change access level">
                                     <option value="FIRM_VIEWER" th:selected="${u.role == 'FIRM_VIEWER'}">Viewer — read-only</option>
@@ -59,22 +64,22 @@
                         <td class="text-muted text-nowrap" th:text="${#dates.format(u.dateCreated, 'yyyy-MM-dd HH:mm')}"></td>
                         <td>
                             <div class="d-flex gap-1 justify-content-end">
-                                <a th:href="@{/firm/users/{id}/edit(id=${u.id})}"
+                                <a th:href="@{${basePath + '/' + u.id + '/edit'}}"
                                    class="btn btn-ghost btn-sm" title="Edit role and capabilities">
                                     <i data-lucide="edit-3"></i> Edit
                                 </a>
-                                <form th:if="${u.active}" th:action="@{/firm/users/{id}/deactivate(id=${u.id})}" method="post" class="d-inline">
+                                <form th:if="${u.active}" th:action="@{${basePath + '/' + u.id + '/deactivate'}}" method="post" class="d-inline">
                                     <button class="btn btn-ghost btn-sm btn-icon" title="Deactivate"><i data-lucide="user-x"></i></button>
                                 </form>
-                                <form th:unless="${u.active}" th:action="@{/firm/users/{id}/activate(id=${u.id})}" method="post" class="d-inline">
+                                <form th:unless="${u.active}" th:action="@{${basePath + '/' + u.id + '/activate'}}" method="post" class="d-inline">
                                     <button class="btn btn-ghost btn-sm btn-icon" title="Reactivate"><i data-lucide="user-check"></i></button>
                                 </form>
-                                <form th:action="@{/firm/users/{id}/reset-password(id=${u.id})}" method="post" class="d-inline"
+                                <form th:action="@{${basePath + '/' + u.id + '/reset-password'}}" method="post" class="d-inline"
                                       onsubmit="var p=prompt('Enter a new temporary password (min 6 chars):'); if(!p){return false;} this.newPassword.value=p;">
                                     <input type="hidden" name="newPassword" value="">
                                     <button class="btn btn-ghost btn-sm btn-icon" title="Reset password"><i data-lucide="key-round"></i></button>
                                 </form>
-                                <form th:action="@{/firm/users/{id}/delete(id=${u.id})}" method="post" class="d-inline"
+                                <form th:action="@{${basePath + '/' + u.id + '/delete'}}" method="post" class="d-inline"
                                       th:data-username="${u.username}"
                                       onsubmit="return confirm('Remove user &quot;' + this.dataset.username + '&quot;? Firm data is NOT affected.');">
                                     <button class="btn btn-outline-danger btn-sm btn-icon" title="Remove user"><i data-lucide="trash-2"></i></button>

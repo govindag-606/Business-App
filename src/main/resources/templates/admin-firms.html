@@ -57,6 +57,10 @@
                         <td class="text-muted text-nowrap" th:text="${#dates.format(f.dateCreated, 'yyyy-MM-dd HH:mm')}"></td>
                         <td>
                             <div class="d-flex gap-1 justify-content-end">
+                                <a th:href="@{/admin/firms/{id}/users(id=${f.id})}"
+                                   class="btn btn-ghost btn-sm" title="Manage users">
+                                    <i data-lucide="users"></i>
+                                </a>
                                 <a th:href="@{/admin/firms/{id}/backup(id=${f.id})}"
                                    class="btn btn-ghost btn-sm" title="Download backup">
                                     <i data-lucide="download"></i>

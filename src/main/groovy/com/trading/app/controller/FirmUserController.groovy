@@ -14,8 +14,9 @@ import org.springframework.validation.BindingResult
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
-// FIRM_ADMIN manages sub-users of their own firm. Path-based gating (CAP_MANAGE_USERS) is
-// in SecurityConfig; FirmUserService enforces owner-only and same-firm invariants.
+// FIRM_ADMIN manages users of their own firm. Path-based gating (CAP_MANAGE_USERS)
+// is in SecurityConfig; FirmUserService enforces role and firm scope.
+// Global ADMIN uses AdminFirmUsersController at /admin/firms/{firmId}/users.
 @Controller
 @RequestMapping("/firm/users")
 class FirmUserController {
@@ -36,8 +37,10 @@ class FirmUserController {
     String list(Model model, RedirectAttributes flash) {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
-        model.addAttribute("users", firmUserService.listFor(owner))
+        model.addAttribute("users", firmUserService.listFor(owner, owner.firmId))
         model.addAttribute("allCapabilities", Capabilities.ALL)
+        model.addAttribute("basePath", "/firm/users")
+        model.addAttribute("backPath", "/")
         return "firm-users"
     }
 
@@ -49,6 +52,7 @@ class FirmUserController {
         model.addAttribute("allCapabilities", Capabilities.ALL)
         model.addAttribute("grantedCapabilities", [] as Set)
         model.addAttribute("mode", "new")
+        model.addAttribute("basePath", "/firm/users")
         return "firm-user-form"
     }
 
@@ -61,10 +65,11 @@ class FirmUserController {
             model.addAttribute("allCapabilities", Capabilities.ALL)
             model.addAttribute("grantedCapabilities", (form.capabilities ?: []) as Set)
             model.addAttribute("mode", "new")
+            model.addAttribute("basePath", "/firm/users")
             return "firm-user-form"
         }
         try {
-            firmUserService.create(owner, form.username, form.password, form.role, form.capabilities)
+            firmUserService.create(owner, owner.firmId, form.username, form.password, form.role, form.capabilities)
             flash.addFlashAttribute("success", "User '${form.username}' created.")
             return "redirect:/firm/users"
         } catch (IllegalArgumentException e) {
@@ -89,6 +94,7 @@ class FirmUserController {
         model.addAttribute("allCapabilities", Capabilities.ALL)
         model.addAttribute("grantedCapabilities", granted)
         model.addAttribute("mode", "edit")
+        model.addAttribute("basePath", "/firm/users")
         return "firm-user-form"
     }
 
@@ -99,7 +105,7 @@ class FirmUserController {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
         try {
-            firmUserService.update(owner, id, form.role, form.capabilities)
+            firmUserService.update(owner, owner.firmId, id, form.role, form.capabilities)
             flash.addFlashAttribute("success", "User updated.")
         } catch (IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
@@ -114,7 +120,7 @@ class FirmUserController {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
         try {
-            firmUserService.changeRole(owner, id, role)
+            firmUserService.changeRole(owner, owner.firmId, id, role)
             flash.addFlashAttribute("success", "Access level updated.")
         } catch (IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
@@ -139,7 +145,7 @@ class FirmUserController {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
         try {
-            firmUserService.resetPassword(owner, id, newPassword)
+            firmUserService.resetPassword(owner, owner.firmId, id, newPassword)
             flash.addFlashAttribute("success", "Password reset. Share it with the user; they will be asked to change it on next login.")
         } catch (IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
@@ -152,7 +158,7 @@ class FirmUserController {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
         try {
-            firmUserService.softDelete(owner, id)
+            firmUserService.softDelete(owner, owner.firmId, id)
             flash.addFlashAttribute("success", "User removed.")
         } catch (IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
@@ -166,7 +172,7 @@ class FirmUserController {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
         try {
-            firmUserService.setActive(owner, id, active)
+            firmUserService.setActive(owner, owner.firmId, id, active)
             flash.addFlashAttribute("success", active ? "User reactivated." : "User deactivated.")
         } catch (IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
@@ -174,8 +180,7 @@ class FirmUserController {
         return "redirect:/firm/users"
     }
 
-    // currentOwner — any active FIRM_ADMIN of a firm. Name kept for continuity; it no longer
-    // implies "the one firm owner" (firms now have ≥ 1 admin).
+    // currentOwner — any active FIRM_ADMIN of a firm.
     private com.trading.app.entity.User currentOwner() {
         def auth = SecurityContextHolder.getContext().getAuthentication()
         if (auth == null) return null
