@@ -8,9 +8,7 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 All remaining items now have owner decisions logged in `decisions-2026-12-30.md`.
 In-flight batch: delete + journal reversal, CN/DN, purchase→stock, multi-line bill, attachment backup, NEW-H, OI46 cap, #15 column drop, NEW-L DTOs, F1b, #10, NEW7 splits, NEW-P unification.
 Done items move to the Fixed table below.
-| A4 / NEW-A / NEW-J | Delete + today-dated reversal still TODO for transactions, cash payments, account transfers (Expense/Income done fb99991) | controller/TransactionPaymentController.groovy, service/CashPaymentService.groovy, service/AccountTransferService.groovy |
-| NEW-K | Expense / Income edit screens (delete-and-reversal done; edit flow still missing) | service/ExpenseService.groovy, IncomeService.groovy |
-| NEW7 | DataPortabilityService (836) and TransactionService (703) still oversize; BillTextParser down to 547 after BillNameMatcher split | service/ |
+| NEW7 (ongoing) | DataPortabilityService (803) + TransactionService (666) still over 500; further splits are higher risk | service/ |
 
 ## Fixed (recent)
 | ID | What | Commit |
@@ -57,6 +55,10 @@ Done items move to the Fixed table below.
 | NEW-L | Party/Product/Asset/Income controllers whitelist bindable fields via @InitBinder.setAllowedFields; mass-assignment surface closed | 309a2eb |
 | NEW-P | ReportService.getDailyLedger now emits a journal: block (revenue, gross profit, income/expense/net profit) sourced from LedgerReportService.getProfitAndLoss; dashboard + daily-ledger render it | 7859bd4 |
 | NEW7 (part 1) | BillNameMatcher extracted from BillTextParser (normalizeName, levenshteinDistance, fuzzyNameMatch); parser 590 → 547 lines | 4b0d298 |
+| A4 / NEW-A / NEW-J (part 2) | AccountTransferService.deleteTransfer + CashPaymentService.deleteCashPayment post today-dated journal reversal via reverseBySourceRef; buttons on /accounts and /cash-payments | 1aa5652 |
+| NEW-K | ExpenseService.updateExpense / IncomeService.updateIncome reverse the old journal and re-post a fresh entry; forms + list edit buttons wired; reverseBySourceRef now per-original-entry idempotent | 206e527 |
+| NEW7 (part 2) | TransactionQueryService extracted — 5 read methods + decoratePrimaryBillFlag; TransactionService 703 → 666, delegators preserve the public API | 038bf88 |
+| NEW7 (part 3) | DataPortabilityTenantTables extracted (TENANT_TABLES, SOURCE_REF_TABLES, remapSourceRef); DataPortabilityService 836 → 803 | 6d99704 |
 | G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
 | G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
 | NEW6 / JM58 / JM59 | JournalBackfillService deleted (owner-approved: too error-prone to trust); reconciliation report kept as read-only diagnostic | pending |
