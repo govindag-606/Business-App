@@ -58,7 +58,23 @@
                                   th:text="${u.role}"></span>
                         </td>
                         <td>
-                            <span class="badge"
+                            <th:block th:if="${u.role == 'FIRM_ADMIN' and u.parentFirmUserId == null}">
+                                <form th:action="@{/admin/users/{id}/{action}(id=${u.id}, action=${u.active} ? 'deactivate' : 'activate')}"
+                                      method="post" class="d-inline"
+                                      th:data-username="${u.username}" th:data-active="${u.active}"
+                                      onsubmit="return !(this.dataset.active === 'true') || confirm('Deactivate &quot;' + this.dataset.username + '&quot;? They (and their sub-users) will not be able to log in.');">
+                                    <button type="submit" class="btn btn-ghost p-0 border-0"
+                                            th:title="${u.active} ? 'Click to deactivate' : 'Click to reactivate'">
+                                        <span class="d-inline-flex align-items-center rounded-pill" aria-hidden="true"
+                                              style="width: 36px; height: 20px; padding: 2px; transition: background 0.2s;"
+                                              th:styleappend="${u.active} ? 'background: var(--success); justify-content: flex-end;' : 'background: var(--border-strong); justify-content: flex-start;'">
+                                            <span class="rounded-circle" style="width: 16px; height: 16px; background: #fff;"></span>
+                                        </span>
+                                    </button>
+                                </form>
+                            </th:block>
+                            <span th:unless="${u.role == 'FIRM_ADMIN' and u.parentFirmUserId == null}"
+                                  class="badge"
                                   th:classappend="${u.active} ? 'bg-success' : 'bg-secondary'"
                                   th:text="${u.active} ? 'Yes' : 'No'"></span>
                         </td>
@@ -81,20 +97,6 @@
                                    class="btn btn-ghost btn-sm btn-icon" title="Change password">
                                     <i data-lucide="key-round"></i>
                                 </a>
-                                <th:block th:if="${u.role == 'FIRM_ADMIN' and u.parentFirmUserId == null}">
-                                    <form th:if="${u.active}" th:action="@{/admin/users/{id}/deactivate(id=${u.id})}" method="post" class="d-inline"
-                                          th:data-username="${u.username}"
-                                          onsubmit="return confirm('Deactivate &quot;' + this.dataset.username + '&quot;? They (and their sub-users) will not be able to log in.');">
-                                        <button type="submit" class="btn btn-ghost btn-sm btn-icon" title="Deactivate">
-                                            <i data-lucide="user-x"></i>
-                                        </button>
-                                    </form>
-                                    <form th:unless="${u.active}" th:action="@{/admin/users/{id}/activate(id=${u.id})}" method="post" class="d-inline">
-                                        <button type="submit" class="btn btn-ghost btn-sm btn-icon" title="Reactivate">
-                                            <i data-lucide="user-check"></i>
-                                        </button>
-                                    </form>
-                                </th:block>
                                 <th:block th:if="${u.role == 'FIRM_ADMIN' and u.parentFirmUserId == null}">
                                     <form th:action="@{/admin/users/{id}/delete(id=${u.id})}" method="post" class="d-inline"
                                           th:data-username="${u.username}"
