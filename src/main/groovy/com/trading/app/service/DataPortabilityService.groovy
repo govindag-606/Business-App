@@ -515,49 +515,16 @@ class DataPortabilityService {
     //
     // Each entry has a `name` (SQL table) and `fks` (map of FK column name → referenced table name).
     // Column names are UPPERCASE because H2 uppercases identifiers by default.
-    private static final List<Map<String, Object>> TENANT_TABLES = [
-        [name: 'PARTY',                       fks: [:]],
-        [name: 'PRODUCT',                     fks: [:]],
-        [name: 'ACCOUNT',                     fks: [:], softFks: ['PARTY_ID': 'PARTY', 'PARENT_ACCOUNT_ID': 'ACCOUNT']],
-        [name: 'FIRM_SETTINGS',               fks: [:], softFks: ['DEFAULT_BANK_ACCOUNT_ID': 'ACCOUNT']],
-        [name: 'SAVED_ADDRESS',               fks: [:], optional: true],
-        [name: 'INVOICE_COUNTER',             fks: [:], optional: true],
-        [name: 'ASSET',                       fks: [:], optional: true],
-        [name: 'ACCOUNT_TRANSFER',            fks: ['FROM_ACCOUNT_ID': 'ACCOUNT', 'TO_ACCOUNT_ID': 'ACCOUNT'], optional: true],
-        [name: 'INCOME',                      fks: ['ACCOUNT_ID': 'ACCOUNT'], optional: true],
-        [name: 'INVENTORY',                   fks: ['PRODUCT_ID': 'PRODUCT']],
-        [name: 'TRANSACTION',                 fks: ['PARTY_ID': 'PARTY', 'PRODUCT_ID': 'PRODUCT']],
-        [name: 'INVOICE_LINE_ITEM',           fks: ['TRANSACTION_ID': 'TRANSACTION', 'PRODUCT_ID': 'PRODUCT'], optional: true],
-        [name: 'CASH_PAYMENT',                fks: ['PARTY_ID': 'PARTY', 'ACCOUNT_ID': 'ACCOUNT']],
-        [name: 'PAYMENT_HISTORY',             fks: ['TRANSACTION_ID': 'TRANSACTION', 'ACCOUNT_ID': 'ACCOUNT']],
-        [name: 'EXPENSE',                     fks: ['ACCOUNT_ID': 'ACCOUNT']],
-        [name: 'TRANSACTION_RECONCILIATION',  fks: ['TRANSACTION_ID': 'TRANSACTION', 'MATCHED_PAYMENT_ID': 'PAYMENT_HISTORY']],
-        [name: 'DOCUMENT',                    fks: ['PARTY_ID': 'PARTY', 'TRANSACTION_ID': 'TRANSACTION']],
-        // After every table SOURCE_REF can point at.
-        [name: 'JOURNAL_ENTRY',               fks: [:], optional: true],
-        [name: 'JOURNAL_LINE',                fks: ['JOURNAL_ENTRY_ID': 'JOURNAL_ENTRY', 'ACCOUNT_ID': 'ACCOUNT'], optional: true]
-    ]
-
-    // JOURNAL_ENTRY.SOURCE_REF is "<kind>:<id>[:suffix]"; which table each kind's id belongs to.
-    private static final Map<String, String> SOURCE_REF_TABLES = [
-        accountOpening: 'ACCOUNT', loanRepay: 'ACCOUNT', accountTransfer: 'ACCOUNT_TRANSFER',
-        transaction: 'TRANSACTION', advance: 'TRANSACTION', cogs: 'TRANSACTION', inventoryIn: 'TRANSACTION',
-        asset: 'ASSET', assetDep: 'ASSET', assetDispose: 'ASSET', cashPayment: 'CASH_PAYMENT',
-        expense: 'EXPENSE', income: 'INCOME', payment: 'PAYMENT_HISTORY', openingStock: 'PRODUCT'
-    ]
+    // NEW7 split: tenant-table metadata and source-ref remap moved to DataPortabilityTenantTables.
+    private static final List<Map<String, Object>> TENANT_TABLES = DataPortabilityTenantTables.TENANT_TABLES
+    private static final Map<String, String> SOURCE_REF_TABLES = DataPortabilityTenantTables.SOURCE_REF_TABLES
 
     static List<String> tenantTablesChildrenFirst() {
-        TENANT_TABLES.reverse().collect { it.name as String }
+        DataPortabilityTenantTables.tenantTablesChildrenFirst()
     }
 
     private static String remapSourceRef(String ref, Map<String, Map<Long, Long>> remap) {
-        List<String> parts = ref.split(':', 3) as List
-        String table = SOURCE_REF_TABLES[parts[0]]
-        if (table == null || parts.size() < 2 || !parts[1].isLong()) return ref
-        Long newId = remap[table]?.get(parts[1] as Long)
-        if (newId == null) return ref
-        parts[1] = newId.toString()
-        return parts.join(':')
+        DataPortabilityTenantTables.remapSourceRef(ref, remap)
     }
 
     /**
