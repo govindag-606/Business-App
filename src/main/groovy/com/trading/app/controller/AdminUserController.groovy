@@ -161,4 +161,36 @@ class AdminUserController {
         }
         return "redirect:/admin/users"
     }
+
+    @PostMapping("/{id}/activate")
+    @PreAuthorize("hasRole('ADMIN')")
+    String activate(@PathVariable Long id, RedirectAttributes flash) {
+        return setActive(id, true, flash)
+    }
+
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize("hasRole('ADMIN')")
+    String deactivate(@PathVariable Long id, RedirectAttributes flash) {
+        return setActive(id, false, flash)
+    }
+
+    private String setActive(Long id, boolean active, RedirectAttributes flash) {
+        def user = userRepository.findById(id).orElse(null)
+        if (user == null) {
+            flash.addFlashAttribute("error", "User not found")
+            return "redirect:/admin/users"
+        }
+        if (user.role == com.trading.app.security.Roles.ADMIN) {
+            flash.addFlashAttribute("error", "System admin cannot be deactivated")
+            return "redirect:/admin/users"
+        }
+        if (user.parentFirmUserId != null) {
+            flash.addFlashAttribute("error", "Manage sub-user status from the firm's own user page")
+            return "redirect:/admin/users"
+        }
+        user.active = active
+        userRepository.save(user)
+        flash.addFlashAttribute("success", active ? "Firm reactivated." : "Firm deactivated.")
+        return "redirect:/admin/users"
+    }
 }
