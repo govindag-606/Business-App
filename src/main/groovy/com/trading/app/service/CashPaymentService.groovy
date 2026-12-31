@@ -122,12 +122,9 @@ class CashPaymentService {
 
     /**
      * NEW-J (owner-approved 2026-12-30): delete a cash payment and post a today-dated
-     * journal reversal so the audit trail is preserved. Closed-FY lock refuses.
-     *
-     * Party advance balances (advanceReceived / advanceGiven) are cached snapshots on
-     * the Party row; they may drift when a mid-history payment is removed. The journal
-     * remains the authority for P&L / ledger reports. Callers that need an accurate
-     * live cache after bulk corrections should re-record a dummy OPENING adjustment.
+     * journal reversal so the audit trail is preserved. Closed-FY lock refuses. After the
+     * row is gone, replay the party's remaining cash payments + transactions to keep the
+     * Party.advanceReceived / advanceGiven cache in sync with the journal.
      */
     @Transactional
     void deleteCashPayment(Long id) {
@@ -145,7 +142,20 @@ class CashPaymentService {
             today,
             financialYearService.calculateFinancialYear(today)
         )
+        Long partyId = payment.party?.id
         cashPaymentRepository.delete(payment)
+        refreshPartyAdvanceCache(partyId)
+    }
+
+    /** Replay remaining events to sync Party.advanceReceived / advanceGiven after a delete. */
+    private void refreshPartyAdvanceCache(Long partyId) {
+        if (partyId == null) return
+        def party = partyRepository.findById(partyId).orElse(null)
+        if (party == null) return
+        def payments = cashPaymentRepository.findByPartyId(partyId)
+        def transactions = transactionRepository.findByPartyIdWithPayments(partyId)
+        advanceBalanceCalculator.refreshFromEvents(party, payments, transactions)
+        partyRepository.save(party)
     }
 
     @Transactional(readOnly = true)

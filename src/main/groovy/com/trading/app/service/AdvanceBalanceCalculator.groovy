@@ -1,5 +1,10 @@
 package com.trading.app.service
 
+import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.entity.ledger.PaymentMode
+import com.trading.app.entity.ledger.PaymentType
+import com.trading.app.entity.ledger.Transaction
+import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.party.Party
 import org.springframework.stereotype.Component
@@ -20,14 +25,27 @@ class AdvanceBalanceCalculator {
     // RECORDING new cash advances (called from CashPaymentService)
     // ============================================================
 
-    /** Party paid us cash in advance. We now owe them goods (or a refund). */
+    /**
+     * Party paid us cash in advance. We now owe them goods (or a refund).
+     *
+     * <p>NOTE: This is a primitive. The "at most one of advanceReceived/advanceGiven is
+     * non-zero" invariant is enforced by callers (CashPaymentService) that call
+     * {@link #settleGiven} on the opposite side first and then pass only the FRESH remainder
+     * to this method. A new caller must do the same, or {@link #refreshFromEvents} will heal
+     * the drift on the next delete.
+     */
     void recordReceived(Party party, BigDecimal amount) {
         if (!amount || amount <= 0) return
         party.advanceReceived = (party.advanceReceived ?: 0.0G) + amount
         party.lastUpdated = new Date()
     }
 
-    /** We paid party cash in advance. They now owe us goods. */
+    /**
+     * We paid party cash in advance. They now owe us goods.
+     *
+     * <p>Primitive — settle the opposite side ({@link #refundReceived}) first for FRESH
+     * remainder only. See {@link #recordReceived} for the full invariant note.
+     */
     void recordGiven(Party party, BigDecimal amount) {
         if (!amount || amount <= 0) return
         party.advanceGiven = (party.advanceGiven ?: 0.0G) + amount
@@ -107,6 +125,35 @@ class AdvanceBalanceCalculator {
         BigDecimal maxAllowed = [totalUsable, dueAmount ?: 0.0G].min()
         maxAllowed = Math.max(0.0G, maxAllowed)  // Guard against negative if due < 0 (shouldn't happen, but safe)
         return [availableAdvance: totalUsable, maxAdvance: maxAllowed]
+    }
+
+    /**
+     * NEW-J follow-up (owner-approved 2026-12-30): recompute advanceReceived / advanceGiven
+     * from the party's cash payments + transactions so the cached columns stay honest after a
+     * mid-history delete/edit. Pure derivation — ignores the current values.
+     *
+     * Invariant across every settle-first mutation in this class: at most one of
+     * (advanceReceived, advanceGiven) is non-zero at any time. So the full state collapses
+     * to one signed net:
+     *   net = Σ RECEIVED - Σ PAID - Σ SALE advance applied + Σ PURCHASE advance applied
+     *   advanceReceived = max(0, net)     advanceGiven = max(0, -net)
+     */
+    void refreshFromEvents(Party party, List<CashPayment> cashPayments, List<Transaction> transactions) {
+        BigDecimal net = 0.0G
+        cashPayments?.each { CashPayment p ->
+            if (p.amount == null) return
+            if (p.type == PaymentType.RECEIVED) net += p.amount
+            else if (p.type == PaymentType.PAID) net -= p.amount
+        }
+        transactions?.each { Transaction t ->
+            def advance = t.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }
+            if (advance?.amount == null) return
+            if (t.type == TransactionType.SALE)          net -= advance.amount
+            else if (t.type == TransactionType.PURCHASE) net += advance.amount
+        }
+        party.advanceReceived = net.signum() > 0 ?  net          : 0.0G
+        party.advanceGiven    = net.signum() < 0 ? net.negate()  : 0.0G
+        party.lastUpdated = new Date()
     }
 
     void validateAdvanceAmount(BigDecimal amount, BigDecimal usable, BigDecimal remaining, Party party = null) {
