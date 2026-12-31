@@ -30,11 +30,16 @@ class PartyController {
         this.inputValidator = inputValidator
     }
 
-    // openingBalance is read as a request param: it is signed, and the entity's @DecimalMin("0")
-    // would reject a negative value during @Valid binding.
+    // NEW-L (owner-approved 2026-12-30): whitelist request-bindable fields so the form
+    // cannot overwrite ownerUserId, id, version, timestamps or any derived state via
+    // mass assignment. openingBalance stays off the list because it is signed and read
+    // via its own @RequestParam.
     @InitBinder("party")
     void initPartyBinder(WebDataBinder binder) {
-        binder.setDisallowedFields("openingBalance")
+        binder.setAllowedFields(
+            "name", "category", "type", "gstNumber", "phone",
+            "contactPerson", "address", "openingBalanceDate", "maxTransactionAmount"
+        )
     }
 
     @GetMapping

@@ -27,6 +27,17 @@ class IncomeController {
         this.inputValidator = inputValidator
     }
 
+    // NEW-L (owner-approved 2026-12-30): whitelist bindable fields. account and category are
+    // set in the handler from their own @RequestParam; closedAt, ownerUserId, id, financialYear
+    // must never be settable from the form.
+    @InitBinder("income")
+    void initIncomeBinder(org.springframework.web.bind.WebDataBinder binder) {
+        binder.setAllowedFields(
+            "incomeDate", "amount", "description",
+            "receivedFrom", "referenceNumber", "remarks"
+        )
+    }
+
     @GetMapping("/income")
     String income(Model model) {
         def all = incomeService.getAllIncome()
