@@ -31,6 +31,7 @@ class TransactionExportController {
     }
 
     @GetMapping("/export")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('CAP_EXPORT')")
     void exportTransactions(@RequestParam(name = "type", required = false) String type,
                            @RequestParam(name = "partyId", required = false) Long partyId,
                            @RequestParam(name = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,

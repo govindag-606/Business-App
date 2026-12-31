@@ -36,7 +36,7 @@ class JournalReconciliationService {
     List<Map> report() {
         def rows = []
         List<Long> firmIds = jdbc.queryForList(
-            "SELECT id FROM app_user WHERE role = 'FIRM' AND active = TRUE AND deleted_at IS NULL",
+            "SELECT id FROM app_user WHERE role = 'FIRM_ADMIN' AND parent_firm_user_id IS NULL AND active = TRUE AND deleted_at IS NULL",
             Long
         )
         firmIds.each { uid ->

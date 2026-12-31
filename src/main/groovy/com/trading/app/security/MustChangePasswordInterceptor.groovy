@@ -40,10 +40,11 @@ class MustChangePasswordInterceptor implements HandlerInterceptor {
         def user = userRepository.findByUsername(auth.getName()).orElse(null)
         if (user == null || !user.mustChangePassword) return true
 
-        // The change-password form and its POST handler are the only in-app targets allowed.
-        if (path == "/admin/users/${user.id}/change-password" as String) return true
+        // /me/change-password is open to every authenticated user, so sub-users (who cannot
+        // reach /admin/users/**) also have a path out of the forced-change flow.
+        if (path == "/me/change-password") return true
 
-        resp.sendRedirect(req.contextPath + "/admin/users/${user.id}/change-password")
+        resp.sendRedirect(req.contextPath + "/me/change-password")
         return false
     }
 }

@@ -9,6 +9,8 @@ All remaining items now have owner decisions logged in `decisions-2026-12-30.md`
 In-flight batch: delete + journal reversal, CN/DN, purchase→stock, multi-line bill, attachment backup, NEW-H, OI46 cap, #15 column drop, NEW-L DTOs, F1b, #10, NEW7 splits, NEW-P unification.
 Done items move to the Fixed table below.
 | NEW7 (ongoing) | DataPortabilityService (803) + TransactionService (666) still over 500; further splits are higher risk | service/ |
+| AC-1 | VIEWER can still POST create/edit on non-delete endpoints (parties/products/etc.); add class-level `@PreAuthorize("hasRole('FIRM_EDITOR')")` on mutation POSTs | controller/ |
+| AC-2 | Backup/restore does not include sub-user rows (app_user not in tenant tables); decide if sub-users should survive restore or be re-created | service/DataPortabilityTenantTables, BackupController |
 
 ## Fixed (recent)
 | ID | What | Commit |

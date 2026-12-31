@@ -115,7 +115,7 @@ class BackupSchedulerService {
             out = writeBackup(new File(rootDir, ALL_FIRMS_FOLDER), dataPortabilityService.exportCsvBundle(), keep)
             // One failing firm must not block the others or leave the schedule due: a rerun every hour would
             // prune the older all-firms backups, which are written (and pruned) before this loop.
-            userRepository.findAllByOrderByUsernameAsc().findAll { it.role == "FIRM" }.each { u ->
+            userRepository.findFirmOwners().each { u ->
                 try {
                     writeBackup(firmDir(rootDir, u.id), dataPortabilityService.exportFirmCsvBundle(u.id), keep)
                 } catch (Exception e) {

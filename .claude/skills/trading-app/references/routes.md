@@ -30,6 +30,8 @@ Template name usually equals the route noun (`/parties/new` → `party-form.html
 | BackupController | | GET `/backup`, `/backup/download`, `/admin/users/{id}/backup`; POST `/admin/users/{id}/import` |
 | AdminController | `/admin` | GET `/data`, `/backup`, `/backup/csv`, `/backup/compressed`, `/backup-file`, `/accounting/reconciliation`; POST `/backup-now`, `/backup-file/delete`, `/schedule`, `/restore/validate`, `/restore/csv`, `/accounting/backfill` |
 | AdminUserController | `/admin/users` | GET list, `/new`, `/{id}/change-password`; POST create, `/{id}/change-password`, `/{id}/delete` |
+| FirmUserController | `/firm/users` | GET list, `/new`, `/{id}/edit`; POST create, `/{id}/update`, `/{id}/deactivate`, `/{id}/activate`, `/{id}/reset-password`, `/{id}/delete` (FIRM_ADMIN owner only, CAP_MANAGE_USERS) |
+| SelfServiceController | `/me` | GET `/change-password`; POST `/change-password` (any authenticated user) |
 | AjaxController | `/api` | GET `/parties/{id}/advance-balance`, `/parties/{id}/available-advance`, `/products/{id}/stock`, `/transactions/{transactionId}/stock` |
 | WellKnownController | | GET `/.well-known/**` (real mapping, not log suppression) |
-| GlobalExceptionHandler, TemplateContextAdvice | | error page; adds `currentUsername`, `isAdmin` to every model |
+| GlobalExceptionHandler, TemplateContextAdvice | | error page; adds `currentUsername`, `isAdmin`, `isFirmAdmin`, `canEdit`, `canDelete`, `canExport`, `canBackupRestore`, `canImportBill`, `canManageUsers` to every model |

@@ -49,6 +49,7 @@ class AccountTransferController {
 
     /** NEW-A delete transfer; posts a today-dated journal reversal (owner-approved 2026-12-30). */
     @PostMapping("/{transferId}/delete")
+    @PreAuthorize("hasRole('FIRM_ADMIN')")
     String deleteTransfer(@PathVariable Long transferId,
                           org.springframework.web.servlet.mvc.support.RedirectAttributes redirectAttributes) {
         try {

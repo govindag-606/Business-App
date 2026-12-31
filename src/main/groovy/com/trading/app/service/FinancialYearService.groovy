@@ -249,8 +249,11 @@ class FinancialYearService {
             throw new AccessDeniedException("Authentication required to close a financial year")
         }
         User user = userRepository.findByUsername(auth.name).orElse(null)
-        if (user == null || user.role != "FIRM") {
-            throw new AccessDeniedException("Only firm users can close their own financial year")
+        // Only the firm OWNER (FIRM_ADMIN, no parent) can close the FY; sub-users cannot.
+        if (user == null ||
+            user.role != com.trading.app.security.Roles.FIRM_ADMIN ||
+            user.parentFirmUserId != null) {
+            throw new AccessDeniedException("Only the firm owner can close the financial year")
         }
     }
 

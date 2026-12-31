@@ -77,6 +77,7 @@ class CashPaymentController {
 
     /** NEW-J delete cash payment; posts a today-dated journal reversal (owner-approved 2026-12-30). */
     @PostMapping("/cash-payments/{id}/delete")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String deleteCashPayment(@org.springframework.web.bind.annotation.PathVariable("id") Long id,
                              RedirectAttributes flash) {
         try {

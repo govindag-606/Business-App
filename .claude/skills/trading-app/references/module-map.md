@@ -23,6 +23,8 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | Bank statement reconciliation | `BankStatementParser`, `ReconciliationService` | `static/js/reconciliation.js`, `reconciliation*.html` |
 | Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService`, `BulkImportService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |
 | Login, users, wrong firm's data visible / missing | `config/SecurityConfig`, `security/TenantInterceptor`, `CurrentTenantResolver` | `UserService`, `AdminUserController` — security-sensitive, flag for review |
+| Access control (roles / capabilities / audit) | `security/Roles`, `security/Capabilities`, `service/UserDetailsServiceImpl` (grants `ROLE_*` + `CAP_*`) | `controller/FirmUserController`, `service/FirmUserService`, `service/PermissionAuditService`, `entity/UserCapability`, `entity/PermissionAudit` |
+| Sub-user cannot log in though admin says active | `UserDetailsServiceImpl.loadUserByUsername` (owner-active check) | parent `app_user` row's `active` + `deleted_at` |
 | Form field ignored on save | the controller's POST handler (unbound `@RequestParam`) | DTO in `dto/` |
 | Form won't submit, no message | template HTML5 attrs + JS bounds initial values | `layout.html` (page `<head>` dropped) |
 | Page asset (CSS/JS) not loading | `layout.html` | known-patterns.md |

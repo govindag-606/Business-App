@@ -118,6 +118,7 @@ class IncomeController {
     }
 
     @PostMapping("/income/{id}/delete")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String deleteIncome(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
             incomeService.deleteIncome(id)

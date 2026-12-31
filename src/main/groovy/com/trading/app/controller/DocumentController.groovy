@@ -95,6 +95,7 @@ class DocumentController {
     }
 
     @PostMapping("/{id}/delete")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String deleteDocument(@PathVariable("id") Long id,
                           @RequestParam(name = "transactionId", required = false) Long transactionId,
                           @RequestParam(name = "partyId", required = false) Long partyId,

@@ -1,7 +1,11 @@
 package com.trading.app.service
 import groovy.transform.PackageScope
 
+import com.trading.app.repository.UserCapabilityRepository
 import com.trading.app.repository.UserRepository
+import com.trading.app.security.Capabilities
+import com.trading.app.security.Roles
+import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.userdetails.User as SpringUser
 import org.springframework.security.core.userdetails.UserDetails
@@ -13,9 +17,12 @@ import org.springframework.stereotype.Service
 class UserDetailsServiceImpl implements UserDetailsService {
 
     @PackageScope final UserRepository userRepository
+    @PackageScope final UserCapabilityRepository userCapabilityRepository
 
-    UserDetailsServiceImpl(UserRepository userRepository) {
+    UserDetailsServiceImpl(UserRepository userRepository,
+                           UserCapabilityRepository userCapabilityRepository) {
         this.userRepository = userRepository
+        this.userCapabilityRepository = userCapabilityRepository
     }
 
     @Override
@@ -25,10 +32,56 @@ class UserDetailsServiceImpl implements UserDetailsService {
         if (!user.active) {
             throw new UsernameNotFoundException("User inactive: $username")
         }
+        // Sub-user cannot log in if their firm owner is deactivated or soft-deleted
+        // (otherwise an admin's attempt to lock a firm out would miss the sub-users).
+        if (user.parentFirmUserId != null) {
+            def owner = userRepository.findById(user.parentFirmUserId).orElse(null)
+            if (owner == null || !owner.active) {
+                throw new UsernameNotFoundException("Firm owner inactive: $username")
+            }
+        }
         return SpringUser.builder()
             .username(user.username)
             .password(user.passwordHash)
-            .authorities(new SimpleGrantedAuthority("ROLE_${user.role}"))
+            .authorities(buildAuthorities(user))
             .build()
+    }
+
+    // Grants:
+    //   ROLE_<role>                        (always the user's own role)
+    //   ROLE_FIRM_* for lower rungs        (hierarchy: ADMIN ⊃ EDITOR ⊃ VIEWER)
+    //   CAP_<capability> per granted row
+    //   CAP_* all for FIRM_ADMIN (implicit — no rows needed)
+    // Super ADMIN is orthogonal: it gets only ROLE_ADMIN (does not implicitly act as a firm user).
+    private List<GrantedAuthority> buildAuthorities(com.trading.app.entity.User user) {
+        List<GrantedAuthority> auths = []
+        auths << new SimpleGrantedAuthority("ROLE_${user.role}" as String)
+
+        switch (user.role) {
+            case Roles.FIRM_ADMIN:
+                auths << new SimpleGrantedAuthority("ROLE_${Roles.FIRM_EDITOR}" as String)
+                auths << new SimpleGrantedAuthority("ROLE_${Roles.FIRM_VIEWER}" as String)
+                Capabilities.ALL.each { cap ->
+                    auths << new SimpleGrantedAuthority(Capabilities.authority(cap))
+                }
+                break
+            case Roles.FIRM_EDITOR:
+                auths << new SimpleGrantedAuthority("ROLE_${Roles.FIRM_VIEWER}" as String)
+                addGrantedCapabilities(auths, user.id)
+                break
+            case Roles.FIRM_VIEWER:
+                addGrantedCapabilities(auths, user.id)
+                break
+            // ADMIN: role-only, no capabilities, no firm hierarchy.
+        }
+        return auths
+    }
+
+    private void addGrantedCapabilities(List<GrantedAuthority> auths, Long userId) {
+        userCapabilityRepository.findByUserId(userId).each { grant ->
+            if (Capabilities.isValid(grant.capability)) {
+                auths << new SimpleGrantedAuthority(Capabilities.authority(grant.capability))
+            }
+        }
     }
 }

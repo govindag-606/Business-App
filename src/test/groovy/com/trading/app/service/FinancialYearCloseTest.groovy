@@ -64,7 +64,7 @@ class FinancialYearCloseTest {
         }
         financialYearService.clearClosedYearsCache()
         firm = userRepository.save(new User(username: "fy-firm-${System.nanoTime()}" as String,
-            passwordHash: "x", role: "FIRM", firmName: "FY Firm"))
+            passwordHash: "x", role: "FIRM_ADMIN", firmName: "FY Firm"))
         TenantContext.setUserId(firm.id)
         SecurityContextHolder.context.authentication = new UsernamePasswordAuthenticationToken(
             firm.username, null, [new SimpleGrantedAuthority("ROLE_FIRM")])

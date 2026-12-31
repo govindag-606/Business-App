@@ -131,7 +131,7 @@ class BackupSchedulerTenantIsolationTest {
 
     private User firm(String prefix) {
         userRepository.save(new User(username: "${prefix}-${System.nanoTime()}" as String,
-            passwordHash: "x", role: "FIRM", firmName: prefix))
+            passwordHash: "x", role: "FIRM_ADMIN", firmName: prefix))
     }
 
     private String seed(User u) {

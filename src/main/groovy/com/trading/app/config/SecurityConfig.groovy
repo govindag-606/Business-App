@@ -2,6 +2,7 @@ package com.trading.app.config
 
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -9,6 +10,11 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher
 
 @Configuration
+// Enables @PreAuthorize/@PostAuthorize on service and controller methods. Before this was
+// added the annotations in the codebase were silently ignored — path matchers below were
+// the only gate. Both layers are intentional: paths are the broad net, annotations the
+// fine-grained override (e.g. per-delete, per-capability).
+@EnableMethodSecurity
 class SecurityConfig {
 
     @Bean
@@ -20,11 +26,20 @@ class SecurityConfig {
                                      "/images/**", "/webjars/**", "/favicon.ico",
                                      "/.well-known/**").permitAll()
                     .requestMatchers("/login", "/login?**").permitAll()
-                    // H2 console: gated by ADMIN role. RUNSCRIPT there is effectively RCE,
+                    // Self-service for every authenticated user (change own password etc.)
+                    .requestMatchers("/me/**").authenticated()
+                    // H2 console: gated by super ADMIN role. RUNSCRIPT there is effectively RCE,
                     // so anonymous access is unsafe even on 127.0.0.1 (any local user or XSS
                     // pivot could reach it). Console is still bound to /h2-console/**.
                     .requestMatchers(AntPathRequestMatcher.antMatcher("/h2-console/**")).hasRole("ADMIN")
                     .requestMatchers("/admin/**").hasRole("ADMIN")
+                    // FIRM_ADMIN manages sub-users of their own firm — carries CAP_MANAGE_USERS.
+                    .requestMatchers("/firm/users/**").hasAuthority("CAP_MANAGE_USERS")
+                    // Capability-gated firm features. @PreAuthorize on these same endpoints
+                    // acts as defence-in-depth and is required because paths may evolve.
+                    .requestMatchers("/backup", "/backup/**").hasAuthority("CAP_BACKUP_RESTORE")
+                    .requestMatchers("/transactions/export").hasAuthority("CAP_EXPORT")
+                    .requestMatchers("/transactions/import-bill/**").hasAuthority("CAP_IMPORT_BILL")
                     .anyRequest().authenticated()
             }
             .formLogin { login ->

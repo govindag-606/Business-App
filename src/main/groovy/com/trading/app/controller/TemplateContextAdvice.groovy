@@ -1,5 +1,6 @@
 package com.trading.app.controller
 
+import com.trading.app.security.Capabilities
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.bind.annotation.ControllerAdvice
@@ -7,7 +8,7 @@ import org.springframework.web.bind.annotation.ModelAttribute
 
 // Thymeleaf 3.1 removed #request from default expression objects, so templates
 // can't use #request.remoteUser or #request.isUserInRole(). Instead we expose
-// currentUsername / isAdmin as model attributes on every rendered view.
+// role/capability flags as model attributes on every rendered view.
 @ControllerAdvice
 class TemplateContextAdvice {
 
@@ -20,9 +21,32 @@ class TemplateContextAdvice {
     }
 
     @ModelAttribute("isAdmin")
-    boolean isAdmin() {
+    boolean isAdmin()      { hasAuth("ROLE_ADMIN") }
+
+    @ModelAttribute("isFirmAdmin")
+    boolean isFirmAdmin()  { hasAuth("ROLE_FIRM_ADMIN") }
+
+    @ModelAttribute("canEdit")
+    boolean canEdit()      { hasAuth("ROLE_FIRM_EDITOR") }
+
+    @ModelAttribute("canDelete")
+    boolean canDelete()    { hasAuth("ROLE_FIRM_ADMIN") }
+
+    @ModelAttribute("canExport")
+    boolean canExport()    { hasAuth(Capabilities.authority(Capabilities.CAN_EXPORT)) }
+
+    @ModelAttribute("canBackupRestore")
+    boolean canBackupRestore() { hasAuth(Capabilities.authority(Capabilities.CAN_BACKUP_RESTORE)) }
+
+    @ModelAttribute("canImportBill")
+    boolean canImportBill()    { hasAuth(Capabilities.authority(Capabilities.CAN_IMPORT_BILL)) }
+
+    @ModelAttribute("canManageUsers")
+    boolean canManageUsers()   { hasAuth(Capabilities.authority(Capabilities.CAN_MANAGE_USERS)) }
+
+    private static boolean hasAuth(String authority) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication()
         if (auth == null) return false
-        return auth.getAuthorities().any { it.getAuthority() == "ROLE_ADMIN" }
+        return auth.getAuthorities().any { it.getAuthority() == authority }
     }
 }

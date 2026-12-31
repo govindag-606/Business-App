@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
+    title='Firm User',
+    content=~{::.content}
+)}">
+<head><title>Firm User</title></head>
+<body>
+<div class="content">
+    <div class="mx-auto" style="max-width: 560px;">
+        <div class="page-header">
+            <div>
+                <h1 th:text="${mode == 'new'} ? 'New Sub-user' : 'Edit Sub-user'"></h1>
+                <p class="page-subtitle">Pick a role and the independent capabilities this user gets.</p>
+            </div>
+            <div class="page-actions">
+                <a th:href="@{/firm/users}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <form th:object="${form}"
+                  th:action="${mode == 'new'} ? @{/firm/users} : @{/firm/users/{id}/update(id=${targetId})}"
+                  method="post">
+                <div class="card-body">
+                    <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger">
+                        <div th:each="err : ${#fields.allErrors()}" th:text="${err}"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Username *</label>
+                        <input type="text" class="form-control" th:field="*{username}"
+                               required minlength="3" maxlength="64" pattern="[a-zA-Z0-9_.\-]+"
+                               th:readonly="${mode == 'edit'}">
+                    </div>
+
+                    <div class="mb-3" th:if="${mode == 'new'}">
+                        <label class="form-label">Password *</label>
+                        <input type="password" class="form-control" th:field="*{password}"
+                               required minlength="6" maxlength="100" autocomplete="new-password">
+                        <div class="form-text">Share with the user; they can change it after first login.</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label">Role *</label>
+                        <select class="form-select" th:field="*{role}" required>
+                            <option value="FIRM_VIEWER">Viewer — read-only</option>
+                            <option value="FIRM_EDITOR">Editor — view + create/edit (no delete)</option>
+                        </select>
+                        <div class="form-text">Delete and FY close stay with the firm owner (you).</div>
+                    </div>
+
+                    <div>
+                        <label class="form-label mb-2">Extra capabilities</label>
+                        <div class="form-text mb-2">Any role can be granted these independently.</div>
+                        <div th:each="cap : ${allCapabilities}" class="form-check">
+                            <input class="form-check-input" type="checkbox" name="capabilities"
+                                   th:id="'cap_' + ${cap}" th:value="${cap}"
+                                   th:checked="${grantedCapabilities.contains(cap)}">
+                            <label class="form-check-label" th:for="'cap_' + ${cap}" th:text="${cap}"></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-footer d-flex gap-2 justify-content-end">
+                    <a th:href="@{/firm/users}" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i data-lucide="check"></i> <span th:text="${mode == 'new'} ? 'Create' : 'Save'"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>

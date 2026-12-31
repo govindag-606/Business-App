@@ -86,6 +86,7 @@ class TransactionPaymentController {
     }
 
     @PostMapping("/{transactionId}/delete-payment/{paymentId}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String deletePayment(@PathVariable("transactionId") Long transactionId,
                          @PathVariable("paymentId") Long paymentId,
                          RedirectAttributes redirectAttributes) {

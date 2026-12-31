@@ -47,11 +47,24 @@ class UserService {
             throw new IllegalArgumentException("User not found: $userId")
         }
 
-        if (user.role == "ADMIN") {
+        if (user.role == com.trading.app.security.Roles.ADMIN) {
             throw new IllegalArgumentException("Cannot delete admin users")
         }
 
-        // Soft-delete: mark user as deleted. Rename the username so the slot is reusable
+        // Soft-delete every sub-user that belongs to this firm first; the FK on
+        // user_capability.user_id then lets us clear their capability grants cleanly.
+        def subUsers = userRepository.findByParentFirmUserIdOrderByUsernameAsc(userId)
+        subUsers.each { su ->
+            su.deletedAt = new Date()
+            String origSu = su.username
+            su.username = "_del_${su.id}_${origSu}".take(64)
+            userRepository.save(su)
+            entityManager.createNativeQuery("DELETE FROM user_capability WHERE user_id = ?1")
+                .setParameter(1, su.id).executeUpdate()
+        }
+        if (subUsers) log.info("Soft-deleted {} sub-user(s) of firm {}", subUsers.size(), userId)
+
+        // Soft-delete the firm owner. Rename the username so the slot is reusable
         // (the UNIQUE constraint on username applies to all rows, not just active ones).
         // Prefix with `_del_{id}_` so the original name is still recoverable from the archive.
         user.deletedAt = new Date()

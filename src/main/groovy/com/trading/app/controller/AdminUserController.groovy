@@ -77,7 +77,7 @@ class AdminUserController {
         def newUser = userRepository.save(new User(
             username     : form.username,
             passwordHash : passwordEncoder.encode(form.password),
-            role         : "FIRM",
+            role         : com.trading.app.security.Roles.FIRM_ADMIN,
             firmName     : form.firmName,
             active       : true
         ))

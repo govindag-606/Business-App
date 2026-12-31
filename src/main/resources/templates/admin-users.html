@@ -76,7 +76,7 @@
                         <td class="text-muted text-nowrap" th:text="${#dates.format(u.dateCreated, 'yyyy-MM-dd HH:mm')}"></td>
                         <td>
                             <div class="d-flex gap-1 justify-content-end">
-                                <th:block th:if="${u.role == 'FIRM'}">
+                                <th:block th:if="${u.role == 'FIRM_ADMIN' and u.parentFirmUserId == null}">
                                     <a th:href="@{/admin/users/{id}/backup(id=${u.id})}"
                                        class="btn btn-ghost btn-sm btn-icon" title="Download backup">
                                         <i data-lucide="download"></i>
@@ -92,7 +92,7 @@
                                    class="btn btn-ghost btn-sm btn-icon" title="Change password">
                                     <i data-lucide="key-round"></i>
                                 </a>
-                                <th:block th:if="${u.role == 'FIRM'}">
+                                <th:block th:if="${u.role == 'FIRM_ADMIN' and u.parentFirmUserId == null}">
                                     <form th:action="@{/admin/users/{id}/delete(id=${u.id})}" method="post" class="d-inline"
                                           th:data-username="${u.username}"
                                           onsubmit="return confirm('Delete user &quot;' + this.dataset.username + '&quot; and ALL their firm data? This cannot be undone.');">
@@ -104,7 +104,7 @@
                             </div>
 
                             <!-- Import modal per firm — small dialog with file input + confirm text -->
-                            <div th:if="${u.role == 'FIRM'}" class="modal fade" th:id="'importModal-' + ${u.id}" tabindex="-1">
+                            <div th:if="${u.role == 'FIRM_ADMIN' and u.parentFirmUserId == null}" class="modal fade" th:id="'importModal-' + ${u.id}" tabindex="-1">
                                 <div class="modal-dialog">
                                     <form th:action="@{/admin/users/{id}/import(id=${u.id})}"
                                           method="post" enctype="multipart/form-data" class="modal-content">

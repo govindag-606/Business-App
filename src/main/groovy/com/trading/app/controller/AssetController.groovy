@@ -72,6 +72,7 @@ class AssetController {
     }
 
     @PostMapping("/assets/{id}/delete")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String delete(@PathVariable("id") Long id, RedirectAttributes redirect) {
         assetService.delete(id)
         redirect.addFlashAttribute("success", "Asset removed.")

@@ -37,10 +37,15 @@ class User {
 
     @NotBlank(message = "Role cannot be blank")
     @Size(max = 16)
-    String role                  // "ADMIN" or "FIRM"
+    String role                  // see Roles: ADMIN (super) | FIRM_ADMIN | FIRM_EDITOR | FIRM_VIEWER
 
     @Size(max = 200, message = "Firm name cannot exceed 200 characters")
-    String firmName              // display name for FIRM users; null for ADMIN
+    String firmName              // display name for FIRM_ADMIN (owner); null otherwise
+
+    // null for ADMIN (super) and FIRM_ADMIN (firm owner); for sub-users = owner's user id.
+    // Tenancy resolver uses this to scope sub-user sessions to the firm owner's data.
+    @Column(name = "parent_firm_user_id")
+    Long parentFirmUserId
 
     Boolean active = true
 

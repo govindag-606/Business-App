@@ -123,7 +123,7 @@ class StartupSeed implements CommandLineRunner {
     }
 
     private void seedAdminIfMissing() {
-        boolean hasAdmin = userRepository.findAll().any { it.role == "ADMIN" }
+        boolean hasAdmin = userRepository.findAll().any { it.role == com.trading.app.security.Roles.ADMIN }
         if (!hasAdmin) {
             String password = adminPassword
             boolean generated = false
@@ -135,7 +135,7 @@ class StartupSeed implements CommandLineRunner {
             userRepository.save(new User(
                 username             : adminUsername,
                 passwordHash         : passwordEncoder.encode(password),
-                role                 : "ADMIN",
+                role                 : com.trading.app.security.Roles.ADMIN,
                 active               : true,
                 // Generated one-time password → force change on first login.
                 mustChangePassword   : generated

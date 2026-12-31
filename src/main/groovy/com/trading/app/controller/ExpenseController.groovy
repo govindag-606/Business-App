@@ -125,6 +125,7 @@ class ExpenseController {
     }
 
     @PostMapping("/expenses/{id}/delete")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String deleteExpense(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         expenseService.deleteExpense(id)
         redirectAttributes.addFlashAttribute("success", "Expense deleted successfully.")

@@ -131,6 +131,7 @@ class ProductController {
     }
 
     @PostMapping("/{id}/delete")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String deleteProduct(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "product")
         productService.deleteProduct(id)

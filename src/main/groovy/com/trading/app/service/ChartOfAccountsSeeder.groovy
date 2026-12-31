@@ -153,7 +153,7 @@ class ChartOfAccountsSeeder {
     void seedForAllFirmUsers() {
         try {
             List<Long> firmUserIds = jdbc.queryForList(
-                "SELECT id FROM app_user WHERE role = 'FIRM' AND active = TRUE AND deleted_at IS NULL",
+                "SELECT id FROM app_user WHERE role = 'FIRM_ADMIN' AND parent_firm_user_id IS NULL AND active = TRUE AND deleted_at IS NULL",
                 Long
             )
             firmUserIds.each { seedForUser(it) }

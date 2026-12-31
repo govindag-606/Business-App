@@ -35,6 +35,7 @@ import java.time.LocalDateTime
  */
 @Controller
 @RequestMapping("/transactions/import-bill")
+@org.springframework.security.access.prepost.PreAuthorize("hasAuthority('CAP_IMPORT_BILL')")
 class BillImportController {
 
     private static final Logger log = LoggerFactory.getLogger(BillImportController.class)
