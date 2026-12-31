@@ -141,7 +141,7 @@ class FirmUserController {
         try {
             firmUserService.resetPassword(owner, id, newPassword)
             flash.addFlashAttribute("success", "Password reset. Share it with the user; they will be asked to change it on next login.")
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
         }
         return "redirect:/firm/users"
@@ -154,7 +154,7 @@ class FirmUserController {
         try {
             firmUserService.softDelete(owner, id)
             flash.addFlashAttribute("success", "User removed.")
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
         }
         return "redirect:/firm/users"
@@ -168,7 +168,7 @@ class FirmUserController {
         try {
             firmUserService.setActive(owner, id, active)
             flash.addFlashAttribute("success", active ? "User reactivated." : "User deactivated.")
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
         }
         return "redirect:/firm/users"
