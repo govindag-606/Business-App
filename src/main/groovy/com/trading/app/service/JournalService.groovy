@@ -170,9 +170,12 @@ class JournalService {
         if (!sourceRef) return 0
         def entries = journalEntryRepository.findBySourceRef(sourceRef)
         if (entries.isEmpty()) return 0
-        String revRef = "reverse:${sourceRef}" as String
-        if (!journalEntryRepository.findBySourceRef(revRef).isEmpty()) return 0
+        int reversed = 0
         entries.each { original ->
+            // Per-original-entry marker so edit (reverse + re-post same sourceRef) can keep
+            // cycling. A ref-wide short-circuit would freeze the second reversal out.
+            String revRef = "reverse:entry:${original.id}" as String
+            if (!journalEntryRepository.findBySourceRef(revRef).isEmpty()) return
             def swapped = original.lines.collect { line ->
                 new JournalLine(
                     account:   line.account,
@@ -182,7 +185,6 @@ class JournalService {
                 )
             }
             // FY of the reversal is the FY the reversalDate falls into, not the original's.
-            // Callers that know the current FY pass it; else keep the original (same-FY case).
             String revFy = reversalFinancialYear ?: original.financialYear
             post(
                 original.voucherType,
@@ -193,7 +195,8 @@ class JournalService {
                 revRef,
                 revFy
             )
+            reversed++
         }
-        return entries.size()
+        return reversed
     }
 }

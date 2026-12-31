@@ -72,6 +72,58 @@ class ExpenseController {
         return "redirect:/expenses"
     }
 
+    @GetMapping("/expenses/{id}/edit")
+    String editExpenseForm(@PathVariable("id") Long id, Model model) {
+        def existing = expenseService.getById(id)
+        def form = new ExpenseForm(
+            expenseDate: existing.expenseDate,
+            amount: existing.amount,
+            category: existing.category?.name(),
+            description: existing.description,
+            paidTo: existing.paidTo,
+            referenceNumber: existing.referenceNumber,
+            remarks: existing.remarks,
+            accountId: existing.account?.id
+        )
+        model.addAttribute("form", form)
+        model.addAttribute("editingId", id)
+        model.addAttribute("accounts", accountService.getAssetAccounts())
+        model.addAttribute("categories", ExpenseCategory.values())
+        return "expense-form"
+    }
+
+    @PostMapping("/expenses/{id}")
+    String updateExpense(@PathVariable("id") Long id,
+                         @ModelAttribute("form") @Valid ExpenseForm form,
+                         BindingResult result,
+                         Model model,
+                         RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            model.addAttribute("accounts", accountService.getAssetAccounts())
+            model.addAttribute("categories", ExpenseCategory.values())
+            model.addAttribute("editingId", id)
+            return "expense-form"
+        }
+        try {
+            def updates = new Expense(
+                expenseDate : form.expenseDate,
+                amount      : form.amount,
+                category    : ExpenseCategory.valueOf(form.category),
+                description : form.description,
+                paidTo      : form.paidTo,
+                referenceNumber: form.referenceNumber,
+                remarks     : form.remarks,
+                account     : accountService.getById(form.accountId)
+            )
+            expenseService.updateExpense(id, updates)
+            redirectAttributes.addFlashAttribute("success", "Expense updated; old journal reversed and re-posted.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/expenses/${id}/edit"
+        }
+        return "redirect:/expenses"
+    }
+
     @PostMapping("/expenses/{id}/delete")
     String deleteExpense(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         expenseService.deleteExpense(id)

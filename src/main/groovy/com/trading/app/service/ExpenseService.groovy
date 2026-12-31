@@ -110,6 +110,46 @@ class ExpenseService {
         )
     }
 
+    /**
+     * NEW-K (owner-approved 2026-12-30): edit an open expense in place. The source row
+     * keeps its id; its journal is reversed (today-dated) and a fresh journal is re-posted
+     * with the same sourceRef "expense:<id>", so the audit trail shows old → reversal → new.
+     */
+    @Transactional
+    Expense updateExpense(Long id, Expense updates) {
+        def existing = expenseRepository.findById(id)
+            .orElseThrow { new InvalidTransactionException("Expense not found: ${id}") }
+        if (existing.closedAt != null) {
+            throw new ValidationException(
+                "Cannot edit expense from closed financial year ${existing.financialYear}."
+            )
+        }
+        if (updates.account == null)
+            throw new ValidationException("Expense account is required.")
+        inputValidator.validateDescription(updates.description, "Description")
+
+        LocalDate today = LocalDate.now()
+        journalService.reverseBySourceRef("expense:${id}" as String, today, financialYearService.calculateFinancialYear(today))
+
+        existing.expenseDate      = updates.expenseDate
+        existing.amount           = updates.amount
+        existing.category         = updates.category
+        existing.description      = updates.description
+        existing.paidTo           = updates.paidTo
+        existing.referenceNumber  = updates.referenceNumber
+        existing.remarks          = updates.remarks
+        existing.account          = updates.account
+        existing.financialYear    = financialYearService.calculateFinancialYear(existing.expenseDate)
+        if (financialYearService.getClosedFinancialYears().contains(existing.financialYear)) {
+            throw new ValidationException(
+                "Cannot move expense to closed financial year ${existing.financialYear}."
+            )
+        }
+        def saved = expenseRepository.save(existing)
+        postJournalForExpense(saved)
+        return saved
+    }
+
     void deleteExpense(Long id) {
         def expense = expenseRepository.findById(id)
             .orElseThrow { new InvalidTransactionException("Expense not found: $id") }

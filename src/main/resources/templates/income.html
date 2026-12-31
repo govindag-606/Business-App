@@ -37,9 +37,11 @@
             <td th:text="${e.account?.accountHolderName ?: '—'}"></td>
             <td class="text-end fw-semibold text-success text-nowrap" th:text="${'₹' + @inr.fmt(e.amount)}"></td>
             <td>
+              <a th:href="@{/income/{id}/edit(id=${e.id})}"
+                 class="btn btn-sm btn-ghost" aria-label="Edit"><i data-lucide="edit-3"></i></a>
               <form th:action="@{/income/{id}/delete(id=${e.id})}" method="post" class="d-inline"
                     th:data-amount="${e.amount}"
-                    onsubmit="return confirm('Delete income of ₹' + this.dataset.amount + '? This cannot be undone.')">
+                    onsubmit="return confirm('Delete income of ₹' + this.dataset.amount + '? A reversal will be posted in today\'s journal.')">
                 <button type="submit" class="btn btn-sm btn-ghost" aria-label="Delete"><i data-lucide="trash-2"></i></button>
               </form>
             </td>

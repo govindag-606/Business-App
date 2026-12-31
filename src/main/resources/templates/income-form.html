@@ -19,7 +19,9 @@
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   </div>
 
-  <form method="post" th:action="@{/income}" th:object="${income}" class="card">
+  <form method="post"
+        th:action="${editingId != null} ? @{'/income/' + ${editingId}} : @{/income}"
+        th:object="${income}" class="card">
     <div class="card-body">
     <div class="row">
       <div class="col-12 col-md-4 mb-3">

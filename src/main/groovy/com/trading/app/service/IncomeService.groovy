@@ -112,6 +112,45 @@ class IncomeService {
         )
     }
 
+    /**
+     * NEW-K (owner-approved 2026-12-30): edit an open income row in place; its journal is
+     * reversed today and a fresh entry is re-posted with the same sourceRef "income:<id>".
+     */
+    @Transactional
+    Income updateIncome(Long id, Income updates) {
+        def existing = incomeRepository.findById(id)
+            .orElseThrow { new InvalidTransactionException("Income not found: ${id}") }
+        if (existing.closedAt != null) {
+            throw new ValidationException(
+                "Cannot edit income from closed financial year ${existing.financialYear}."
+            )
+        }
+        if (updates.account == null)
+            throw new ValidationException("Income account is required.")
+        inputValidator.validateDescription(updates.description, "Description")
+
+        LocalDate today = LocalDate.now()
+        journalService.reverseBySourceRef("income:${id}" as String, today, financialYearService.calculateFinancialYear(today))
+
+        existing.incomeDate       = updates.incomeDate
+        existing.amount           = updates.amount
+        existing.category         = updates.category
+        existing.description      = updates.description
+        existing.receivedFrom     = updates.receivedFrom
+        existing.referenceNumber  = updates.referenceNumber
+        existing.remarks          = updates.remarks
+        existing.account          = updates.account
+        existing.financialYear    = financialYearService.calculateFinancialYear(existing.incomeDate)
+        if (financialYearService.getClosedFinancialYears().contains(existing.financialYear)) {
+            throw new ValidationException(
+                "Cannot move income to closed financial year ${existing.financialYear}."
+            )
+        }
+        def saved = incomeRepository.save(existing)
+        postJournalForIncome(saved)
+        return saved
+    }
+
     void deleteIncome(Long id) {
         def income = incomeRepository.findById(id)
             .orElseThrow { new InvalidTransactionException("Income not found: $id") }

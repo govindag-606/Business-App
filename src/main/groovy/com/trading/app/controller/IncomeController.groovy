@@ -81,6 +81,42 @@ class IncomeController {
         return "redirect:/income"
     }
 
+    @GetMapping("/income/{id}/edit")
+    String editIncomeForm(@PathVariable("id") Long id, Model model) {
+        def existing = incomeService.getById(id)
+        model.addAttribute("income", existing)
+        model.addAttribute("editingId", id)
+        model.addAttribute("accounts", accountService.getAssetAccounts())
+        model.addAttribute("categories", IncomeCategory.values())
+        return "income-form"
+    }
+
+    @PostMapping("/income/{id}")
+    String updateIncome(@PathVariable("id") Long id,
+                        @Valid @ModelAttribute("income") Income income,
+                        BindingResult result,
+                        @RequestParam("accountId") Long accountId,
+                        @RequestParam("category") String category,
+                        Model model,
+                        RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            model.addAttribute("accounts", accountService.getAssetAccounts())
+            model.addAttribute("categories", IncomeCategory.values())
+            model.addAttribute("editingId", id)
+            return "income-form"
+        }
+        try {
+            income.account = accountService.getById(accountId)
+            income.category = IncomeCategory.valueOf(category)
+            incomeService.updateIncome(id, income)
+            redirectAttributes.addFlashAttribute("success", "Income updated; old journal reversed and re-posted.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+            return "redirect:/income/${id}/edit"
+        }
+        return "redirect:/income"
+    }
+
     @PostMapping("/income/{id}/delete")
     String deleteIncome(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
