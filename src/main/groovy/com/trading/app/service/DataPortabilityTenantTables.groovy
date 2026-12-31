@@ -27,7 +27,13 @@ class DataPortabilityTenantTables {
         [name: 'TRANSACTION_RECONCILIATION',  fks: ['TRANSACTION_ID': 'TRANSACTION', 'MATCHED_PAYMENT_ID': 'PAYMENT_HISTORY']],
         [name: 'DOCUMENT',                    fks: ['PARTY_ID': 'PARTY', 'TRANSACTION_ID': 'TRANSACTION']],
         [name: 'JOURNAL_ENTRY',               fks: [:], optional: true],
-        [name: 'JOURNAL_LINE',                fks: ['JOURNAL_ENTRY_ID': 'JOURNAL_ENTRY', 'ACCOUNT_ID': 'ACCOUNT'], optional: true]
+        [name: 'JOURNAL_LINE',                fks: ['JOURNAL_ENTRY_ID': 'JOURNAL_ENTRY', 'ACCOUNT_ID': 'ACCOUNT'], optional: true],
+        // Access-control rows (added 2026-12-31). APP_USER sub-user rows are handled
+        // separately in DataPortabilityService (they have no OWNER_USER_ID column); these two
+        // tables are keyed on OWNER_USER_ID and their FKs → APP_USER are remapped via
+        // remap['APP_USER'] which is populated before the loop runs.
+        [name: 'USER_CAPABILITY',             fks: ['USER_ID': 'APP_USER'], optional: true],
+        [name: 'PERMISSION_AUDIT',            fks: ['TARGET_USER_ID': 'APP_USER', 'CHANGED_BY_USER_ID': 'APP_USER'], optional: true]
     ]
 
     /** JOURNAL_ENTRY.SOURCE_REF is "<kind>:<id>[:suffix]"; which table each kind's id belongs to. */

@@ -549,6 +549,12 @@ class DataPortabilityService {
                         s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', " +
                                   "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE OWNER_USER_ID = ${safeOwnerId}')")
                     }
+                    // AC-2 2026-12-31: sub-user rows (APP_USER has no OWNER_USER_ID column;
+                    // filter by PARENT_FIRM_USER_ID instead). The firm owner's own row is NOT
+                    // exported — the login account on the target DB is preserved.
+                    File subUsersCsv = new File(tmpDir, "APP_USER.csv")
+                    s.execute("CALL CSVWRITE('${escape(subUsersCsv.absolutePath)}', " +
+                              "'SELECT * FROM \"PUBLIC\".\"APP_USER\" WHERE PARENT_FIRM_USER_ID = ${safeOwnerId}')")
                 }
                 writeFirmManifest(tmpDir, tables, ownerUserId)
                 copyAttachmentsForFirm(tmpDir, safeOwnerId)   // SG67
@@ -597,12 +603,20 @@ class DataPortabilityService {
                 verifyFirmBundleTables(tmpDir)
 
                 Map<String, Map<Long, Long>> remap = [:]
+                // AC-2: seed APP_USER remap with the firm owner's own id so audit rows whose
+                // CHANGED_BY_USER_ID was the firm owner map to the new owner on restore.
+                Long sourceOwnerUserId = readSourceOwnerFromManifest(tmpDir)
+                if (sourceOwnerUserId != null) {
+                    remap['APP_USER'] = [(sourceOwnerUserId): targetOwnerUserId] as HashMap
+                }
                 boolean txRollbackFailed = false
                 try {
                     dataSource.connection.withCloseable { conn ->
                         conn.autoCommit = false
                         try {
                             purgeFirm(conn, tmpDir, targetOwnerUserId)
+                            purgeSubUsers(conn, targetOwnerUserId)
+                            importSubUsersFromCsv(conn, tmpDir, targetOwnerUserId, remap)
                             TENANT_TABLES.each { tableSpec ->
                                 importTableFromCsv(conn, tmpDir, tableSpec, targetOwnerUserId, remap)
                             }
@@ -694,6 +708,95 @@ class DataPortabilityService {
                 ps.setLong(1, targetOwnerUserId)
                 ps.executeUpdate()
             }
+        }
+    }
+
+    /** AC-2: hard-delete existing sub-users (parent_firm_user_id = owner). Their capability
+     *  and audit rows were already removed by purgeFirm (via OWNER_USER_ID) so no FK violation. */
+    private void purgeSubUsers(java.sql.Connection conn, Long targetOwnerUserId) {
+        conn.prepareStatement("DELETE FROM \"PUBLIC\".\"APP_USER\" WHERE PARENT_FIRM_USER_ID = ?").withCloseable { ps ->
+            ps.setLong(1, targetOwnerUserId)
+            ps.executeUpdate()
+        }
+    }
+
+    /** AC-2: load APP_USER.csv (sub-users only) and insert each row with parent_firm_user_id
+     *  rewritten to targetOwnerUserId. Populates remap['APP_USER'] so USER_CAPABILITY and
+     *  PERMISSION_AUDIT FK columns can resolve in the main TENANT_TABLES loop. */
+    private void importSubUsersFromCsv(java.sql.Connection conn, File tmpDir,
+                                       Long targetOwnerUserId,
+                                       Map<String, Map<Long, Long>> remap) {
+        File csvFile = new File(tmpDir, "APP_USER.csv")
+        if (!csvFile.exists()) return  // older backups that predate AC-2
+
+        Map<Long, Long> myRemap = remap['APP_USER'] ?: [:]
+        remap['APP_USER'] = myRemap
+
+        org.apache.commons.csv.CSVParser parser = org.apache.commons.csv.CSVParser.parse(
+            csvFile, java.nio.charset.StandardCharsets.UTF_8,
+            org.apache.commons.csv.CSVFormat.RFC4180.builder().setHeader().setSkipHeaderRecord(true).build())
+        try {
+            List<String> allCols = parser.headerNames.collect { it.toUpperCase() }
+            int idIdx     = allCols.indexOf("ID")
+            int parentIdx = allCols.indexOf("PARENT_FIRM_USER_ID")
+            if (idIdx < 0 || parentIdx < 0) {
+                throw new ValidationException("APP_USER.csv missing ID or PARENT_FIRM_USER_ID column")
+            }
+
+            Set<String> tableCols = currentColumns(conn, "APP_USER")
+            List<Integer> insertColIndices = (0..<allCols.size()).findAll {
+                it != idIdx && tableCols.contains(allCols[it])
+            }
+            List<String>  insertColNames = insertColIndices.collect { allCols[it] }
+            String colList = insertColNames.collect { "\"${it}\"" }.join(", ")
+            String placeholders = (["?"] * insertColNames.size()).join(", ")
+            String insertSql = "INSERT INTO \"PUBLIC\".\"APP_USER\" (${colList}) VALUES (${placeholders})"
+
+            java.sql.PreparedStatement ps = conn.prepareStatement(insertSql, ['ID'] as String[])
+            try {
+                int count = 0
+                for (org.apache.commons.csv.CSVRecord row : parser) {
+                    Long sourceId = Long.valueOf(row.get(idIdx))
+                    insertColIndices.eachWithIndex { srcIdx, dstIdx ->
+                        String colName = allCols[srcIdx]
+                        String rawVal  = row.get(srcIdx)
+                        Object bound
+                        if (colName == "PARENT_FIRM_USER_ID") {
+                            // Always rewrite to the target firm owner; the source value could
+                            // be any firm's id in a cross-firm admin restore.
+                            bound = targetOwnerUserId
+                        } else {
+                            bound = (rawVal == null || rawVal.isEmpty()) ? null : rawVal
+                        }
+                        ps.setObject(dstIdx + 1, bound)
+                    }
+                    ps.executeUpdate()
+                    java.sql.ResultSet keys = ps.getGeneratedKeys()
+                    if (keys.next()) {
+                        myRemap[sourceId] = keys.getLong(1)
+                    }
+                    keys.close()
+                    count++
+                }
+                log.info("Firm import: APP_USER (sub-users) → inserted {} rows", count)
+            } finally {
+                ps.close()
+            }
+        } finally {
+            parser.close()
+        }
+    }
+
+    private Long readSourceOwnerFromManifest(File tmpDir) {
+        File manifest = new File(tmpDir, "manifest.json")
+        if (!manifest.exists()) return null
+        try {
+            Map m = new ObjectMapper().readValue(manifest, Map.class)
+            def v = m.sourceOwnerUserId
+            return v == null ? null : ((v instanceof Number) ? (v as Long) : Long.valueOf(v as String))
+        } catch (Exception e) {
+            log.warn("Could not read sourceOwnerUserId from manifest: {}", e.message)
+            return null
         }
     }
 

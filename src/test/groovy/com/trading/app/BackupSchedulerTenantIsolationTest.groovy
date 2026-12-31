@@ -66,7 +66,9 @@ class BackupSchedulerTenantIsolationTest {
         String zipB = onlyBackupText(new File(tmpDir, "firm-${b.id}"))
         assertTrue(zipA.contains(markerA), "firm A backup must hold firm A data")
         assertFalse(zipA.contains(markerB), "firm A backup must NOT hold firm B data")
-        assertFalse(zipA.contains(b.username) || zipA.contains("APP_USER.csv"), "firm A backup must NOT hold app_user")
+        // AC-2 (2026-12-31): APP_USER.csv is now included in every firm backup (sub-users only).
+        // Firm A's bundle must not leak firm B's username — the tenant filter is parent_firm_user_id.
+        assertFalse(zipA.contains(b.username), "firm A backup must NOT hold firm B's username")
         assertTrue(zipB.contains(markerB), "firm B backup must hold firm B data")
         assertFalse(zipB.contains(markerA), "firm B backup must NOT hold firm A data")
     }
