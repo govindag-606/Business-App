@@ -133,10 +133,12 @@ class StartupSeed implements CommandLineRunner {
                 generated = true
             }
             userRepository.save(new User(
-                username     : adminUsername,
-                passwordHash : passwordEncoder.encode(password),
-                role         : "ADMIN",
-                active       : true
+                username             : adminUsername,
+                passwordHash         : passwordEncoder.encode(password),
+                role                 : "ADMIN",
+                active               : true,
+                // Generated one-time password → force change on first login.
+                mustChangePassword   : generated
             ))
             if (generated) {
                 log.warn("============================================================")

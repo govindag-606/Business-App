@@ -44,6 +44,12 @@ class User {
 
     Boolean active = true
 
+    // Set to true when the user is seeded with a generated/one-time password; cleared on the
+    // first successful change-password. The MustChangePasswordInterceptor redirects every
+    // request to the change-password form while this is true.
+    @Column(name = "must_change_password", nullable = false)
+    Boolean mustChangePassword = false
+
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)
     Date deletedAt               // soft-delete; null = active

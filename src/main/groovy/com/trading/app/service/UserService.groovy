@@ -35,6 +35,7 @@ class UserService {
         def user = userRepository.findById(userId)
             .orElseThrow { new IllegalArgumentException("User not found: $userId") }
         user.passwordHash = encodedPassword
+        user.mustChangePassword = false
         userRepository.save(user)
     }
 
