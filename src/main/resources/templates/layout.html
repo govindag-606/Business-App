@@ -104,6 +104,10 @@
                 <i data-lucide="alert-triangle"></i> <span th:text="${flashError}"></span>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
+            <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                <i data-lucide="check-circle"></i> <span th:text="${success}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
             <div th:replace="${content}"></div>
         </main>
     </div>
