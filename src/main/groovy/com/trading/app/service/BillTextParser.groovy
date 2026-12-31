@@ -540,51 +540,8 @@ class BillTextParser {
     // ── Fuzzy name matching ──────────────────────────────────────────────────
 
     /** Normalize a name for comparison: lowercase, collapse whitespace, handle abbreviations. */
-    private static String normalizeName(String s) {
-        if (!s) return ""
-        def normalized = s.toLowerCase()
-            .replaceAll(/\s+/, " ")
-            .trim()
-        // Handle common abbreviations
-        normalized = normalized
-            .replaceAll(/(private\s+limited|pvt\.?\s*ltd\.?)/, "pvt ltd")
-            .replaceAll(/(limited\s+liability\s+company|llc)/, "llc")
-            .replaceAll(/\b(shri|shree|shrim|sh)\b/, "shri")
-            .replaceAll(/\b(shrimati|smt|ms)\b/, "smt")
-            .replaceAll(/\b(and|&)\b/, "and")
-            .replaceAll(/[,.]/, "")
-        return normalized.replaceAll(/\s+/, " ").trim()
-    }
-
-    /** Levenshtein distance between two strings. */
-    private static int levenshteinDistance(String a, String b) {
-        if (!a) return b?.length() ?: 0
-        if (!b) return a?.length() ?: 0
-        int[][] dp = new int[a.length() + 1][b.length() + 1]
-        for (int i = 0; i <= a.length(); i++) dp[i][0] = i
-        for (int j = 0; j <= b.length(); j++) dp[0][j] = j
-        for (int i = 1; i <= a.length(); i++) {
-            for (int j = 1; j <= b.length(); j++) {
-                int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1
-                dp[i][j] = Math.min(
-                    Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1),
-                    dp[i - 1][j - 1] + cost
-                )
-            }
-        }
-        return dp[a.length()][b.length()]
-    }
-
-    /** Check if two names match with fuzzy tolerance (≤2 char edits or 5% difference). */
+    /** NEW7 split: delegates to {@link com.trading.app.util.BillNameMatcher}. */
     static boolean fuzzyNameMatch(String extracted, String expected) {
-        if (!extracted || !expected) return false
-        def ex = normalizeName(extracted)
-        def exp = normalizeName(expected)
-        if (ex == exp) return true  // exact match after normalization
-        int dist = levenshteinDistance(ex, exp)
-        // ponytail: 2-char tolerance covers typos (Govind→Govind) + abbreviations handled by normalizeName.
-        // Increase if real bills differ more; e.g. "ABC TRADERS" vs "ABC TRADING" = 3-char diff.
-        int maxDist = Math.max(2, Math.ceil(Math.min(ex.length(), exp.length()) * 0.05).toInteger())
-        return dist <= maxDist
+        com.trading.app.util.BillNameMatcher.fuzzyNameMatch(extracted, expected)
     }
 }
