@@ -8,15 +8,9 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 All remaining items now have owner decisions logged in `decisions-2026-12-30.md`.
 In-flight batch: delete + journal reversal, CN/DN, purchase→stock, multi-line bill, attachment backup, NEW-H, OI46 cap, #15 column drop, NEW-L DTOs, F1b, #10, NEW7 splits, NEW-P unification.
 Done items move to the Fixed table below.
-| #10 | No UI to set backup schedule or run "Backup now" (owner-approved) | controller/AdminController.groovy |
-| A4 | No delete for transactions / cash payments / transfers (owner-approved: delete + today-dated reversal + closed-FY lock) | controller/TransactionPaymentController.groovy |
-| L46c | No credit/debit notes (owner-approved: build with original-invoice ref) | (missing) |
-| NEW7 | DataPortabilityService (767), TransactionService (651), BillTextParser (590) > 500 lines (owner-approved split, low priority) | service/ |
-| NEW-A | AccountTransfer edit/delete (owner-approved) | service/AccountTransferService.groovy |
-| NEW-J | CashPayment edit/delete (owner-approved) | service/CashPaymentService.groovy |
-| NEW-K | Expense / Income edit (owner-approved) | service/ExpenseService.groovy, IncomeService.groovy |
-| NEW-L | Form DTOs for party/product/asset/income/firm-settings (owner-approved) | templates/, controller/ |
-| NEW-P | Report data unification to journal_line (owner-approved, larger refactor) | controller/DailyLedgerController.groovy, DashboardController.groovy |
+| A4 / NEW-A / NEW-J | Delete + today-dated reversal still TODO for transactions, cash payments, account transfers (Expense/Income done fb99991) | controller/TransactionPaymentController.groovy, service/CashPaymentService.groovy, service/AccountTransferService.groovy |
+| NEW-K | Expense / Income edit screens (delete-and-reversal done; edit flow still missing) | service/ExpenseService.groovy, IncomeService.groovy |
+| NEW7 | DataPortabilityService (836) and TransactionService (703) still oversize; BillTextParser down to 547 after BillNameMatcher split | service/ |
 
 ## Fixed (recent)
 | ID | What | Commit |
@@ -56,7 +50,13 @@ Done items move to the Fixed table below.
 | F1b | TenantAwareRepository now overrides getReferenceById/getOne/getById to route through tenant-checked findById | 4f15a73 |
 | SG67 | Firm backup ZIP now carries attachments/<docId>/<basename>; restore side copies files back and updates STORAGE_PATH | 6e4bf20 |
 | SG65 | Bill-import commit creates one Transaction per draft.lines entry (shared party/invoice/date, line's own product/qty/rate); unmatched lines reported in flash | 8d1def1 |
-| JM1/A3 | STOCK-purchase inventoryIn journal now uses net taxable (qty×rate − discount, excl. GST) via taxableValueForStock helper; also handles multi-line bills | pending |
+| JM1/A3 | STOCK-purchase inventoryIn journal now uses net taxable (qty×rate − discount, excl. GST) via taxableValueForStock helper; also handles multi-line bills | 47f430c |
+| #10 | Backup schedule UI (frequency / retention / folder) + "Backup now" + last-auto-backup readout added to data-admin | 9a3efbd |
+| A4 / NEW-A / NEW-J / NEW-K (part 1) | ExpenseService/IncomeService delete now posts a today-dated reversal via JournalService.reverseBySourceRef; original entries preserved for audit | fb99991 |
+| L46c | Credit/Debit Notes: V6 migration + entity + service + controller + templates; separate CN-/DN- numbering per FY, originalTransactionId FK, 2-line journal, closed-FY lock | 996aeb8 |
+| NEW-L | Party/Product/Asset/Income controllers whitelist bindable fields via @InitBinder.setAllowedFields; mass-assignment surface closed | 309a2eb |
+| NEW-P | ReportService.getDailyLedger now emits a journal: block (revenue, gross profit, income/expense/net profit) sourced from LedgerReportService.getProfitAndLoss; dashboard + daily-ledger render it | 7859bd4 |
+| NEW7 (part 1) | BillNameMatcher extracted from BillTextParser (normalizeName, levenshteinDistance, fuzzyNameMatch); parser 590 → 547 lines | 4b0d298 |
 | G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
 | G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
 | NEW6 / JM58 / JM59 | JournalBackfillService deleted (owner-approved: too error-prone to trust); reconciliation report kept as read-only diagnostic | pending |
