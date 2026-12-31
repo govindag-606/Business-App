@@ -60,6 +60,7 @@ Done items move to the Fixed table below.
 | NEW7 (part 2) | TransactionQueryService extracted — 5 read methods + decoratePrimaryBillFlag; TransactionService 703 → 666, delegators preserve the public API | 038bf88 |
 | NEW7 (part 3) | DataPortabilityTenantTables extracted (TENANT_TABLES, SOURCE_REF_TABLES, remapSourceRef); DataPortabilityService 836 → 803 | 6d99704 |
 | NEW-J follow-up | Cash-payment delete now resyncs Party.advanceReceived/Given cache via AdvanceBalanceCalculator.refreshFromEvents (signed net over cashPayments + ADVANCE paymentHistory rows); no more drift | 018e82e |
+| First-login admin pwd | Seeded admin forced to change one-time gibberish password on first login: User.mustChangePassword flag (V7), StartupSeed sets it when password was generated, MustChangePasswordInterceptor redirects to /admin/users/{id}/change-password, UserService.updatePassword clears it, template banner | 15b0f43 |
 | G40 | Active-cash helper deduped in AccountService (06a74e6); remaining cross-service `findFirstByPartyId` is a one-liner, no wrapper warranted | n/a |
 | G40-JS | Dead unrendered JS removed from transaction-edit-form (06a74e6); create/edit validators are not mechanical duplicates (different UX, error-list vs alert) | n/a |
 | NEW6 / JM58 / JM59 | JournalBackfillService deleted (owner-approved: too error-prone to trust); reconciliation report kept as read-only diagnostic | pending |
