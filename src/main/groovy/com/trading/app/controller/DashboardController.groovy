@@ -43,7 +43,7 @@ class DashboardController {
         // Admins have no firm data of their own — send them straight to user management.
         def auth = SecurityContextHolder.getContext().getAuthentication()
         if (auth != null && auth.getAuthorities().any { it.getAuthority() == "ROLE_ADMIN" }) {
-            return "redirect:/admin/users"
+            return "redirect:/admin/firms"
         }
 
         def parties       = partyService.getAllPartiesWithRefreshedBalances()
