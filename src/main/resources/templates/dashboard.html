@@ -161,6 +161,32 @@
             </div>
         </div>
 
+        <!-- NEW-P: journal-sourced today totals (income - expenses + sale/purchase flows).
+             Same source as the P&L and Balance Sheet; drives the headline today-profit chip. -->
+        <div class="card mb-4" th:if="${todayJournal != null}">
+            <div class="card-header">Today in the Journal</div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="stat-label">Revenue</div>
+                        <div class="stat-value" th:text="${'₹' + @inr.fmt(todayJournal.revenue)}">₹0</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-label">Income total</div>
+                        <div class="stat-value" th:text="${'₹' + @inr.fmt(todayJournal.incomeTotal)}">₹0</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-label">Expense total</div>
+                        <div class="stat-value" th:text="${'₹' + @inr.fmt(todayJournal.expenseTotal)}">₹0</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-label">Net profit</div>
+                        <div class="stat-value" th:text="${'₹' + @inr.fmt(todayJournal.netProfit)}">₹0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Firm Position -->
         <div class="card mb-4">
             <div class="card-header">

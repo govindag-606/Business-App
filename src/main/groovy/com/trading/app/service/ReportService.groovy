@@ -22,14 +22,17 @@ class ReportService {
     @PackageScope final InventoryRepository inventoryRepository
     @PackageScope final CashPaymentRepository cashPaymentRepository
     @PackageScope final BalanceCalculator balanceCalculator
+    // NEW-P: journal-sourced totals so dashboard + daily-ledger agree with P&L.
+    @PackageScope final LedgerReportService ledgerReportService
 
-    ReportService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository, InventoryRepository inventoryRepository, CashPaymentRepository cashPaymentRepository, BalanceCalculator balanceCalculator) {
+    ReportService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository, InventoryRepository inventoryRepository, CashPaymentRepository cashPaymentRepository, BalanceCalculator balanceCalculator, LedgerReportService ledgerReportService) {
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
         this.productRepository = productRepository
         this.inventoryRepository = inventoryRepository
         this.cashPaymentRepository = cashPaymentRepository
         this.balanceCalculator = balanceCalculator
+        this.ledgerReportService = ledgerReportService
     }
 
     // ===== CACHE HELPERS =====
@@ -196,6 +199,12 @@ class ReportService {
         Map cashFlowData = getCashFlowForPeriod(transactions, cashPayments)
         def inventory = inventoryRepository.findAll()
 
+        // NEW-P (owner-approved 2026-12-30): same window, but the totals sourced from
+        // journal_line so expense/income/CN-DN flows are reflected consistently with the
+        // P&L and Balance Sheet. The legacy transaction-based figures stay for stock /
+        // cash views whose semantics live in the entity tables, not in the journal.
+        Map pnl = ledgerReportService.getProfitAndLoss(fromDate, toDate)
+
         return [
             fromDate: fromDate,
             toDate: toDate,
@@ -217,6 +226,13 @@ class ReportService {
             stock: [
                 totalQuantity: inventory.sum { it.quantity } ?: 0G,
                 totalValue: inventory.sum { it.quantity * it.averagePrice } ?: 0G
+            ],
+            journal: [
+                revenue      : pnl.revenue,
+                grossProfit  : pnl.grossProfit,
+                incomeTotal  : pnl.incomeTotal,
+                expenseTotal : pnl.expenseTotal,
+                netProfit    : pnl.netProfit
             ]
         ]
     }

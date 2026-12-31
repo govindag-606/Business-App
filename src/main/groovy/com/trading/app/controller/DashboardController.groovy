@@ -69,6 +69,8 @@ class DashboardController {
         model.addAttribute("topCreditors",      partyRankingService.getTopCreditors(5))
         model.addAttribute("topSalesCustomers", partyRankingService.getTopSalesCustomers(5))
         model.addAttribute("bs", bs)
+        // NEW-P: journal-sourced totals for today so the dashboard headline matches P&L.
+        model.addAttribute("todayJournal", ledger?.journal)
         return "dashboard"
     }
 }

@@ -127,6 +127,32 @@
                 </div>
             </div>
 
+            <!-- NEW-P: journal-sourced totals for the same window. Any discrepancy with the
+                 raw transaction figures above points to expense/income/CN/DN activity. -->
+            <div class="card mb-4" th:if="${ledger.journal != null}">
+                <div class="card-header">
+                    Journal Totals (double-entry)
+                </div>
+                <div class="card-body">
+                    <p class="ledger-kv"><span class="text-muted">Revenue (Sales A/c):</span>
+                        <strong th:text="${'₹' + @inr.fmt(ledger.journal.revenue)}"></strong>
+                    </p>
+                    <p class="ledger-kv"><span class="text-muted">Gross profit:</span>
+                        <strong th:text="${'₹' + @inr.fmt(ledger.journal.grossProfit)}"></strong>
+                    </p>
+                    <p class="ledger-kv"><span class="text-muted">Income total:</span>
+                        <strong th:text="${'₹' + @inr.fmt(ledger.journal.incomeTotal)}"></strong>
+                    </p>
+                    <p class="ledger-kv"><span class="text-muted">Expense total:</span>
+                        <strong th:text="${'₹' + @inr.fmt(ledger.journal.expenseTotal)}"></strong>
+                    </p>
+                    <hr>
+                    <h3 class="ledger-kv mb-0">Net profit:
+                        <span th:text="${'₹' + @inr.fmt(ledger.journal.netProfit)}"></span>
+                    </h3>
+                </div>
+            </div>
+
             <div class="card mb-4">
                 <div class="card-header">
                     Stock Summary
