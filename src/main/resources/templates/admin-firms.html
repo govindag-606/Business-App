@@ -48,7 +48,7 @@
                         <td class="fw-semibold" th:text="${f.name}"></td>
                         <td class="text-muted">
                             <span th:with="list=${usersByFirm.get(f.id) ?: {}}"
-                                  th:text="|${list.size()} total — ${list.findAll{it.role == 'FIRM_ADMIN'}.size()} admin, ${list.findAll{it.role == 'FIRM_EDITOR'}.size()} editor, ${list.findAll{it.role == 'FIRM_VIEWER'}.size()} viewer|"></span>
+                                  th:text="|${list.size()} total — ${list.?[role == 'FIRM_ADMIN'].size()} admin, ${list.?[role == 'FIRM_EDITOR'].size()} editor, ${list.?[role == 'FIRM_VIEWER'].size()} viewer|"></span>
                         </td>
                         <td>
                             <span class="badge" th:classappend="${f.deletedAt == null} ? 'bg-success' : 'bg-secondary'"
