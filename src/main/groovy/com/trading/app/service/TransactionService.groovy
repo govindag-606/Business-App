@@ -101,6 +101,13 @@ class TransactionService {
 
         // Party type validation is done via validatePartyType() helper and Transaction.validatePartyTypeConstraints()
 
+        // Safety-net: customerName is NOT NULL on the entity. Controllers already snapshot it from
+        // party.name (regular) or form input (walk-in); this fallback covers internal callers
+        // (schedulers, bill import, tests) that construct a Transaction without touching it.
+        if (!transaction.customerName?.trim()) {
+            transaction.customerName = transaction.party.name
+        }
+
         transaction.applyProductGst()
         transaction.calculateAmount()
 
@@ -487,6 +494,8 @@ class TransactionService {
         transaction.remarks = details.remarks
         transaction.shippingAddress = details.shippingAddress
         transaction.dispatchFrom = details.dispatchFrom
+        if (details.customerName != null) transaction.customerName = details.customerName
+        transaction.customerPhone = details.customerPhone
         if (details.notes != null) {
             transaction.notes = details.notes
             transaction.notesUpdatedAt = details.notesUpdatedAt ?: new Date()

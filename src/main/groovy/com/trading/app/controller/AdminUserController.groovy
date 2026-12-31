@@ -101,6 +101,29 @@ class AdminUserController {
         // for this firm so journal postings have the right ledger accounts to settle on.
         chartOfAccountsSeeder.seedForUser(newUser.id)
 
+        // Seed an internal "Walk-in Customer" party so walk-in POS transactions have a stable FK
+        // target. Hidden from party dropdowns/lists by PartyService; never user-editable through
+        // the normal party CRUD surface (only the one row carries is_walk_in=true).
+        entityManager.createNativeQuery(
+            'INSERT INTO PARTY (OWNER_USER_ID, NAME, TYPE, CATEGORY, IS_WALK_IN, ' +
+            'CURRENT_BALANCE, ADVANCE_RECEIVED, ADVANCE_GIVEN, OPENING_BALANCE, ' +
+            'DATE_CREATED, LAST_UPDATED, VERSION) ' +
+            'VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)')
+            .setParameter(1, newUser.id)
+            .setParameter(2, "Walk-in Customer")
+            .setParameter(3, com.trading.app.entity.party.PartyType.BUYER.name())
+            .setParameter(4, com.trading.app.entity.party.PartyCategory.INDIVIDUAL.name())
+            .setParameter(5, true)
+            .setParameter(6, 0.0)
+            .setParameter(7, 0.0)
+            .setParameter(8, 0.0)
+            .setParameter(9, 0.0)
+            .setParameter(10, new Date())
+            .setParameter(11, new Date())
+            .setParameter(12, 0L)
+            .executeUpdate()
+        entityManager.flush()
+
         redirectAttributes.addFlashAttribute("success",
             "Firm user '${form.username}' created. Share username + password with them.")
         return "redirect:/admin/users"

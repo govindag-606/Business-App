@@ -95,4 +95,13 @@ class BaseTransactionForm {
 
     @Size(max = 20, message = "E-way bill number cannot exceed 20 characters")
     String ewayBillNumber
+
+    // Walk-in customer fields. customerName is required but may be the typed walk-in text OR a
+    // snapshot of the chosen party's name (the controller fills it in on save).
+    // customerPhone is only meaningful for walk-in sales.
+    @Size(max = 200, message = "Customer name cannot exceed 200 characters")
+    String customerName
+
+    @Size(max = 20, message = "Customer phone cannot exceed 20 characters")
+    String customerPhone
 }

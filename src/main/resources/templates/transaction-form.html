@@ -45,16 +45,33 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="party" class="form-label">Party *</label>
-                                <select class="form-control" id="party" name="partyId" required onchange="updateTransactionType()">
-                                    <option value="">Select Party</option>
-                                    <option th:each="party : ${parties}"
-                                            th:value="${party.id}"
-                                            th:text="${party.name + ' (' + party.type + ')'}"
-                                            th:selected="${selectedPartyId == party.id}"
-                                            th:attr="data-type=${party.type}">
-                                    </option>
-                                </select>
+                                <label class="form-label">Customer *</label>
+                                <div class="btn-group d-flex mb-2" role="group" aria-label="Customer source">
+                                    <input type="radio" class="btn-check" name="customerMode" id="customerModeExisting" value="existing" checked onchange="onCustomerModeChange()">
+                                    <label class="btn btn-outline-primary" for="customerModeExisting">Existing party</label>
+                                    <input type="radio" class="btn-check" name="customerMode" id="customerModeWalkIn" value="walkin" onchange="onCustomerModeChange()">
+                                    <label class="btn btn-outline-primary" for="customerModeWalkIn">Walk-in (POS)</label>
+                                </div>
+                                <div id="existingPartyBlock">
+                                    <select class="form-control" id="party" name="partyId" onchange="updateTransactionType()">
+                                        <option value="">Select Party</option>
+                                        <option th:each="party : ${parties}"
+                                                th:value="${party.id}"
+                                                th:text="${party.name + ' (' + party.type + ')'}"
+                                                th:selected="${selectedPartyId == party.id}"
+                                                th:attr="data-type=${party.type}">
+                                        </option>
+                                    </select>
+                                </div>
+                                <div id="walkInBlock" style="display: none;">
+                                    <input type="text" class="form-control mb-2" id="customerName" name="customerName"
+                                           maxlength="200" placeholder="Customer name (required)">
+                                    <input type="tel" class="form-control" id="customerPhone" name="customerPhone"
+                                           maxlength="20" placeholder="Phone (optional)">
+                                    <small class="form-text text-muted">
+                                        Walk-in sales are posted against your firm's Walk-in Customer party. Name shows on the receipt.
+                                    </small>
+                                </div>
                             </div>
                         </div>
 
@@ -325,6 +342,34 @@
             // Helper to format currency
             function formatCurrency(amount) {
                 return '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            // Walk-in vs existing party mode. Walk-in: disable the party <select> so its empty
+            // value isn't submitted as 0; show the name/phone inputs. The POST controller sees
+            // partyId=null and routes to the firm's internal walk-in party. Walk-in is always a
+            // SALE (POS use case).
+            function onCustomerModeChange() {
+                const isWalkIn = document.getElementById('customerModeWalkIn').checked;
+                const partyBlock = document.getElementById('existingPartyBlock');
+                const walkInBlock = document.getElementById('walkInBlock');
+                const partySelect = document.getElementById('party');
+                const customerName = document.getElementById('customerName');
+                const customerPhone = document.getElementById('customerPhone');
+                const typeSelect = document.getElementById('type');
+
+                partyBlock.style.display = isWalkIn ? 'none' : '';
+                walkInBlock.style.display = isWalkIn ? '' : 'none';
+                partySelect.disabled = isWalkIn;
+                partySelect.required = !isWalkIn;
+                customerName.disabled = !isWalkIn;
+                customerName.required = isWalkIn;
+                customerPhone.disabled = !isWalkIn;
+
+                if (isWalkIn) {
+                    typeSelect.innerHTML = '<option value="SALE" selected>Sale (Walk-in)</option>';
+                } else {
+                    updateTransactionType();
+                }
             }
 
             // Update transaction type based on party selection (from old form)

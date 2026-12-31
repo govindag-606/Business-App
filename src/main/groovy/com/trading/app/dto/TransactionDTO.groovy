@@ -52,7 +52,9 @@ class TransactionDTO implements Serializable {
     TransactionDTO(Transaction txn, Integer paymentCount = 0) {
         this.id = txn.id
         this.partyId = txn.party?.id
-        this.partyName = txn.party?.name
+        // For walk-in transactions the backing party is the firm's internal "Walk-in Customer";
+        // the actual customer name typed by the user lives on txn.customerName. Prefer that.
+        this.partyName = txn.customerName ?: txn.party?.name
         this.partyIsRegistered = txn.party?.isRegistered() ?: false
         this.productId = txn.product?.id
         this.productName = txn.product?.name

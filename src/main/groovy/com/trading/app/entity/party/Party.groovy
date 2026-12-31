@@ -91,6 +91,13 @@ class Party {
     @Column(length = 15)
     String gstNumber                       // Optional: party's GSTIN (15 chars); null if not GST-registered
 
+    // Marks the firm's internal "Walk-in Customer" party. Auto-seeded per firm (V9 migration +
+    // AdminUserController on new firm creation). Hidden from party dropdowns and lists; serves as
+    // the FK target for walk-in transactions whose actual customer identity is stored on
+    // Transaction.customerName / customerPhone (per-transaction snapshot, no master record).
+    @Column(name = "is_walk_in", nullable = false)
+    Boolean isWalkIn = false
+
     @Version Long version = 0L
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

@@ -106,7 +106,7 @@ class TransactionController {
 
     @PostMapping
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
-    String createTransaction(@RequestParam("partyId") Long partyId,
+    String createTransaction(@RequestParam(name = "partyId", required = false) Long partyId,
                              @RequestParam("productId") Long productId,
                              @RequestParam("quantity") BigDecimal quantity,
                              @RequestParam("rate") BigDecimal rate,
@@ -123,15 +123,29 @@ class TransactionController {
                              @RequestParam(name = "paymentTerms", required = false) String paymentTerms,
                              @RequestParam(name = "dueDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueDate,
                              @RequestParam(name = "ewayBillNumber", required = false) String ewayBillNumber,
+                             @RequestParam(name = "customerName", required = false) String customerName,
+                             @RequestParam(name = "customerPhone", required = false) String customerPhone,
                              @RequestParam(name = "billFile", required = false) org.springframework.web.multipart.MultipartFile billFile,
                              @RequestParam(name = "files", required = false) org.springframework.web.multipart.MultipartFile[] files,
                              @RequestParam(name = "docNotes", required = false) String docNotes,
                              @RequestParam(name = "docCategory", required = false) String docCategory,
                              RedirectAttributes redirectAttributes) {
-        inputValidator.validateId(partyId, "party")
         inputValidator.validateId(productId, "product")
 
-        def partyEntity = partyService.getEntityById(partyId)
+        // Walk-in path: no partyId chosen → use the firm's internal walk-in party, require typed
+        // customerName. Regular path: partyId required, customerName is a snapshot of party.name.
+        def partyEntity
+        String resolvedCustomerName
+        if (partyId == null) {
+            if (!customerName?.trim())
+                throw new ValidationException("Pick an existing party or type a walk-in customer name.")
+            partyEntity = partyService.getWalkInParty()
+            resolvedCustomerName = customerName.trim()
+        } else {
+            inputValidator.validateId(partyId, "party")
+            partyEntity = partyService.getEntityById(partyId)
+            resolvedCustomerName = partyEntity.name
+        }
         def product = productService.getById(productId)
 
         String transactionType = type ?: (partyEntity.type == PartyType.SUPPLIER ? "PURCHASE" : "SALE")
@@ -163,7 +177,9 @@ class TransactionController {
             vehicleNumber   : vehicleNumber,
             remarks         : remarks,
             shippingAddress : shippingAddress?.trim() ?: null,
-            dispatchFrom    : dispatchFrom?.trim() ?: null
+            dispatchFrom    : dispatchFrom?.trim() ?: null,
+            customerName    : resolvedCustomerName,
+            customerPhone   : partyEntity.isWalkIn ? (customerPhone?.trim() ?: null) : null
         )
 
         autoSaveAddress(shippingAddress)
@@ -248,6 +264,8 @@ class TransactionController {
         form.remarks = transaction.remarks
         form.shippingAddress = transaction.shippingAddress
         form.dispatchFrom = transaction.dispatchFrom
+        form.customerName = transaction.customerName
+        form.customerPhone = transaction.customerPhone
 
         model.addAttribute("form",              form)
         model.addAttribute("transaction",       transaction)
@@ -277,11 +295,27 @@ class TransactionController {
             return "redirect:/transactions/${id}/edit"
         }
 
-        inputValidator.validateId(form.partyId, "party")
         inputValidator.validateId(form.productId, "product")
 
         def existing = transactionService.findById(id)
         if (existing == null) throw new InvalidTransactionException("Transaction not found: $id")
+
+        // Party cannot change on edit (TransactionService.validateChanges blocks it). Preserve the
+        // bound party. Only customerName / customerPhone are user-editable, and only for walk-ins —
+        // regular-party rows keep their original snapshot so historical invoices stay accurate even
+        // after a later party rename.
+        def newParty = existing.party
+        String resolvedCustomerName
+        String resolvedCustomerPhone
+        if (newParty.isWalkIn) {
+            if (!form.customerName?.trim())
+                throw new ValidationException("Walk-in customer name is required.")
+            resolvedCustomerName = form.customerName.trim()
+            resolvedCustomerPhone = form.customerPhone?.trim() ?: null
+        } else {
+            resolvedCustomerName = existing.customerName
+            resolvedCustomerPhone = null
+        }
 
         // Build transaction entity from form DTO
         def transactionDetails = new Transaction()
@@ -295,13 +329,15 @@ class TransactionController {
         transactionDetails.paymentTerms = form.paymentTerms?.trim() ?: null
         transactionDetails.dueDate = form.dueDate
         transactionDetails.ewayBillNumber = form.ewayBillNumber?.trim() ?: null
-        transactionDetails.party = partyService.getEntityById(form.partyId)
+        transactionDetails.party = newParty
         transactionDetails.product = productService.getById(form.productId)
         transactionDetails.invoiceNumber = form.invoiceNumber
         transactionDetails.vehicleNumber = form.vehicleNumber
         transactionDetails.remarks = form.remarks
         transactionDetails.shippingAddress = form.shippingAddress?.trim() ?: null
         transactionDetails.dispatchFrom = form.dispatchFrom?.trim() ?: null
+        transactionDetails.customerName = resolvedCustomerName
+        transactionDetails.customerPhone = resolvedCustomerPhone
         autoSaveAddress(form.shippingAddress)
         autoSaveAddress(form.dispatchFrom)
 
@@ -315,7 +351,7 @@ class TransactionController {
             ? (form.initialAccountId ?: accountService.getDefaultCashAccount().id)
             : null
         transactionService.updateTransaction(
-            id, transactionDetails, form.partyId, form.productId,
+            id, transactionDetails, newParty.id, form.productId,
             form.initialAmount, initialAccountId
         )
         redirectAttributes.addFlashAttribute("success", "Transaction updated successfully!")

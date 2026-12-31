@@ -25,6 +25,20 @@ class Transaction extends MoneyMovement {
     @JoinColumn(name = "party_id")
     Party party
 
+    // Customer name as it should appear on the receipt. For a regular party this is a snapshot of
+    // party.name at save time (so later party-rename does not change old invoices — correct GST/
+    // legal behavior). For a walk-in sale this is the typed-in name; the FK still points at the
+    // firm's internal walk-in party so existing party-scoped code paths do not branch.
+    @NotBlank(message = "Customer name is required")
+    @Size(max = 200, message = "Customer name cannot exceed 200 characters")
+    @Column(name = "customer_name", nullable = false, length = 200)
+    String customerName
+
+    // Optional phone for walk-in receipts; ignored for regular party transactions.
+    @Size(max = 20, message = "Customer phone cannot exceed 20 characters")
+    @Column(name = "customer_phone", length = 20)
+    String customerPhone
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "product_id")
     Product product  // Nullable for CASH_ONLY transactions (no product, just payment)
@@ -166,6 +180,13 @@ class Transaction extends MoneyMovement {
     private void onPersist() {
         this.dateCreated = this.dateCreated ?: new Date()
         this.lastUpdated = new Date()
+        // Final safety net before bean-validation runs: customerName is NOT NULL on the entity,
+        // controllers snapshot it from party.name (regular) or the typed walk-in text, and
+        // TransactionService.createTransaction also sets it. Callers that build a Transaction and
+        // save it directly via the repository still get a sane default from the bound party.
+        if (!this.customerName?.trim() && this.party?.name) {
+            this.customerName = this.party.name
+        }
         calculateAmount()
         updatePaymentState()
         validateAllSemanticConstraints()

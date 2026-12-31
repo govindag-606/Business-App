@@ -91,8 +91,20 @@ class PartyService {
 
     @Transactional(readOnly = true)
     List<PartyDTO> getAllParties() {
-        def parties = partyRepository.findAll()
+        def parties = partyRepository.findAll().findAll { !it.isWalkIn }
         return parties.collect { new PartyDTO(it) }
+    }
+
+    /**
+     * The firm's internal "Walk-in Customer" party — target FK for walk-in transactions.
+     * Auto-seeded on firm creation (AdminUserController) and for existing firms by V9. Callers
+     * that pass through this method don't need to know whether the current tenant uses the
+     * walk-in flow: the party is always present for an active firm.
+     */
+    @Transactional(readOnly = true)
+    Party getWalkInParty() {
+        return partyRepository.findFirstByIsWalkInTrue()
+            .orElseThrow { new IllegalStateException("Walk-in party not seeded for this firm") }
     }
 
     /**
@@ -105,7 +117,7 @@ class PartyService {
      */
     @Transactional
     List<PartyDTO> getAllPartiesWithRefreshedBalances() {
-        def parties = partyRepository.findAll()
+        def parties = partyRepository.findAll().findAll { !it.isWalkIn }
         parties.each { party ->
             balanceService.recalculatePartyBalance(party.id)
         }

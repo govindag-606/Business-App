@@ -51,11 +51,22 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label">Party</label>
-                                <input type="text" class="form-control" readonly
-                                       th:value="${transaction.party.name + ' (' + transaction.party.type + ')'}">
+                                <label class="form-label">Customer</label>
+                                <!-- Walk-in sale: name and phone are user-editable. Regular party: both are a frozen snapshot. -->
+                                <th:block th:if="${transaction.party.isWalkIn}">
+                                    <input type="text" class="form-control mb-2" id="customerName"
+                                           th:field="*{customerName}" maxlength="200" required
+                                           placeholder="Customer name (required)">
+                                    <input type="tel" class="form-control" id="customerPhone"
+                                           th:field="*{customerPhone}" maxlength="20" placeholder="Phone (optional)">
+                                    <div class="form-text text-muted">Walk-in (POS) sale. Name shows on the receipt. Party cannot change after creation.</div>
+                                </th:block>
+                                <th:block th:unless="${transaction.party.isWalkIn}">
+                                    <input type="text" class="form-control" readonly
+                                           th:value="${transaction.customerName + ' (' + transaction.party.type + ')'}">
+                                    <div class="form-text text-muted">Party cannot be changed after creation.</div>
+                                </th:block>
                                 <input type="hidden" id="party" th:field="*{partyId}">
-                                <div class="form-text text-muted">Party cannot be changed after creation.</div>
                             </div>
                         </div>
                         <div class="col-md-6">
