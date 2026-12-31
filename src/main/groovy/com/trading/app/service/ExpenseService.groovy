@@ -119,7 +119,8 @@ class ExpenseService {
                 "To record corrections, use adjustment entries."
             )
         }
-        journalService.deleteBySourceRef("expense:${id}" as String)
+        LocalDate today = LocalDate.now()
+        journalService.reverseBySourceRef("expense:${id}" as String, today, financialYearService.calculateFinancialYear(today))
         expenseRepository.delete(expense)
     }
 

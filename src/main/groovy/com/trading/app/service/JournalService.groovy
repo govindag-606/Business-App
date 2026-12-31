@@ -156,4 +156,44 @@ class JournalService {
         journalEntryRepository.deleteAll(entries)
         return entries.size()
     }
+
+    /**
+     * Owner-approved 2026-12-30 (A4/NEW-A/NEW-J/NEW-K): deleting a source row (expense,
+     * income, …) must leave an audit trail. Instead of hard-deleting its journal entries,
+     * post equal-and-opposite entries dated `reversalDate` (today) with sourceRef
+     * `reverse:<original-sourceRef>`. Original entries stay untouched for audit.
+     *
+     * Returns the number of reversal entries posted.
+     */
+    @Transactional
+    int reverseBySourceRef(String sourceRef, LocalDate reversalDate, String reversalFinancialYear = null) {
+        if (!sourceRef) return 0
+        def entries = journalEntryRepository.findBySourceRef(sourceRef)
+        if (entries.isEmpty()) return 0
+        String revRef = "reverse:${sourceRef}" as String
+        if (!journalEntryRepository.findBySourceRef(revRef).isEmpty()) return 0
+        entries.each { original ->
+            def swapped = original.lines.collect { line ->
+                new JournalLine(
+                    account:   line.account,
+                    debit:     (line.credit ?: 0.0G),
+                    credit:    (line.debit  ?: 0.0G),
+                    narration: line.narration
+                )
+            }
+            // FY of the reversal is the FY the reversalDate falls into, not the original's.
+            // Callers that know the current FY pass it; else keep the original (same-FY case).
+            String revFy = reversalFinancialYear ?: original.financialYear
+            post(
+                original.voucherType,
+                reversalDate,
+                "Reversal of ${original.narration ?: original.voucherType.name()}",
+                swapped,
+                null,
+                revRef,
+                revFy
+            )
+        }
+        return entries.size()
+    }
 }
