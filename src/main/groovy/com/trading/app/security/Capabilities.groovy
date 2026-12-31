@@ -15,8 +15,13 @@ class Capabilities {
 
     static boolean isValid(String cap) { cap in ALL }
 
-    // Spring Security authority form used in @PreAuthorize("hasAuthority('CAP_...')")
-    static String authority(String cap) { "CAP_${cap}" }
+    // Spring Security authority form used in @PreAuthorize("hasAuthority('CAP_...')").
+    // The DB-stored capability keeps the "CAN_" prefix for readability (CAN_EXPORT); the
+    // authority drops it so checks read naturally as hasAuthority('CAP_EXPORT').
+    static String authority(String cap) {
+        String bare = cap?.startsWith("CAN_") ? cap.substring(4) : cap
+        return "CAP_${bare}"
+    }
 
     private Capabilities() {}
 }

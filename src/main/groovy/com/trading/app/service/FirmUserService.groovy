@@ -110,6 +110,8 @@ class FirmUserService {
         target.passwordHash = passwordEncoder.encode(newPassword)
         target.mustChangePassword = true
         userRepository.save(target)
+        audit.record(owner.id, target.id, owner.id,
+            PermissionAudit.TYPE_PASSWORD_RESET, null, null)
     }
 
     @Transactional
@@ -122,10 +124,12 @@ class FirmUserService {
         // Sub-users don't own firm data (all rows are keyed to the owner), so this is a
         // pure user-row soft-delete. Capability grants go with them.
         userCapabilityRepository.deleteByUserId(target.id)
-        target.deletedAt = new Date()
         String original = target.username
+        target.deletedAt = new Date()
         target.username = "_del_${target.id}_${original}".take(64)
         userRepository.save(target)
+        audit.record(owner.id, target.id, owner.id,
+            PermissionAudit.TYPE_USER_DELETE, original, null)
     }
 
     // ---- helpers ----

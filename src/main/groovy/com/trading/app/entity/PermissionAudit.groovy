@@ -16,6 +16,8 @@ class PermissionAudit {
     static final String TYPE_CAPABILITY_GRANT  = "CAPABILITY_GRANT"
     static final String TYPE_CAPABILITY_REVOKE = "CAPABILITY_REVOKE"
     static final String TYPE_ACTIVE_CHANGE     = "ACTIVE_CHANGE"
+    static final String TYPE_PASSWORD_RESET    = "PASSWORD_RESET"
+    static final String TYPE_USER_DELETE       = "USER_DELETE"
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
