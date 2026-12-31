@@ -15,6 +15,7 @@ Done items move to the Fixed table below.
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| AC | Multi-user per firm: FIRM_VIEWER/EDITOR sub-users, capabilities (CAN_EXPORT/BACKUP_RESTORE/IMPORT_BILL/MANAGE_USERS), audit, @EnableMethodSecurity (was off); FIRM→FIRM_ADMIN migration | a751084, 7a66afc |
 | NEW4 | Asset edit pre-fills Acquired on (ISO) | ad60b57 |
 | NEW5 | Firm import remaps FIRM_SETTINGS.DEFAULT_BANK_ACCOUNT_ID | ad60b57 |
 | G40 (line GST) | InvoiceLineItem uses GstCalculator.calculateGstAmount | ad60b57 |
