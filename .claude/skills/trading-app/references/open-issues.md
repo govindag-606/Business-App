@@ -8,14 +8,14 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 All remaining items now have owner decisions logged in `decisions-2026-12-30.md`.
 In-flight batch: delete + journal reversal, CN/DN, purchase→stock, multi-line bill, attachment backup, NEW-H, OI46 cap, #15 column drop, NEW-L DTOs, F1b, #10, NEW7 splits, NEW-P unification.
 Done items move to the Fixed table below.
-| NEW7 (ongoing) | DataPortabilityService (803) + TransactionService (666) still over 500; further splits are higher risk | service/ |
-| AC-1 | VIEWER can still POST create/edit on non-delete endpoints (parties/products/etc.); add class-level `@PreAuthorize("hasRole('FIRM_EDITOR')")` on mutation POSTs | controller/ |
-| AC-2 | Backup/restore does not include sub-user rows (app_user not in tenant tables); decide if sub-users should survive restore or be re-created | service/DataPortabilityTenantTables, BackupController |
+| NEW7 (ongoing) | DataPortabilityService (now ~890) + TransactionService (666) still over 500; further splits are higher risk | service/ |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
 | AC | Multi-user per firm: FIRM_VIEWER/EDITOR sub-users, capabilities (CAN_EXPORT/BACKUP_RESTORE/IMPORT_BILL/MANAGE_USERS), audit, @EnableMethodSecurity (was off); FIRM→FIRM_ADMIN migration | a751084, 7a66afc |
+| AC-1 | @PreAuthorize FIRM_EDITOR on all firm-data create/edit POSTs (party/product/transaction/income/expense/account/transfer/asset/document/loan/CN-DN/reconciliation); FIRM_ADMIN on account-deactivate, settings-save, FY-close | 83a09a5 |
+| AC-2 | Firm backup/restore now includes APP_USER sub-users, USER_CAPABILITY and PERMISSION_AUDIT (owner-id rewritten on import, FKs remapped via APP_USER remap seeded with sourceOwner→target) | d6546c5 |
 | NEW4 | Asset edit pre-fills Acquired on (ISO) | ad60b57 |
 | NEW5 | Firm import remaps FIRM_SETTINGS.DEFAULT_BANK_ACCOUNT_ID | ad60b57 |
 | G40 (line GST) | InvoiceLineItem uses GstCalculator.calculateGstAmount | ad60b57 |
