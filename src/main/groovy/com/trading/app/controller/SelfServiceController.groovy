@@ -57,7 +57,10 @@ class SelfServiceController {
         }
         userService.updatePassword(user.id, passwordEncoder.encode(newPassword))
         redirectAttributes.addFlashAttribute("success", "Password updated")
-        return "redirect:/"
+        // Land the user on a page that actually renders the success flash.
+        // DashboardController bounces ADMIN to /admin/users, which eats the flash;
+        // route there directly so the message is visible on the first render.
+        return user.role == com.trading.app.security.Roles.ADMIN ? "redirect:/admin/users" : "redirect:/"
     }
 
     private com.trading.app.entity.User currentUser() {
