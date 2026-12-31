@@ -313,7 +313,7 @@ class DataPortabilityService {
     // SG67 restore side: after the CSV insert has committed (remap populated),
     // copy each attachments/<oldDocId>/<basename> to ./documents/restored/<newDocId>/<basename>
     // and UPDATE the inserted DOCUMENT row's STORAGE_PATH.
-    private void restoreAttachmentsForFirm(File tmpDir, long targetOwnerUserId,
+    private void restoreAttachmentsForFirm(File tmpDir, long targetFirmId,
                                            Map<String, Map<Long, Long>> remap) {
         File attachRoot = new File(tmpDir, "attachments")
         if (!attachRoot.exists() || !attachRoot.isDirectory()) return
@@ -337,7 +337,7 @@ class DataPortabilityService {
                 java.nio.file.Files.copy(srcFile.toPath(), dstFile.toPath(),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 s.execute("UPDATE \"PUBLIC\".\"DOCUMENT\" SET STORAGE_PATH = '${escape(dstFile.absolutePath)}' " +
-                          "WHERE ID = ${newId} AND FIRM_ID = ${targetOwnerUserId}")
+                          "WHERE ID = ${newId} AND FIRM_ID = ${targetFirmId}")
             }
         }
     }
@@ -566,13 +566,13 @@ class DataPortabilityService {
         }
     }
 
-    private void writeFirmManifest(File tmpDir, List<String> tables, Long sourceOwnerUserId) {
+    private void writeFirmManifest(File tmpDir, List<String> tables, Long sourceFirmId) {
         File manifest = new File(tmpDir, "manifest.json")
         String schemaVersion = flyway?.info()?.current()?.version?.toString()
         manifest.text = """{
   "app": "trading-app",
   "format": "firm-csv-v1",
-  "sourceOwnerUserId": ${sourceOwnerUserId},
+  "sourceFirmId": ${sourceFirmId},
   "schemaVersion": ${schemaVersion ? "\"${schemaVersion}\"" : 'null'},
   "exportedAt": "${Instant.now()}",
   "tables": ${tables.collect { "\"${it}\"" }}
@@ -582,13 +582,13 @@ class DataPortabilityService {
 
     /**
      * Import a firm CSV bundle into the target firm. DESTRUCTIVE: existing rows for
-     * targetOwnerUserId are purged first; then source rows are re-inserted with FKs
+     * targetFirmId are purged first; then source rows are re-inserted with FKs
      * remapped to new IDs so they can coexist with other firms in a shared DB.
      *
      * A failure rolls the transaction back; the full-DB snapshot is replayed only if that rollback fails.
      */
-    void importFirmCsvBundle(byte[] zipData, Long targetOwnerUserId) {
-        if (targetOwnerUserId == null) throw new ValidationException("targetOwnerUserId is required")
+    void importFirmCsvBundle(byte[] zipData, Long targetFirmId) {
+        if (targetFirmId == null) throw new ValidationException("targetFirmId is required")
         if (!zipData || zipData.length == 0) throw new ValidationException("Empty file — nothing to import.")
 
         LOCK.lock()
@@ -604,20 +604,20 @@ class DataPortabilityService {
                 Map<String, Map<Long, Long>> remap = [:]
                 // AC-2: seed APP_USER remap with the firm owner's own id so audit rows whose
                 // CHANGED_BY_USER_ID was the firm owner map to the new owner on restore.
-                Long sourceOwnerUserId = readSourceOwnerFromManifest(tmpDir)
-                if (sourceOwnerUserId != null) {
-                    remap['APP_USER'] = [(sourceOwnerUserId): targetOwnerUserId] as HashMap
+                Long sourceFirmId = readSourceFirmFromManifest(tmpDir)
+                if (sourceFirmId != null) {
+                    remap['APP_USER'] = [(sourceFirmId): targetFirmId] as HashMap
                 }
                 boolean txRollbackFailed = false
                 try {
                     dataSource.connection.withCloseable { conn ->
                         conn.autoCommit = false
                         try {
-                            purgeFirm(conn, tmpDir, targetOwnerUserId)
-                            purgeSubUsers(conn, targetOwnerUserId)
-                            importSubUsersFromCsv(conn, tmpDir, targetOwnerUserId, remap)
+                            purgeFirm(conn, tmpDir, targetFirmId)
+                            purgeSubUsers(conn, targetFirmId)
+                            importSubUsersFromCsv(conn, tmpDir, targetFirmId, remap)
                             TENANT_TABLES.each { tableSpec ->
-                                importTableFromCsv(conn, tmpDir, tableSpec, targetOwnerUserId, remap)
+                                importTableFromCsv(conn, tmpDir, tableSpec, targetFirmId, remap)
                             }
                             conn.commit()
                         } catch (Exception e) {
@@ -633,7 +633,7 @@ class DataPortabilityService {
                 // A failure here does not roll the DB back; it is logged and the row keeps the
                 // original export-side path, which the user can fix by re-uploading the bill.
                 try {
-                    restoreAttachmentsForFirm(tmpDir, targetOwnerUserId, remap)
+                    restoreAttachmentsForFirm(tmpDir, targetFirmId, remap)
                 } catch (Exception e) {
                     log.warn("Firm import: attachment restore failed partially: {}", e.message)
                 }
@@ -698,13 +698,13 @@ class DataPortabilityService {
         }
     }
 
-    /** Delete existing rows for targetOwnerUserId, children first. A table an older bundle lacks is left alone. */
-    private void purgeFirm(java.sql.Connection conn, File tmpDir, Long targetOwnerUserId) {
+    /** Delete existing rows for targetFirmId, children first. A table an older bundle lacks is left alone. */
+    private void purgeFirm(java.sql.Connection conn, File tmpDir, Long targetFirmId) {
         // Table name is a constant from TENANT_TABLES; owner id is bound via `?`.
         TENANT_TABLES.reverse().each { t ->
             if (t.optional && !new File(tmpDir, "${t.name}.csv").exists()) return
             conn.prepareStatement("DELETE FROM \"PUBLIC\".\"${t.name}\" WHERE FIRM_ID = ?").withCloseable { ps ->
-                ps.setLong(1, targetOwnerUserId)
+                ps.setLong(1, targetFirmId)
                 ps.executeUpdate()
             }
         }
@@ -786,15 +786,15 @@ class DataPortabilityService {
         }
     }
 
-    private Long readSourceOwnerFromManifest(File tmpDir) {
+    private Long readSourceFirmFromManifest(File tmpDir) {
         File manifest = new File(tmpDir, "manifest.json")
         if (!manifest.exists()) return null
         try {
             Map m = new ObjectMapper().readValue(manifest, Map.class)
-            def v = m.sourceOwnerUserId
+            def v = m.sourceFirmId
             return v == null ? null : ((v instanceof Number) ? (v as Long) : Long.valueOf(v as String))
         } catch (Exception e) {
-            log.warn("Could not read sourceOwnerUserId from manifest: {}", e.message)
+            log.warn("Could not read sourceFirmId from manifest: {}", e.message)
             return null
         }
     }
@@ -814,12 +814,12 @@ class DataPortabilityService {
     /**
      * Read one CSV, INSERT each row into the target table with:
      *   - ID column omitted (IDENTITY generates a fresh one, captured via generated keys)
-     *   - FIRM_ID overridden to targetOwnerUserId
+     *   - FIRM_ID overridden to targetFirmId
      *   - FK columns remapped via `remap[referencedTable][sourceId]`
      * Populates remap[currentTable] with source_id → new_id for downstream tables.
      */
     private void importTableFromCsv(java.sql.Connection conn, File tmpDir,
-                                    Map<String, Object> tableSpec, Long targetOwnerUserId,
+                                    Map<String, Object> tableSpec, Long targetFirmId,
                                     Map<String, Map<Long, Long>> remap) {
         String table = tableSpec.name as String
         Map<String, String> fks = (Map<String, String>) tableSpec.fks
@@ -861,7 +861,7 @@ class DataPortabilityService {
                         String rawVal = row.get(srcIdx)
                         Object bound
                         if (colName == "FIRM_ID") {
-                            bound = targetOwnerUserId
+                            bound = targetFirmId
                         } else if (fks.containsKey(colName)) {
                             // FK column: remap or NULL
                             if (rawVal == null || rawVal.isEmpty()) {
