@@ -7,6 +7,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher
 
 @Configuration
@@ -46,7 +47,7 @@ class SecurityConfig {
                 login.loginPage("/login")
                      .loginProcessingUrl("/login")
                      .defaultSuccessUrl("/", false)
-                     .failureUrl("/login?error")
+                     .failureHandler(authenticationFailureHandler())
                      .permitAll()
             }
             .logout { logout ->
@@ -65,5 +66,17 @@ class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder()
+    }
+
+    // DisabledException (thrown by UserDetailsServiceImpl for deactivated users or deactivated
+    // firm owners) → /login?disabled; everything else falls through to /login?error.
+    @Bean
+    ExceptionMappingAuthenticationFailureHandler authenticationFailureHandler() {
+        def handler = new ExceptionMappingAuthenticationFailureHandler()
+        handler.setExceptionMappings([
+            "org.springframework.security.authentication.DisabledException": "/login?disabled"
+        ])
+        handler.setDefaultFailureUrl("/login?error")
+        return handler
     }
 }

@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.User as SpringUser
 import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
+import org.springframework.security.authentication.DisabledException
 import org.springframework.stereotype.Service
 
 @Service
@@ -30,14 +31,14 @@ class UserDetailsServiceImpl implements UserDetailsService {
         def user = userRepository.findByUsername(username)
             .orElseThrow { new UsernameNotFoundException("User not found: $username") }
         if (!user.active) {
-            throw new UsernameNotFoundException("User inactive: $username")
+            throw new DisabledException("User inactive: $username")
         }
         // Sub-user cannot log in if their firm owner is deactivated or soft-deleted
         // (otherwise an admin's attempt to lock a firm out would miss the sub-users).
         if (user.parentFirmUserId != null) {
             def owner = userRepository.findById(user.parentFirmUserId).orElse(null)
             if (owner == null || !owner.active) {
-                throw new UsernameNotFoundException("Firm owner inactive: $username")
+                throw new DisabledException("Firm owner inactive: $username")
             }
         }
         return SpringUser.builder()

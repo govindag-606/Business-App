@@ -10,8 +10,10 @@ class LoginController {
     @GetMapping("/login")
     String loginPage(@RequestParam(value = "error", required = false) String error,
                      @RequestParam(value = "logout", required = false) String logout,
+                     @RequestParam(value = "disabled", required = false) String disabled,
                      org.springframework.ui.Model model) {
-        if (error != null) model.addAttribute("loginError", "Invalid username or password.")
+        if (disabled != null) model.addAttribute("loginError", "This account is deactivated. Please contact your administrator.")
+        else if (error != null) model.addAttribute("loginError", "Invalid username or password.")
         if (logout != null) model.addAttribute("loginMessage", "You have been logged out.")
         return "login"
     }
