@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
+    title='Credit / Debit Notes',
+    content=~{::.content}
+)}">
+<head><title>Credit / Debit Notes</title></head>
+<body>
+<div class="content">
+    <div class="page-header">
+        <div>
+            <h1>Credit &amp; Debit Notes</h1>
+            <p class="text-muted mb-0">Separate numbering (CN-xxxx / DN-xxxx); each note references its original invoice.</p>
+        </div>
+        <div class="page-actions d-flex gap-2">
+            <a th:href="@{/credit-debit-notes/new(type='CREDIT')}" class="btn btn-primary">
+                <i data-lucide="file-minus"></i> New Credit Note
+            </a>
+            <a th:href="@{/credit-debit-notes/new(type='DEBIT')}" class="btn btn-outline-primary">
+                <i data-lucide="file-plus"></i> New Debit Note
+            </a>
+        </div>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <ul class="nav nav-pills mb-3">
+        <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'ALL'}    ? 'active'" th:href="@{/credit-debit-notes}">All</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'CREDIT'}  ? 'active'" th:href="@{/credit-debit-notes(type='CREDIT')}">Credit Notes</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'DEBIT'}   ? 'active'" th:href="@{/credit-debit-notes(type='DEBIT')}">Debit Notes</a></li>
+    </ul>
+
+    <div class="card">
+        <div class="card-body p-0">
+            <div th:if="${notes.empty}" class="empty-state p-4 text-center text-muted">
+                No notes yet. Use the buttons above to record one.
+            </div>
+            <table th:unless="${notes.empty}" class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Number</th>
+                        <th>Type</th>
+                        <th>Date</th>
+                        <th>Party</th>
+                        <th>Original Invoice</th>
+                        <th class="text-end">Amount</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="n : ${notes}">
+                        <td><strong th:text="${n.noteNumber}"></strong></td>
+                        <td>
+                            <span class="badge" th:classappend="${n.noteType.name() == 'CREDIT'} ? 'bg-danger' : 'bg-success'"
+                                  th:text="${n.noteType.name()}"></span>
+                        </td>
+                        <td th:text="${#temporals.format(n.noteDate, 'dd MMM yyyy')}"></td>
+                        <td th:text="${n.party?.name}"></td>
+                        <td>
+                            <a th:if="${n.originalTransactionId != null}"
+                               th:href="@{'/transactions/' + ${n.originalTransactionId} + '/edit'}"
+                               th:text="${'#' + n.originalTransactionId}"></a>
+                            <span th:if="${n.originalTransactionId == null}" class="text-muted">—</span>
+                        </td>
+                        <td class="text-end" th:text="${'₹' + @inr.fmt(n.amount)}"></td>
+                        <td th:text="${n.reason}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>
