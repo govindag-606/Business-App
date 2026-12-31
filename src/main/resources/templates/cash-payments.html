@@ -52,6 +52,7 @@
                             <th>Reference</th>
                             <th>Remarks</th>
                             <th>Reconciliation</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -79,9 +80,15 @@
                                       th:class="${'badge bg-' + payment.reconciliationStatus.badgeColor}"
                                       th:text="${payment.reconciliationStatus.label}"></span>
                             </td>
+                            <td class="text-end">
+                                <form method="post" th:action="@{/cash-payments/{id}/delete(id=${payment.id})}" style="display:inline"
+                                      onsubmit="return confirm('Delete this cash payment and post a reversal in today\'s journal?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i data-lucide="trash-2"></i></button>
+                                </form>
+                            </td>
                         </tr>
                         <tr th:if="${payments.empty}">
-                            <td colspan="10">
+                            <td colspan="11">
                                 <div class="empty-state">
                                     <i data-lucide="wallet"></i>
                                     <div>No cash payments found</div>

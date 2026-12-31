@@ -94,6 +94,29 @@ class AccountTransferService {
     }
 
     /**
+     * NEW-A (owner-approved 2026-12-30): delete a transfer and post a today-dated
+     * journal reversal so the audit trail is preserved. Closed-FY lock refuses.
+     */
+    @Transactional
+    void deleteTransfer(Long transferId) {
+        def transfer = transferRepository.findById(transferId)
+            .orElseThrow { new IllegalArgumentException("Transfer not found: $transferId") }
+        LocalDate today = LocalDate.now()
+        String origFy = financialYearService.calculateFinancialYear(transfer.transferDate)
+        if (financialYearService.getClosedFinancialYears().contains(origFy)) {
+            throw new com.trading.app.exception.ValidationException(
+                "Cannot delete a transfer from closed financial year ${origFy}."
+            )
+        }
+        journalService.reverseBySourceRef(
+            "accountTransfer:${transferId}" as String,
+            today,
+            financialYearService.calculateFinancialYear(today)
+        )
+        transferRepository.delete(transfer)
+    }
+
+    /**
      * Mark transfer as matched (reconciled with bank statement).
      */
     @Transactional

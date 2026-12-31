@@ -75,6 +75,20 @@ class CashPaymentController {
         return "redirect:/cash-payments"
     }
 
+    /** NEW-J delete cash payment; posts a today-dated journal reversal (owner-approved 2026-12-30). */
+    @PostMapping("/cash-payments/{id}/delete")
+    String deleteCashPayment(@org.springframework.web.bind.annotation.PathVariable("id") Long id,
+                             RedirectAttributes flash) {
+        try {
+            inputValidator.validateId(id, "cash payment")
+            cashPaymentService.deleteCashPayment(id)
+            flash.addFlashAttribute("success", "Cash payment deleted; reversal posted in today's journal. Verify party advance balances if needed.")
+        } catch (Exception e) {
+            flash.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/cash-payments"
+    }
+
     private LocalDate validate(CashPaymentForm form) {
         inputValidator.validateId(form.partyId, "party")
         inputValidator.validatePaymentType(form.type)

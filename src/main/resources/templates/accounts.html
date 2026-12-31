@@ -275,6 +275,12 @@
                                 </form>
                                 <span th:unless="${t.reconciliationStatus?.name() == 'PENDING'}"
                                       class="badge bg-success" th:text="${t.reconciliationStatus?.label}"></span>
+                                <form method="post" th:action="@{/transfers/{id}/delete(id=${t.id})}" style="display:inline"
+                                      onsubmit="return confirm('Delete this transfer and post a reversal in today\'s journal?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger ms-1">
+                                        <i data-lucide="trash-2"></i>
+                                    </button>
+                                </form>
                             </td>
                         </tr>
                     </tbody>

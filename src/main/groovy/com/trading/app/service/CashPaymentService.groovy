@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 
 @Service
 class CashPaymentService {
@@ -117,6 +118,34 @@ class CashPaymentService {
         def saved = cashPaymentRepository.save(payment)
         postJournalForCashPayment(saved, settled, fresh)
         return saved
+    }
+
+    /**
+     * NEW-J (owner-approved 2026-12-30): delete a cash payment and post a today-dated
+     * journal reversal so the audit trail is preserved. Closed-FY lock refuses.
+     *
+     * Party advance balances (advanceReceived / advanceGiven) are cached snapshots on
+     * the Party row; they may drift when a mid-history payment is removed. The journal
+     * remains the authority for P&L / ledger reports. Callers that need an accurate
+     * live cache after bulk corrections should re-record a dummy OPENING adjustment.
+     */
+    @Transactional
+    void deleteCashPayment(Long id) {
+        def payment = cashPaymentRepository.findById(id)
+            .orElseThrow { new InvalidTransactionException("Cash payment not found: ${id}") }
+        String origFy = financialYearService.calculateFinancialYear(payment.paymentDate)
+        if (financialYearService.getClosedFinancialYears().contains(origFy)) {
+            throw new ValidationException(
+                "Cannot delete a cash payment from closed financial year ${origFy}."
+            )
+        }
+        LocalDate today = LocalDate.now()
+        journalService.reverseBySourceRef(
+            "cashPayment:${id}" as String,
+            today,
+            financialYearService.calculateFinancialYear(today)
+        )
+        cashPaymentRepository.delete(payment)
     }
 
     @Transactional(readOnly = true)

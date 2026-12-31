@@ -47,6 +47,20 @@ class AccountTransferController {
         return "redirect:/accounts"
     }
 
+    /** NEW-A delete transfer; posts a today-dated journal reversal (owner-approved 2026-12-30). */
+    @PostMapping("/{transferId}/delete")
+    String deleteTransfer(@PathVariable Long transferId,
+                          org.springframework.web.servlet.mvc.support.RedirectAttributes redirectAttributes) {
+        try {
+            inputValidator.validateId(transferId, "transfer")
+            transferService.deleteTransfer(transferId)
+            redirectAttributes.addFlashAttribute("success", "Transfer deleted; reversal posted in today's journal.")
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.message)
+        }
+        return "redirect:/accounts"
+    }
+
     /** Mark transfer as reconciled (matched to bank statement). */
     @PostMapping("/{transferId}/reconcile")
     String reconcileTransfer(@PathVariable Long transferId,
