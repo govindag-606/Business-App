@@ -49,7 +49,9 @@ class CreditDebitNoteController {
                    Model model) {
         NoteType resolved = type ? NoteType.valueOf(type.toUpperCase()) : NoteType.CREDIT
         model.addAttribute("noteType", resolved.name())
-        model.addAttribute("parties", partyRepository.findAll())
+        // Hide the internal walk-in party from the dropdown — a credit/debit note needs a named,
+        // trackable party (walk-in customers have no identity to settle against).
+        model.addAttribute("parties", partyRepository.findAll().findAll { !it.isWalkIn })
         model.addAttribute("transactions", transactionRepository.findAll())
         model.addAttribute("originalTransactionId", originalTransactionId)
         model.addAttribute("today", LocalDate.now())
