@@ -21,7 +21,10 @@ Paths are under `src/main/groovy/com/trading/app/`. Verify the name still exists
 | Account balance / default cash | `AccountService.computeBalance`, `getDefaultCashAccount`, `findDefaultCashAccount`, `getAllAccountsWithBalance`, `assertNotLiability`, `isAccountUnused`, `deactivateAccount` |
 | Party balances, ledger, summary | `PartyBalanceService.getPartyLedger`, `getPartySummary`, `getOpeningBalance`, `getAdvanceSummary`, `calculateNetPosition`, `recalculatePartyBalance` (PartyService delegates to these) |
 | Balance maths without DB | `BalanceCalculator.calculateBalancesByType`, `calculateNetPosition`, `calculateSettlementStatus`, `sumTransactionsDue` |
-| Advance usable / consume / reverse | `AdvanceBalanceCalculator.calculateAvailableAdvance`, `calculateUsableAdvance`, `consumeForTransaction`, `reverseConsumption`, `recordGiven`, `recordReceived`, `refundReceived`, `validateAdvanceAmount` |
+| Advance usable / consume / reverse | `AdvanceBalanceCalculator.calculateAvailableAdvance`, `calculateUsableAdvance`, `consumeForTransaction`, `reverseConsumption`, `recordGiven`, `recordReceived`, `refundReceived`, `validateAdvanceAmount`, `refreshFromEvents(party, cashPayments, transactions)` (re-derives cached advanceReceived/Given from event stream after a delete/edit) |
+| Post opposite journal entry (reversal, for delete/edit) | `JournalService.reverseBySourceRef(sourceRef, reversalDate, reversalFinancialYear?)` — per-original-entry idempotent, swaps Dr/Cr, writes `reverse:entry:<id>` marker |
+| Fuzzy firm-name match (for bill import) | `util/BillNameMatcher.normalizeName`, `levenshteinDistance`, `fuzzyNameMatch` |
+| Tenant tables + source-ref remap (for firm backup) | `DataPortabilityTenantTables.TENANT_TABLES`, `SOURCE_REF_TABLES`, `tenantTablesChildrenFirst()`, `remapSourceRef(ref, remap)` |
 | Settlement analysis (settle-all removed 04785c8) | `SettlementService.getSettlementAnalysis` |
 | Stock on hand / for a sale | `InventoryService.getQuantity`, `availableForNewSale`, `availableForEditSale`, `recalculate`, `getAveragePrice`; low stock `StockAlertService.getLowStockAlerts` |
 | Filter transactions list | `TransactionFilterService.filter` with `dto/TransactionFilterCriteria` |
