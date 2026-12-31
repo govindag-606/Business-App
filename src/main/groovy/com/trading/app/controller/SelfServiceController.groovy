@@ -35,6 +35,7 @@ class SelfServiceController {
             return "redirect:/login"
         }
         model.addAttribute("user", user)
+        model.addAttribute("selfService", true)
         return "admin-change-password"
     }
 
