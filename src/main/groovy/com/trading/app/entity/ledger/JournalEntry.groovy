@@ -20,14 +20,14 @@ import java.time.LocalDate
 @ToString(includeNames = true)
 @Table(name = "journal_entry",
        indexes = [
-           @Index(name = "ix_journal_entry_owner_date", columnList = "owner_user_id, entry_date"),
-           @Index(name = "ix_journal_entry_fy", columnList = "owner_user_id, financial_year")
+           @Index(name = "ix_journal_entry_owner_date", columnList = "firm_id, entry_date"),
+           @Index(name = "ix_journal_entry_fy", columnList = "firm_id, financial_year")
        ])
 class JournalEntry {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

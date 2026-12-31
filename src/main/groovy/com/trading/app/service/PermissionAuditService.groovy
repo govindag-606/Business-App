@@ -17,10 +17,10 @@ class PermissionAuditService {
     }
 
     @Transactional
-    void record(Long ownerUserId, Long targetUserId, Long changedByUserId,
+    void record(Long firmId, Long targetUserId, Long changedByUserId,
                 String changeType, String oldValue, String newValue) {
         repo.save(new PermissionAudit(
-            ownerUserId: ownerUserId,
+            firmId: firmId,
             targetUserId: targetUserId,
             changedByUserId: changedByUserId,
             changeType: changeType,

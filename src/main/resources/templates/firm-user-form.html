@@ -45,6 +45,7 @@
                         <select class="form-select" th:field="*{role}" required>
                             <option value="FIRM_VIEWER">Viewer — read-only</option>
                             <option value="FIRM_EDITOR">Editor — view + create/edit (no delete)</option>
+                            <option value="FIRM_ADMIN">Admin — full access + manage firm users</option>
                         </select>
                         <div class="form-text">Delete and FY close stay with the firm owner (you).</div>
                     </div>

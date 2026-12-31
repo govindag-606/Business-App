@@ -1,6 +1,7 @@
 package com.trading.app.service
 import groovy.transform.PackageScope
 
+import com.trading.app.repository.FirmRepository
 import com.trading.app.repository.UserCapabilityRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.security.Capabilities
@@ -18,25 +19,28 @@ class UserDetailsServiceImpl implements UserDetailsService {
 
     @PackageScope final UserRepository userRepository
     @PackageScope final UserCapabilityRepository userCapabilityRepository
+    @PackageScope final FirmRepository firmRepository
 
     UserDetailsServiceImpl(UserRepository userRepository,
-                           UserCapabilityRepository userCapabilityRepository) {
+                           UserCapabilityRepository userCapabilityRepository,
+                           FirmRepository firmRepository) {
         this.userRepository = userRepository
         this.userCapabilityRepository = userCapabilityRepository
+        this.firmRepository = firmRepository
     }
 
     @Override
     UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         def user = userRepository.findByUsername(username)
             .orElseThrow { new UsernameNotFoundException("User not found: $username") }
-        // Sub-user cannot log in if their firm owner is deactivated or soft-deleted
-        // (otherwise an admin's attempt to lock a firm out would miss the sub-users).
-        boolean parentInactive = false
-        if (user.parentFirmUserId != null) {
-            def owner = userRepository.findById(user.parentFirmUserId).orElse(null)
-            parentInactive = (owner == null || !owner.active)
+        // Every firm user is blocked from login when their firm row is soft-deleted
+        // (admin "firm off" switch lives on the firm, not on individual user rows).
+        boolean firmInactive = false
+        if (user.firmId != null) {
+            def firm = firmRepository.findById(user.firmId).orElse(null)
+            firmInactive = (firm == null)
         }
-        boolean enabled = user.active && !parentInactive
+        boolean enabled = user.active && !firmInactive
         // Returning .disabled(true) lets AbstractUserDetailsAuthenticationProvider.preAuthenticationChecks
         // throw DisabledException unwrapped, so SecurityConfig's failure-handler mapping routes to
         // /login?disabled. Throwing DisabledException from here would be wrapped in

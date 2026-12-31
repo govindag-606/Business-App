@@ -26,8 +26,8 @@ class UserCapability {
     String capability
 
     @TenantId
-    @Column(name = "owner_user_id", nullable = false)
-    Long ownerUserId
+    @Column(name = "firm_id", nullable = false)
+    Long firmId
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

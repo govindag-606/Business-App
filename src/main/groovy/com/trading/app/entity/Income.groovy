@@ -19,8 +19,8 @@ import jakarta.validation.constraints.*
 class Income {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

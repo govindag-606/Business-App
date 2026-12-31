@@ -61,7 +61,7 @@ class BulkImportService {
 
                 // Create new party
                 Party newParty = new Party(
-                    ownerUserId: tenantId,
+                    firmId: tenantId,
                     name: dto.name?.trim(),
                     type: PartyType.valueOf(dto.type?.trim() ?: 'BOTH'),
                     category: PartyCategory.valueOf(dto.category?.trim() ?: 'INDIVIDUAL'),
@@ -120,7 +120,7 @@ class BulkImportService {
 
                 // Create new product
                 Product newProduct = new Product(
-                    ownerUserId: tenantId,
+                    firmId: tenantId,
                     name: dto.name?.trim(),
                     unit: dto.unit?.trim(),
                     openingStock: dto.openingStock ?: 0.0G,

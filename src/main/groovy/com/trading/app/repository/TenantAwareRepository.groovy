@@ -20,10 +20,10 @@ class TenantAwareRepository<T, ID> extends SimpleJpaRepository<T, ID> {
     @Override
     Optional<T> findById(ID id) {
         Optional<T> found = super.findById(id)
-        if (!found.present || !found.get().hasProperty('ownerUserId')) return found
+        if (!found.present || !found.get().hasProperty('firmId')) return found
         // The session's tenant, i.e. the value its query filter uses.
         Object tenant = entityManager.unwrap(Session).tenantIdentifierValue
-        return found.get().ownerUserId == tenant ? found : Optional.<T> empty()
+        return found.get().firmId == tenant ? found : Optional.<T> empty()
     }
 
     // F1b (owner-approved 2026-12-30): getReferenceById returns a lazy proxy via

@@ -6,7 +6,7 @@ import org.springframework.format.annotation.DateTimeFormat
 
 // Append-only audit of role, capability and active-flag changes on app_user rows.
 // Not @TenantId-scoped at the Hibernate level because super ADMIN also writes here
-// (change_type ROLE_CHANGE when creating or demoting a firm owner); owner_user_id is
+// (change_type ROLE_CHANGE when creating or demoting a firm owner); firm_id is
 // present for per-firm querying.
 @Entity
 @Table(name = "permission_audit")
@@ -24,8 +24,8 @@ class PermissionAudit {
     Long id
 
     @NotNull
-    @Column(name = "owner_user_id", nullable = false)
-    Long ownerUserId
+    @Column(name = "firm_id", nullable = false)
+    Long firmId
 
     @NotNull
     @Column(name = "target_user_id", nullable = false)

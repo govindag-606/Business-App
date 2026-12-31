@@ -24,8 +24,8 @@ interface PartyRepository extends JpaRepository<Party, Long> {
     Optional<Party> findByIdForUpdate(@Param("id") Long id)
 
     /**
-     * Return the current tenant's walk-in party, if seeded. @TenantId filters by owner_user_id
-     * automatically, so no explicit owner_user_id predicate is needed.
+     * Return the current tenant's walk-in party, if seeded. @TenantId filters by firm_id
+     * automatically, so no explicit firm_id predicate is needed.
      */
     Optional<Party> findFirstByIsWalkInTrue()
 

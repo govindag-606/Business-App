@@ -106,12 +106,12 @@ class ChartOfAccountsSeeder {
      * Idempotent seed. Returns the number of rows inserted (0 if already seeded).
      */
     @Transactional
-    int seedForUser(Long ownerUserId) {
-        if (ownerUserId == null) throw new IllegalArgumentException("ownerUserId is required")
+    int seedForUser(Long firmId) {
+        if (firmId == null) throw new IllegalArgumentException("firmId is required")
 
         int existing = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM account WHERE owner_user_id = ? AND is_system = TRUE AND name = ?",
-            Integer, ownerUserId, SENTINEL_NAME
+            "SELECT COUNT(*) FROM account WHERE firm_id = ? AND is_system = TRUE AND name = ?",
+            Integer, firmId, SENTINEL_NAME
         )
         if (existing > 0) {
             return 0
@@ -126,37 +126,37 @@ class ChartOfAccountsSeeder {
             // Skip rows that happen to already exist (admin may have added a
             // user-created account with the same name before upgrade).
             int already = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM account WHERE owner_user_id = ? AND name = ?",
-                Integer, ownerUserId, name
+                "SELECT COUNT(*) FROM account WHERE firm_id = ? AND name = ?",
+                Integer, firmId, name
             )
             if (already > 0) return
 
             // type = NULL for chart-of-accounts rows (not a user-pickable bank/cash/loan).
             jdbc.update(
                 "INSERT INTO account " +
-                "(owner_user_id, name, type, category, is_system, opening_balance, active, " +
+                "(firm_id, name, type, category, is_system, opening_balance, active, " +
                 " date_created, last_updated, version) " +
                 "VALUES (?, ?, NULL, ?, TRUE, 0, TRUE, ?, ?, 0)",
-                ownerUserId, name, category.name(), now, now
+                firmId, name, category.name(), now, now
             )
             inserted++
         }
-        log.info("Seeded {} chart-of-accounts rows for user {}", inserted, ownerUserId)
+        log.info("Seeded {} chart-of-accounts rows for user {}", inserted, firmId)
         return inserted
     }
 
     /**
-     * Seed every existing FIRM user — called from StartupSeed on boot so that
+     * Seed every existing firm — called from StartupSeed on boot so that
      * firms created before this feature shipped are upgraded automatically.
      */
     @Transactional
     void seedForAllFirmUsers() {
         try {
-            List<Long> firmUserIds = jdbc.queryForList(
-                "SELECT id FROM app_user WHERE role = 'FIRM_ADMIN' AND parent_firm_user_id IS NULL AND active = TRUE AND deleted_at IS NULL",
+            List<Long> firmIds = jdbc.queryForList(
+                "SELECT id FROM firm WHERE deleted_at IS NULL",
                 Long
             )
-            firmUserIds.each { seedForUser(it) }
+            firmIds.each { seedForUser(it) }
         } catch (Exception e) {
             // Table may not exist on a fresh DB where Hibernate hasn't run DDL yet.
             // Next startup will catch it.

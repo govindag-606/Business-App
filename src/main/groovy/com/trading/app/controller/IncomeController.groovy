@@ -28,7 +28,7 @@ class IncomeController {
     }
 
     // NEW-L (owner-approved 2026-12-30): whitelist bindable fields. account and category are
-    // set in the handler from their own @RequestParam; closedAt, ownerUserId, id, financialYear
+    // set in the handler from their own @RequestParam; closedAt, firmId, id, financialYear
     // must never be settable from the form.
     @InitBinder("income")
     void initIncomeBinder(org.springframework.web.bind.WebDataBinder binder) {

@@ -71,7 +71,7 @@ class AccountingReportServiceTest {
 
         // Setup accounts
         cashAccount = new Account(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             accountHolderName: "Cash in Hand",
             type: AccountType.CASH,
             openingBalance: 10000.0G,
@@ -80,7 +80,7 @@ class AccountingReportServiceTest {
         cashAccount = accountRepository.save(cashAccount)
 
         bankAccount = new Account(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             accountHolderName: "SBI Bank",
             type: AccountType.BANK,
             bankName: "State Bank of India",
@@ -92,7 +92,7 @@ class AccountingReportServiceTest {
 
         // Setup parties
         buyer = new Party(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             name: "ABC Retail",
             type: PartyType.BUYER,
             category: PartyCategory.BUSINESS
@@ -100,7 +100,7 @@ class AccountingReportServiceTest {
         buyer = partyRepository.save(buyer)
 
         supplier = new Party(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             name: "XYZ Wholesale",
             type: PartyType.SUPPLIER,
             category: PartyCategory.BUSINESS
@@ -109,7 +109,7 @@ class AccountingReportServiceTest {
 
         // Setup product
         product = new Product(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             name: "Test Product",
             unit: "KG",
             gstRate: 18.0G
@@ -142,7 +142,7 @@ class AccountingReportServiceTest {
     void testPnLWithSalesOnly() {
         // Create a SALE transaction for ₹10000
         Transaction sale = new Transaction(
-            ownerUserId: TenantContext.getUserId(),
+            firmId: TenantContext.getUserId(),
             party: buyer,
             product: product,
             quantity: 100.0G,
@@ -170,7 +170,7 @@ class AccountingReportServiceTest {
     void testPnLWithSalesAndPurchases() {
         // SALE: ₹10000
         Transaction sale = new Transaction(
-            ownerUserId: TenantContext.getUserId(),
+            firmId: TenantContext.getUserId(),
             party: buyer,
             product: product,
             quantity: 100.0G,
@@ -184,7 +184,7 @@ class AccountingReportServiceTest {
 
         // PURCHASE: ₹6000 (cost of goods sold)
         Transaction purchase = new Transaction(
-            ownerUserId: TenantContext.getUserId(),
+            firmId: TenantContext.getUserId(),
             party: supplier,
             product: product,
             quantity: 100.0G,
@@ -212,7 +212,7 @@ class AccountingReportServiceTest {
     void testPnLWithExpenses() {
         // SALE: ₹10000
         Transaction sale = new Transaction(
-            ownerUserId: TenantContext.getUserId(),
+            firmId: TenantContext.getUserId(),
             party: buyer,
             product: product,
             quantity: 100.0G,
@@ -226,7 +226,7 @@ class AccountingReportServiceTest {
 
         // PURCHASE: ₹6000
         Transaction purchase = new Transaction(
-            ownerUserId: TenantContext.getUserId(),
+            firmId: TenantContext.getUserId(),
             party: supplier,
             product: product,
             quantity: 100.0G,
@@ -240,7 +240,7 @@ class AccountingReportServiceTest {
 
         // EXPENSE: ₹1000 (rent, utilities, etc)
         Expense expense = new Expense(
-            ownerUserId: TenantContext.getUserId(),
+            firmId: TenantContext.getUserId(),
             category: ExpenseCategory.RENT,
             amount: 1000.0G,
             description: "Office rent",
@@ -267,7 +267,7 @@ class AccountingReportServiceTest {
 
         // Transaction today
         Transaction sale = new Transaction(
-            ownerUserId: TenantContext.getUserId(),
+            firmId: TenantContext.getUserId(),
             party: buyer,
             product: product,
             quantity: 100.0G,
@@ -298,7 +298,7 @@ class AccountingReportServiceTest {
     void testCashFlow() {
         // SALE with payment: ₹10000
         Transaction sale = new Transaction(
-            ownerUserId: TenantContext.getUserId(),
+            firmId: TenantContext.getUserId(),
             party: buyer,
             product: product,
             quantity: 100.0G,
@@ -312,7 +312,7 @@ class AccountingReportServiceTest {
 
         // PURCHASE with payment: ₹6000
         Transaction purchase = new Transaction(
-            ownerUserId: TenantContext.getUserId(),
+            firmId: TenantContext.getUserId(),
             party: supplier,
             product: product,
             quantity: 100.0G,

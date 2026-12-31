@@ -3,6 +3,7 @@ import groovy.transform.PackageScope
 
 import com.trading.app.repository.*
 import jakarta.persistence.EntityManager
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.slf4j.Logger
@@ -14,11 +15,14 @@ class UserService {
     private static final Logger log = LoggerFactory.getLogger(UserService.class)
 
     @PackageScope final UserRepository userRepository
+    @PackageScope final FirmRepository firmRepository
     @PackageScope final EntityManager entityManager
 
     UserService(UserRepository userRepository,
+                FirmRepository firmRepository,
                 EntityManager entityManager) {
         this.userRepository = userRepository
+        this.firmRepository = firmRepository
         this.entityManager = entityManager
     }
 
@@ -39,63 +43,52 @@ class UserService {
         userRepository.save(user)
     }
 
+    // Soft-delete every user of a firm and hard-delete every tenant row keyed to firm_id.
+    // Then soft-delete the firm itself. firm_id FKs on tenant tables keep the delete clean.
     @Transactional
-    void deleteUserAndFirmData(Long userId, Long deletedByUserId) {
+    void deleteFirmAndAllData(Long firmId, Long deletedByUserId) {
         long startTime = System.currentTimeMillis()
-        def user = userRepository.findById(userId).orElse(null)
-        if (user == null) {
-            throw new IllegalArgumentException("User not found: $userId")
+        def firm = firmRepository.findById(firmId).orElse(null)
+        if (firm == null) {
+            throw new IllegalArgumentException("Firm not found: $firmId")
         }
 
-        if (user.role == com.trading.app.security.Roles.ADMIN) {
-            throw new IllegalArgumentException("Cannot delete admin users")
-        }
-
-        // Soft-delete every sub-user that belongs to this firm first; the FK on
-        // user_capability.user_id then lets us clear their capability grants cleanly.
-        def subUsers = userRepository.findByParentFirmUserIdOrderByUsernameAsc(userId)
-        subUsers.each { su ->
-            su.deletedAt = new Date()
-            String origSu = su.username
-            su.username = "_del_${su.id}_${origSu}".take(64)
-            userRepository.save(su)
+        // 1) Soft-delete every user attached to this firm (rename usernames so slots are reusable).
+        def users = userRepository.findByFirmIdOrderByUsernameAsc(firmId)
+        users.each { u ->
+            u.deletedAt = new Date()
+            String original = u.username
+            u.username = "_del_${u.id}_${original}".take(64)
+            userRepository.save(u)
             entityManager.createNativeQuery("DELETE FROM user_capability WHERE user_id = ?1")
-                .setParameter(1, su.id).executeUpdate()
+                .setParameter(1, u.id).executeUpdate()
         }
-        if (subUsers) log.info("Soft-deleted {} sub-user(s) of firm {}", subUsers.size(), userId)
+        if (users) log.info("Soft-deleted {} user(s) of firm {}", users.size(), firmId)
 
-        // Soft-delete the firm owner. Rename the username so the slot is reusable
-        // (the UNIQUE constraint on username applies to all rows, not just active ones).
-        // Prefix with `_del_{id}_` so the original name is still recoverable from the archive.
-        user.deletedAt = new Date()
-        String originalName = user.username
-        user.username = "_del_${userId}_${originalName}".take(64)  // honor the @Size(max=64)
-        userRepository.save(user)
-        log.debug("Soft-deleted user {} (renamed from '{}' to '{}') in {}ms",
-                  userId, originalName, user.username, System.currentTimeMillis() - startTime)
-
-        // Hard-delete firm data (no recovery needed for tenant data)
-        // Children first (no FK violations); the list is shared with firm backup/restore.
+        // 2) Hard-delete tenant rows for this firm — children first.
         long firmDataStart = System.currentTimeMillis()
-        log.info("Cascading delete of firm data for user {} (username: {})", userId, user.username)
+        log.info("Cascading delete of firm data for firm {} (name: {})", firmId, firm.name)
 
         def tables = DataPortabilityService.tenantTablesChildrenFirst()
-
         tables.each { table ->
             long tableStart = System.currentTimeMillis()
             int rowsDeleted = entityManager.createNativeQuery(
-                "DELETE FROM \"PUBLIC\".\"${table}\" WHERE OWNER_USER_ID = ?1")
-                .setParameter(1, userId).executeUpdate()
+                "DELETE FROM \"PUBLIC\".\"${table}\" WHERE FIRM_ID = ?1")
+                .setParameter(1, firmId).executeUpdate()
             long tableDuration = System.currentTimeMillis() - tableStart
             if (rowsDeleted > 0) {
                 log.debug("Deleted {} rows from {} in {}ms", rowsDeleted, table, tableDuration)
             }
         }
 
+        // 3) Soft-delete the firm row itself.
+        firm.deletedAt = new Date()
+        firmRepository.save(firm)
+
         long firmDataDuration = System.currentTimeMillis() - firmDataStart
         log.info("Firm data deletion complete in {}ms", firmDataDuration)
 
         long totalDuration = System.currentTimeMillis() - startTime
-        log.info("User {} completely deleted by {} in {}ms", userId, deletedByUserId, totalDuration)
+        log.info("Firm {} completely deleted by user {} in {}ms", firmId, deletedByUserId, totalDuration)
     }
 }

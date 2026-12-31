@@ -11,12 +11,12 @@ import java.time.LocalDate
 // opening cash lives in Account entity.
 @Entity
 @Table(name = "firm_settings",
-       uniqueConstraints = @UniqueConstraint(columnNames = "owner_user_id", name = "uk_firm_settings_owner"))
+       uniqueConstraints = @UniqueConstraint(columnNames = "firm_id", name = "uk_firm_settings_owner"))
 class FirmSettings {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
 
     @Id

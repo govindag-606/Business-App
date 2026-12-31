@@ -3,6 +3,7 @@ import groovy.transform.PackageScope
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.BackupFrequency
+import com.trading.app.repository.FirmRepository
 import com.trading.app.repository.FirmSettingsRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.security.CurrentTenantResolver
@@ -37,12 +38,14 @@ class BackupSchedulerService {
     @PackageScope final FirmSettingsRepository firmSettingsRepository
     @PackageScope final DataPortabilityService dataPortabilityService
     @PackageScope final UserRepository userRepository
+    @PackageScope final FirmRepository firmRepository
 
     BackupSchedulerService(FirmSettingsRepository firmSettingsRepository, DataPortabilityService dataPortabilityService,
-                           UserRepository userRepository) {
+                           UserRepository userRepository, FirmRepository firmRepository) {
         this.firmSettingsRepository = firmSettingsRepository
         this.dataPortabilityService = dataPortabilityService
         this.userRepository = userRepository
+        this.firmRepository = firmRepository
     }
 
     @PostConstruct
@@ -80,7 +83,7 @@ class BackupSchedulerService {
             long lastMs = settings.lastAutoBackupAt?.time ?: 0L
             if ((System.currentTimeMillis() - lastMs) < intervalMs) return  // not due yet
 
-            Long tenantId = settings.ownerUserId
+            Long tenantId = settings.firmId
             Long prev = com.trading.app.security.TenantContext.getUserId()
             try {
                 com.trading.app.security.TenantContext.setUserId(tenantId)
@@ -111,19 +114,19 @@ class BackupSchedulerService {
         File rootDir = new File(settings.backupDirectory ?: "./backups")
         int keep = settings.backupRetentionCount ?: 0
         File out
-        if (settings.ownerUserId == CurrentTenantResolver.NO_TENANT_SENTINEL) {
+        if (settings.firmId == CurrentTenantResolver.NO_TENANT_SENTINEL) {
             out = writeBackup(new File(rootDir, ALL_FIRMS_FOLDER), dataPortabilityService.exportCsvBundle(), keep)
             // One failing firm must not block the others or leave the schedule due: a rerun every hour would
             // prune the older all-firms backups, which are written (and pruned) before this loop.
-            userRepository.findFirmOwners().each { u ->
+            firmRepository.findAll().each { f ->
                 try {
-                    writeBackup(firmDir(rootDir, u.id), dataPortabilityService.exportFirmCsvBundle(u.id), keep)
+                    writeBackup(firmDir(rootDir, f.id), dataPortabilityService.exportFirmCsvBundle(f.id), keep)
                 } catch (Exception e) {
-                    log.error("Auto-backup for firm {} failed: {}", u.id, e.message, e)
+                    log.error("Auto-backup for firm {} failed: {}", f.id, e.message, e)
                 }
             }
         } else {
-            out = writeBackup(firmDir(rootDir, settings.ownerUserId), dataPortabilityService.exportFirmCsvBundle(settings.ownerUserId), keep)
+            out = writeBackup(firmDir(rootDir, settings.firmId), dataPortabilityService.exportFirmCsvBundle(settings.firmId), keep)
         }
 
         settings.lastAutoBackupAt = new Date()
@@ -132,8 +135,8 @@ class BackupSchedulerService {
         return out
     }
 
-    private static File firmDir(File rootDir, Long ownerUserId) {
-        return new File(rootDir, "firm-${ownerUserId}")
+    private static File firmDir(File rootDir, Long firmId) {
+        return new File(rootDir, "firm-${firmId}")
     }
 
     private File writeBackup(File dir, byte[] zip, int keep) {

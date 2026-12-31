@@ -30,7 +30,7 @@ class ChartOfAccountsSeederTest {
             "First seed should insert every row in SEEDED_ACCOUNTS")
 
         int count = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM account WHERE owner_user_id = ? AND is_system = TRUE",
+            "SELECT COUNT(*) FROM account WHERE firm_id = ? AND is_system = TRUE",
             Integer, tenant)
         assertEquals(ChartOfAccountsSeeder.SEEDED_ACCOUNTS.size(), count)
 
@@ -45,12 +45,12 @@ class ChartOfAccountsSeederTest {
         seeder.seedForUser(tenant)
 
         int missingCategory = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM account WHERE owner_user_id = ? AND is_system = TRUE AND category IS NULL",
+            "SELECT COUNT(*) FROM account WHERE firm_id = ? AND is_system = TRUE AND category IS NULL",
             Integer, tenant)
         assertEquals(0, missingCategory, "No seeded account may have NULL category")
 
         int withType = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM account WHERE owner_user_id = ? AND is_system = TRUE AND type IS NOT NULL",
+            "SELECT COUNT(*) FROM account WHERE firm_id = ? AND is_system = TRUE AND type IS NOT NULL",
             Integer, tenant)
         assertEquals(0, withType, "Chart-of-accounts rows must have type=NULL; category classifies them")
     }
@@ -63,7 +63,7 @@ class ChartOfAccountsSeederTest {
 
         ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"].each { cat ->
             int rows = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM account WHERE owner_user_id = ? AND category = ?",
+                "SELECT COUNT(*) FROM account WHERE firm_id = ? AND category = ?",
                 Integer, tenant, cat)
             assertTrue(rows > 0, "Expected at least one ${cat} account seeded, got ${rows}")
         }

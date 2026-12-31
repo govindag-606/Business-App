@@ -13,8 +13,8 @@ import java.math.RoundingMode
 class InvoiceLineItem {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

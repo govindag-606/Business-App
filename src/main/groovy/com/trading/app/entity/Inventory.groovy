@@ -10,13 +10,13 @@ import java.time.LocalDate
 @Entity
 @ToString(includeNames = true)
 @Table(name = "inventory",
-       uniqueConstraints = @UniqueConstraint(columnNames = ["owner_user_id", "product_id"],
+       uniqueConstraints = @UniqueConstraint(columnNames = ["firm_id", "product_id"],
                                              name = "uk_inventory_tenant_product"))
 class Inventory {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

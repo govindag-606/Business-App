@@ -11,12 +11,12 @@ import java.time.LocalDate
 @Entity
 @ToString(includeNames = true)
 @Table(name = "party",
-       uniqueConstraints = @UniqueConstraint(columnNames = ["owner_user_id", "name"], name = "uk_party_owner_name"))
+       uniqueConstraints = @UniqueConstraint(columnNames = ["firm_id", "name"], name = "uk_party_owner_name"))
 class Party {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
 
     @Id

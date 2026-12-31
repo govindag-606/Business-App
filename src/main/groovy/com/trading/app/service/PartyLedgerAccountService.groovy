@@ -75,7 +75,7 @@ class PartyLedgerAccountService {
         }
 
         def leaf = new Account(
-            ownerUserId:        tenantId,
+            firmId:        tenantId,
             accountHolderName:  party.name,
             type:               null,                // chart row, not a user-pickable account
             category:           parent.category,     // inherit from control (ASSET or LIABILITY)

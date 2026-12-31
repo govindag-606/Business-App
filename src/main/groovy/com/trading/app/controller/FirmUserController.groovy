@@ -78,7 +78,7 @@ class FirmUserController {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
         def target = userRepository.findById(id).orElse(null)
-        if (target == null || target.parentFirmUserId != owner.id) {
+        if (target == null || target.firmId != owner.firmId) {
             flash.addFlashAttribute("error", "User not found in your firm.")
             return "redirect:/firm/users"
         }
@@ -174,18 +174,20 @@ class FirmUserController {
         return "redirect:/firm/users"
     }
 
+    // currentOwner — any active FIRM_ADMIN of a firm. Name kept for continuity; it no longer
+    // implies "the one firm owner" (firms now have ≥ 1 admin).
     private com.trading.app.entity.User currentOwner() {
         def auth = SecurityContextHolder.getContext().getAuthentication()
         if (auth == null) return null
         def user = userRepository.findByUsername(auth.getName()).orElse(null)
         if (user == null ||
             user.role != Roles.FIRM_ADMIN ||
-            user.parentFirmUserId != null) return null
+            user.firmId == null) return null
         return user
     }
 
     private static String denied(RedirectAttributes flash) {
-        flash.addFlashAttribute("error", "Only the firm owner can manage firm users.")
+        flash.addFlashAttribute("error", "Only a firm admin can manage firm users.")
         return "redirect:/"
     }
 }

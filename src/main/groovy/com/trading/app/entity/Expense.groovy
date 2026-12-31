@@ -14,8 +14,8 @@ import jakarta.validation.constraints.*
 class Expense {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
 
     @Id

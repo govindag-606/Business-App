@@ -1,5 +1,6 @@
 package com.trading.app.controller
 
+import com.trading.app.repository.FirmRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.service.DataPortabilityService
 import com.trading.app.service.FirmSettingsService
@@ -25,12 +26,14 @@ class BackupController {
 
     private final DataPortabilityService dataPortability
     private final UserRepository userRepository
+    private final FirmRepository firmRepository
     private final FirmSettingsService firmSettingsService
 
     BackupController(DataPortabilityService dataPortability, UserRepository userRepository,
-                     FirmSettingsService firmSettingsService) {
+                     FirmRepository firmRepository, FirmSettingsService firmSettingsService) {
         this.dataPortability = dataPortability
         this.userRepository = userRepository
+        this.firmRepository = firmRepository
         this.firmSettingsService = firmSettingsService
     }
 
@@ -47,45 +50,44 @@ class BackupController {
     @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('CAP_BACKUP_RESTORE')")
     ResponseEntity<ByteArrayResource> firmDownload() {
         def me = currentFirmUser()
-        if (me == null) return ResponseEntity.status(403).build()
-        // Sub-users resolve to the firm owner's id so the backup covers the whole firm.
-        Long ownerId = me.parentFirmUserId ?: me.id
-        byte[] zip = dataPortability.exportFirmCsvBundle(ownerId)
+        if (me == null || me.firmId == null) return ResponseEntity.status(403).build()
+        byte[] zip = dataPortability.exportFirmCsvBundle(me.firmId)
         return zipResponse(zip, "trading-backup-${sanitize(me.username)}-${LocalDate.now()}.zip")
     }
 
     // ---- Admin: per-firm backup + import ----
+    // Path id is a firm id now — admin picks a firm directly from the /admin/firms list.
 
-    @GetMapping("/admin/users/{id}/backup")
-    ResponseEntity<ByteArrayResource> adminFirmDownload(@PathVariable Long id) {
-        def user = userRepository.findById(id).orElse(null)
-        if (!isFirmOwner(user)) return ResponseEntity.notFound().build()
-        byte[] zip = dataPortability.exportFirmCsvBundle(user.id)
-        return zipResponse(zip, "trading-backup-${sanitize(user.username)}-${LocalDate.now()}.zip")
+    @GetMapping("/admin/firms/{firmId}/backup")
+    ResponseEntity<ByteArrayResource> adminFirmDownload(@PathVariable Long firmId) {
+        def firm = firmRepository.findById(firmId).orElse(null)
+        if (firm == null) return ResponseEntity.notFound().build()
+        byte[] zip = dataPortability.exportFirmCsvBundle(firmId)
+        return zipResponse(zip, "trading-backup-${sanitize(firm.name)}-${LocalDate.now()}.zip")
     }
 
-    @PostMapping("/admin/users/{id}/import")
-    String adminFirmImport(@PathVariable Long id,
+    @PostMapping("/admin/firms/{firmId}/import")
+    String adminFirmImport(@PathVariable Long firmId,
                            @RequestParam("file") MultipartFile file,
                            RedirectAttributes redirectAttributes) {
-        def user = userRepository.findById(id).orElse(null)
-        if (!isFirmOwner(user)) {
-            redirectAttributes.addFlashAttribute("error", "Firm user not found.")
-            return "redirect:/admin/users"
+        def firm = firmRepository.findById(firmId).orElse(null)
+        if (firm == null) {
+            redirectAttributes.addFlashAttribute("error", "Firm not found.")
+            return "redirect:/admin/firms"
         }
         if (file == null || file.isEmpty()) {
             redirectAttributes.addFlashAttribute("error", "No file uploaded.")
-            return "redirect:/admin/users"
+            return "redirect:/admin/firms"
         }
         try {
-            dataPortability.importFirmCsvBundle(file.getBytes(), user.id)
+            dataPortability.importFirmCsvBundle(file.getBytes(), firmId)
             redirectAttributes.addFlashAttribute("success",
-                "Imported backup into firm '${user.username}'. Existing rows for that firm were replaced.")
+                "Imported backup into firm '${firm.name}'. Existing rows for that firm were replaced.")
         } catch (Exception e) {
-            log.warn("Firm import failed for user {}: {}", user.username, e.message)
+            log.warn("Firm import failed for firm {}: {}", firmId, e.message)
             redirectAttributes.addFlashAttribute("error", "Import failed: ${e.message}")
         }
-        return "redirect:/admin/users"
+        return "redirect:/admin/firms"
     }
 
     // ---- helpers ----
@@ -98,13 +100,6 @@ class BackupController {
         return user
     }
 
-    // A firm OWNER is a FIRM_ADMIN with no parent (sub-user FIRM_ADMIN is impossible by data model,
-    // but the parent check makes the intent explicit against any future seed bug).
-    private static boolean isFirmOwner(com.trading.app.entity.User user) {
-        return user != null &&
-               user.role == com.trading.app.security.Roles.FIRM_ADMIN &&
-               user.parentFirmUserId == null
-    }
 
     private ResponseEntity<ByteArrayResource> zipResponse(byte[] bytes, String filename) {
         HttpHeaders headers = new HttpHeaders()

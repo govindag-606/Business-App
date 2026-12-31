@@ -6,19 +6,19 @@ import org.hibernate.annotations.TenantId
 
 /**
  * Per-tenant, per-FY monotonic counter for invoice sequence numbers.
- * One row per (owner_user_id, financialYear). Counter is incremented atomically
+ * One row per (firm_id, financialYear). Counter is incremented atomically
  * under a pessimistic write lock in InvoiceSequenceService. Gaps are allowed
  * (if a transaction fails after allocating a number, the counter stays advanced).
  */
 @Entity
 @Table(name = "invoice_counter",
-       uniqueConstraints = @UniqueConstraint(columnNames = ["owner_user_id", "financial_year"],
+       uniqueConstraints = @UniqueConstraint(columnNames = ["firm_id", "financial_year"],
                                              name = "uk_invoice_counter_tenant_fy"))
 class InvoiceCounter {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -9,14 +9,14 @@ import org.springframework.format.annotation.DateTimeFormat
 @Entity
 @ToString(includeNames = true)
 @Table(name = "product", uniqueConstraints = @UniqueConstraint(
-    columnNames = ["owner_user_id", "name", "unit"],
+    columnNames = ["firm_id", "name", "unit"],
     name = "uk_product_key"
 ))
 class Product {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -27,7 +27,7 @@ class ProductController {
     }
 
     // NEW-L (owner-approved 2026-12-30): whitelist request-bindable fields so a crafted
-    // form body cannot set ownerUserId, id, version or any derived field on Product.
+    // form body cannot set firmId, id, version or any derived field on Product.
     @org.springframework.web.bind.annotation.InitBinder("product")
     void initProductBinder(org.springframework.web.bind.WebDataBinder binder) {
         binder.setAllowedFields(

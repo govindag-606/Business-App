@@ -18,8 +18,8 @@ import java.time.LocalDateTime
 class TransactionReconciliation {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
 
     @Id

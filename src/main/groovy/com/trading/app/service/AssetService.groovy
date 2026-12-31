@@ -50,7 +50,7 @@ class AssetService {
     Asset create(Asset asset, Long paidFromAccountId = null) {
         Long userId = TenantContext.getUserId()
         if (userId == null || userId == -1L) throw new IllegalStateException("No tenant context")
-        asset.ownerUserId = userId
+        asset.firmId = userId
         validate(asset)
         // A disposal voucher is posted only by dispose(); an asset saved as disposed would have none.
         if (asset.disposedOn != null) {

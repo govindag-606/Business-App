@@ -285,10 +285,10 @@ class DataPortabilityService {
     // SG67 (owner-approved 2026-12-30): include DOCUMENT attachments in firm backups.
     // Lays files under attachments/<docId>/<basename> inside tmpDir so zipDirectory picks them up.
     // The subdir carries the old document id; import reads it back and remaps to the new id.
-    private void copyAttachmentsForFirm(File tmpDir, long ownerUserId) {
+    private void copyAttachmentsForFirm(File tmpDir, long firmId) {
         File attachRoot = new File(tmpDir, "attachments")
         runOnFreshConnection { s ->
-            def rs = s.executeQuery("SELECT ID, STORAGE_PATH FROM \"PUBLIC\".\"DOCUMENT\" WHERE OWNER_USER_ID = ${ownerUserId}")
+            def rs = s.executeQuery("SELECT ID, STORAGE_PATH FROM \"PUBLIC\".\"DOCUMENT\" WHERE FIRM_ID = ${firmId}")
             try {
                 while (rs.next()) {
                     long docId = rs.getLong("ID")
@@ -337,7 +337,7 @@ class DataPortabilityService {
                 java.nio.file.Files.copy(srcFile.toPath(), dstFile.toPath(),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 s.execute("UPDATE \"PUBLIC\".\"DOCUMENT\" SET STORAGE_PATH = '${escape(dstFile.absolutePath)}' " +
-                          "WHERE ID = ${newId} AND OWNER_USER_ID = ${targetOwnerUserId}")
+                          "WHERE ID = ${newId} AND FIRM_ID = ${targetOwnerUserId}")
             }
         }
     }
@@ -529,14 +529,14 @@ class DataPortabilityService {
 
     /**
      * Export a single firm's data as a CSV bundle. Only tenant-owned tables are included.
-     * Each CSV contains rows with OWNER_USER_ID = ownerUserId; the manifest records the
+     * Each CSV contains rows with FIRM_ID = firmId; the manifest records the
      * source firm's owner id so admins can trace what came from where.
      */
-    byte[] exportFirmCsvBundle(Long ownerUserId) {
-        if (ownerUserId == null) throw new ValidationException("ownerUserId is required")
+    byte[] exportFirmCsvBundle(Long firmId) {
+        if (firmId == null) throw new ValidationException("firmId is required")
         // Coerce to primitive so ${safeOwnerId} below is guaranteed numeric.
         // H2 CSVWRITE takes SQL as a string literal — no `?` binding available.
-        long safeOwnerId = ownerUserId.longValue()
+        long safeOwnerId = firmId.longValue()
         LOCK.lock()
         try {
             File tmpDir = File.createTempDir("trading-firm-csv-")
@@ -547,16 +547,15 @@ class DataPortabilityService {
                         File csv = new File(tmpDir, "${t}.csv")
                         // Filter each dump by owner. H2's CSVWRITE returns a numeric count; we ignore it.
                         s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', " +
-                                  "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE OWNER_USER_ID = ${safeOwnerId}')")
+                                  "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE FIRM_ID = ${safeOwnerId}')")
                     }
-                    // AC-2 2026-12-31: sub-user rows (APP_USER has no OWNER_USER_ID column;
-                    // filter by PARENT_FIRM_USER_ID instead). The firm owner's own row is NOT
-                    // exported — the login account on the target DB is preserved.
+                    // AC-2 2026-12-31: every user attached to this firm is exported (filter by firm_id).
+                    // Restore keeps a 1:N firm → users relationship intact.
                     File subUsersCsv = new File(tmpDir, "APP_USER.csv")
                     s.execute("CALL CSVWRITE('${escape(subUsersCsv.absolutePath)}', " +
-                              "'SELECT * FROM \"PUBLIC\".\"APP_USER\" WHERE PARENT_FIRM_USER_ID = ${safeOwnerId}')")
+                              "'SELECT * FROM \"PUBLIC\".\"APP_USER\" WHERE FIRM_ID = ${safeOwnerId}')")
                 }
-                writeFirmManifest(tmpDir, tables, ownerUserId)
+                writeFirmManifest(tmpDir, tables, firmId)
                 copyAttachmentsForFirm(tmpDir, safeOwnerId)   // SG67
                 return zipDirectory(tmpDir)
             } finally {
@@ -672,8 +671,8 @@ class DataPortabilityService {
                 org.apache.commons.csv.CSVFormat.RFC4180.builder().setHeader().setSkipHeaderRecord(true).build())
             try {
                 List<String> headers = parser.headerNames
-                if (!headers.contains("ID") || !headers.contains("OWNER_USER_ID")) {
-                    throw new ValidationException("${tableName}.csv missing required columns: ID or OWNER_USER_ID")
+                if (!headers.contains("ID") || !headers.contains("FIRM_ID")) {
+                    throw new ValidationException("${tableName}.csv missing required columns: ID or FIRM_ID")
                 }
                 int rowCount = 0
                 for (org.apache.commons.csv.CSVRecord row : parser) {
@@ -683,10 +682,10 @@ class DataPortabilityService {
                     if (!id?.isNumber()) {
                         throw new ValidationException("${tableName}.csv row ${rowCount}: invalid ID '${id}'")
                     }
-                    // Validate owner_user_id is numeric
-                    String owner = row.get("OWNER_USER_ID")
+                    // Validate firm_id is numeric
+                    String owner = row.get("FIRM_ID")
                     if (!owner?.isNumber()) {
-                        throw new ValidationException("${tableName}.csv row ${rowCount}: invalid OWNER_USER_ID '${owner}'")
+                        throw new ValidationException("${tableName}.csv row ${rowCount}: invalid FIRM_ID '${owner}'")
                     }
                 }
                 log.info("CSV validation passed: ${tableName} — ${rowCount} rows")
@@ -704,27 +703,27 @@ class DataPortabilityService {
         // Table name is a constant from TENANT_TABLES; owner id is bound via `?`.
         TENANT_TABLES.reverse().each { t ->
             if (t.optional && !new File(tmpDir, "${t.name}.csv").exists()) return
-            conn.prepareStatement("DELETE FROM \"PUBLIC\".\"${t.name}\" WHERE OWNER_USER_ID = ?").withCloseable { ps ->
+            conn.prepareStatement("DELETE FROM \"PUBLIC\".\"${t.name}\" WHERE FIRM_ID = ?").withCloseable { ps ->
                 ps.setLong(1, targetOwnerUserId)
                 ps.executeUpdate()
             }
         }
     }
 
-    /** AC-2: hard-delete existing sub-users (parent_firm_user_id = owner). Their capability
-     *  and audit rows were already removed by purgeFirm (via OWNER_USER_ID) so no FK violation. */
-    private void purgeSubUsers(java.sql.Connection conn, Long targetOwnerUserId) {
-        conn.prepareStatement("DELETE FROM \"PUBLIC\".\"APP_USER\" WHERE PARENT_FIRM_USER_ID = ?").withCloseable { ps ->
-            ps.setLong(1, targetOwnerUserId)
+    /** Hard-delete every user attached to the target firm. Capability and audit rows for these
+     *  users were already removed by purgeFirm (via FIRM_ID) so no FK violation. */
+    private void purgeSubUsers(java.sql.Connection conn, Long targetFirmId) {
+        conn.prepareStatement("DELETE FROM \"PUBLIC\".\"APP_USER\" WHERE FIRM_ID = ?").withCloseable { ps ->
+            ps.setLong(1, targetFirmId)
             ps.executeUpdate()
         }
     }
 
-    /** AC-2: load APP_USER.csv (sub-users only) and insert each row with parent_firm_user_id
-     *  rewritten to targetOwnerUserId. Populates remap['APP_USER'] so USER_CAPABILITY and
+    /** Load APP_USER.csv (every user of the source firm) and insert each row with firm_id
+     *  rewritten to targetFirmId. Populates remap['APP_USER'] so USER_CAPABILITY and
      *  PERMISSION_AUDIT FK columns can resolve in the main TENANT_TABLES loop. */
     private void importSubUsersFromCsv(java.sql.Connection conn, File tmpDir,
-                                       Long targetOwnerUserId,
+                                       Long targetFirmId,
                                        Map<String, Map<Long, Long>> remap) {
         File csvFile = new File(tmpDir, "APP_USER.csv")
         if (!csvFile.exists()) return  // older backups that predate AC-2
@@ -738,9 +737,9 @@ class DataPortabilityService {
         try {
             List<String> allCols = parser.headerNames.collect { it.toUpperCase() }
             int idIdx     = allCols.indexOf("ID")
-            int parentIdx = allCols.indexOf("PARENT_FIRM_USER_ID")
-            if (idIdx < 0 || parentIdx < 0) {
-                throw new ValidationException("APP_USER.csv missing ID or PARENT_FIRM_USER_ID column")
+            int firmIdx   = allCols.indexOf("FIRM_ID")
+            if (idIdx < 0 || firmIdx < 0) {
+                throw new ValidationException("APP_USER.csv missing ID or FIRM_ID column")
             }
 
             Set<String> tableCols = currentColumns(conn, "APP_USER")
@@ -761,10 +760,10 @@ class DataPortabilityService {
                         String colName = allCols[srcIdx]
                         String rawVal  = row.get(srcIdx)
                         Object bound
-                        if (colName == "PARENT_FIRM_USER_ID") {
-                            // Always rewrite to the target firm owner; the source value could
-                            // be any firm's id in a cross-firm admin restore.
-                            bound = targetOwnerUserId
+                        if (colName == "FIRM_ID") {
+                            // Always rewrite to the target firm — the source value could be any firm's id
+                            // in a cross-firm admin restore.
+                            bound = targetFirmId
                         } else {
                             bound = (rawVal == null || rawVal.isEmpty()) ? null : rawVal
                         }
@@ -778,7 +777,7 @@ class DataPortabilityService {
                     keys.close()
                     count++
                 }
-                log.info("Firm import: APP_USER (sub-users) → inserted {} rows", count)
+                log.info("Firm import: APP_USER → inserted {} rows", count)
             } finally {
                 ps.close()
             }
@@ -815,7 +814,7 @@ class DataPortabilityService {
     /**
      * Read one CSV, INSERT each row into the target table with:
      *   - ID column omitted (IDENTITY generates a fresh one, captured via generated keys)
-     *   - OWNER_USER_ID overridden to targetOwnerUserId
+     *   - FIRM_ID overridden to targetOwnerUserId
      *   - FK columns remapped via `remap[referencedTable][sourceId]`
      * Populates remap[currentTable] with source_id → new_id for downstream tables.
      */
@@ -835,9 +834,9 @@ class DataPortabilityService {
         try {
             List<String> allCols = parser.headerNames.collect { it.toUpperCase() }
             int idIdx        = allCols.indexOf("ID")
-            int ownerIdx     = allCols.indexOf("OWNER_USER_ID")
+            int ownerIdx     = allCols.indexOf("FIRM_ID")
             if (idIdx < 0)    throw new ValidationException("${table}.csv missing ID column")
-            if (ownerIdx < 0) throw new ValidationException("${table}.csv missing OWNER_USER_ID column")
+            if (ownerIdx < 0) throw new ValidationException("${table}.csv missing FIRM_ID column")
 
             // Insert column list = CSV columns the table still has, EXCEPT ID (let IDENTITY assign it).
             // Table columns the CSV lacks get their DB default.
@@ -861,7 +860,7 @@ class DataPortabilityService {
                         String colName = allCols[srcIdx]
                         String rawVal = row.get(srcIdx)
                         Object bound
-                        if (colName == "OWNER_USER_ID") {
+                        if (colName == "FIRM_ID") {
                             bound = targetOwnerUserId
                         } else if (fks.containsKey(colName)) {
                             // FK column: remap or NULL

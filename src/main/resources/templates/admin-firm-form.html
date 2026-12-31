@@ -1,26 +1,26 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='New Firm User',
+    title='New Firm',
     content=~{::.content}
 )}">
-<head><title>New Firm User</title></head>
+<head><title>New Firm</title></head>
 <body>
 <div class="content">
     <div class="mx-auto" style="max-width: 520px;">
         <div class="page-header">
             <div>
-                <h1>New Firm User</h1>
-                <p class="page-subtitle">Create a login for one firm.</p>
+                <h1>New Firm</h1>
+                <p class="page-subtitle">Create a firm and its first admin user in one step.</p>
             </div>
             <div class="page-actions">
-                <a th:href="@{/admin/users}" class="btn btn-ghost">
+                <a th:href="@{/admin/firms}" class="btn btn-ghost">
                     <i data-lucide="arrow-left"></i> Back
                 </a>
             </div>
         </div>
 
         <div class="card">
-            <form th:object="${form}" th:action="@{/admin/users}" method="post">
+            <form th:object="${form}" th:action="@{/admin/firms}" method="post">
                 <div class="card-body">
                     <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger alert-dismissible fade show">
                         <div>
@@ -29,7 +29,21 @@
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
 
-                    <h4 class="mb-3">Sign-in</h4>
+                    <h4 class="mb-3">Firm</h4>
+
+                    <div class="mb-3">
+                        <label for="firmName" class="form-label">Firm Name *</label>
+                        <input type="text" id="firmName" class="form-control"
+                               th:classappend="${#fields.hasErrors('firmName')} ? 'is-invalid'"
+                               th:field="*{firmName}" required minlength="2" maxlength="200">
+                        <div class="form-text">Shown everywhere the firm appears; invoices use the Settings
+                            page's display name, not this one.</div>
+                    </div>
+
+                    <hr>
+                    <h4 class="mb-3">First Admin</h4>
+                    <p class="text-muted small">A firm must have at least one admin. After the firm is live,
+                        this admin can add more users (admin, editor, or viewer) from the firm's own screen.</p>
 
                     <div class="mb-3">
                         <label for="username" class="form-label">Username *</label>
@@ -40,30 +54,20 @@
                         <div class="form-text">Letters, digits, underscore, dot, or hyphen. 3–64 chars.</div>
                     </div>
 
-                    <div class="mb-3">
+                    <div>
                         <label for="password" class="form-label">Password *</label>
                         <input type="password" id="password" class="form-control"
                                th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"
                                th:field="*{password}" required
                                minlength="6" maxlength="100" autocomplete="new-password">
-                        <div class="form-text">Share this with the firm user. Minimum 6 characters.</div>
-                    </div>
-
-                    <hr>
-
-                    <div>
-                        <label for="firmName" class="form-label">Firm Name *</label>
-                        <input type="text" id="firmName" class="form-control"
-                               th:classappend="${#fields.hasErrors('firmName')} ? 'is-invalid'"
-                               th:field="*{firmName}" required minlength="2" maxlength="200">
-                        <div class="form-text">Displayed on bills, invoices, and settings.</div>
+                        <div class="form-text">Share this with the first admin. Minimum 6 characters.</div>
                     </div>
                 </div>
 
                 <div class="card-footer d-flex gap-2 justify-content-end">
-                    <a th:href="@{/admin/users}" class="btn btn-outline-secondary">Cancel</a>
+                    <a th:href="@{/admin/firms}" class="btn btn-outline-secondary">Cancel</a>
                     <button type="submit" class="btn btn-primary">
-                        <i data-lucide="check"></i> Create
+                        <i data-lucide="check"></i> Create Firm
                     </button>
                 </div>
             </form>

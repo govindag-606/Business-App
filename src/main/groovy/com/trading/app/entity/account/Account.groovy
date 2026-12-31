@@ -10,12 +10,12 @@ import org.springframework.format.annotation.DateTimeFormat
 @Entity
 @ToString(includeNames = true)
 @Table(name = "account",
-       uniqueConstraints = @UniqueConstraint(columnNames = ["owner_user_id", "accountNumber"], name = "uk_account_owner_number"))
+       uniqueConstraints = @UniqueConstraint(columnNames = ["firm_id", "accountNumber"], name = "uk_account_owner_number"))
 class Account {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
 
     @Id

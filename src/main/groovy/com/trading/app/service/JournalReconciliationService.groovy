@@ -41,25 +41,25 @@ class JournalReconciliationService {
         )
         firmIds.each { uid ->
             [
-                [source: "transaction",   srcQuery: "SELECT COUNT(*) FROM TRANSACTION WHERE owner_user_id = ?",       sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM TRANSACTION WHERE owner_user_id = ?", prefix: "transaction:"],
-                [source: "cashPayment",   srcQuery: "SELECT COUNT(*) FROM cash_payment WHERE owner_user_id = ?",      sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM cash_payment WHERE owner_user_id = ?", prefix: "cashPayment:"],
-                [source: "expense",       srcQuery: "SELECT COUNT(*) FROM expense WHERE owner_user_id = ?",           sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM expense WHERE owner_user_id = ?", prefix: "expense:"],
-                [source: "income",        srcQuery: "SELECT COUNT(*) FROM income WHERE owner_user_id = ?",            sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM income WHERE owner_user_id = ?", prefix: "income:"],
-                [source: "accountXfer",   srcQuery: "SELECT COUNT(*) FROM account_transfer WHERE owner_user_id = ?",  sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM account_transfer WHERE owner_user_id = ?", prefix: "accountTransfer:"],
-                [source: "asset",         srcQuery: "SELECT COUNT(*) FROM asset WHERE owner_user_id = ?",             sumQuery: "SELECT COALESCE(SUM(cost), 0) FROM asset WHERE owner_user_id = ?", prefix: "asset:"]
+                [source: "transaction",   srcQuery: "SELECT COUNT(*) FROM TRANSACTION WHERE firm_id = ?",       sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM TRANSACTION WHERE firm_id = ?", prefix: "transaction:"],
+                [source: "cashPayment",   srcQuery: "SELECT COUNT(*) FROM cash_payment WHERE firm_id = ?",      sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM cash_payment WHERE firm_id = ?", prefix: "cashPayment:"],
+                [source: "expense",       srcQuery: "SELECT COUNT(*) FROM expense WHERE firm_id = ?",           sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM expense WHERE firm_id = ?", prefix: "expense:"],
+                [source: "income",        srcQuery: "SELECT COUNT(*) FROM income WHERE firm_id = ?",            sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM income WHERE firm_id = ?", prefix: "income:"],
+                [source: "accountXfer",   srcQuery: "SELECT COUNT(*) FROM account_transfer WHERE firm_id = ?",  sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM account_transfer WHERE firm_id = ?", prefix: "accountTransfer:"],
+                [source: "asset",         srcQuery: "SELECT COUNT(*) FROM asset WHERE firm_id = ?",             sumQuery: "SELECT COALESCE(SUM(cost), 0) FROM asset WHERE firm_id = ?", prefix: "asset:"]
             ].each { def spec ->
                 try {
                     int srcCount = jdbc.queryForObject(spec.srcQuery as String, Integer, uid)
                     int jrnCount = jdbc.queryForObject(
                         "SELECT COUNT(DISTINCT source_ref) FROM journal_entry " +
-                        "WHERE owner_user_id = ? AND source_ref LIKE ?",
+                        "WHERE firm_id = ? AND source_ref LIKE ?",
                         Integer, uid, (spec.prefix as String) + "%"
                     )
                     BigDecimal srcAmount = money(jdbc.queryForObject(spec.sumQuery as String, BigDecimal, uid))
                     BigDecimal jrnAmount = money(jdbc.queryForObject(
                         "SELECT COALESCE(SUM(l.debit), 0) FROM journal_line l " +
                         "JOIN journal_entry e ON l.journal_entry_id = e.id " +
-                        "WHERE e.owner_user_id = ? AND e.source_ref LIKE ?",
+                        "WHERE e.firm_id = ? AND e.source_ref LIKE ?",
                         BigDecimal, uid, (spec.prefix as String) + "%"
                     ))
                     rows << [

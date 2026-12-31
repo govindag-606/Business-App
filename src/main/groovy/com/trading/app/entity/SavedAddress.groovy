@@ -11,8 +11,8 @@ import org.hibernate.annotations.TenantId
 class SavedAddress {
 
     @TenantId
-    @Column(name = "owner_user_id")
-    Long ownerUserId
+    @Column(name = "firm_id")
+    Long firmId
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

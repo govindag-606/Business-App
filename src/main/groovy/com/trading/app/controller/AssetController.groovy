@@ -21,7 +21,7 @@ class AssetController {
     }
 
     // NEW-L (owner-approved 2026-12-30): whitelist bindable fields; accumulatedDepreciation,
-    // disposedOn-after-the-fact, ownerUserId etc. must not be settable from the form.
+    // disposedOn-after-the-fact, firmId etc. must not be settable from the form.
     @InitBinder("asset")
     void initAssetBinder(org.springframework.web.bind.WebDataBinder binder) {
         binder.setAllowedFields(

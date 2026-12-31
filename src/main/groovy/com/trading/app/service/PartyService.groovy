@@ -50,7 +50,7 @@ class PartyService {
         if (currentUserId == null || currentUserId == -1L) {
             throw new IllegalStateException("No tenant context available for party creation")
         }
-        party.ownerUserId = currentUserId
+        party.firmId = currentUserId
 
         if (party.type == com.trading.app.entity.party.PartyType.PROPRIETOR) {
             throw new ValidationException("Cannot create a PROPRIETOR party manually. The proprietor is auto-created from firm settings.")

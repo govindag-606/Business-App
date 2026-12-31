@@ -48,6 +48,7 @@
                                         onchange="this.form.submit()" title="Change access level">
                                     <option value="FIRM_VIEWER" th:selected="${u.role == 'FIRM_VIEWER'}">Viewer — read-only</option>
                                     <option value="FIRM_EDITOR" th:selected="${u.role == 'FIRM_EDITOR'}">Editor — view + create/edit</option>
+                                    <option value="FIRM_ADMIN"  th:selected="${u.role == 'FIRM_ADMIN'}">Admin — full access + manage users</option>
                                 </select>
                             </form>
                         </td>

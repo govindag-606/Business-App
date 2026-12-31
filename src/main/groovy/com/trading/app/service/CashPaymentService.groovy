@@ -75,7 +75,7 @@ class CashPaymentService {
         if (currentUserId == null || currentUserId == -1L) {
             throw new IllegalStateException("No tenant context available for cash payment creation")
         }
-        payment.ownerUserId = currentUserId
+        payment.firmId = currentUserId
         if (payment.account?.type == com.trading.app.entity.account.AccountType.LIABILITY)
             throw new ValidationException(
                 "Cash payments cannot be booked against a LIABILITY account ('${payment.account.accountHolderName}'). " +

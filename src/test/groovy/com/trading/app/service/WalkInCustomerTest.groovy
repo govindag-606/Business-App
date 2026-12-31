@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.entity.Firm
 import com.trading.app.entity.User
 import com.trading.app.entity.ledger.Transaction
 import com.trading.app.entity.ledger.TransactionCategory
@@ -8,6 +9,7 @@ import com.trading.app.entity.party.Party
 import com.trading.app.entity.party.PartyType
 import com.trading.app.entity.party.PartyCategory
 import com.trading.app.exception.ValidationException
+import com.trading.app.repository.FirmRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
 import com.trading.app.repository.UserRepository
@@ -32,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.*
 class WalkInCustomerTest {
 
     @Autowired UserRepository userRepository
+    @Autowired FirmRepository firmRepository
     @Autowired PartyRepository partyRepository
     @Autowired PartyService partyService
     @Autowired TransactionService transactionService
@@ -40,7 +43,8 @@ class WalkInCustomerTest {
     @Autowired EntityManager em
     @Autowired PlatformTransactionManager transactionManager
 
-    User firm
+    Firm firm
+    User firmAdmin
     Party walkInParty
 
     @BeforeEach
@@ -51,17 +55,18 @@ class WalkInCustomerTest {
                 .each { em.createNativeQuery("DELETE FROM ${it}" as String).executeUpdate() }
             null
         }
-        firm = userRepository.save(new User(username: "walkin-firm-${System.nanoTime()}" as String,
-            passwordHash: "x", role: "FIRM_ADMIN", firmName: "Walk-in Firm"))
+        firm = firmRepository.save(new Firm(name: "Walk-in Firm"))
+        firmAdmin = userRepository.save(new User(username: "walkin-firm-${System.nanoTime()}" as String,
+            passwordHash: "x", role: "FIRM_ADMIN", firmId: firm.id))
         TenantContext.setUserId(firm.id)
         SecurityContextHolder.context.authentication = new UsernamePasswordAuthenticationToken(
-            firm.username, null, [new SimpleGrantedAuthority("ROLE_FIRM_ADMIN")])
+            firmAdmin.username, null, [new SimpleGrantedAuthority("ROLE_FIRM_ADMIN")])
         chartOfAccountsSeeder.ensureSeededForCurrentTenant()
 
         // Seed walk-in party the same way AdminUserController + V9 do for production firms.
         new TransactionTemplate(transactionManager).execute { _ ->
             em.createNativeQuery(
-                'INSERT INTO PARTY (OWNER_USER_ID, NAME, TYPE, CATEGORY, IS_WALK_IN, ' +
+                'INSERT INTO PARTY (FIRM_ID, NAME, TYPE, CATEGORY, IS_WALK_IN, ' +
                 'CURRENT_BALANCE, ADVANCE_RECEIVED, ADVANCE_GIVEN, OPENING_BALANCE, ' +
                 'DATE_CREATED, LAST_UPDATED, VERSION) ' +
                 'VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)')
@@ -87,7 +92,8 @@ class WalkInCustomerTest {
     void cleanup() {
         SecurityContextHolder.clearContext()
         TenantContext.clear()
-        userRepository.deleteById(firm.id)
+        userRepository.deleteById(firmAdmin.id)
+        firmRepository.deleteById(firm.id)
     }
 
     @Test

@@ -31,7 +31,7 @@ class PartyController {
     }
 
     // NEW-L (owner-approved 2026-12-30): whitelist request-bindable fields so the form
-    // cannot overwrite ownerUserId, id, version, timestamps or any derived state via
+    // cannot overwrite firmId, id, version, timestamps or any derived state via
     // mass assignment. openingBalance stays off the list because it is signed and read
     // via its own @RequestParam.
     @InitBinder("party")

@@ -2,6 +2,7 @@ package com.trading.app.controller
 
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.BackupFrequency
+import com.trading.app.repository.FirmRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.service.BackupSchedulerService
 import com.trading.app.service.DataPortabilityService
@@ -29,9 +30,11 @@ class AdminController {
     private final JournalReconciliationService journalReconciliationService
 
     private final UserRepository userRepository
+    private final FirmRepository firmRepository
 
-    AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService, JournalReconciliationService journalReconciliationService, UserRepository userRepository) {
+    AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService, JournalReconciliationService journalReconciliationService, UserRepository userRepository, FirmRepository firmRepository) {
         this.userRepository = userRepository
+        this.firmRepository = firmRepository
         this.firmSettingsService = firmSettingsService
         this.dataPortabilityService = dataPortabilityService
         this.backupSchedulerService = backupSchedulerService
@@ -41,7 +44,7 @@ class AdminController {
     @GetMapping("/accounting/reconciliation")
     String reconciliation(Model model) {
         model.addAttribute("rows", journalReconciliationService.report())
-        model.addAttribute("firmNames", userRepository.findAll().collectEntries { [(it.id): it.firmName ?: it.username] })
+        model.addAttribute("firmNames", firmRepository.findAll().collectEntries { [(it.id): it.name] })
         return "journal-reconciliation"
     }
 

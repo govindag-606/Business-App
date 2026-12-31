@@ -489,7 +489,7 @@ class TransactionController {
         if (!text || savedAddressRepository.existsByAddress(text)) return
         String label = text.readLines()[0].take(100)
         savedAddressRepository.save(new SavedAddress(
-            ownerUserId: com.trading.app.security.TenantContext.getUserId(),
+            firmId: com.trading.app.security.TenantContext.getUserId(),
             label      : label,
             address    : text
         ))

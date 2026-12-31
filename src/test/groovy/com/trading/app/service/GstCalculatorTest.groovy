@@ -44,11 +44,11 @@ class GstCalculatorTest {
     @BeforeEach
     void setup() {
         // Setup firm in Uttar Pradesh (state code 09)
-        // Note: must have ownerUserId for multi-tenant filter
+        // Note: must have firmId for multi-tenant filter
         Long tenantId = TenantContext.getUserId()
 
         firmUP = new FirmSettings(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             firmName: "Test Trading UP",
             gstNumber: "09AABXX0001A1Z0",
             stateCode: "09",
@@ -59,7 +59,7 @@ class GstCalculatorTest {
 
         // Supplier in same state (GSTIN starts with 09 = UP)
         supplierSameState = new Party(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             name: "Supplier UP",
             type: PartyType.SUPPLIER,
             category: PartyCategory.BUSINESS,
@@ -69,7 +69,7 @@ class GstCalculatorTest {
 
         // Supplier in different state (GSTIN starts with 27 = MH)
         supplierDiffState = new Party(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             name: "Supplier MH",
             type: PartyType.SUPPLIER,
             category: PartyCategory.BUSINESS,
@@ -79,7 +79,7 @@ class GstCalculatorTest {
 
         // Buyer (B2B)
         buyerSameState = new Party(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             name: "Buyer UP",
             type: PartyType.BUYER,
             category: PartyCategory.BUSINESS,
@@ -89,7 +89,7 @@ class GstCalculatorTest {
 
         // Individual (B2C)
         individual = new Party(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             name: "Individual Customer",
             type: PartyType.BUYER,
             category: PartyCategory.INDIVIDUAL
@@ -103,7 +103,7 @@ class GstCalculatorTest {
     @DisplayName("GST-exempt product returns EXEMPT breakdown")
     void testGstExemptProduct() {
         Long tenantId = TenantContext.getUserId()
-        Product exemptProduct = new Product(ownerUserId: tenantId, name: "Exempt Item", gstRate: 0.0G, unit: "KG")
+        Product exemptProduct = new Product(firmId: tenantId, name: "Exempt Item", gstRate: 0.0G, unit: "KG")
         productRepository.save(exemptProduct)
         entityManager.flush()
 
@@ -120,7 +120,7 @@ class GstCalculatorTest {
     @DisplayName("B2C intra-state: 18% GST splits to SGST 9% + CGST 9%")
     void testB2CIntraStateGst() {
         Long tenantId = TenantContext.getUserId()
-        Product product = new Product(ownerUserId: tenantId, name: "Taxable Item", gstRate: 18.0G, unit: "KG")
+        Product product = new Product(firmId: tenantId, name: "Taxable Item", gstRate: 18.0G, unit: "KG")
         productRepository.save(product)
         entityManager.flush()
 
@@ -138,7 +138,7 @@ class GstCalculatorTest {
     @DisplayName("B2B intra-state same GSTIN state: 18% splits to SGST 9% + CGST 9%")
     void testB2BIntraStateGst() {
         Long tenantId = TenantContext.getUserId()
-        Product product = new Product(ownerUserId: tenantId, name: "Taxable Item", gstRate: 18.0G, unit: "KG")
+        Product product = new Product(firmId: tenantId, name: "Taxable Item", gstRate: 18.0G, unit: "KG")
         productRepository.save(product)
         entityManager.flush()
 
@@ -156,7 +156,7 @@ class GstCalculatorTest {
     @DisplayName("B2B inter-state (different GSTIN state): 18% becomes IGST 18%")
     void testB2BInterStateGst() {
         Long tenantId = TenantContext.getUserId()
-        Product product = new Product(ownerUserId: tenantId, name: "Taxable Item", gstRate: 18.0G, unit: "KG")
+        Product product = new Product(firmId: tenantId, name: "Taxable Item", gstRate: 18.0G, unit: "KG")
         productRepository.save(product)
         entityManager.flush()
 
@@ -209,7 +209,7 @@ class GstCalculatorTest {
     @DisplayName("Line total includes base amount + GST")
     void testLineTotal() {
         Long tenantId = TenantContext.getUserId()
-        Product product = new Product(ownerUserId: tenantId, name: "Item", gstRate: 18.0G, unit: "KG")
+        Product product = new Product(firmId: tenantId, name: "Item", gstRate: 18.0G, unit: "KG")
         productRepository.save(product)
         entityManager.flush()
 
@@ -230,7 +230,7 @@ class GstCalculatorTest {
     @DisplayName("State code extraction from GSTIN: 09 from 09AABXX0002A1Z1")
     void testStateCodeExtractionFromGstin() {
         Long tenantId = TenantContext.getUserId()
-        Product product = new Product(ownerUserId: tenantId, name: "Item", gstRate: 18.0G, unit: "KG")
+        Product product = new Product(firmId: tenantId, name: "Item", gstRate: 18.0G, unit: "KG")
         productRepository.save(product)
         entityManager.flush()
 
@@ -248,7 +248,7 @@ class GstCalculatorTest {
     void testUnregisteredPartyDefaultsIntraState() {
         Long tenantId = TenantContext.getUserId()
         Party unregistered = new Party(
-            ownerUserId: tenantId,
+            firmId: tenantId,
             name: "Unregistered Supplier",
             type: PartyType.SUPPLIER,
             category: PartyCategory.BUSINESS,
@@ -256,7 +256,7 @@ class GstCalculatorTest {
         )
         partyRepository.save(unregistered)
         entityManager.flush()
-        Product product = new Product(ownerUserId: tenantId, name: "Item", gstRate: 18.0G, unit: "KG")
+        Product product = new Product(firmId: tenantId, name: "Item", gstRate: 18.0G, unit: "KG")
         productRepository.save(product)
         entityManager.flush()
 
@@ -273,7 +273,7 @@ class GstCalculatorTest {
     @DisplayName("5% GST (e.g., books): 5% splits to SGST 2.5% + CGST 2.5%")
     void testLowGstRate() {
         Long tenantId = TenantContext.getUserId()
-        Product product = new Product(ownerUserId: tenantId, name: "Book", gstRate: 5.0G, unit: "UNIT")
+        Product product = new Product(firmId: tenantId, name: "Book", gstRate: 5.0G, unit: "UNIT")
         productRepository.save(product)
         entityManager.flush()
 
@@ -289,7 +289,7 @@ class GstCalculatorTest {
     @DisplayName("28% GST (luxury goods): 28% splits to SGST 14% + CGST 14%")
     void testHighGstRate() {
         Long tenantId = TenantContext.getUserId()
-        Product product = new Product(ownerUserId: tenantId, name: "Luxury Item", gstRate: 28.0G, unit: "UNIT")
+        Product product = new Product(firmId: tenantId, name: "Luxury Item", gstRate: 28.0G, unit: "UNIT")
         productRepository.save(product)
         entityManager.flush()
 

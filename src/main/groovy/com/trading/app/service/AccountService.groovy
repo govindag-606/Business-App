@@ -52,7 +52,7 @@ class AccountService {
         if (currentUserId == null || currentUserId == -1L) {
             throw new IllegalStateException("No tenant context available for account creation")
         }
-        account.ownerUserId = currentUserId
+        account.firmId = currentUserId
 
         if (account.type == AccountType.CASH) {
             if (!activeCashAccounts().isEmpty()) {
@@ -139,7 +139,7 @@ class AccountService {
         }
         def account = getById(id)
         // Ensure the tenant ID is set (should already exist, but set for safety)
-        account.ownerUserId = currentUserId
+        account.firmId = currentUserId
 
         // Check if trying to change to CASH type when a different CASH account exists
         if (type == AccountType.CASH && account.type != AccountType.CASH) {

@@ -1,11 +1,13 @@
 package com.trading.app.service
 
+import com.trading.app.entity.Firm
 import com.trading.app.entity.User
 import com.trading.app.entity.ledger.Transaction
 import com.trading.app.entity.ledger.TransactionCategory
 import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.entity.party.Party
 import com.trading.app.entity.party.PartyType
+import com.trading.app.repository.FirmRepository
 import com.trading.app.repository.JournalEntryRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
@@ -42,6 +44,7 @@ class FinancialYearCloseTest {
     @Autowired PartyService partyService
     @Autowired ChartOfAccountsSeeder chartOfAccountsSeeder
     @Autowired UserRepository userRepository
+    @Autowired FirmRepository firmRepository
     @Autowired PartyRepository partyRepository
     @Autowired TransactionRepository transactionRepository
     @Autowired JournalEntryRepository journalEntryRepository
@@ -50,7 +53,8 @@ class FinancialYearCloseTest {
     @Autowired EntityManager em
     @Autowired PlatformTransactionManager transactionManager
 
-    User firm
+    Firm firm
+    User firmAdmin
     Party buyer
     Transaction sale
 
@@ -63,11 +67,12 @@ class FinancialYearCloseTest {
             null
         }
         financialYearService.clearClosedYearsCache()
-        firm = userRepository.save(new User(username: "fy-firm-${System.nanoTime()}" as String,
-            passwordHash: "x", role: "FIRM_ADMIN", firmName: "FY Firm"))
+        firm = firmRepository.save(new Firm(name: "FY Firm"))
+        firmAdmin = userRepository.save(new User(username: "fy-firm-${System.nanoTime()}" as String,
+            passwordHash: "x", role: "FIRM_ADMIN", firmId: firm.id))
         TenantContext.setUserId(firm.id)
         SecurityContextHolder.context.authentication = new UsernamePasswordAuthenticationToken(
-            firm.username, null, [new SimpleGrantedAuthority("ROLE_FIRM")])
+            firmAdmin.username, null, [new SimpleGrantedAuthority("ROLE_FIRM")])
         chartOfAccountsSeeder.ensureSeededForCurrentTenant()
 
         buyer = partyRepository.findById(partyService.createParty(
@@ -82,7 +87,8 @@ class FinancialYearCloseTest {
         SecurityContextHolder.clearContext()
         TenantContext.clear()
         financialYearService.clearClosedYearsCache()
-        userRepository.deleteById(firm.id)
+        userRepository.deleteById(firmAdmin.id)
+        firmRepository.deleteById(firm.id)
     }
 
     @Test

@@ -33,7 +33,7 @@ class ProductService {
         if (currentUserId == null || currentUserId == -1L) {
             throw new IllegalStateException("No tenant context available for product creation")
         }
-        product.ownerUserId = currentUserId
+        product.firmId = currentUserId
 
         def saved = productRepository.save(product)
         inventoryService.initialize(saved)
@@ -63,7 +63,7 @@ class ProductService {
         if (currentUserId == null || currentUserId == -1L) {
             throw new IllegalStateException("No tenant context available for product update")
         }
-        product.ownerUserId = currentUserId
+        product.firmId = currentUserId
 
         BigDecimal oldStock = product.openingStock     ?: 0.0G   // captured to detect an opening-stock change
         BigDecimal oldRate  = product.openingStockRate ?: 0.0G

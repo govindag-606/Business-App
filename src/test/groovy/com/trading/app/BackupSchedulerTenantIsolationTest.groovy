@@ -1,10 +1,12 @@
 package com.trading.app
 
 import com.trading.app.entity.BackupFrequency
+import com.trading.app.entity.Firm
 import com.trading.app.entity.FirmSettings
 import com.trading.app.entity.User
 import com.trading.app.entity.party.Party
 import com.trading.app.entity.party.PartyType
+import com.trading.app.repository.FirmRepository
 import com.trading.app.repository.FirmSettingsRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.UserRepository
@@ -37,6 +39,7 @@ class BackupSchedulerTenantIsolationTest {
     @Autowired FirmSettingsRepository firmSettingsRepository
     @Autowired PartyRepository partyRepository
     @Autowired UserRepository userRepository
+    @Autowired FirmRepository firmRepository
     @Autowired MockMvc mockMvc
 
     File tmpDir = File.createTempDir("trading-sched-iso-")
@@ -46,7 +49,7 @@ class BackupSchedulerTenantIsolationTest {
     void cleanup() {
         // Switch every schedule this test enabled back off, so later runIfDue calls in the shared context stay quiet.
         created.each { s ->
-            TenantContext.setUserId(s.ownerUserId)
+            TenantContext.setUserId(s.firmId)
             def row = firmSettingsRepository.findById(s.id).orElse(null)
             if (row) { row.backupFrequency = BackupFrequency.NONE; firmSettingsRepository.saveAndFlush(row) }
         }
@@ -66,9 +69,9 @@ class BackupSchedulerTenantIsolationTest {
         String zipB = onlyBackupText(new File(tmpDir, "firm-${b.id}"))
         assertTrue(zipA.contains(markerA), "firm A backup must hold firm A data")
         assertFalse(zipA.contains(markerB), "firm A backup must NOT hold firm B data")
-        // AC-2 (2026-12-31): APP_USER.csv is now included in every firm backup (sub-users only).
-        // Firm A's bundle must not leak firm B's username — the tenant filter is parent_firm_user_id.
-        assertFalse(zipA.contains(b.username), "firm A backup must NOT hold firm B's username")
+        // AC-2 (2026-12-31): APP_USER.csv is now included in every firm backup.
+        // Firm A's bundle must not leak firm B's username — the tenant filter is firm_id.
+        assertFalse(zipA.contains(adminUsername(b)), "firm A backup must NOT hold firm B's username")
         assertTrue(zipB.contains(markerB), "firm B backup must hold firm B data")
         assertFalse(zipB.contains(markerA), "firm B backup must NOT hold firm A data")
     }
@@ -111,7 +114,7 @@ class BackupSchedulerTenantIsolationTest {
         Mockito.when(exporter.exportCsvBundle()).thenReturn("ALL".bytes)
         Mockito.when(exporter.exportFirmCsvBundle(Mockito.anyLong())).thenAnswer { inv -> "FIRM-${inv.arguments[0]}".bytes }
         Mockito.when(exporter.exportFirmCsvBundle(bad.id)).thenThrow(new IllegalStateException("simulated export failure"))
-        def scheduler = new BackupSchedulerService(firmSettingsRepository, exporter, userRepository)
+        def scheduler = new BackupSchedulerService(firmSettingsRepository, exporter, userRepository, firmRepository)
 
         scheduler.runIfDue()
 
@@ -131,14 +134,22 @@ class BackupSchedulerTenantIsolationTest {
         }
     }
 
-    private User firm(String prefix) {
+    // Returns a Firm; also persists a FIRM_ADMIN user attached to it so tests that want a username
+    // (to check backup leakage) can look it up via `adminUsername(firm)`.
+    private Firm firm(String prefix) {
+        def f = firmRepository.save(new Firm(name: prefix))
         userRepository.save(new User(username: "${prefix}-${System.nanoTime()}" as String,
-            passwordHash: "x", role: "FIRM_ADMIN", firmName: prefix))
+            passwordHash: "x", role: "FIRM_ADMIN", firmId: f.id))
+        return f
     }
 
-    private String seed(User u) {
-        String marker = "ISO-MARKER-${u.username}"
-        TenantContext.setUserId(u.id)
+    private String adminUsername(Firm f) {
+        return userRepository.findByFirmIdOrderByUsernameAsc(f.id).first().username
+    }
+
+    private String seed(Firm f) {
+        String marker = "ISO-MARKER-${f.name}-${System.nanoTime()}"
+        TenantContext.setUserId(f.id)
         partyRepository.saveAndFlush(new Party(name: marker, type: PartyType.BUYER))
         TenantContext.clear()
         return marker
