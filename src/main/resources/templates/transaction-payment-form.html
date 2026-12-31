@@ -23,11 +23,6 @@
             <span th:text="${error}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
-        <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
-            <i data-lucide="check-circle"></i>
-            <span th:text="${success}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
 
         <div th:if="${transaction?.partyIsRegistered}" class="alert alert-warning alert-dismissible fade show">
             <i data-lucide="info"></i>
