@@ -255,7 +255,7 @@ EQ-14  Product from the Products form / from quick-add while importing a bill.
 EQ-15  Blank, 1-letter or too long name, GST 150% or -1%, long unit, 9-digit HSN, a name that exists: on both screens.   Success: each refused on both.
 
 L. REPORTS, SEARCH, EXPORT
-RP-01  Every page of a firm with data.      Success: opens without error.
+RP-01  Every page of a firm with data.      Success: opens without error; a message (saved, refused, warning) is shown once, not twice.
 RP-02  Every page of an empty firm.         Success: opens without error.
 RP-03  Every CSV.                           Success: downloads; debit = credit; liabilities = assets.
 RP-04  Profit of two halves of a period.    Success: adds up to the whole.

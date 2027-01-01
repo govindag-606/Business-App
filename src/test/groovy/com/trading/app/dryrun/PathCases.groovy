@@ -1,5 +1,6 @@
 package com.trading.app.dryrun
 
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders
 import com.trading.app.dto.BillDraftDTO
 import com.trading.app.entity.ledger.TransactionType
 import org.springframework.mock.web.MockHttpSession
@@ -101,12 +102,23 @@ class PathCases {
         }
     }
 
+    /** What was saved or refused is told by layout.html alone, so every page shows it, and shows it once. */
+    private static void messageOnce(DryRun app, List<String> urls) {
+        urls.each { url -> ['success', 'error', 'warning'].each { kind ->
+            int shown = app.mvc.perform(MockMvcRequestBuilders.get(url).flashAttr(kind, 'ZQMSG')).andReturn().response.contentAsString.count('ZQMSG')
+            app.expect shown == 1, "${url} shows the ${kind} message ${shown} times"
+        } }
+    }
+
     private static void reports(DryRun app) { app.with {
         check('RP-01') {
             def i = busyFirm(app)
-            opens(app, PAGES + ["/parties/${i.b}/summary", "/parties/${i.b}/history", "/parties/${i.b}/edit", "/parties/${i.b}/reconciliation", "/products/${i.r}/edit",
+            def urls = PAGES + ["/parties/${i.b}/summary", "/parties/${i.b}/history", "/parties/${i.b}/edit", "/parties/${i.b}/reconciliation", "/products/${i.r}/edit",
                 "/transactions/${i.sale}/edit", "/transactions/${i.sale}/add-payment", "/transactions/${i.sale}/invoice", "/expenses/${i.expense}/edit", "/income/${i.income}/edit",
-                "/assets/${i.asset}/edit", "/accounts/${bank}/edit", "/account-ledger/${bank}"]*.toString())
+                "/assets/${i.asset}/edit", "/accounts/${bank}/edit", "/account-ledger/${bank}"]*.toString()
+            opens(app, urls); messageOnce(app, urls.findAll { !it.endsWith('/invoice') } + ['/firm/users', '/firm/users/new', '/me/change-password'])      // the invoice is a print page
+            com.trading.app.security.TenantContext.clear(); signIn('admin', ['ROLE_ADMIN'])
+            messageOnce(app, ['/admin/firms', '/admin/firms/new', "/admin/firms/${firm}/users", "/admin/firms/${firm}/users/new", '/admin/data', '/admin/accounting/reconciliation']*.toString()); useFirm(firm, ownerLogin)
         }
         check('RP-02') { opens(app, PAGES + CSVS) }
         check('RP-03') {
