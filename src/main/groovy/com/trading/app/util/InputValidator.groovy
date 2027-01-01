@@ -68,6 +68,10 @@ class InputValidator {
         }
     }
 
+    static void validatePeriod(LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) throw new ValidationException("From date cannot be after To date")
+    }
+
     /**
      * Validate a Party entity.
      * @param party Party to validate
@@ -96,6 +100,10 @@ class InputValidator {
         }
 
         party.gstNumber = validateGstin(party.gstNumber)
+        // Same rule as the party form.
+        if (party.phone?.trim() && !(party.phone.trim() ==~ /(\+91[\s\-]?)?[6-9]\d{9}/)) {
+            throw new ValidationException("Phone must be a 10-digit Indian number, like 9876543210 or +91-9876543210")
+        }
     }
 
     private static final java.util.regex.Pattern GSTIN = ~/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
@@ -251,6 +259,7 @@ class InputValidator {
         validateRequired(product.name, "Product name")
         validateStringLength(product.name, "Product name", 255)
         validateRequired(product.unit, "Product unit")
+        if (product.hsnCode) validateStringLength(product.hsnCode, "HSN code", 8)
     }
 
     /**

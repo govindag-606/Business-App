@@ -7,6 +7,7 @@ import com.trading.app.entity.ledger.VoucherType
 import com.trading.app.exception.ValidationException
 import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.AssetRepository
+import com.trading.app.repository.JournalLineRepository
 import com.trading.app.security.TenantContext
 import jakarta.validation.Validator
 import org.slf4j.Logger
@@ -26,15 +27,17 @@ class AssetService {
     @PackageScope final JournalService journalService
     @PackageScope final AccountRepository accountRepository
     @PackageScope final FinancialYearService financialYearService
+    @PackageScope final JournalLineRepository journalLineRepository
 
     AssetService(AssetRepository assetRepository, Validator validator,
                  JournalService journalService, AccountRepository accountRepository,
-                 FinancialYearService financialYearService) {
+                 FinancialYearService financialYearService, JournalLineRepository journalLineRepository) {
         this.assetRepository = assetRepository
         this.validator = validator
         this.journalService = journalService
         this.accountRepository = accountRepository
         this.financialYearService = financialYearService
+        this.journalLineRepository = journalLineRepository
     }
 
     List<Asset> getAll() {
@@ -56,13 +59,9 @@ class AssetService {
         if (asset.disposedOn != null) {
             throw new ValidationException("Save the asset first, then use Dispose on the Assets list; it posts the disposal voucher.")
         }
+        requireOpenYear(asset, "add", asset.acquiredOn)
         if (paidFromAccountId != null) {
-            Account paidFrom = accountRepository.findById(paidFromAccountId).orElse(null)
-            if (paidFrom?.type == com.trading.app.entity.account.AccountType.LIABILITY) {
-                throw new ValidationException(
-                    "Asset purchase cannot be booked against a LIABILITY account ('${paidFrom.accountHolderName}'). " +
-                    "Use 'Transfer between my accounts' to move money to/from a loan.")
-            }
+            AccountService.requireMoneyAccount(accountRepository.findById(paidFromAccountId).orElse(null), "Asset purchase")
         }
         def saved = assetRepository.save(asset)
         postJournalForAssetCreate(saved, paidFromAccountId)
@@ -80,9 +79,6 @@ class AssetService {
         Account creditSide
         if (paidFromAccountId != null) {
             creditSide = accountRepository.findById(paidFromAccountId).orElse(null)
-            if (creditSide == null) {
-                creditSide = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
-            }
         } else {
             creditSide = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
         }
@@ -153,19 +149,14 @@ class AssetService {
         // F8b: block edits whose effect would touch a closed FY. The acquisition journal is dated
         // acquiredOn, so if either the current acquiredOn OR the new one sits in a closed FY, the
         // re-post below would mutate closed books. Owner decision 2026-12-30: refuse.
-        List<String> closed = financialYearService.getClosedFinancialYears()
-        [asset.acquiredOn, details.acquiredOn].findAll { it != null }.each { d ->
-            String fy = financialYearService.calculateFinancialYear(d)
-            if (closed.contains(fy)) {
-                throw new ValidationException(
-                    "Cannot edit asset '${asset.name}': its acquisition date ${d} falls in closed financial year ${fy}. " +
-                    "Pass an adjustment in the current FY instead."
-                )
-            }
-        }
+        requireOpenYear(asset, "edit", asset.acquiredOn, details.acquiredOn)
         // A disposal voucher is posted only by dispose(); changing the date here would leave the books without one.
         if (details.disposedOn != asset.disposedOn) {
             throw new ValidationException("Disposal date cannot be changed by editing. Use Dispose on the Assets list; it posts the disposal voucher.")
+        }
+        // The sale was booked against this cost; changing it now would leave the difference in Fixed Assets.
+        if (asset.disposedOn != null && (asset.cost.compareTo(details.cost ?: 0.0G) != 0 || asset.acquiredOn != details.acquiredOn)) {
+            throw new ValidationException("Asset '${asset.name}' was disposed on ${asset.disposedOn}; its cost and purchase date can no longer be changed.")
         }
         asset.name = details.name
         asset.acquiredOn = details.acquiredOn
@@ -190,10 +181,24 @@ class AssetService {
         return entry.lines.find { it.credit?.signum() > 0 }?.account?.id
     }
 
+    // Same rule as bills, payments, expenses and income: nothing dated in a closed year is added, changed or removed.
+    private void requireOpenYear(Asset asset, String action, LocalDate... dates) {
+        List<String> closed = financialYearService.getClosedFinancialYears()
+        dates.findAll { it != null }.each { d ->
+            String fy = financialYearService.calculateFinancialYear(d)
+            if (closed.contains(fy)) {
+                throw new ValidationException(
+                    "Cannot ${action} asset '${asset.name}': ${d} falls in closed financial year ${fy}. " +
+                    "Pass an adjustment in the current FY instead.")
+            }
+        }
+    }
+
     void delete(Long id) {
         // Load through getById so a bad id surfaces a ValidationException ("Asset not found: $id")
         // instead of a 500 from EmptyResultDataAccessException. Also honors tenant isolation.
         def asset = getById(id)
+        requireOpenYear(asset, "delete", asset.acquiredOn, asset.disposedOn)
         journalService.deleteBySourceRef("asset:${id}" as String)
         journalService.deleteBySourceRef("assetDispose:${id}" as String)
         journalService.journalEntryRepository.findBySourceRefStartingWith("assetDep:${id}:" as String)
@@ -206,12 +211,13 @@ class AssetService {
      * Dispose of an asset — sold or scrapped. Posts the disposal journal and marks disposedOn.
      *
      *   Dr  <bank/cash account>        proceeds                 (if proceeds > 0; omitted for scrap)
+     *   Dr  Depreciation               carried − bookValue      (months nobody recorded)
      *   Dr  Loss on Sale of Assets     bookValue − proceeds     (if proceeds < bookValue)
-     *   Cr  Fixed Assets               bookValue                (asset removed from books)
+     *   Cr  Fixed Assets               carried                  (asset removed from books)
      *   Cr  Gain on Sale of Assets     proceeds − bookValue     (if proceeds > bookValue)
      *
-     * Book value is Asset.valueAt(disposedOn). Assumes depreciation is current (user should
-     * click "Record monthly depreciation" first). Idempotent via sourceRef "assetDispose:${id}".
+     * carried = purchase less depreciation recorded so far, i.e. what Fixed Assets still holds for it; all of it
+     * leaves. bookValue = Asset.valueAt(disposedOn), never above carried. sourceRef "assetDispose:${id}".
      *
      * @param bankAccountId Cash/Bank account that received proceeds; nullable if proceeds == 0 (scrap).
      */
@@ -236,9 +242,7 @@ class AssetService {
             if (bankAccountId == null) {
                 throw new ValidationException("Proceeds require a bank or cash account.")
             }
-            bank = accountRepository.findById(bankAccountId).orElseThrow {
-                new ValidationException("Account not found: ${bankAccountId}")
-            }
+            bank = AccountService.requireMoneyAccount(accountRepository.findById(bankAccountId).orElse(null), "Asset sale")
         }
 
         Account fixedAssets = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Fixed Assets")
@@ -251,13 +255,17 @@ class AssetService {
             )
         }
 
-        BigDecimal bookValue = asset.valueAt(disposedOn)
+        Account depreciation = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Depreciation")
+        BigDecimal carried = journalLineRepository.sumForAsset(fixedAssets.id, "asset:${id}" as String, "assetDep:${id}:" as String).max(0.0G)
+        BigDecimal bookValue = asset.valueAt(disposedOn).min(carried)
+        BigDecimal unrecorded = carried - bookValue
         BigDecimal gain = procAmount.subtract(bookValue)
 
         def lines = []
         if (procAmount.signum() > 0) lines << journalService.debit(bank, procAmount)
+        if (unrecorded.signum() > 0) lines << journalService.debit(depreciation, unrecorded)
         if (gain.signum() < 0)       lines << journalService.debit(lossAcc, gain.abs())
-        if (bookValue.signum() > 0)  lines << journalService.credit(fixedAssets, bookValue)
+        if (carried.signum() > 0)    lines << journalService.credit(fixedAssets, carried)
         if (gain.signum() > 0)       lines << journalService.credit(gainAcc, gain)
 
         // Nothing-to-post edge case (fully depreciated asset discarded with no proceeds): the

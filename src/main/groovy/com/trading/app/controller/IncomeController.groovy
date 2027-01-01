@@ -111,7 +111,7 @@ class IncomeController {
             income.account = accountService.getById(accountId)
             income.category = IncomeCategory.valueOf(category)
             incomeService.updateIncome(id, income)
-            redirectAttributes.addFlashAttribute("success", "Income updated; old journal reversed and re-posted.")
+            redirectAttributes.addFlashAttribute("success", "Income updated.")
         } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
             return "redirect:/income/${id}/edit"

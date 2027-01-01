@@ -14,7 +14,7 @@
                 <p class="page-subtitle">Purchases, sales and what is still due.</p>
             </div>
             <div class="page-actions">
-                <button type="button" class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#exportModal">
+                <button th:if="${canExport}" type="button" class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#exportModal">
                     <i data-lucide="download"></i> Export
                 </button>
                 <a th:href="@{/transactions/import-bill}" class="btn btn-outline-primary">
@@ -85,7 +85,7 @@
                                 <span class="form-check-label">Include payment history details</span>
                             </label>
                         </div>
-                        <p class="text-muted small">CSV format will include current filters (type, party, date range)</p>
+                        <p class="text-muted small">The file contains the transactions you see now, with the same filters.</p>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -111,6 +111,8 @@
                 if (partyId) url += '&partyId=' + partyId;
                 if (fromDate) url += '&fromDate=' + fromDate;
                 if (toDate) url += '&toDate=' + toDate;
+                var fy = new URLSearchParams(window.location.search).get('financialYear') || '';
+                if (fy) url += '&financialYear=' + encodeURIComponent(fy);
 
                 checkbox.addEventListener('change', function() {
                     var finalUrl = url + '&includePayments=' + this.checked;
@@ -144,7 +146,7 @@
                     </thead>
                     <tbody>
                         <tr th:each="transaction : ${transactions}">
-                            <td th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                            <td th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></td>
                             <td class="text-nowrap" th:text="${transaction.invoiceNumber ?: '-'}"></td>
                             <td class="fw-semibold" th:text="${transaction.partyName}"></td>
                             <td th:text="${transaction.productName}"></td>
@@ -215,7 +217,8 @@
                                     <button type="button"
                                             class="btn btn-icon btn-ghost"
                                             title="Attach Document"
-                                            th:attr="onclick='openUploadModal(' + ${transaction.id} + ', \'' + ${transaction.partyName} + ' – ' + ${transaction.productName} + '\')'">
+                                            th:data-id="${transaction.id}" th:data-label="${transaction.partyName + ' – ' + transaction.productName}"
+                                            onclick="openUploadModal(this.dataset.id, this.dataset.label)">
                                         <i data-lucide="paperclip"></i>
                                     </button>
                                 </div>

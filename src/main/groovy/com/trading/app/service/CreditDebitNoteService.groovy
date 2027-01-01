@@ -3,6 +3,7 @@ package com.trading.app.service
 import com.trading.app.entity.ledger.CreditDebitNote
 import com.trading.app.entity.ledger.NoteType
 import com.trading.app.entity.ledger.Transaction
+import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.entity.ledger.VoucherType
 import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
@@ -43,6 +44,7 @@ class CreditDebitNoteService {
     @PackageScope final InvoiceSequenceService invoiceSequenceService
     @PackageScope final FinancialYearService financialYearService
     @PackageScope final InputValidator inputValidator
+    @PackageScope final BalanceCalculator balanceCalculator
 
     CreditDebitNoteService(CreditDebitNoteRepository noteRepository,
                            TransactionRepository transactionRepository,
@@ -52,7 +54,8 @@ class CreditDebitNoteService {
                            JournalService journalService,
                            InvoiceSequenceService invoiceSequenceService,
                            FinancialYearService financialYearService,
-                           InputValidator inputValidator) {
+                           InputValidator inputValidator,
+                           BalanceCalculator balanceCalculator) {
         this.noteRepository = noteRepository
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
@@ -62,6 +65,7 @@ class CreditDebitNoteService {
         this.invoiceSequenceService = invoiceSequenceService
         this.financialYearService = financialYearService
         this.inputValidator = inputValidator
+        this.balanceCalculator = balanceCalculator
     }
 
     @Transactional
@@ -81,17 +85,31 @@ class CreditDebitNoteService {
         if (originalTransactionId != null) {
             original = transactionRepository.findById(originalTransactionId)
                 .orElseThrow { new InvalidTransactionException("Original transaction not found: ${originalTransactionId}") }
-            if (type == NoteType.CREDIT && original.transactionType?.name() != "SALE") {
+            if (type == NoteType.CREDIT && original.type != TransactionType.SALE) {
                 throw new ValidationException("Credit notes can only reference a SALE transaction.")
             }
-            if (type == NoteType.DEBIT && original.transactionType?.name() != "PURCHASE") {
+            if (type == NoteType.DEBIT && original.type != TransactionType.PURCHASE) {
                 throw new ValidationException("Debit notes can only reference a PURCHASE transaction.")
             }
             if (partyId == null) partyId = original.party?.id
+            if (partyId != original.party?.id) {
+                throw new ValidationException("The note must be for '${original.party?.name}', the party on the bill.")
+            }
+            if (noteDate.isBefore(original.transactionDate.toLocalDate())) {
+                throw new ValidationException("Note date ${noteDate} cannot be before the bill date ${original.transactionDate.toLocalDate()}.")
+            }
         }
         if (partyId == null) throw new ValidationException("Party is required.")
-        def party = partyRepository.findById(partyId)
+        // Locked: the party's balance changes with the note, and two notes must not both use up the same bill.
+        def party = partyRepository.findByIdForUpdate(partyId)
             .orElseThrow { new InvalidTransactionException("Party not found: ${partyId}") }
+        amount = amount.setScale(2, java.math.RoundingMode.HALF_UP)
+        if (original != null) {
+            BigDecimal left = original.amount - (noteRepository.findByOriginalTransactionId(original.id).sum { it.amount } ?: 0.0G)
+            if (amount > left) {
+                throw new ValidationException("Note of ₹${amount} is more than the ₹${left} of bill ${original.invoiceNumber ?: '#' + original.id} not yet covered by notes.")
+            }
+        }
 
         String fy = financialYearService.calculateFinancialYear(noteDate)
         if (financialYearService.getClosedFinancialYears().contains(fy)) {
@@ -111,12 +129,14 @@ class CreditDebitNoteService {
             originalTransactionId: original?.id,
             party: party,
             noteDate: noteDate,
-            amount: amount.setScale(2, java.math.RoundingMode.HALF_UP),
+            amount: amount,
             reason: reason,
             financialYear: fy
         )
         def saved = noteRepository.save(note)
         postJournalForNote(saved)
+        balanceCalculator.recalculatePartyBalance(party, transactionRepository.findByPartyId(party.id))
+        partyRepository.save(party)
         return saved
     }
 
@@ -142,7 +162,7 @@ class CreditDebitNoteService {
             narration = "Debit Note ${note.noteNumber}: ${note.reason}"
         }
         journalService.post(
-            VoucherType.JOURNAL,
+            note.noteType == NoteType.CREDIT ? VoucherType.CREDIT_NOTE : VoucherType.DEBIT_NOTE,
             note.noteDate,
             narration,
             lines,

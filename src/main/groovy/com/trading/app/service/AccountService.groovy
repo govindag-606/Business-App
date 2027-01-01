@@ -154,6 +154,19 @@ class AccountService {
             }
         }
 
+        BigDecimal incoming = openingBalance ?: 0.0G
+        boolean openingChanged = incoming.compareTo(account.openingBalance ?: 0.0G) != 0
+        // Money and loan accounts sit on opposite sides of the books, so the opening voucher must follow.
+        boolean sideChanged = categoryFor(type) != categoryFor(account.type)
+        if ((openingChanged || sideChanged) && !isAccountUnused(id)) {
+            throw new ValidationException(
+                (openingChanged ? "Opening balance cannot be changed" : "A Cash/Bank account and a loan cannot be swapped") +
+                " — this account already has activity (payments, expenses, income, transfers, loan or asset entries). " +
+                "Create a new account instead.")
+        }
+
+        if (openingChanged || sideChanged) journalService.requireOpenYear("accountOpening:${id}" as String, "The opening balance of '${account.accountHolderName}'")
+
         account.type              = type
         account.category          = categoryFor(type) ?: account.category
         account.accountHolderName = accountHolderName
@@ -162,41 +175,25 @@ class AccountService {
         account.ifscCode          = ifscCode
         account.bankBranch        = bankBranch
 
-        // Opening balance edit allowed only while the account is unused. Once any entity
-        // references it (payment, expense, income, transfer, payment-history), the opening
-        // balance is frozen — the posted ledger entries assume it.
-        BigDecimal incoming = openingBalance ?: 0.0G
-        BigDecimal current  = account.openingBalance ?: 0.0G
-        if (incoming.compareTo(current) != 0) {
-            if (isAccountUnused(id)) {
-                account.openingBalance = incoming
-                // Re-post the opening journal to reflect the new amount. deleteBySourceRef is
-                // keyed on "accountOpening:${id}" so the stale entry is dropped first.
-                journalService.deleteBySourceRef("accountOpening:${id}" as String)
-                normalizeBankFields(account)
-                def saved = accountRepository.save(account)
-                postOpeningCapitalJournal(saved)
-                return saved
-            } else {
-                throw new ValidationException(
-                    "Opening balance cannot be changed — this account already has activity " +
-                    "(payments, expenses, income, or transfers). Deactivate it and create a new one to correct."
-                )
-            }
-        }
-
+        account.openingBalance    = incoming
         normalizeBankFields(account)
         // DO NOT modify account.active here — use deactivateAccount() method for explicit deactivation
-        accountRepository.save(account)
+        def saved = accountRepository.save(account)
+        if (openingChanged || sideChanged) {
+            journalService.deleteBySourceRef("accountOpening:${id}" as String)
+            postOpeningCapitalJournal(saved)
+        }
+        return saved
     }
 
-    // True if nothing references this account. Mirrors deactivateAccount's reference checks.
+    // True if nothing references this account. Loans and assets leave vouchers only, no row pointing here.
     boolean isAccountUnused(Long accountId) {
         long refs = (cashPaymentRepository.countByAccountId(accountId) ?: 0L) +
                     (paymentHistoryRepository.countByAccountId(accountId) ?: 0L) +
                     (expenseRepository.countByAccountId(accountId) ?: 0L) +
                     (incomeRepository.countByAccountId(accountId) ?: 0L) +
-                    (accountTransferRepository.countByFromAccountIdOrToAccountId(accountId, accountId) ?: 0L)
+                    (accountTransferRepository.countByFromAccountIdOrToAccountId(accountId, accountId) ?: 0L) +
+                    journalLineRepository.countJournalOnlyMovements(accountId)
         return refs == 0L
     }
 
@@ -280,17 +277,20 @@ class AccountService {
         getAllAccounts().findAll { it.type == AccountType.CASH || it.type == AccountType.BANK }
     }
 
-    // Belt against URL-poking: ensures a LIABILITY account can't become the account on an
-    // Expense / Income / CashPayment / PaymentHistory row (any cash-flow entity). Those entities
-    // never affect LIABILITY.computeBalance (legacy transfers + loan-repay/receive vouchers only), so letting them through
-    // would silently leave the loan balance wrong.
-    void assertNotLiability(Account account, String flow) {
-        if (account?.type == AccountType.LIABILITY) {
+    /**
+     * The one rule for every screen that moves money (bill payment, cash payment, expense, income, transfer,
+     * loan, asset): it goes into or out of an active Cash or Bank account. A loan has its own screens, and
+     * ledger rows (Sales, Capital, a party) never hold money; computeBalance would not count either.
+     */
+    static Account requireMoneyAccount(Account account, String flow) {
+        if (account == null) throw new ValidationException("${flow}: pick a Cash or Bank account.")
+        if (!(account.type in [AccountType.CASH, AccountType.BANK])) {
             throw new ValidationException(
-                "${flow} cannot be booked against a LIABILITY account ('${account.accountHolderName}'). " +
-                "Use 'Loan Received' for new borrowing or 'Loan Repaid' to pay a loan."
-            )
+                "${flow}: '${account.accountHolderName}' is not a Cash or Bank account. " +
+                "For a loan use 'Loan Received' or 'Loan Repaid'.")
         }
+        if (account.active == false) throw new ValidationException("${flow}: account '${account.accountHolderName}' is deactivated.")
+        return account
     }
 
     // Computes live balance for an account.
@@ -313,7 +313,7 @@ class AccountService {
     //   + AccountTransfers OUT (money came OUT of the loan tracker = fresh borrowing → owed goes up)
     //   − Journal-only vouchers, net Dr − Cr (EMI principal debits the loan → owed goes down)
     //   Non-transfer flows (CashPayment, PaymentHistory, Expense, Income) are REJECTED at the
-    //   service layer (see assertNotLiability) and filtered out of the UI dropdowns via
+    //   service layer (see requireMoneyAccount) and filtered out of the UI dropdowns via
     //   getAssetAccounts(). This branch returns early — it does NOT fall through to the asset
     //   formula, so a bug that slipped a non-transfer row onto a LIABILITY account would silently
     //   leave the balance stale. The service guard is the belt; this comment is the suspenders.
@@ -384,6 +384,15 @@ class AccountService {
                 "Cannot deactivate account '${account.accountHolderName}': " +
                 "${parts.join(', ')} reference it. Delete or reassign those records first."
             )
+        }
+
+        // It would leave every list but stay in the balance sheet.
+        BigDecimal held = computeBalance(account)
+        if (held.signum() != 0) {
+            throw new ValidationException(
+                "Cannot deactivate account '${account.accountHolderName}': " +
+                (account.type == AccountType.LIABILITY ? "₹${held} is still owed on it. Repay it first." : "it still holds ₹${held}. Transfer it first.") +
+                " If only the opening balance is wrong, edit it to 0.")
         }
 
         // Detach from firm settings if this account was the default bank for invoices —

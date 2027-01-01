@@ -26,6 +26,10 @@ class JournalReconciliationService {
 
     private static final Logger log = LoggerFactory.getLogger(JournalReconciliationService.class)
 
+    // An edit or delete leaves the old voucher and its reversal side by side; only live vouchers stand for a record.
+    private static final String NOT_REVERSED =
+        " AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.firm_id = e.firm_id AND r.source_ref = CONCAT('reverse:entry:', e.id))"
+
     @PackageScope final JdbcTemplate jdbc
 
     JournalReconciliationService(JdbcTemplate jdbc) {
@@ -52,14 +56,14 @@ class JournalReconciliationService {
                     int srcCount = jdbc.queryForObject(spec.srcQuery as String, Integer, uid)
                     int jrnCount = jdbc.queryForObject(
                         "SELECT COUNT(DISTINCT source_ref) FROM journal_entry " +
-                        "WHERE firm_id = ? AND source_ref LIKE ?",
+                        "e WHERE firm_id = ? AND source_ref LIKE ?" + NOT_REVERSED,
                         Integer, uid, (spec.prefix as String) + "%"
                     )
                     BigDecimal srcAmount = money(jdbc.queryForObject(spec.sumQuery as String, BigDecimal, uid))
                     BigDecimal jrnAmount = money(jdbc.queryForObject(
                         "SELECT COALESCE(SUM(l.debit), 0) FROM journal_line l " +
                         "JOIN journal_entry e ON l.journal_entry_id = e.id " +
-                        "WHERE e.firm_id = ? AND e.source_ref LIKE ?",
+                        "WHERE e.firm_id = ? AND e.source_ref LIKE ?" + NOT_REVERSED,
                         BigDecimal, uid, (spec.prefix as String) + "%"
                     ))
                     rows << [

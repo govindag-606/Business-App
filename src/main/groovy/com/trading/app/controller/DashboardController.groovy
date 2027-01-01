@@ -1,9 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.service.*
-import com.trading.app.service.LedgerReportService
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
+import com.trading.app.util.FinancialYears
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -14,23 +12,19 @@ import java.time.LocalDate
 @Controller
 class DashboardController {
 
-    private static final Logger log = LoggerFactory.getLogger(DashboardController.class)
-
     private final PartyService partyService
-    private final ProductService productService
     private final InventoryService inventoryService
-    private final ReportService reportService
+    private final StatementService statements
     private final AccountService accountService
     private final FirmSettingsService firmSettingsService
     private final StockAlertService stockAlertService
     private final PartyRankingService partyRankingService
     private final LedgerReportService ledgerReports
 
-    DashboardController(PartyService partyService, ProductService productService, InventoryService inventoryService, ReportService reportService, AccountService accountService, FirmSettingsService firmSettingsService, StockAlertService stockAlertService, PartyRankingService partyRankingService, LedgerReportService ledgerReports) {
+    DashboardController(PartyService partyService, InventoryService inventoryService, StatementService statements, AccountService accountService, FirmSettingsService firmSettingsService, StockAlertService stockAlertService, PartyRankingService partyRankingService, LedgerReportService ledgerReports) {
         this.partyService = partyService
-        this.productService = productService
         this.inventoryService = inventoryService
-        this.reportService = reportService
+        this.statements = statements
         this.accountService = accountService
         this.firmSettingsService = firmSettingsService
         this.stockAlertService = stockAlertService
@@ -47,30 +41,28 @@ class DashboardController {
         }
 
         def parties       = partyService.getAllPartiesWithRefreshedBalances()
-        def products      = productService.getAllProducts()
         def stock         = inventoryService.getProductWiseSummary()
         def today         = LocalDate.now()
-        def ledger        = reportService.getDailyLedger(today, today)
         def accountSum    = accountService.getBalanceSummary()
         def firmSettings  = firmSettingsService.getSettings()
         def bs            = ledgerReports.getBalanceSheet(today)
 
-        model.addAttribute("totalParties",      parties.size())
-        model.addAttribute("totalProducts",     products.size())
         model.addAttribute("totalStockValue",   stock.totalValue)
-        model.addAttribute("todayTransactions", (ledger.purchases?.size() ?: 0) + (ledger.sales?.size() ?: 0))
         model.addAttribute("recentParties",     parties.take(5))
         model.addAttribute("stockItems",        stock.stockSummary)
         model.addAttribute("accountSummary",    accountSum)
         model.addAttribute("firmSettings",      firmSettings)
         model.addAttribute("overduePartyCount", partyRankingService.countOverdueParties(parties))
         model.addAttribute("lowStockAlerts",    stockAlertService.getLowStockAlerts())
-        model.addAttribute("topDebtors",        partyRankingService.getTopDebtors(5))
-        model.addAttribute("topCreditors",      partyRankingService.getTopCreditors(5))
+        model.addAttribute("dues",              statements.getDues(bs))
         model.addAttribute("topSalesCustomers", partyRankingService.getTopSalesCustomers(5))
         model.addAttribute("bs", bs)
-        // NEW-P: journal-sourced totals for today so the dashboard headline matches P&L.
-        model.addAttribute("todayJournal", ledger?.journal)
+        // Sales and profit per period, from the same P&L the accountant sees.
+        model.addAttribute("performance", [
+            [label: 'Today',      period: 'today', pnl: ledgerReports.getProfitAndLoss(today, today)],
+            [label: 'This month', period: 'month', pnl: ledgerReports.getProfitAndLoss(today.withDayOfMonth(1), today)],
+            [label: 'This year',  period: 'year',  pnl: ledgerReports.getProfitAndLoss(FinancialYears.startOf(today), today)]
+        ])
         return "dashboard"
     }
 }

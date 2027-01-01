@@ -14,7 +14,7 @@ import org.hibernate.annotations.TenantId
  * JournalService.post(). The DB CHECK is a belt-and-suspenders safety net.
  */
 @Entity
-@ToString(includeNames = true)
+@ToString(includeNames = true, excludes = "journalEntry")   // the entry prints its lines
 @Table(name = "journal_line",
        indexes = [
            @Index(name = "ix_journal_line_account", columnList = "account_id"),

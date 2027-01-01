@@ -5,6 +5,7 @@ import com.trading.app.exception.InvalidTransactionException
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.ledger.CashPayment
 import com.trading.app.entity.ledger.JournalLine
+import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.entity.ledger.VoucherType
 import com.trading.app.entity.party.Party
 import com.trading.app.entity.ledger.PaymentType
@@ -37,8 +38,9 @@ class CashPaymentService {
     @PackageScope final PartyLedgerAccountService partyLedgerAccountService
     @PackageScope final ChartOfAccountsSeeder chartOfAccountsSeeder
     @PackageScope final FinancialYearService financialYearService
+    @PackageScope final AdvanceService advanceService
 
-    CashPaymentService(CashPaymentRepository cashPaymentRepository, PartyRepository partyRepository, TransactionRepository transactionRepository, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator, JournalService journalService, PartyLedgerAccountService partyLedgerAccountService, ChartOfAccountsSeeder chartOfAccountsSeeder, FinancialYearService financialYearService) {
+    CashPaymentService(CashPaymentRepository cashPaymentRepository, PartyRepository partyRepository, TransactionRepository transactionRepository, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator, JournalService journalService, PartyLedgerAccountService partyLedgerAccountService, ChartOfAccountsSeeder chartOfAccountsSeeder, FinancialYearService financialYearService, AdvanceService advanceService) {
         this.cashPaymentRepository = cashPaymentRepository
         this.partyRepository = partyRepository
         this.transactionRepository = transactionRepository
@@ -48,6 +50,7 @@ class CashPaymentService {
         this.partyLedgerAccountService = partyLedgerAccountService
         this.chartOfAccountsSeeder = chartOfAccountsSeeder
         this.financialYearService = financialYearService
+        this.advanceService = advanceService
     }
 
     // Reject writes whose paymentDate falls in a closed financial year — mirrors the
@@ -76,10 +79,8 @@ class CashPaymentService {
             throw new IllegalStateException("No tenant context available for cash payment creation")
         }
         payment.firmId = currentUserId
-        if (payment.account?.type == com.trading.app.entity.account.AccountType.LIABILITY)
-            throw new ValidationException(
-                "Cash payments cannot be booked against a LIABILITY account ('${payment.account.accountHolderName}'). " +
-                "Repay loans via 'Transfer between my accounts' instead.")
+        // An opening balance moves no money, so it has no account.
+        if (payment.paymentMode != PaymentMode.OPENING) AccountService.requireMoneyAccount(payment.account, "Cash payment")
         inputValidator.validateAmount(payment.amount)
         assertFyNotClosed(payment)
 
@@ -136,15 +137,46 @@ class CashPaymentService {
                 "Cannot delete a cash payment from closed financial year ${origFy}."
             )
         }
+        def party = payment.party ? partyRepository.findByIdForUpdate(payment.party.id).orElse(null) : null
+        if (party != null) {
+            assertAdvanceNotUsed(payment)
+            takeBackFromParty(payment, party)
+        }
         LocalDate today = LocalDate.now()
         journalService.reverseBySourceRef(
             "cashPayment:${id}" as String,
             today,
             financialYearService.calculateFinancialYear(today)
         )
-        Long partyId = payment.party?.id
         cashPaymentRepository.delete(payment)
-        refreshPartyAdvanceCache(partyId)
+        if (party != null) advanceService.netOffSides(party)
+        refreshPartyAdvanceCache(party?.id)
+    }
+
+    // Money already set against a bill must come off the bill first, or the bill would stay paid by nothing.
+    private void assertAdvanceNotUsed(CashPayment payment) {
+        TransactionType usedOn = payment.type == PaymentType.RECEIVED ? TransactionType.SALE : TransactionType.PURCHASE
+        def bills = transactionRepository.findByPartyIdWithPayments(payment.party.id)
+            .findAll { it.type == usedOn && it.paymentHistory.any { p -> p.paymentMode == PaymentMode.ADVANCE } }
+        BigDecimal used = bills.sum { b -> b.paymentHistory.findAll { it.paymentMode == PaymentMode.ADVANCE }.sum { it.amount } } ?: 0.0G
+        BigDecimal left = cashPaymentRepository.findByPartyId(payment.party.id)
+            .findAll { it.id != payment.id && it.type == payment.type }.sum { it.amount } ?: 0.0G
+        if (used > left) {
+            throw new ValidationException(
+                "This payment is already used as advance on ${bills.collect { it.invoiceNumber ?: '#' + it.id }.join(', ')}. " +
+                "Delete the advance from the bill first, then delete this payment.")
+        }
+    }
+
+    // Undo exactly the split this payment was booked with; its reversal voucher does the same in the ledger.
+    private void takeBackFromParty(CashPayment payment, Party party) {
+        def lines = journalService.journalEntryRepository.findBySourceRef("cashPayment:${payment.id}" as String).collectMany { it.lines }
+        Closure<BigDecimal> booked = { boolean receivedSide ->
+            Long accountId = partyLedgerAccountService.advanceBalanceAccount(party, receivedSide).id
+            lines.findAll { it.account.id == accountId }.sum { it.credit - it.debit } ?: 0.0G
+        }
+        party.advanceReceived = (party.advanceReceived ?: 0.0G) - booked(true)
+        party.advanceGiven    = (party.advanceGiven ?: 0.0G) + booked(false)
     }
 
     /** Replay remaining events to sync Party.advanceReceived / advanceGiven after a delete. */

@@ -103,11 +103,12 @@ class AdminUserController {
         //    because the super-admin session has firmId=-1 and cannot stamp tenant rows
         //    through the entity layer.
         entityManager.createNativeQuery(
-            'INSERT INTO ACCOUNT (FIRM_ID, NAME, TYPE, OPENING_BALANCE, ACTIVE, DATE_CREATED, LAST_UPDATED, VERSION) ' +
-            'VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
+            'INSERT INTO ACCOUNT (FIRM_ID, NAME, TYPE, CATEGORY, OPENING_BALANCE, ACTIVE, DATE_CREATED, LAST_UPDATED, VERSION) ' +
+            'VALUES (?1, ?2, ?3, ?9, ?4, ?5, ?6, ?7, ?8)')
             .setParameter(1, firm.id)
             .setParameter(2, "Cash in Hand")
             .setParameter(3, AccountType.CASH.name())
+            .setParameter(9, com.trading.app.entity.account.AccountCategory.ASSET.name())   // reports skip accounts without one
             .setParameter(4, 0.0)
             .setParameter(5, true)
             .setParameter(6, new Date())

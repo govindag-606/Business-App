@@ -1,95 +1,48 @@
 package com.trading.app.service
 
 import com.trading.app.dto.TransactionDTO
-import com.trading.app.entity.ledger.Transaction
+import com.trading.app.util.CsvEscaper
 import org.springframework.stereotype.Service
-import java.time.LocalDate
+
+import java.math.RoundingMode
 import java.time.format.DateTimeFormatter
 
-/**
- * Export transactions to CSV/Excel formats for reporting and accounting software integration.
- * Supports filtering and includes payment history details.
- */
+/** Transactions, or the payments made on them, as CSV. Taxable value and GST are separate columns for the GST return. */
 @Service
 class TransactionExportService {
 
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm:ss")
-    private static final DateTimeFormatter DATE_ONLY = DateTimeFormatter.ofPattern("dd MMM yyyy")
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)
 
-    /**
-     * Export transactions as CSV string. Comma-separated, proper escaping for embedded commas/quotes.
-     * ponytail: CSV only; Excel via Apache POI if user requests
-     */
     String exportTransactionsAsCsv(List<TransactionDTO> transactions) {
-        List<String> rows = []
-
-        // Header row
-        rows << [
-            "ID", "Date", "Party", "Type", "Product", "Quantity", "Unit", "Rate",
-            "Amount", "Paid", "Due", "Payments", "Invoice#", "Vehicle#", "Remarks"
-        ].collect { escapeCsv(it) }.join(",")
-
-        // Data rows
+        def sb = new StringBuilder()
+        sb << CsvEscaper.row(
+            "ID", "Date", "Party", "Type", "Product", "Quantity", "Unit", "Rate", "Discount", "Taxable Value", "GST Amount",
+            "Amount", "Paid", "Due", "Payments", "Invoice#", "Vehicle#", "Remarks")
         transactions.each { t ->
-            rows << [
-                t.id,
-                t.transactionDate?.format(DATE_FORMATTER) ?: "",
-                escapeCsv(t.partyName),
-                t.type?.name() ?: "",
-                escapeCsv(t.productName),
-                formatAmount(t.quantity),
-                escapeCsv(t.productUnit),
-                formatAmount(t.rate),
-                formatAmount(t.amount),
-                formatAmount(t.paidAmount),
-                formatAmount(t.dueAmount),
-                t.paymentHistory?.size() ?: 0,
-                escapeCsv(t.invoiceNumber),
-                escapeCsv(t.vehicleNumber),
-                escapeCsv(t.remarks)
-            ].collect { it == null ? "" : it.toString() }.join(",")
+            sb << CsvEscaper.row(
+                t.id, t.transactionDate?.format(DATE), t.partyName, t.type?.name(), t.productName,
+                money(t.quantity), t.productUnit, money(t.rate), money(t.discountAmount),
+                money((t.amount ?: 0.0G) - (t.gstAmount ?: 0.0G)), money(t.gstAmount),
+                money(t.amount), money(t.paidAmount), money(t.dueAmount), t.paymentHistory?.size() ?: 0,
+                t.invoiceNumber, t.vehicleNumber, t.remarks)
         }
-
-        return rows.join("\n")
+        return sb.toString()
     }
 
-    /**
-     * ponytail: Lazy implementation — uses StringBuilder for one-pass generation.
-     * If performance becomes issue (100k+ rows), switch to streaming iterator.
-     */
     String exportPaymentDetailsAsCsv(List<TransactionDTO> transactions) {
-        List<String> rows = []
-        rows << "TransactionID,Date,Party,Product,PaymentDate,Amount,Mode,Reference,Remarks,Account".split(",").collect { escapeCsv(it) }.join(",")
-
+        def sb = new StringBuilder()
+        sb << CsvEscaper.row("TransactionID", "Date", "Party", "Product", "PaymentDate", "Amount", "Mode", "Reference", "Remarks", "Account")
         transactions.each { t ->
             t.paymentHistory?.each { p ->
-                rows << [
-                    t.id,
-                    t.transactionDate?.format(DATE_FORMATTER) ?: "",
-                    escapeCsv(t.partyName),
-                    escapeCsv(t.productName),
-                    p.paymentDate?.format(DATE_ONLY) ?: "",
-                    formatAmount(p.amount),
-                    p.paymentMode?.name() ?: "",
-                    escapeCsv(p.referenceNumber),
-                    escapeCsv(p.remarks),
-                    escapeCsv(p.account?.accountHolderName)
-                ].collect { it == null ? "" : it.toString() }.join(",")
+                sb << CsvEscaper.row(
+                    t.id, t.transactionDate?.format(DATE), t.partyName, t.productName, p.paymentDate?.format(DATE),
+                    money(p.amount), p.paymentMode?.name(), p.referenceNumber, p.remarks, p.accountName)
             }
         }
-
-        return rows.isEmpty() ? "TransactionID,Date,Party,Product,PaymentDate,Amount,Mode,Reference,Remarks,Account" : rows.join("\n")
+        return sb.toString()
     }
 
-    private static String escapeCsv(String value) {
-        if (!value) return ""
-        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
-            return "\"${value.replace("\"", "\"\"")}\""
-        }
-        return value
-    }
-
-    private static String formatAmount(BigDecimal value) {
-        value ? String.format("%.2f", value) : "0.00"
+    private static BigDecimal money(BigDecimal value) {
+        (value ?: 0.0G).setScale(2, RoundingMode.HALF_UP)
     }
 }

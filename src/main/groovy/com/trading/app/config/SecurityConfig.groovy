@@ -39,7 +39,8 @@ class SecurityConfig {
                     // Capability-gated firm features. @PreAuthorize on these same endpoints
                     // acts as defence-in-depth and is required because paths may evolve.
                     .requestMatchers("/backup", "/backup/**").hasAuthority("CAP_BACKUP_RESTORE")
-                    .requestMatchers("/transactions/export").hasAuthority("CAP_EXPORT")
+                    // Every CSV download: /transactions, /daily-ledger, /balance-sheet, /account-ledger/{id}, ...
+                    .requestMatchers("/*/export", "/*/*/export").hasAuthority("CAP_EXPORT")
                     .requestMatchers("/transactions/import-bill/**").hasAuthority("CAP_IMPORT_BILL")
                     .anyRequest().authenticated()
             }

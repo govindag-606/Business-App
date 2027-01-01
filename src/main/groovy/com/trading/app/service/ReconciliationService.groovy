@@ -69,6 +69,8 @@ class ReconciliationService {
             .orElseThrow { new ValidationException("Reconciliation not found: $reconciliationId") }
         def payment = paymentHistoryRepository.findById(paymentHistoryId)
             .orElseThrow { new ValidationException("Payment not found: $paymentHistoryId") }
+        if (payment.transaction?.id != reconciliation.transaction?.id)
+            throw new ValidationException("This payment belongs to another bill. Pick a payment of the bill on this statement line.")
 
         reconciliation.matchedPaymentHistory = payment
         reconciliation.status = ReconciliationStatus.MATCHED

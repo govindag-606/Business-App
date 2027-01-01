@@ -134,14 +134,14 @@
                                 <label for="discountAmount" class="form-label">Discount (₹)</label>
                                 <input type="number" class="form-control" id="discountAmount" name="discountAmount"
                                        step="0.01" min="0" value="0" oninput="updateAmounts()">
-                                <div class="form-text">Applied before tax. Line-level.</div>
+                                <div class="form-text">Applied before tax.</div>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="gstAmount" class="form-label">GST amount (₹)</label>
                                 <input type="number" class="form-control" id="gstAmount" value="0" readonly tabindex="-1">
-                                <div class="form-text">Auto: product's GST rate × (qty × rate − discount). Posts to GST Output (sale) / GST Input (purchase).</div>
+                                <div class="form-text">Calculated automatically from the product's GST rate.</div>
                             </div>
                         </div>
                     </div>

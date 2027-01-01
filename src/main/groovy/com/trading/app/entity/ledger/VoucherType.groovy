@@ -9,6 +9,7 @@ package com.trading.app.entity.ledger
  *   RECEIPT   — "Money In" (party/interest/capital)   → Dr Bank-or-Cash / Cr source
  *   PAYMENT   — "Money Out" (party/expense/drawing)   → Dr target / Cr Bank-or-Cash
  *   CONTRA    — bank ↔ cash transfer                   → Dr to-account / Cr from-account
+ *   CREDIT_NOTE / DEBIT_NOTE — goods back from a customer / to a supplier
  *   JOURNAL   — manual adjustment entry (accountant-only, Phase 3+)
  */
 enum VoucherType {
@@ -17,5 +18,7 @@ enum VoucherType {
     RECEIPT,
     PAYMENT,
     CONTRA,
-    JOURNAL
+    JOURNAL,
+    CREDIT_NOTE,
+    DEBIT_NOTE
 }

@@ -68,6 +68,9 @@ class PartyReconciliationService {
             (txn.paymentHistory?.findAll { !it.paymentDate.isAfter(asOf) }?.sum { it.amount } ?: 0.0G) as BigDecimal
         }
 
+        def notes = balanceCalculator.noteRepository?.findByPartyIdOrderByNoteDateAscIdAsc(partyId)?.findAll { !it.noteDate.isAfter(asOf) } ?: []
+        def noteMovement = { it.noteType == NoteType.CREDIT ? -it.amount : it.amount }
+
         // Build a single chronological event stream from txns + payments, then sort once
         // and accumulate the running balance in true date order. (Earlier versions sorted
         // after assigning balance, so each row's balance reflected insertion order, not
@@ -77,7 +80,7 @@ class PartyReconciliationService {
         transactions.each { txn ->
             def movement = txn.type == TransactionType.SALE ? txn.amount : -txn.amount
             events << [
-                date: txn.transactionDate,
+                date: txn.transactionDate.toLocalDate(),
                 type: "TRANSACTION",
                 transactionType: txn.type,
                 reference: "Txn #$txn.id",
@@ -87,6 +90,16 @@ class PartyReconciliationService {
                 remarks: txn.remarks,
                 movement: movement
             ]
+            // Money paid on the bill. An advance used on it was counted when it was received or paid.
+            (txn.paymentHistory ?: []).findAll { it.paymentMode != PaymentMode.ADVANCE && !it.paymentDate.isAfter(asOf) }.each { p ->
+                boolean received = txn.type == TransactionType.SALE
+                events << [date: p.paymentDate, type: "PAYMENT", paymentType: received ? PaymentType.RECEIVED : PaymentType.PAID,
+                           reference: "Payment on Txn #$txn.id", amount: p.amount, remarks: p.remarks, movement: received ? -p.amount : p.amount]
+            }
+        }
+
+        notes.each { n ->
+            events << [date: n.noteDate, type: "NOTE", reference: n.noteNumber, amount: n.amount, remarks: n.reason, movement: noteMovement(n)]
         }
 
         cashPayments.each { p ->
@@ -110,18 +123,8 @@ class PartyReconciliationService {
             ev + [balance: runningBalance]
         }
 
-        // Today's figure is the stored balance; a past date is rebuilt the same way
-        // BalanceCalculator does it (invoice dues by party type).
-        BigDecimal ourBalance = party.currentBalance
-        if (asOf.isBefore(today)) {
-            BigDecimal saleDue = (transactions.findAll { it.type == TransactionType.SALE }
-                .sum { it.amount - paidAsOf(it) } ?: 0.0G) as BigDecimal
-            BigDecimal purchaseDue = (transactions.findAll { it.type == TransactionType.PURCHASE }
-                .sum { it.amount - paidAsOf(it) } ?: 0.0G) as BigDecimal
-            ourBalance = party.type == PartyType.SUPPLIER ? -purchaseDue
-                : party.type == PartyType.BUYER ? saleDue : saleDue - purchaseDue
-            ourBalance = ourBalance.setScale(2, BigDecimal.ROUND_HALF_UP)
-        }
+        // The party's statement covers everything between us (bills, payments, advances, old dues, notes), so ours must too.
+        BigDecimal ourBalance = runningBalance
 
         // Calculate variance
         BigDecimal variance = claimedBalance != null ? (claimedBalance - ourBalance) : null
@@ -150,7 +153,7 @@ class PartyReconciliationService {
      * Creates an adjustment entry to account for reconciliation variance.
      *
      * @param partyId Party ID
-     * @param variance Amount to adjust (positive = recorded as a receipt from the party, settling any advance given first and holding the rest as advance received; negative = recorded as a payment to the party, refunding any advance received first and holding the rest as advance given)
+     * @param variance Amount to adjust (their statement less our books. Positive = they owe more than our books say, so a payment to them is missing and is recorded; negative = they owe less, so a receipt from them is missing and is recorded)
      * @param reason Reason for adjustment
      * @param accountId Account to record adjustment in
      * @return Adjustment record details
@@ -172,7 +175,7 @@ class PartyReconciliationService {
         // Create adjustment payment record
         def adjustment = new CashPayment(
             party: party,
-            type: variance > 0 ? PaymentType.RECEIVED : PaymentType.PAID,
+            type: variance > 0 ? PaymentType.PAID : PaymentType.RECEIVED,
             amount: variance.abs(),
             paymentMode: PaymentMode.CASH,
             description: "Reconciliation adjustment",
@@ -192,7 +195,7 @@ class PartyReconciliationService {
 
         return [
             success: true,
-            adjustmentType: variance > 0 ? "Credit" : "Debit",
+            adjustmentType: variance > 0 ? "Debit" : "Credit",
             adjustmentAmount: variance.abs(),
             reason: reason,
             partyNewBalance: party.currentBalance

@@ -59,6 +59,8 @@ class LoanRepaymentController {
                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paymentDate,
                   RedirectAttributes redirect) {
         try {
+            principal = principal?.setScale(2, java.math.RoundingMode.HALF_UP)   // 1000 and 1000.00 are the same repayment
+            interest = interest?.setScale(2, java.math.RoundingMode.HALF_UP)
             if (principal == null || principal.signum() < 0 || interest == null || interest.signum() < 0)
                 throw new ValidationException("Principal and interest must be non-negative.")
             if (principal.signum() == 0 && interest.signum() == 0)
@@ -68,6 +70,7 @@ class LoanRepaymentController {
             def bank     = accountService.getById(bankAccountId)
             if (loan.type != AccountType.LIABILITY)
                 throw new ValidationException("Selected loan account is not a LIABILITY account.")
+            AccountService.requireMoneyAccount(bank, "Loan repayment")
 
             def interestLedger = accountService.findSystemAccount("Interest Paid")
             if (interest.signum() > 0 && interestLedger == null)
@@ -84,6 +87,10 @@ class LoanRepaymentController {
             if (!journalEntryRepository.findBySourceRef(sourceRef).isEmpty()) {
                 throw new ValidationException("An identical repayment has already been posted for this loan on ${effective}. Change amount or date to record another.")
             }
+
+            BigDecimal owed = accountService.computeBalance(loan)
+            if (principal > owed)
+                throw new ValidationException("Principal ₹${principal} is more than the ₹${owed} still owed on '${loan.accountHolderName}'. Enter the extra as interest if it was a charge.")
 
             BigDecimal total = principal + interest
             def lines = []

@@ -56,6 +56,7 @@
                         <a class="nav-link" th:href="@{/}">
                             <i data-lucide="layout-dashboard"></i> Dashboard
                         </a>
+                        <a class="nav-link" th:href="@{/reports}"><i data-lucide="bar-chart-3"></i> Business Summary</a>
 
                         <div class="nav-section">Operate</div>
                         <a class="nav-link" th:href="@{/parties}"><i data-lucide="users"></i> Parties</a>
@@ -72,9 +73,6 @@
                         <div class="nav-section">Activity</div>
                         <a class="nav-link" th:href="@{/income}"><i data-lucide="piggy-bank"></i> Income</a>
                         <a class="nav-link" th:href="@{/expenses}"><i data-lucide="receipt"></i> Expenses</a>
-                        <a class="nav-link" th:href="@{/credit-debit-notes}"><i data-lucide="file-minus"></i> Credit / Debit Notes</a>
-                        <a class="nav-link" th:href="@{/pnl}"><i data-lucide="line-chart"></i> Profit &amp; Loss</a>
-                        <a class="nav-link" th:href="@{/reports}"><i data-lucide="bar-chart-3"></i> Reports</a>
 
                         <div class="nav-section">
                             <a href="#accountantTools" data-bs-toggle="collapse" class="text-decoration-none">
@@ -82,6 +80,8 @@
                             </a>
                         </div>
                         <div class="collapse" id="accountantTools">
+                            <a class="nav-link ms-2" th:href="@{/pnl}"><i data-lucide="line-chart"></i> Profit &amp; Loss</a>
+                            <a class="nav-link ms-2" th:href="@{/credit-debit-notes}"><i data-lucide="file-minus"></i> Credit / Debit Notes</a>
                             <a class="nav-link ms-2" th:href="@{/day-book}"><i data-lucide="book-open"></i> Day Book</a>
                             <a class="nav-link ms-2" th:href="@{/trial-balance}"><i data-lucide="list-checks"></i> Trial Balance</a>
                             <a class="nav-link ms-2" th:href="@{/daily-ledger}"><i data-lucide="calendar"></i> Daily Ledger</a>

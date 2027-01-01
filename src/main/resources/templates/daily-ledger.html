@@ -34,7 +34,7 @@
         <div>
             <h1>Daily Ledger</h1>
             <div class="page-subtitle"
-                 th:text="${ledger.fromDate} + ' to ' + ${ledger.toDate}"></div>
+                 th:text="|${#temporals.format(ledger.fromDate, 'dd MMM yyyy')} to ${#temporals.format(ledger.toDate, 'dd MMM yyyy')}|"></div>
         </div>
         <button class="btn btn-outline-secondary no-print" onclick="window.print()">
             <i data-lucide="printer"></i> Print / Save as PDF
@@ -50,7 +50,7 @@
             <input type="date" name="toDate" class="form-control" th:value="${ledger.toDate}">
         </div>
         <button class="btn btn-primary"><i data-lucide="filter"></i> Filter</button>
-        <a th:href="@{/daily-ledger/export(fromDate=${ledger.fromDate}, toDate=${ledger.toDate})}"
+        <a th:if="${canExport}" th:href="@{/daily-ledger/export(fromDate=${ledger.fromDate}, toDate=${ledger.toDate})}"
            class="btn btn-outline-secondary ms-auto">
             <i data-lucide="download"></i> Export CSV
         </a>
@@ -131,19 +131,19 @@
                  raw transaction figures above points to expense/income/CN/DN activity. -->
             <div class="card mb-4" th:if="${ledger.journal != null}">
                 <div class="card-header">
-                    Journal Totals (double-entry)
+                    Profit for these dates
                 </div>
                 <div class="card-body">
-                    <p class="ledger-kv"><span class="text-muted">Revenue (Sales A/c):</span>
+                    <p class="ledger-kv"><span class="text-muted">Sales:</span>
                         <strong th:text="${'₹' + @inr.fmt(ledger.journal.revenue)}"></strong>
                     </p>
                     <p class="ledger-kv"><span class="text-muted">Gross profit:</span>
                         <strong th:text="${'₹' + @inr.fmt(ledger.journal.grossProfit)}"></strong>
                     </p>
-                    <p class="ledger-kv"><span class="text-muted">Income total:</span>
+                    <p class="ledger-kv"><span class="text-muted">Total income (with sales):</span>
                         <strong th:text="${'₹' + @inr.fmt(ledger.journal.incomeTotal)}"></strong>
                     </p>
-                    <p class="ledger-kv"><span class="text-muted">Expense total:</span>
+                    <p class="ledger-kv"><span class="text-muted">Total costs and expenses:</span>
                         <strong th:text="${'₹' + @inr.fmt(ledger.journal.expenseTotal)}"></strong>
                     </p>
                     <hr>
@@ -185,7 +185,7 @@
                     <div class="table-responsive">
                         <table class="table table-sm">
                             <tr th:each="p : ${ledger.purchases}">
-                                <td class="text-muted" th:text="${#temporals.format(p.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                                <td class="text-muted" th:text="${#temporals.format(p.transactionDate, 'dd MMM yyyy')}"></td>
                                 <td th:text="${p.party.name}"></td>
                                 <td class="text-end" th:text="${@inr.fmt(p.quantity)}"></td>
                                 <td class="text-end cr-col" th:text="${'₹' + @inr.fmt(p.amount)}"></td>
@@ -197,7 +197,7 @@
                     <div class="table-responsive">
                         <table class="table table-sm">
                             <tr th:each="s : ${ledger.sales}">
-                                <td class="text-muted" th:text="${#temporals.format(s.transactionDate, 'dd MMM yyyy HH:mm:ss')}"></td>
+                                <td class="text-muted" th:text="${#temporals.format(s.transactionDate, 'dd MMM yyyy')}"></td>
                                 <td th:text="${s.party.name}"></td>
                                 <td class="text-end" th:text="${@inr.fmt(s.quantity)}"></td>
                                 <td class="text-end dr-col" th:text="${'₹' + @inr.fmt(s.amount)}"></td>

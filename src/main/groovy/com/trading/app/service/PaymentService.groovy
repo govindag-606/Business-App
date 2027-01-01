@@ -48,6 +48,7 @@ class PaymentService {
     // the proxy is only resolved on first call, by which time Spring has wired both.
     @Autowired @Lazy AdvanceService advanceService
     @Autowired @Lazy FinancialYearService financialYearService
+    @Autowired TransactionReconciliationRepository statementLines
 
     PaymentService(TransactionRepository transactionRepository, PaymentHistoryRepository paymentHistoryRepository, PartyRepository partyRepository, AccountService accountService, BalanceCalculator balanceCalculator, AdvanceBalanceCalculator advanceBalanceCalculator, InputValidator inputValidator, JournalService journalService, PartyLedgerAccountService partyLedgerAccountService) {
         this.transactionRepository = transactionRepository
@@ -120,11 +121,7 @@ class PaymentService {
         if (mode != "ADVANCE" && accountId == null)
             throw new ValidationException("Cash/cheque/online payments require an account selection.")
 
-        def selectedAccount = (mode != "ADVANCE" && accountId != null) ? accountService.getById(accountId) : null
-        if (selectedAccount?.type == com.trading.app.entity.account.AccountType.LIABILITY)
-            throw new ValidationException(
-                "Invoice payments cannot be booked against a LIABILITY account ('${selectedAccount.accountHolderName}'). " +
-                "Pick a Cash or Bank account.")
+        def selectedAccount = mode == "ADVANCE" ? null : AccountService.requireMoneyAccount(accountService.getById(accountId), "Bill payment")
 
         def payment = new PaymentHistory(
             transaction    : lockedTransaction,
@@ -243,6 +240,7 @@ class PaymentService {
             advanceService.deleteAdvanceApplicationJournal(transactionId)
         }
 
+        statementLines.reopenLinesMatchedTo(paymentId)
         // Explicit delete first, then remove from collection so orphanRemoval is consistent
         paymentHistoryRepository.deleteById(paymentId)
         paymentHistoryRepository.flush()

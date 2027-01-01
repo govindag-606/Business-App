@@ -40,7 +40,6 @@
                             <th>Purpose</th>
                             <th>Reference</th>
                             <th>Remarks</th>
-                            <th>Reconciliation</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -50,34 +49,26 @@
                             <td class="fw-semibold" th:text="${payment.partyName}"></td>
                             <td class="text-muted" th:text="${payment.accountName}"></td>
                             <td>
-                                <span th:if="${payment.type.name() == 'RECEIVED'}" class="badge bg-success">RECV</span>
-                                <span th:if="${payment.type.name() == 'PAID'}" class="badge bg-danger">PAID</span>
+                                <span th:if="${payment.type.name() == 'RECEIVED'}" class="badge bg-success">Received</span>
+                                <span th:if="${payment.type.name() == 'PAID'}" class="badge bg-danger">Paid</span>
                             </td>
                             <td class="cp-amount text-end text-nowrap" th:text="${'₹' + @inr.fmt(payment.amount)}"
                                 th:classappend="${payment.type.name() == 'RECEIVED'} ? 'text-success' : 'text-danger'"></td>
                             <td><span class="badge text-nowrap" th:text="${payment.paymentMode}"></span></td>
-                            <td>
-                                <span th:text="${payment.description}"></span>
-                                <small class="text-subtle d-block">Cash Payment</small>
-                            </td>
+                            <td th:text="${payment.description}"></td>
                             <td class="text-muted" th:text="${payment.referenceNumber}"></td>
                             <td>
                                 <div class="cp-remarks text-truncate text-muted" th:text="${payment.remarks}" th:title="${payment.remarks}"></div>
                             </td>
-                            <td>
-                                <span th:if="${payment.reconciliationStatus != null}"
-                                      th:class="${'badge bg-' + payment.reconciliationStatus.badgeColor}"
-                                      th:text="${payment.reconciliationStatus.label}"></span>
-                            </td>
                             <td class="text-end">
                                 <form method="post" th:action="@{/cash-payments/{id}/delete(id=${payment.id})}" style="display:inline"
-                                      onsubmit="return confirm('Delete this cash payment and post a reversal in today\'s journal?');">
+                                      onsubmit="return confirm('Delete this payment? The account and party balances will be corrected.');">
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i data-lucide="trash-2"></i></button>
                                 </form>
                             </td>
                         </tr>
                         <tr th:if="${payments.empty}">
-                            <td colspan="11">
+                            <td colspan="10">
                                 <div class="empty-state">
                                     <i data-lucide="wallet"></i>
                                     <div>No cash payments found</div>

@@ -39,7 +39,7 @@ class BankStatementParser {
             }
         } catch (IOException e) {
             log.error("CSV parsing failed: {}", e.message)
-            throw new InvalidBankStatementException("Invalid CSV format: ${e.message}", e)
+            throw new InvalidBankStatementException("This is not a valid CSV file.", e)
         } finally {
             reader.close()
         }
@@ -75,7 +75,7 @@ class BankStatementRecord {
             return new BankStatementRecord(date, description, amount)
         } catch (Exception e) {
             throw new InvalidBankStatementException(
-                "Row ${csvRecord.recordNumber}: ${e.message}", e
+                "Row ${csvRecord.recordNumber} could not be read. The file needs the columns date (like 2026-04-30), description and amount.", e
             )
         }
     }
@@ -89,7 +89,7 @@ class BankStatementRecord {
 /**
  * Exception thrown when bank statement parsing or validation fails.
  */
-class InvalidBankStatementException extends RuntimeException {
+class InvalidBankStatementException extends com.trading.app.exception.ValidationException {
     InvalidBankStatementException(String message, Throwable cause = null) {
         super(message, cause)
     }

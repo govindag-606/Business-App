@@ -9,8 +9,23 @@ import org.springframework.stereotype.Component
 @Component
 class BalanceCalculator {
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.trading.app.repository.CreditDebitNoteRepository noteRepository
+
+    /** Credit notes less debit notes of a party: what it owes us less (or what we owe it more) than its bills say. */
+    BigDecimal netCreditNotes(Long partyId) {
+        if (noteRepository == null || partyId == null) return 0.0G
+        (noteRepository.sumByPartyAndType(partyId, com.trading.app.entity.ledger.NoteType.CREDIT) ?: 0.0G) -
+            (noteRepository.sumByPartyAndType(partyId, com.trading.app.entity.ledger.NoteType.DEBIT) ?: 0.0G)
+    }
+
+    // Unpaid part of the bills before any note: a note can exceed what is still unpaid, so it is taken off the total.
+    private static BigDecimal unpaid(List<Transaction> transactions, TransactionType type) {
+        (transactions.findAll { it.type == type }.sum { ((it.amount ?: 0.0G) - (it.paidAmount ?: 0.0G)).max(0.0G) } ?: 0.0G) as BigDecimal
+    }
+
     /**
-     * Recalculate party's current balance from transactions.
+     * Recalculate party's current balance from transactions, less credit/debit notes.
      * For SUPPLIER: balance = -purchaseDue (we owe them)
      * For BUYER: balance = saleDue (they owe us)
      * For BOTH: balance = saleDue - purchaseDue
@@ -26,8 +41,8 @@ class BalanceCalculator {
             t.paymentHistory?.size()      // force-load lazy collection
             t.updatePaymentState()        // recompute paidAmount + dueAmount in-memory
         }
-        BigDecimal purchaseDue = (transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.dueAmount } ?: 0.0) as BigDecimal
-        BigDecimal saleDue = (transactions.findAll { it.type == TransactionType.SALE }.sum { it.dueAmount } ?: 0.0) as BigDecimal
+        BigDecimal purchaseDue = unpaid(transactions, TransactionType.PURCHASE)
+        BigDecimal saleDue = unpaid(transactions, TransactionType.SALE)
 
         if (party.type == PartyType.SUPPLIER) {
             party.currentBalance = -purchaseDue
@@ -36,6 +51,7 @@ class BalanceCalculator {
         } else { // BOTH
             party.currentBalance = saleDue - purchaseDue
         }
+        party.currentBalance -= netCreditNotes(party.id)
 
         party.lastUpdated = new Date()
     }

@@ -73,7 +73,7 @@ class AjaxController {
             if (productId && productId <= 0) {
                 return [error: "Invalid product ID"]
             }
-            def product     = productId ? productService.getById(productId) : transaction.product
+            def product     = productService.getById(productId ?: transaction.productId)
             return inventoryService.stockInfoForEdit(transactionId, product)
         } catch (RuntimeException e) {
             log.warn("Error retrieving available stock for edit - transaction {}, product {}: {}", transactionId, productId, e.message)

@@ -18,6 +18,7 @@
             <input type="date" name="from" class="form-control" th:value="${ledger.from}" aria-label="From date">
             <input type="date" name="to"   class="form-control" th:value="${ledger.to}" aria-label="To date">
             <button type="submit" class="btn btn-primary">Show</button>
+            <a th:if="${canExport}" th:href="@{/account-ledger/{id}/export(id=${ledger.account.id}, from=${ledger.from}, to=${ledger.to})}" class="btn btn-outline-secondary"><i data-lucide="download"></i> CSV</a>
         </form>
     </div>
 

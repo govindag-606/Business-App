@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.orm.ObjectOptimisticLockingFailureException
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -89,6 +90,13 @@ class GlobalExceptionHandler {
         return recover(req, flash, "That action cannot be opened directly. Please use the button or link that performs it.")
     }
 
+    // The signed-in user's role or capabilities do not cover this action (@PreAuthorize).
+    @ExceptionHandler(AccessDeniedException)
+    Object handleAccessDenied(AccessDeniedException ex, HttpServletRequest req, RedirectAttributes flash) {
+        log.warn("Access denied on {}", req.requestURI)
+        return recover(req, flash, "You do not have permission to do this. Ask the firm's owner to give you access.", HttpStatus.FORBIDDEN)
+    }
+
     // Missing route (/favicon.ico and the like) — noise, not an error.
     @ExceptionHandler(NoHandlerFoundException)
     @ResponseStatus(HttpStatus.NOT_FOUND)
@@ -109,14 +117,14 @@ class GlobalExceptionHandler {
     // Flash the message and send the user back where they came from so the layout renders it once.
     // Falls back to the error view when returning would loop (no Referer, or Referer is this same
     // URL — typical for a GET that failed while rendering).
-    private Object recover(HttpServletRequest req, RedirectAttributes flash, String message) {
+    private Object recover(HttpServletRequest req, RedirectAttributes flash, String message, HttpStatus status = HttpStatus.BAD_REQUEST) {
         String referer = req.getHeader("Referer")
         String current = req.requestURL?.toString()
         if (referer && referer != current) {
             flash.addFlashAttribute("error", message)
             return "redirect:${referer}"
         }
-        return errorView(HttpStatus.BAD_REQUEST, message, req, null)
+        return errorView(status, message, req, null)
     }
 
     private static ModelAndView errorView(HttpStatus status, String message, HttpServletRequest req, String ref) {

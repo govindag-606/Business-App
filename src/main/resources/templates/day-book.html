@@ -16,6 +16,7 @@
             <input type="date" name="from" class="form-control" th:value="${from}">
             <input type="date" name="to"   class="form-control" th:value="${to}">
             <button type="submit" class="btn btn-primary">Show</button>
+            <a th:if="${canExport}" th:href="@{/day-book/export(from=${from}, to=${to})}" class="btn btn-outline-secondary"><i data-lucide="download"></i> CSV</a>
         </form>
     </div>
 

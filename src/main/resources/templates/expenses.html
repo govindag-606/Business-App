@@ -21,7 +21,12 @@
     <div class="grid-stats mb-4" th:if="${!expenses.empty}">
         <div class="card stat-card">
             <div class="stat-label">Total Business Expenses</div>
-            <div class="stat-value" th:text="${'₹' + @inr.fmt(totalExpenses)}">₹0</div>
+            <div class="stat-value" th:text="${'₹' + @inr.fmt(totalExpenses - ownerDrawings)}">₹0</div>
+        </div>
+        <div class="card stat-card" th:if="${ownerDrawings > 0}">
+            <div class="stat-label">Taken by Owner</div>
+            <div class="stat-value" th:text="${'₹' + @inr.fmt(ownerDrawings)}">₹0</div>
+            <div class="stat-sub">Not an expense of the business</div>
         </div>
     </div>
 
@@ -70,7 +75,7 @@
                                 <a th:href="@{/expenses/{id}/edit(id=${exp.id})}"
                                    class="btn btn-sm btn-ghost" aria-label="Edit"><i data-lucide="edit-3"></i></a>
                                 <form th:action="@{/expenses/{id}/delete(id=${exp.id})}" method="post" class="d-inline"
-                                      th:onsubmit="|return confirm('Delete this expense of ₹' + ${exp.amount} + '? A reversal will be posted in today\\'s journal.')|">
+                                      th:onsubmit="|return confirm('Delete this expense of ₹' + ${exp.amount} + '? The account balance will be corrected.')|">
                                     <button type="submit" class="btn btn-sm btn-ghost" aria-label="Delete"><i data-lucide="trash-2"></i></button>
                                 </form>
                             </td>

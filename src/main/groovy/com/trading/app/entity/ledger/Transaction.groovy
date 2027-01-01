@@ -80,7 +80,11 @@ class Transaction extends MoneyMovement {
     @Formula("(SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id)")
     BigDecimal paidAmount = 0.0
 
-    @Formula("CASE WHEN amount - (SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id) < 0 THEN 0 ELSE amount - (SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id) END")
+    // Credit/debit notes given on this bill: that much of it will never be paid.
+    @Formula("(SELECT COALESCE(SUM(n.amount), 0) FROM credit_debit_note n WHERE n.original_transaction_id = id)")
+    BigDecimal notedAmount = 0.0
+
+    @Formula("GREATEST(0, amount - (SELECT COALESCE(SUM(ph.amount), 0) FROM payment_history ph WHERE ph.transaction_id = id) - (SELECT COALESCE(SUM(n.amount), 0) FROM credit_debit_note n WHERE n.original_transaction_id = id))")
     BigDecimal dueAmount = 0.0
 
     // initialPayment is a transient form-input carrier: controller sets it, TransactionService materializes it
@@ -223,7 +227,7 @@ class Transaction extends MoneyMovement {
      *  via the @Formula columns. */
     def updatePaymentState() {
         this.paidAmount = this.paymentHistory?.sum { it.amount } ?: 0.0G
-        BigDecimal due = (this.amount ?: 0.0G) - this.paidAmount
+        BigDecimal due = (this.amount ?: 0.0G) - this.paidAmount - (this.notedAmount ?: 0.0G)
         this.dueAmount = due < 0 ? 0.0G : due
     }
 

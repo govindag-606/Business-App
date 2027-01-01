@@ -6,6 +6,7 @@ import com.trading.app.entity.account.*
 import com.trading.app.entity.party.*
 import com.trading.app.entity.ledger.*
 import com.trading.app.repository.*
+import com.trading.app.util.Inr
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -56,49 +57,55 @@ class SearchService {
                     title: "${t.type} - ${t.party?.name ?: 'N/A'}",
                     description: "${t.product?.name ?: 'N/A'} • ₹${t.amount}",
                     link: "/transactions/${t.id}/edit",
-                    date: t.transactionDate.toDate()
+                    date: java.sql.Timestamp.valueOf(t.transactionDate)
                 )
             }
 
-            partyRepository.searchByQuery(query).take(MAX_RESULTS).each { p ->
+            partyRepository.searchByQuery(escapedQuery).take(MAX_RESULTS).each { p ->
                 results << new SearchResult(
                     type: "Party",
                     id: p.id,
                     title: p.name,
-                    description: "${p.type} • Outstanding: ₹${p.outstandingBalance ?: 0}",
-                    link: "/parties/${p.id}",
+                    description: "${p.type.name().toLowerCase().capitalize()} • ${balanceText(p)}",
+                    link: "/parties/${p.id}/summary",
                     date: p.dateCreated
                 )
             }
 
-            productRepository.searchByQuery(query).take(MAX_RESULTS).each { prod ->
+            productRepository.searchByQuery(escapedQuery).take(MAX_RESULTS).each { prod ->
                 results << new SearchResult(
                     type: "Product",
                     id: prod.id,
                     title: prod.name,
-                    description: "${prod.unit} • ₹${prod.rate}",
-                    link: "/products",
+                    description: "Sold in ${prod.unit} • GST ${prod.gstRate ?: 0}%",
+                    link: "/products/${prod.id}/edit",
                     date: prod.dateCreated
                 )
             }
 
-            expenseRepository.searchByQuery(query).take(MAX_RESULTS).each { e ->
+            expenseRepository.searchByQuery(escapedQuery).take(MAX_RESULTS).each { e ->
                 results << new SearchResult(
                     type: "Expense",
                     id: e.id,
                     title: e.description,
                     description: "${e.category} • ₹${e.amount}",
-                    link: "/expenses",
-                    date: e.dateCreated
+                    link: "/expenses/${e.id}/edit",
+                    date: java.sql.Timestamp.valueOf(e.expenseDate.atStartOfDay())
                 )
             }
         } catch (Exception e) {
-            log.error("Search failed for query '{}': {}", query, e.message)
-            return []
+            log.error("Search failed for query '{}'", query, e)
+            throw e     // SearchController tells the user; an empty list would read as "not found"
         }
 
         // Sort by date (newest first)
         return results.sort { a, b -> b.date?.compareTo(a.date ?: new Date()) ?: 0 }.take(MAX_RESULTS)
+    }
+
+    private static String balanceText(Party party) {
+        BigDecimal due = party.currentBalance ?: 0.0G      // + = they owe us
+        if (due.signum() == 0) return "Settled"
+        return due.signum() > 0 ? "They owe ₹${new Inr().fmt(due)}" : "You owe ₹${new Inr().fmt(due.abs())}"
     }
 
     static class SearchResult {

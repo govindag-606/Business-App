@@ -52,7 +52,7 @@
                             <td class="text-end" th:text="${'₹' + @inr.fmt(r.asset.cost)}"></td>
                             <td>
                                 <span th:if="${r.asset.depreciationRatePercent != null}"
-                                      th:text="${r.asset.depreciationRatePercent + '% / yr (straight line)'}"></span>
+                                      th:text="${r.asset.depreciationRatePercent + '% / yr'}"></span>
                                 <span th:unless="${r.asset.depreciationRatePercent != null}" class="text-muted">—</span>
                             </td>
                             <td>
@@ -90,8 +90,8 @@
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                                 </div>
                                                 <div class="modal-body">
-                                                    <p class="text-muted small">Current book value: <strong th:text="${'₹' + @inr.fmt(r.value)}"></strong>.
-                                                       Proceeds above/below book value post as Gain/Loss on Sale of Assets.</p>
+                                                    <p class="text-muted small">Current value: <strong th:text="${'₹' + @inr.fmt(r.value)}"></strong>.
+                                                       Selling for more or less than this is recorded as a profit or loss.</p>
                                                     <div class="mb-3">
                                                         <label class="form-label">Disposal date *</label>
                                                         <input type="date" name="disposedOn" class="form-control" required
@@ -100,7 +100,7 @@
                                                     <div class="mb-3">
                                                         <label class="form-label">Proceeds (₹)</label>
                                                         <input type="number" step="0.01" min="0" name="proceeds" class="form-control" value="0">
-                                                        <small class="form-text text-muted">0 = scrapped. Any amount above/below book value posts to Gain/Loss.</small>
+                                                        <small class="form-text text-muted">0 = scrapped. More or less than the current value becomes a profit or loss.</small>
                                                     </div>
                                                     <div class="mb-3">
                                                         <label class="form-label">Received into (required if proceeds > 0)</label>

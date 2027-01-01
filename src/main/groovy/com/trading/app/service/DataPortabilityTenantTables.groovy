@@ -25,6 +25,7 @@ class DataPortabilityTenantTables {
         [name: 'PAYMENT_HISTORY',             fks: ['TRANSACTION_ID': 'TRANSACTION', 'ACCOUNT_ID': 'ACCOUNT']],
         [name: 'EXPENSE',                     fks: ['ACCOUNT_ID': 'ACCOUNT']],
         [name: 'TRANSACTION_RECONCILIATION',  fks: ['TRANSACTION_ID': 'TRANSACTION', 'MATCHED_PAYMENT_ID': 'PAYMENT_HISTORY']],
+        [name: 'CREDIT_DEBIT_NOTE',           fks: ['PARTY_ID': 'PARTY'], softFks: ['ORIGINAL_TRANSACTION_ID': 'TRANSACTION'], optional: true],
         [name: 'DOCUMENT',                    fks: ['PARTY_ID': 'PARTY', 'TRANSACTION_ID': 'TRANSACTION']],
         [name: 'JOURNAL_ENTRY',               fks: [:], optional: true],
         [name: 'JOURNAL_LINE',                fks: ['JOURNAL_ENTRY_ID': 'JOURNAL_ENTRY', 'ACCOUNT_ID': 'ACCOUNT'], optional: true],
@@ -38,10 +39,11 @@ class DataPortabilityTenantTables {
 
     /** JOURNAL_ENTRY.SOURCE_REF is "<kind>:<id>[:suffix]"; which table each kind's id belongs to. */
     static final Map<String, String> SOURCE_REF_TABLES = [
-        accountOpening: 'ACCOUNT', loanRepay: 'ACCOUNT', accountTransfer: 'ACCOUNT_TRANSFER',
+        accountOpening: 'ACCOUNT', loanRepay: 'ACCOUNT', loanReceive: 'ACCOUNT', accountTransfer: 'ACCOUNT_TRANSFER',
         transaction: 'TRANSACTION', advance: 'TRANSACTION', cogs: 'TRANSACTION', inventoryIn: 'TRANSACTION',
         asset: 'ASSET', assetDep: 'ASSET', assetDispose: 'ASSET', cashPayment: 'CASH_PAYMENT',
-        expense: 'EXPENSE', income: 'INCOME', payment: 'PAYMENT_HISTORY', openingStock: 'PRODUCT'
+        expense: 'EXPENSE', income: 'INCOME', payment: 'PAYMENT_HISTORY', openingStock: 'PRODUCT',
+        note: 'CREDIT_DEBIT_NOTE', advanceNet: 'PARTY'
     ]
 
     static List<String> tenantTablesChildrenFirst() {
@@ -50,6 +52,12 @@ class DataPortabilityTenantTables {
 
     static String remapSourceRef(String ref, Map<String, Map<Long, Long>> remap) {
         List<String> parts = ref.split(':', 3) as List
+        // "reverse:entry:<id>" marks a voucher as already reversed; the old id would point at some other voucher.
+        // A reversal is always written after the voucher it reverses, so that one is imported already.
+        if (parts.size() == 3 && parts[0] == 'reverse' && parts[1] == 'entry' && parts[2].isLong()) {
+            Long entryId = remap['JOURNAL_ENTRY']?.get(parts[2] as Long)
+            return entryId == null ? ref : "reverse:entry:${entryId}"
+        }
         String table = SOURCE_REF_TABLES[parts[0]]
         if (table == null || parts.size() < 2 || !parts[1].isLong()) return ref
         Long newId = remap[table]?.get(parts[1] as Long)

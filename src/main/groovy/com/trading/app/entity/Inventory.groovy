@@ -30,7 +30,8 @@ class Inventory {
     Product product
 
     BigDecimal quantity = 0.0
-    BigDecimal averagePrice = 0.0
+    BigDecimal averagePrice = 0.0      // stockValue / quantity, rounded for display
+    BigDecimal stockValue = 0.0        // what this stock is worth in the Inventory ledger
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     @Temporal(TemporalType.TIMESTAMP)

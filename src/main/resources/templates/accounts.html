@@ -217,8 +217,7 @@
                         <label for="fromAccountId" class="form-label small mb-1">From</label>
                         <select class="form-control form-control-sm" id="fromAccountId" name="fromAccountId" required>
                             <option value="">Pick account</option>
-                            <option th:each="a : ${summary.accounts}"
-                                    th:if="${a.account.type?.name() != 'LIABILITY'}" th:value="${a.account.id}"
+                            <option th:each="a : ${summary.assetAccounts}" th:value="${a.account.id}"
                                     th:text="${a.account.accountHolderName + ' (₹' + @inr.fmt(a.balance) + ')'}"></option>
                         </select>
                     </div>
@@ -226,8 +225,7 @@
                         <label for="toAccountId" class="form-label small mb-1">To</label>
                         <select class="form-control form-control-sm" id="toAccountId" name="toAccountId" required>
                             <option value="">Pick account</option>
-                            <option th:each="a : ${summary.accounts}"
-                                    th:if="${a.account.type?.name() != 'LIABILITY'}" th:value="${a.account.id}"
+                            <option th:each="a : ${summary.assetAccounts}" th:value="${a.account.id}"
                                     th:text="${a.account.accountHolderName}"></option>
                         </select>
                     </div>
@@ -270,7 +268,7 @@
                                 <span th:unless="${t.reconciliationStatus?.name() == 'PENDING'}"
                                       class="badge bg-success" th:text="${t.reconciliationStatus?.label}"></span>
                                 <form method="post" th:action="@{/transfers/{id}/delete(id=${t.id})}" style="display:inline"
-                                      onsubmit="return confirm('Delete this transfer and post a reversal in today\'s journal?');">
+                                      onsubmit="return confirm('Delete this transfer? The money will go back to the account it came from.');">
                                     <button type="submit" class="btn btn-sm btn-outline-danger ms-1">
                                         <i data-lucide="trash-2"></i>
                                     </button>
@@ -283,33 +281,6 @@
             <div class="card-footer text-muted small" th:if="${recentTransfers == null or recentTransfers.empty}">
                 No transfers recorded yet.
             </div>
-        </div>
-    </section>
-
-    <!-- Chart of accounts (ledger-driven): Capital, Debtors, Creditors, Sales, Purchases, etc.
-         Previously invisible because the UI filtered by type IN (CASH, BANK, LIABILITY).
-         Balances read from journal_line via LedgerReportService.accountBalance. -->
-    <section th:unless="${summary.chartByCategory == null or summary.chartByCategory.isEmpty()}">
-        <h3 class="d-flex align-items-center gap-2 mb-2"><i data-lucide="list-tree"></i> Chart of Accounts (ledger balances)</h3>
-        <div class="card">
-            <div th:each="categoryEntry : ${summary.chartByCategory}" class="border-bottom">
-                <h6 class="text-muted text-uppercase px-3 pt-3 pb-2" th:text="${categoryEntry.key}">CATEGORY</h6>
-                <table class="table table-sm table-hover">
-                    <thead class="visually-hidden">
-                        <tr>
-                            <th>Account</th>
-                            <th class="text-end">Balance</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="row : ${categoryEntry.value}">
-                            <td th:text="${row.account.accountHolderName}"></td>
-                            <td class="text-end fw-bold text-nowrap" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <div class="card-footer small text-muted">Natural-side balance. Equity/Liability/Income shown as positive on their credit side.</div>
         </div>
     </section>
 </div>

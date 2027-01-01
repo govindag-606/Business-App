@@ -19,7 +19,7 @@
                   th:action="${editingId != null} ? @{'/expenses/' + ${editingId}} : @{/expenses}"
                   method="post">
                 <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger alert-dismissible fade show">
-                    <div th:each="err : ${#fields.allErrors()}" th:text="${err.defaultMessage}"></div>
+                    <div th:each="err : ${#fields.allErrors()}" th:text="${err}"></div>
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
 
@@ -111,7 +111,7 @@
                 <div class="row">
                     <div class="col-12 col-md-4">
                         <div class="mb-3">
-                            <label for="referenceNumber" class="form-label">Voucher No. <span class="text-muted">(optional)</span></label>
+                            <label for="referenceNumber" class="form-label">Reference / Bill no. <span class="text-muted">(optional)</span></label>
                             <input type="text" class="form-control" th:classappend="${#fields.hasErrors('referenceNumber')} ? 'is-invalid'"
                                    id="referenceNumber" th:field="*{referenceNumber}" maxlength="100">
                         </div>

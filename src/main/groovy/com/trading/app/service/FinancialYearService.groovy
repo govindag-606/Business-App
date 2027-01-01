@@ -31,6 +31,7 @@ class FinancialYearService {
     @Autowired UserRepository userRepository
     @Autowired com.trading.app.repository.IncomeRepository incomeRepository
     @Autowired com.trading.app.repository.AccountRepository accountRepository
+    @Autowired com.trading.app.repository.JournalEntryRepository journalEntryRepository
     @Autowired JournalService journalService
     @Autowired LedgerReportService ledgerReportService
     @Autowired org.springframework.cache.CacheManager cacheManager
@@ -80,6 +81,10 @@ class FinancialYearService {
 
         requireFirmOwner()
 
+        // Drawings and opening balances are closed up to the year's end, so an older year closed later would count them twice.
+        String older = financialYearStates().findAll { !it.value && it.key < financialYear }.keySet().min()
+        if (older) throw new IllegalStateException("Close $older first: it is older and still open.")
+
         // Atomic batch update: close all transactions in FY (single UPDATE statement)
         int txnsClosed = transactionRepository.closeFinancialYear(financialYear)
 
@@ -94,6 +99,10 @@ class FinancialYearService {
         // close Drawings into Capital. After this, I/E accounts show zero balance for
         // the closed FY, equity accounts carry forward.
         postClosingJournals(financialYear, fyEndDate)
+        journalEntryRepository.closeBetween(fyStart(financialYear), fyEndDate)
+        if (!financialYearStates()[financialYear]) {
+            throw new IllegalStateException("There is nothing to close in $financialYear: nothing is recorded in that year.")
+        }
         evictClosedYearsAfterCommit()
     }
 
@@ -157,8 +166,9 @@ class FinancialYearService {
         }
 
         // 2. Close Drawings into Capital (if drawings non-zero)
+        // accountBalance is credit-positive for equity; money taken out sits on the debit side.
         BigDecimal drawingsBalance = ledgerReportService.accountBalance(
-            drawings, LocalDate.of(1900,1,1), fyEndDate)
+            drawings, LocalDate.of(1900,1,1), fyEndDate).negate()
         if (drawingsBalance.signum() > 0) {
             journalService.post(
                 com.trading.app.entity.ledger.VoucherType.JOURNAL,
@@ -222,14 +232,15 @@ class FinancialYearService {
         return financialYearStates().findAll { !it.value && today.isAfter(fyEnd(it.key)) }.keySet().sort()
     }
 
-    /** financialYear → true if any transaction, expense or income row of that year is closed. */
+    /** financialYear → true if any transaction, expense, income or voucher of that year is closed. */
     private Map<String, Boolean> financialYearStates() {
         Map<String, Boolean> closedByYear = [:]
+        Closure add = { String fy, Object closed -> closedByYear[fy] = (closedByYear[fy] ?: false) || (closed as Boolean) }
         [transactionRepository, expenseRepository, incomeRepository].each { repo ->
-            repo.findFinancialYearClosedFlags().each { Object[] row ->
-                String fy = row[0] as String
-                closedByYear[fy] = (closedByYear[fy] ?: false) || (row[1] as Boolean)
-            }
+            repo.findFinancialYearClosedFlags().each { Object[] row -> add(row[0] as String, row[1]) }
+        }
+        journalEntryRepository.findMonthClosedFlags().each { Object[] row ->
+            add(FinancialYears.labelOf(LocalDate.of(row[0] as int, row[1] as int, 1)), row[2])
         }
         return closedByYear
     }

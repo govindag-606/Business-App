@@ -50,13 +50,7 @@ class AccountTransferService {
         }
         // Loans never move through a plain transfer: a repayment may carry interest (P&L) and a
         // drawdown is new borrowing, not your own money. Use "Loan Repaid" / "Loan Received".
-        if (fromAccount.type == com.trading.app.entity.account.AccountType.LIABILITY
-                || toAccount.type == com.trading.app.entity.account.AccountType.LIABILITY) {
-            throw new com.trading.app.exception.ValidationException(
-                "Transfers move money between your Cash and Bank accounts only. " +
-                "For a loan, use 'Loan Repaid' (to pay, with interest) or 'Loan Received' (new borrowing)."
-            )
-        }
+        [fromAccount, toAccount].each { AccountService.requireMoneyAccount(it, "Transfer between your own accounts") }
 
         LocalDate effectiveDate = transferDate ?: LocalDate.now()
         String fy = financialYearService.calculateFinancialYear(effectiveDate)

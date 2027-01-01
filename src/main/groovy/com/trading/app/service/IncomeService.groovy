@@ -55,12 +55,8 @@ class IncomeService {
     }
 
     Income createIncome(Income income) {
-        if (income.account == null)
-            throw new ValidationException("Income account is required — balances cannot reconcile without it.")
-        if (income.account.type == com.trading.app.entity.account.AccountType.LIABILITY)
-            throw new ValidationException(
-                "Income cannot be booked against a LIABILITY account ('${income.account.accountHolderName}'). " +
-                "To record a new loan, create the LIABILITY account with an opening balance and transfer the funds to Cash/Bank.")
+        AccountService.requireMoneyAccount(income.account, "Income")
+        inputValidator.validateAmount(income.amount)
         inputValidator.validateDescription(income.description, "Description")
 
         if (!income.financialYear) {
@@ -86,7 +82,7 @@ class IncomeService {
     //   Other         → Dr <bank-or-cash> / Cr <income ledger>
     //
     // Silent-skip + log on failure — Phase 1b must not break the save path.
-    private void postJournalForIncome(Income income) {
+    private void postJournalForIncome(Income income, LocalDate date = income.incomeDate) {
         String ledgerName = CATEGORY_TO_LEDGER_NAME[income.category]
         if (ledgerName == null) {
             throw new ValidationException("Unmapped income category: ${income.category}")
@@ -103,14 +99,16 @@ class IncomeService {
         ]
         journalService.post(
             VoucherType.RECEIPT,
-            income.incomeDate,
-            income.description ?: "${income.category.name()}",
+            date,
+            narration(income),
             lines,
             null,
             "income:${income.id}" as String,
-            income.financialYear
+            financialYearService.calculateFinancialYear(date)
         )
     }
+
+    private static String narration(Income income) { income.description ?: income.category.name() }
 
     /**
      * NEW-K (owner-approved 2026-12-30): edit an open income row in place; its journal is
@@ -125,12 +123,13 @@ class IncomeService {
                 "Cannot edit income from closed financial year ${existing.financialYear}."
             )
         }
-        if (updates.account == null)
-            throw new ValidationException("Income account is required.")
+        AccountService.requireMoneyAccount(updates.account, "Income")
+        inputValidator.validateAmount(updates.amount)
         inputValidator.validateDescription(updates.description, "Description")
 
-        LocalDate today = LocalDate.now()
-        journalService.reverseBySourceRef("income:${id}" as String, today, financialYearService.calculateFinancialYear(today))
+        boolean moneyChanged = existing.amount.compareTo(updates.amount) != 0 ||
+            existing.category != updates.category || existing.account?.id != updates.account.id
+        LocalDate movedTo = existing.incomeDate != updates.incomeDate ? updates.incomeDate : null
 
         existing.incomeDate       = updates.incomeDate
         existing.amount           = updates.amount
@@ -147,7 +146,7 @@ class IncomeService {
             )
         }
         def saved = incomeRepository.save(existing)
-        postJournalForIncome(saved)
+        journalService.correct("income:${id}" as String, narration(saved), moneyChanged, movedTo) { LocalDate on -> postJournalForIncome(saved, on) }
         return saved
     }
 

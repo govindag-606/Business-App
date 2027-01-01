@@ -4,82 +4,109 @@
 <body>
 <div class="content">
     <div class="page-header">
-        <h1>Balance Sheet</h1>
-        <form method="get" class="d-flex gap-2">
-            <input type="date" name="asOf" class="form-control" th:value="${bs.asOf}">
-            <button type="submit" class="btn btn-primary text-nowrap">As of</button>
-        </form>
+        <div>
+            <h1>Balance Sheet</h1>
+            <div class="page-subtitle" th:text="|What the business owns and owes on ${#temporals.format(bs.asOf, 'dd MMM yyyy')}|"></div>
+        </div>
+        <div class="page-actions">
+            <form method="get" class="d-flex gap-2">
+                <input type="hidden" name="view" value="detail" th:if="${detail}">
+                <input type="date" name="asOf" class="form-control" th:value="${bs.asOf}" aria-label="As of date">
+                <button type="submit" class="btn btn-primary text-nowrap">As of</button>
+            </form>
+            <a th:unless="${detail}" th:href="@{/balance-sheet(asOf=${bs.asOf}, view='detail')}" class="btn btn-outline-secondary"><i data-lucide="list-tree"></i> Accountant view</a>
+            <a th:if="${detail}" th:href="@{/balance-sheet(asOf=${bs.asOf})}" class="btn btn-outline-secondary"><i data-lucide="eye"></i> Simple view</a>
+            <a th:if="${canExport}" th:href="@{/balance-sheet/export(asOf=${bs.asOf})}" class="btn btn-outline-secondary"><i data-lucide="download"></i> CSV</a>
+        </div>
     </div>
 
-    <div th:if="${bs.imbalance != null and bs.imbalance.signum() != 0}" class="alert alert-warning">
+    <div th:if="${bs.imbalance.signum() != 0}" class="alert alert-warning">
         <i data-lucide="alert-triangle"></i>
         <span>Books are off by <strong th:text="${'₹' + @inr.fmt(bs.imbalance.abs())}"></strong>.
         This means a journal entry didn't balance — run <a th:href="@{/trial-balance}">Trial Balance</a> to find it.</span>
     </div>
 
-    <div class="row">
-        <!-- ASSETS -->
+    <!-- SIMPLE -->
+    <div class="row" th:unless="${detail}">
         <div class="col-md-6 col-12 mb-3">
             <div class="card">
-                <div class="card-header text-uppercase text-muted">What you own (Assets)</div>
+                <div class="card-header text-uppercase text-muted">What you own</div>
                 <table class="table table-sm mb-0">
                     <tbody>
-                        <tr th:each="row : ${bs.assets}">
-                            <td th:text="${row.account.accountHolderName}"></td>
-                            <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                        <tr th:each="line : ${statement.own}">
+                            <td th:text="${line.label}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(line.amount)}"></td>
                         </tr>
-                        <tr th:if="${bs.assets.empty}"><td colspan="2" class="text-muted text-center">No assets.</td></tr>
+                        <tr th:if="${statement.own.empty}"><td colspan="2" class="text-muted text-center">Nothing recorded yet.</td></tr>
                     </tbody>
                     <tfoot>
-                        <tr><td><strong>Total Assets</strong></td>
-                            <td class="text-end"><strong th:text="${'₹' + @inr.fmt(bs.assetTotal)}"></strong></td></tr>
+                        <tr><td>Total you own</td><td class="text-end" th:text="${'₹' + @inr.fmt(bs.assetTotal)}"></td></tr>
                     </tfoot>
                 </table>
             </div>
         </div>
-        <!-- LIABILITIES + EQUITY -->
         <div class="col-md-6 col-12 mb-3">
             <div class="card mb-3">
-                <div class="card-header text-uppercase text-muted">What you owe (Liabilities)</div>
+                <div class="card-header text-uppercase text-muted">What you owe</div>
                 <table class="table table-sm mb-0">
                     <tbody>
-                        <tr th:each="row : ${bs.liabilities}">
-                            <td th:text="${row.account.accountHolderName}"></td>
-                            <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
+                        <tr th:each="line : ${statement.owe}">
+                            <td th:text="${line.label}"></td>
+                            <td class="text-end" th:text="${'₹' + @inr.fmt(line.amount)}"></td>
                         </tr>
-                        <tr th:if="${bs.liabilities.empty}"><td colspan="2" class="text-muted text-center">No liabilities.</td></tr>
+                        <tr th:if="${statement.owe.empty}"><td colspan="2" class="text-muted text-center">You owe nothing.</td></tr>
                     </tbody>
                     <tfoot>
-                        <tr><td><strong>Total Liabilities</strong></td>
-                            <td class="text-end"><strong th:text="${'₹' + @inr.fmt(bs.liabilityTotal)}"></strong></td></tr>
+                        <tr><td>Total you owe</td><td class="text-end" th:text="${'₹' + @inr.fmt(bs.liabilityTotal)}"></td></tr>
                     </tfoot>
                 </table>
             </div>
             <div class="card">
-                <div class="card-header text-uppercase text-muted">What's yours (Equity / Net Worth)</div>
+                <div class="card-header text-uppercase text-muted">What's yours</div>
                 <table class="table table-sm mb-0">
                     <tbody>
-                        <tr th:each="row : ${bs.equity}">
-                            <td th:text="${row.account.accountHolderName}"></td>
-                            <td class="text-end" th:text="${'₹' + @inr.fmt(row.balance)}"></td>
-                        </tr>
-                        <tr th:if="${bs.priorPeriodProfit != 0}"><td>Profit of earlier years (not yet closed)</td>
-                            <td class="text-end" th:text="${'₹' + @inr.fmt(bs.priorPeriodProfit)}"></td></tr>
-                        <tr><td>Current period profit</td>
-                            <td class="text-end" th:text="${'₹' + @inr.fmt(bs.currentPeriodProfit)}"></td></tr>
+                        <tr th:if="${bs.priorPeriodProfit != 0}"><td th:text="${bs.priorPeriodProfit > 0} ? 'Includes profit of earlier years (not closed yet)' : 'After loss of earlier years (not closed yet)'"></td>
+                            <td class="text-end" th:text="${(bs.priorPeriodProfit < 0 ? '− ₹' : '₹') + @inr.fmt(bs.priorPeriodProfit.abs())}"></td></tr>
+                        <tr th:if="${bs.currentPeriodProfit != 0}">
+                            <td th:text="${bs.currentPeriodProfit > 0} ? 'Includes profit this year' : 'After loss this year'"></td>
+                            <td class="text-end" th:text="${(bs.currentPeriodProfit < 0 ? '− ₹' : '₹') + @inr.fmt(bs.currentPeriodProfit.abs())}"></td></tr>
                     </tbody>
                     <tfoot>
-                        <tr><td><strong>Net Worth</strong></td>
-                            <td class="text-end"><strong th:text="${'₹' + @inr.fmt(bs.netWorth)}"></strong></td></tr>
+                        <tr><td><strong>Net worth</strong>
+                                <div class="text-muted small fw-normal">What you own − what you owe: what the business is truly worth.</div></td>
+                            <td class="text-end align-top"><strong th:text="${'₹' + @inr.fmt(bs.netWorth)}"></strong></td></tr>
                     </tfoot>
                 </table>
             </div>
         </div>
     </div>
 
-    <p class="text-muted small">
-        Assets = Liabilities + Net Worth. If these don't match, your books don't balance.
-    </p>
+    <!-- ACCOUNTANT: Tally groups -->
+    <div class="row" th:if="${detail}">
+        <div class="col-md-6 col-12 mb-3"
+             th:each="side : ${ {{'Liabilities', statement.liabilityHeads, bs.liabilityTotal + bs.netWorth}, {'Assets', statement.assetHeads, bs.assetTotal}} }">
+            <div class="card">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th th:text="${side[0]}"></th><th class="text-end">Ledger</th><th class="text-end">Total</th></tr></thead>
+                    <tbody th:each="head : ${side[1]}">
+                        <tr><td><strong th:text="${head.name}"></strong></td><td></td>
+                            <td class="text-end"><strong th:text="${@inr.fmt(head.total)}"></strong></td></tr>
+                        <th:block th:each="group : ${head.groups}">
+                            <tr th:if="${group.name != head.name}"><td class="ps-3 fw-semibold" th:text="${group.name}"></td><td></td>
+                                <td class="text-end text-muted" th:text="${@inr.fmt(group.total)}"></td></tr>
+                            <tr th:each="ledger : ${group.ledgers}">
+                                <td style="padding-left: 28px;">
+                                    <a th:if="${ledger.accountId != null}" th:href="@{/account-ledger/{id}(id=${ledger.accountId})}" th:text="${ledger.name}"></a>
+                                    <span th:if="${ledger.accountId == null}" th:text="${ledger.name}"></span>
+                                </td>
+                                <td class="text-end" th:text="${@inr.fmt(ledger.amount)}"></td><td></td></tr>
+                        </th:block>
+                    </tbody>
+                    <tfoot><tr><td>Total</td><td></td><td class="text-end" th:text="${@inr.fmt(side[2])}"></td></tr></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>
 </body>
 </html>

@@ -153,10 +153,6 @@ class TransactionController {
 
         // validateLocalDate rejects malformed and future dates; blank means today.
         LocalDate date = transactionDate?.trim() ? inputValidator.validateLocalDate(transactionDate) : LocalDate.now()
-        String fy = financialYearService.calculateFinancialYear(date)
-        if (financialYearService.getClosedFinancialYears().contains(fy))
-            throw new ValidationException("Transaction date ${date} falls in closed financial year ${fy}.")
-
         def payment = new BaseTransactionForm(amountReceivedNow: amountReceivedNow, paymentSource: paymentSource)
         payment.applyPaymentSource()
         BigDecimal paidAmount = payment.initialAmount
@@ -182,9 +178,6 @@ class TransactionController {
             customerPhone   : partyEntity.isWalkIn ? (customerPhone?.trim() ?: null) : null
         )
 
-        autoSaveAddress(shippingAddress)
-        autoSaveAddress(dispatchFrom)
-
         inputValidator.validateTransaction(transaction)
         validateInvoiceTerms(transaction)
         transactionValidator.validateInitialPayment(paidAmount, 0.0)
@@ -203,6 +196,8 @@ class TransactionController {
         // ponytail: must use returned managed entity — @Version=0L default makes Spring Data treat the
         // passed-in instance as non-new, so save() goes through merge() and leaves the passed-in id null.
         def created = transactionService.createTransaction(transaction, advance, acctId)
+        autoSaveAddress(shippingAddress)      // only once the bill is saved
+        autoSaveAddress(dispatchFrom)
 
         // Primary bill (0 or 1) — becomes what View Invoice serves.
         if (billFile && !billFile.empty) {
@@ -238,10 +233,9 @@ class TransactionController {
     String editTransactionForm(@PathVariable("id") Long id, Model model) {
         def transaction = transactionService.findById(id)
         if (transaction == null) throw new InvalidTransactionException("Transaction not found: $id")
-        def initialPayment = transaction.paymentHistory?.find { it.remarks == TransactionService.INITIAL_PAYMENT_REMARK }
+        def initialPayment = transactionService.initialPaymentOf(transaction)
         def initialAmount     = initialPayment?.amount ?: 0.0
         def initialAccountId  = initialPayment?.account?.id
-        def existingAdvance   = transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0
         def primaryBill = documentService.getPrimaryBill(id)
         def supportingDocs = documentService.getSupportingDocs(id)
 
@@ -274,7 +268,7 @@ class TransactionController {
         model.addAttribute("accounts",          accountService.getAssetAccounts())
         model.addAttribute("initialAmount",     initialAmount)
         model.addAttribute("initialAccountId",  initialAccountId)
-        model.addAttribute("existingAdvanceUsed", existingAdvance)
+        model.addAttribute("initialPaymentId",  initialPayment?.id)
         model.addAttribute("primaryBill",       primaryBill)
         model.addAttribute("supportingDocs",    supportingDocs)
         model.addAttribute("savedAddresses",    savedAddressRepository.findAllByOrderByLabelAsc())
@@ -338,9 +332,6 @@ class TransactionController {
         transactionDetails.dispatchFrom = form.dispatchFrom?.trim() ?: null
         transactionDetails.customerName = resolvedCustomerName
         transactionDetails.customerPhone = resolvedCustomerPhone
-        autoSaveAddress(form.shippingAddress)
-        autoSaveAddress(form.dispatchFrom)
-
         inputValidator.validateTransaction(transactionDetails)
         validateInvoiceTerms(transactionDetails)
         if (form.initialAmount != null) {
@@ -354,6 +345,8 @@ class TransactionController {
             id, transactionDetails, newParty.id, form.productId,
             form.initialAmount, initialAccountId
         )
+        autoSaveAddress(form.shippingAddress)
+        autoSaveAddress(form.dispatchFrom)
         redirectAttributes.addFlashAttribute("success", "Transaction updated successfully!")
         return "redirect:/transactions"
     }

@@ -9,9 +9,6 @@
         /* app.css cell rules outrank .text-end/.text-center and do not define the row tints */
         .table th.text-end, .table td.text-end { text-align: right; }
         .table td.text-center { text-align: center; }
-        .table tr.table-success td:first-child { box-shadow: inset 3px 0 0 var(--success); }
-        .table tr.table-danger td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
-        .table tr.table-light td { background: var(--surface-2); }
         @media print {
             .navbar, .sidebar, nav.nav, .no-print { display: none !important; }
             .col-md-10 { width: 100% !important; max-width: 100% !important; flex: 0 0 100% !important; }
@@ -25,7 +22,7 @@
     <div class="page-header">
         <div>
             <h1>Party Ledger</h1>
-            <p class="page-subtitle">Running balance includes the opening balance: Dr = they owe us, Cr = we owe them.</p>
+            <p class="page-subtitle">Running balance includes the opening balance and says who owes whom.</p>
         </div>
         <div class="page-actions">
             <button class="btn btn-secondary no-print" onclick="window.print()">
@@ -50,11 +47,11 @@
             </div>
             <!-- Opening Balance Summary -->
             <div class="text-end">
-                <div class="small text-muted">Opening Advance</div>
+                <div class="small text-muted">Opening balance</div>
                 <div class="h3">
-                    <span th:if="${ledger.summary.openingBalance == 0}" class="text-muted">No opening balance</span>
-                    <span th:if="${ledger.summary.openingBalance != 0}"
-                          th:classappend="${ledger.summary.openingBalanceClass}">₹<th:block th:text="${@inr.fmt(ledger.summary.openingBalance.abs())}"></th:block></span>
+                    <span th:if="${ledger.summary.openingBalance == 0}" class="text-muted">None</span>
+                    <span th:if="${ledger.summary.openingBalance != 0}" th:classappend="${ledger.summary.openingBalance > 0} ? 'text-success' : 'text-danger'"
+                          th:text="|₹${@inr.fmt(ledger.summary.openingBalance.abs())} ${ledger.summary.openingBalance > 0 ? '(they owe)' : '(we owe)'}|"></span>
                 </div>
             </div>
         </div>
@@ -76,16 +73,15 @@
                 </thead>
 
                 <tbody>
-                <tr th:each="entry : ${ledger.entries}"
-                    th:classappend="${entry['rowClass']}">
-                    <td class="text-muted text-nowrap" th:text="${entry.isOpening ? 'Opening' : entry.dateDisplay}"></td>
+                <tr th:each="entry : ${ledger.entries}">
+                    <td class="text-muted text-nowrap" th:text="${entry.dateDisplay}"></td>
                     <td th:text="${entry.description}"></td>
                     <td class="text-end text-nowrap" th:classappend="${entry.debit &gt; 0} ? 'bg-success-subtle'"
                         th:text="${entry.debit &gt; 0 ? '₹' + @inr.fmt(entry.debit) : '-'}"></td>
                     <td class="text-end text-nowrap" th:classappend="${entry.credit &gt; 0} ? 'bg-danger-subtle'"
                         th:text="${entry.credit &gt; 0 ? '₹' + @inr.fmt(entry.credit) : '-'}"></td>
                     <td class="text-end fw-bold text-nowrap"
-                        th:text="${entry.runningBalance == 0 ? 'Nil' : '₹' + @inr.fmt(entry.runningBalance.abs()) + (entry.runningBalance > 0 ? ' Dr' : ' Cr')}"></td>
+                        th:text="${entry.runningBalance == 0 ? 'Nil' : '₹' + @inr.fmt(entry.runningBalance.abs()) + (entry.runningBalance > 0 ? ' (they owe)' : ' (we owe)')}"></td>
                 </tr>
 
                 <tr th:if="${ledger.entries.empty}">
@@ -100,17 +96,20 @@
     </div>
 
     <div class="grid-stats mt-4">
-        <div class="card stat-card" style="margin: 0;">
-            <div class="stat-label">Outstanding Balance</div>
-            <div class="stat-value">
-                <span class="text-danger" th:text="${ledger.entries.isEmpty() ? 'Nil' : (ledger.entries[ledger.entries.size() - 1]['invoiceDue'] == 0 ? 'Nil' : '₹' + @inr.fmt(ledger.entries[ledger.entries.size() - 1]['invoiceDue']))}"></span>
-            </div>
+        <div class="card stat-card">
+            <div class="stat-label">Unpaid bills</div>
+            <div class="stat-value" th:classappend="${ledger.summary.billsDue > 0} ? 'text-success' : (${ledger.summary.billsDue < 0} ? 'text-danger' : '')"
+                 th:text="${ledger.summary.billsDue == 0} ? 'Nil' : |₹${@inr.fmt(ledger.summary.billsDue.abs())} ${ledger.summary.billsDue > 0 ? '(they owe)' : '(we owe)'}|"></div>
         </div>
-        <div class="card stat-card" style="margin: 0;">
-            <div class="stat-label">Advance Balance</div>
-            <div class="stat-value">
-                <span th:classappend="${ledger.summary.advanceBalanceClass}" th:text="${ledger.summary.advanceRemaining == 0 ? 'Nil' : '₹' + @inr.fmt(ledger.summary.advanceRemaining)}"></span>
-            </div>
+        <div class="card stat-card">
+            <div class="stat-label">Advance or old balance</div>
+            <div class="stat-value" th:classappend="${ledger.summary.advance > 0} ? 'text-success' : (${ledger.summary.advance < 0} ? 'text-danger' : '')"
+                 th:text="${ledger.summary.advance == 0} ? 'Nil' : |₹${@inr.fmt(ledger.summary.advance.abs())} ${ledger.summary.advance > 0 ? '(they owe)' : '(we owe)'}|"></div>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label">Balance today</div>
+            <div class="stat-value" th:classappend="${ledger.summary.balance > 0} ? 'text-success' : (${ledger.summary.balance < 0} ? 'text-danger' : '')"
+                 th:text="${ledger.summary.balance == 0} ? 'Nil' : |₹${@inr.fmt(ledger.summary.balance.abs())} ${ledger.summary.balance > 0 ? '(they owe)' : '(we owe)'}|"></div>
         </div>
     </div>
 

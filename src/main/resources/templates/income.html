@@ -22,7 +22,7 @@
         <tbody th:unless="${entries.isEmpty()}">
           <tr th:each="e : ${entries}">
             <td class="text-nowrap" th:text="${#temporals.format(e.incomeDate, 'dd MMM yyyy')}"></td>
-            <td><span class="badge bg-secondary" th:text="${e.category}"></span></td>
+            <td><span class="badge bg-secondary" th:text="${ {'OWNER_CAPITAL':'Owner Capital','BANK_INTEREST':'Bank Interest','REFUND':'Refund','ASSET_SALE':'Asset Sale','MISC':'Miscellaneous'}.get(e.category.name()) ?: e.category.name() }"></span></td>
             <td th:text="${e.description}"></td>
             <td th:text="${e.receivedFrom ?: '—'}"></td>
             <td th:text="${e.account?.accountHolderName ?: '—'}"></td>
@@ -32,7 +32,7 @@
                  class="btn btn-sm btn-ghost" aria-label="Edit"><i data-lucide="edit-3"></i></a>
               <form th:action="@{/income/{id}/delete(id=${e.id})}" method="post" class="d-inline"
                     th:data-amount="${e.amount}"
-                    onsubmit="return confirm('Delete income of ₹' + this.dataset.amount + '? A reversal will be posted in today\'s journal.')">
+                    onsubmit="return confirm('Delete income of ₹' + this.dataset.amount + '? The account balance will be corrected.')">
                 <button type="submit" class="btn btn-sm btn-ghost" aria-label="Delete"><i data-lucide="trash-2"></i></button>
               </form>
             </td>

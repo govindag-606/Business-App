@@ -123,7 +123,7 @@
                                         th:text="${acc.accountHolderName + ' (' + acc.type + ')'}">
                                 </option>
                             </select>
-                            <div class="form-text">Cash or Bank account this payment moves through. Use Reference Number for cheque no / UTR.</div>
+                            <div class="form-text">Cash or Bank account this payment moves through. Use Reference Number for a cheque or transfer number.</div>
                         </div>
 
                         <div class="row">
@@ -148,7 +148,7 @@
                             <label for="description" class="form-label">Description *</label>
                             <input type="text" class="form-control" id="description" name="description" required
                                    minlength="3" maxlength="500"
-                                   placeholder="Advance payment for future transactions...">
+                                   placeholder="What is this payment for?">
                         </div>
 
                         <div class="cp-note mb-4">

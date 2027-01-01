@@ -64,7 +64,7 @@
                             <td class="num text-muted" th:text="${'₹' + @inr.fmt(item.averagePrice)}"></td>
                             <td class="num fw-bold" th:text="${'₹' + @inr.fmt(item.stockValue)}"></td>
                             <td><span th:if="${item.lowStock}" class="badge bg-warning">Reorder</span></td>
-                            <td class="small text-muted text-nowrap" th:text="${item.lastUpdated != null ? #dates.format(item.lastUpdated, 'dd MMM yyyy HH:mm:ss') : '—'}"></td>
+                            <td class="small text-muted text-nowrap" th:text="${item.lastUpdated != null ? #dates.format(item.lastUpdated, 'dd MMM yyyy') : '—'}"></td>
                         </tr>
                         <tr th:if="${inventory.empty}">
                             <td colspan="8" class="empty-state">No inventory items found</td>

@@ -41,6 +41,9 @@ class DataPortabilityService {
     @Autowired(required = false)
     Flyway flyway
 
+    @Autowired(required = false)
+    org.springframework.cache.CacheManager cacheManager
+
     DataPortabilityService(DataSource dataSource) {
         this.dataSource = dataSource
     }
@@ -494,6 +497,8 @@ class DataPortabilityService {
     }
 
     private void evictPooledConnections() {
+        // e.g. the list of closed years: a backup from before the close opens the year again
+        cacheManager?.cacheNames?.each { cacheManager.getCache(it)?.clear() }
         if (dataSource instanceof HikariDataSource) {
             ((HikariDataSource) dataSource).getHikariPoolMXBean()?.softEvictConnections()
         }
@@ -547,7 +552,7 @@ class DataPortabilityService {
                         File csv = new File(tmpDir, "${t}.csv")
                         // Filter each dump by owner. H2's CSVWRITE returns a numeric count; we ignore it.
                         s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', " +
-                                  "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE FIRM_ID = ${safeOwnerId}')")
+                                  "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE FIRM_ID = ${safeOwnerId} ORDER BY ID')")   // parents before the rows that point back at them
                     }
                     // AC-2 2026-12-31: every user attached to this firm is exported (filter by firm_id).
                     // Restore keeps a 1:N firm → users relationship intact.
@@ -613,8 +618,9 @@ class DataPortabilityService {
                     dataSource.connection.withCloseable { conn ->
                         conn.autoCommit = false
                         try {
+                            requireFreeLogins(conn, tmpDir, targetFirmId)
                             purgeFirm(conn, tmpDir, targetFirmId)
-                            purgeSubUsers(conn, targetFirmId)
+                            if (new File(tmpDir, "APP_USER.csv").exists()) purgeSubUsers(conn, targetFirmId)
                             importSubUsersFromCsv(conn, tmpDir, targetFirmId, remap)
                             TENANT_TABLES.each { tableSpec ->
                                 importTableFromCsv(conn, tmpDir, tableSpec, targetFirmId, remap)
@@ -627,6 +633,7 @@ class DataPortabilityService {
                     }
                 } catch (Exception e) {
                     if (txRollbackFailed) rollbackFromSnapshot(snapshot, e)
+                    if (e instanceof IllegalStateException) throw e
                     throw new ValidationException("Firm import failed and rolled back: ${e.message}", e)
                 }
                 // SG67: attachments are side data (files on disk), restored after the TX commits.
@@ -698,11 +705,17 @@ class DataPortabilityService {
         }
     }
 
-    /** Delete existing rows for targetFirmId, children first. A table an older bundle lacks is left alone. */
+    /**
+     * Delete existing rows for targetFirmId, children first. An older bundle may lack a table: its rows still go when they
+     * point at records being replaced (a note at its bill), and stay when they stand alone (addresses, bill counter)
+     * or belong to the logins, which such a bundle does not replace either.
+     */
+    private static final Set<String> STAND_ALONE_TABLES = ['SAVED_ADDRESS', 'INVOICE_COUNTER', 'USER_CAPABILITY', 'PERMISSION_AUDIT'] as Set
+
     private void purgeFirm(java.sql.Connection conn, File tmpDir, Long targetFirmId) {
         // Table name is a constant from TENANT_TABLES; owner id is bound via `?`.
         TENANT_TABLES.reverse().each { t ->
-            if (t.optional && !new File(tmpDir, "${t.name}.csv").exists()) return
+            if (STAND_ALONE_TABLES.contains(t.name) && !new File(tmpDir, "${t.name}.csv").exists()) return
             conn.prepareStatement("DELETE FROM \"PUBLIC\".\"${t.name}\" WHERE FIRM_ID = ?").withCloseable { ps ->
                 ps.setLong(1, targetFirmId)
                 ps.executeUpdate()
@@ -716,6 +729,24 @@ class DataPortabilityService {
         conn.prepareStatement("DELETE FROM \"PUBLIC\".\"APP_USER\" WHERE FIRM_ID = ?").withCloseable { ps ->
             ps.setLong(1, targetFirmId)
             ps.executeUpdate()
+        }
+    }
+
+    /** Logins are unique across firms, so a backup cannot go into firm B while firm A still uses the same logins. */
+    private static void requireFreeLogins(java.sql.Connection conn, File tmpDir, Long targetFirmId) {
+        File csvFile = new File(tmpDir, "APP_USER.csv")
+        if (!csvFile.exists()) return
+        def format = org.apache.commons.csv.CSVFormat.RFC4180.builder().setHeader().setSkipHeaderRecord(true).build()
+        List<String> logins = org.apache.commons.csv.CSVParser.parse(csvFile, java.nio.charset.StandardCharsets.UTF_8, format)
+            .withCloseable { parser -> parser.records.collect { it.get("USERNAME") } }
+        conn.prepareStatement("SELECT 1 FROM \"PUBLIC\".\"APP_USER\" WHERE USERNAME = ? AND (FIRM_ID IS NULL OR FIRM_ID <> ?)").withCloseable { ps ->
+            logins.each { String login ->
+                ps.setString(1, login)
+                ps.setLong(2, targetFirmId)
+                ps.executeQuery().withCloseable { found ->
+                    if (found.next()) throw new IllegalStateException("The login '${login}' in this backup is still used by another firm here. Restore the backup into that firm, or delete that firm first.")
+                }
+            }
         }
     }
 

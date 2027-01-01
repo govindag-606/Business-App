@@ -136,7 +136,7 @@
                                 <label for="discountAmount" class="form-label">Discount (₹)</label>
                                 <input type="number" class="form-control" id="discountAmount" th:field="*{discountAmount}"
                                        step="0.01" min="0">
-                                <div class="form-text">Pre-tax, line-level.</div>
+                                <div class="form-text">Applied before tax.</div>
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -180,7 +180,7 @@
                         </thead>
                         <tbody>
                             <tr th:each="payment : ${transaction.paymentHistory}"
-                                th:attr="data-payment-amount=${payment.amount},data-payment-mode=${payment.paymentMode},data-payment-remarks=${payment.remarks}">
+                                th:attr="data-payment-amount=${payment.amount},data-initial=${payment.id == initialPaymentId}">
                                 <td th:text="${#temporals.format(payment.paymentDate, 'dd MMM yyyy')}"></td>
                                 <td style="text-align: right;" th:text="${'₹' + @inr.fmt(payment.amount)}"></td>
                                 <td><span class="badge bg-secondary" th:text="${payment.paymentMode}"></span></td>
@@ -441,15 +441,14 @@
             var transactionAmount = [[${transaction.amount}]];
             var transactionPaid = [[${transaction.paidAmount}]];
             var transactionDue = [[${transaction.dueAmount}]];
-            var existingAdvanceUsed = [[${existingAdvanceUsed}]] || 0;
+            var notedAmount = [[${transaction.notedAmount}]] || 0;      // credit / debit notes on this bill
             var currentTransactionId = [[${transaction.id}]];  // SINGLE SOURCE OF TRUTH
         </script>
 
         <script>
             // Stock validation variables
             let currentProductId = null;
-            let availableForEdit = 0;
-            let partyAdvanceTotal = existingAdvanceUsed || 0;  // ponytail: seed with already-applied advance so initial max doesn't reject pre-filled value before /available-advance fetch returns
+            let availableForEdit = null;      // unknown until the stock has been read
             let existingTransactionQty = 0;
             let currentStock = 0;
             let stockUnit = 'KG';
@@ -566,43 +565,30 @@ function hideStockInfo() {
     const totalAmount = taxable + gst;
 
     const initialInput = parseFloat(document.getElementById('initialAmount').value) || 0;
-    const useAdvance = document.getElementById('useAdvanceEdit').checked;
-    const advanceInput = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
 
     // Calculate payments from history using data attributes (not HTML parsing)
     let otherPaymentsTotal = 0;
     document.querySelectorAll('.payment-history-table tbody tr').forEach(row => {
         const amount = parseFloat(row.getAttribute('data-payment-amount')) || 0;
-        const mode = row.getAttribute('data-payment-mode') || '';
-        const remarks = row.getAttribute('data-payment-remarks') || '';
 
-        // Skip initial (identified by remarks) and advance payments — handled separately via form fields
-        if (remarks !== 'Initial payment' && mode !== 'ADVANCE') {
+        // The initial payment is counted from its own field above.
+        if (row.dataset.initial !== 'true') {
             otherPaymentsTotal += amount;
         }
     });
 
-    // MAX INITIAL = totalAmount - other payments - advance being used
-    let maxInitial = totalAmount - otherPaymentsTotal - (useAdvance ? advanceInput : 0);
+    let maxInitial = totalAmount - otherPaymentsTotal - notedAmount;
     if (maxInitial < 0) maxInitial = 0;
     document.getElementById('maxInitialAmountHelp').innerHTML =
     '<span class="text-muted">Maximum: ₹' + maxInitial.toLocaleString('en-IN',{minimumFractionDigits:2}) + '</span>';
 
-    // MAX ADVANCE — show remaining transaction amount that can be paid via advance
-    // Server validates on submit that total advance doesn't exceed party's balance
-    let maxAdvance = Math.max(0, totalAmount - otherPaymentsTotal - initialInput);
-    document.getElementById('maxAdvanceAmountEdit').textContent =
-        "₹" + maxAdvance.toLocaleString('en-IN',{minimumFractionDigits:2});
-
     // DISPLAY - use payments from history + new changes
     let newInitial = initialInput;
-    let newAdvance = useAdvance ? advanceInput : 0;
 
     let totalPaid = otherPaymentsTotal;
     if (newInitial > 0) totalPaid += newInitial;
-    if (newAdvance > 0) totalPaid += newAdvance;
 
-    let dueAmount = totalAmount - totalPaid;
+    let dueAmount = totalAmount - totalPaid - notedAmount;
 
     document.getElementById('amountDisplay').textContent =
         "₹" + totalAmount.toLocaleString('en-IN',{minimumFractionDigits:2});
@@ -619,10 +605,6 @@ function hideStockInfo() {
 
     // Inputs use HTML5 max attribute — browser shows native validation popup on submit.
     // Mirror new-transaction form: clear max when 0 to avoid native "min > max" error.
-    const advanceInputEl = document.getElementById('advanceAmountEdit');
-    if (maxAdvance > 0) advanceInputEl.max = maxAdvance.toFixed(2);
-    else advanceInputEl.removeAttribute('max');
-
     const initialInputEl = document.getElementById('initialAmount');
     if (maxInitial > 0) initialInputEl.max = maxInitial.toFixed(2);
     else initialInputEl.removeAttribute('max');
@@ -630,69 +612,12 @@ function hideStockInfo() {
 
             function deletePayment(paymentId) {
                 if (!confirm('Are you sure you want to delete this payment?')) return;
-                fetch('/transactions/' + transactionId + '/delete-payment/' + paymentId, { method: 'POST' })
-                    .then(r => { if (r.ok) window.location.reload(); else alert('Delete failed'); });
-            }
-
-            // SINGLE toggle function
-            function toggleAdvanceAmountEdit() {
-                const useAdvance = document.getElementById('useAdvanceEdit').checked;
-                const advanceSection = document.getElementById('advanceAmountSectionEdit');
-                const advanceInfo = document.getElementById('advanceBalanceInfoEdit');
-                const advanceInput = document.getElementById('advanceAmountEdit');
-
-                if (useAdvance) {
-                    advanceSection.style.display = 'block';
-                    advanceInfo.style.display = 'block';
-
-                    if (!advanceInput.value || advanceInput.value == 0) {
-                        advanceInput.value = existingAdvanceUsed || 0;
-                    }
-
-                    // Fetch resolves partyAdvanceTotal, then calls updateAmountDisplay()
-                    loadPartyAdvanceBalanceEdit();
-                } else {
-                    advanceSection.style.display = 'none';
-                    advanceInfo.style.display = 'none';
-                    advanceInput.value = 0;
-                    partyAdvanceTotal = 0;
-                    updateAmountDisplay();
-                }
-            }
-
-            function loadPartyAdvanceBalanceEdit() {
-                const partyId = document.getElementById('party').value;
-                const transactionType = document.getElementById('type').value;
-
-                // Compute live due from form fields (not stale server value)
-                const quantity = parseFloat(document.getElementById('quantity').value) || 0;
-                const rate = parseFloat(document.getElementById('rate').value) || 0;
-                const discount = parseFloat(document.getElementById('discountAmount').value) || 0;
-                const initialInput = parseFloat(document.getElementById('initialAmount').value) || 0;
-                // Due before advance = net amount minus initial payment
-                const dueAmount = Math.max(0, (quantity * rate - discount) - initialInput);
-
-                if (!partyId) return;
-
-                fetch(`/api/parties/${partyId}/available-advance?transactionType=${transactionType}&dueAmount=${dueAmount}&transactionId=${transactionId}`)
-                    .then(res => res.json())
-                    .then(data => {
-                        document.getElementById('availableAdvanceEdit').textContent =
-                            '₹' + (data.availableAdvance || 0).toLocaleString('en-IN', {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2
-                            });
-
-                        document.getElementById('maxAdvanceAmountEdit').textContent =
-                            '₹' + (data.maxAdvance || 0).toLocaleString('en-IN', {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2
-                            });
-
-                        // Validation happens on form submission only
-                        partyAdvanceTotal = data.maxAdvance || 0;
-                        updateAmountDisplay();
-                    });
+                // A real form, so a refusal shows its reason on the next page.
+                const form = document.createElement('form');
+                form.method = 'post';
+                form.action = '/transactions/' + transactionId + '/delete-payment/' + paymentId;
+                document.body.appendChild(form);
+                form.submit();
             }
 
             function validateFormEdit() {
@@ -701,8 +626,6 @@ function hideStockInfo() {
                 const quantityField = document.getElementById('quantity').value;
                 const rateField = document.getElementById('rate').value;
                 const type = document.getElementById('type').value;
-                const useAdvance = document.getElementById('useAdvanceEdit').checked;
-                const advanceAmount = parseFloat(document.getElementById('advanceAmountEdit').value) || 0;
 
                 // Validate required fields
                 if (!party || !product || !quantityField || !rateField) {
@@ -719,13 +642,13 @@ function hideStockInfo() {
                 }
 
                 // Stock validation for SALE
-                if (type === 'SALE' && quantity > availableForEdit) {
+                if (type === 'SALE' && availableForEdit !== null && quantity > availableForEdit) {
                     alert(`Quantity cannot exceed available stock! Maximum: ${availableForEdit.toLocaleString('en-IN')} ${stockUnit}`);
                     document.getElementById('quantity').focus();
                     return false;
                 }
 
-                // Advance / initial max enforced by HTML5 `max` attribute on the input —
+                // Initial max enforced by HTML5 `max` attribute on the input —
                 // browser shows its native validation tooltip on submit.
                 return true;
             }
@@ -741,7 +664,6 @@ function hideStockInfo() {
                 document.getElementById('rate').addEventListener('input', recalculateAll);
                 document.getElementById('discountAmount').addEventListener('input', recalculateAll);
                 document.getElementById('initialAmount').addEventListener('input', recalculateAll);
-                document.getElementById('advanceAmountEdit').addEventListener('input', recalculateAll);
 
                 const initialProductId = document.getElementById('product').value;
                 const initialTransactionType = document.getElementById('type').value;
@@ -769,13 +691,7 @@ function hideStockInfo() {
                     }
                 });
 
-                document.getElementById('party').addEventListener('change', function() {
-                    if (document.getElementById('useAdvanceEdit').checked) {
-                        loadPartyAdvanceBalanceEdit();
-                    }
-                });
-
-                document.querySelector('form').addEventListener('submit', function(e) {
+                document.getElementById('transactionForm').addEventListener('submit', function(e) {
                     if (!validateFormEdit()) {
                         e.preventDefault();
                     }
@@ -783,14 +699,6 @@ function hideStockInfo() {
 
                 updateAmountDisplay();
 
-                // Set existing advance amount
-                if (existingAdvanceUsed > 0) {
-                    document.getElementById('useAdvanceEdit').checked = true;
-                    document.getElementById('advanceAmountEdit').value = existingAdvanceUsed;
-                    setTimeout(function() {
-                        toggleAdvanceAmountEdit();
-                    }, 100);
-                }
             });
 
         </script>

@@ -70,21 +70,31 @@
     </div>
 
     <div class="grid-stats">
+        <div th:if="${summary.creditNotes > 0}" class="card stat-card" style="margin: 0;">
+            <div class="stat-label"><i data-lucide="undo-2"></i> Returned by Them (credit notes)</div>
+            <div class="stat-value" th:text="|₹${@inr.fmt(summary.creditNotes)}|"></div>
+            <div class="stat-sub">Already taken off what they owe</div>
+        </div>
+        <div th:if="${summary.debitNotes > 0}" class="card stat-card" style="margin: 0;">
+            <div class="stat-label"><i data-lucide="undo-2"></i> Returned by Us (debit notes)</div>
+            <div class="stat-value" th:text="|₹${@inr.fmt(summary.debitNotes)}|"></div>
+            <div class="stat-sub">Already taken off what we owe</div>
+        </div>
         <div class="card stat-card" style="margin: 0;">
-            <div class="stat-label"><i data-lucide="wallet"></i> Advance We Gave</div>
+            <div class="stat-label"><i data-lucide="wallet"></i> Advance We Gave / Old Due to Us</div>
             <div class="stat-value" th:text="|₹${@inr.fmt(summary.advanceGiven)}|"></div>
         </div>
         <div class="card stat-card" style="margin: 0;">
-            <div class="stat-label"><i data-lucide="wallet"></i> Advance They Gave</div>
+            <div class="stat-label"><i data-lucide="wallet"></i> Advance They Gave / Old Due to Them</div>
             <div class="stat-value" th:text="|₹${@inr.fmt(summary.advanceReceived)}|"></div>
         </div>
         <div th:if="${summary.openingBalance != 0}" class="card stat-card" style="margin: 0;">
             <div class="stat-label">Opening Balance</div>
             <div th:if="${summary.openingBalance > 0}" class="stat-value"
-                 th:text="|They paid advance ₹${@inr.fmt(summary.openingBalance)}|"></div>
+                 th:text="|They owed you ₹${@inr.fmt(summary.openingBalance)}|"></div>
             <div th:if="${summary.openingBalance < 0}" class="stat-value"
-                 th:text="|We paid advance ₹${@inr.fmt(summary.openingBalance.abs())}|"></div>
-            <div class="stat-sub">Pre-App, included in Advance</div>
+                 th:text="|You owed them ₹${@inr.fmt(summary.openingBalance.abs())}|"></div>
+            <div class="stat-sub">Before you started using this app</div>
         </div>
     </div>
 

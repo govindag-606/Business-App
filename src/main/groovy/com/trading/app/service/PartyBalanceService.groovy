@@ -1,6 +1,7 @@
 package com.trading.app.service
 
 import com.trading.app.dto.PartyDTO
+import com.trading.app.entity.ledger.NoteType
 import com.trading.app.entity.ledger.PaymentMode
 import com.trading.app.entity.ledger.PaymentType
 import com.trading.app.entity.ledger.TransactionType
@@ -9,12 +10,12 @@ import com.trading.app.exception.InvalidPartyException
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
+import com.trading.app.util.Inr
 import groovy.transform.PackageScope
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 /**
  * Party balance calculations: recalculation, summaries, ledger, limit status.
@@ -69,36 +70,28 @@ class PartyBalanceService {
         BigDecimal advanceGiven    = party.advanceGiven    ?: 0.0G
         BigDecimal netAdvance      = advanceReceived - advanceGiven
 
-        if (transactions.empty) {
-            BigDecimal netPos = -netAdvance
-            return [
-                party: party, lastTransactionDate: null,
-                totalSales: 0, totalPurchases: 0, salesDue: 0, purchaseDue: 0,
-                advanceGiven   : advanceGiven,
-                advanceReceived: advanceReceived,
-                openingBalance : openingForDisplay,
-                finalPayable   : netPos < 0 ? netPos.abs() : 0.0G,
-                finalReceivable: netPos > 0 ? netPos : 0.0G,
-                isSettled      : netAdvance == 0.0G
-            ]
-        }
-
         BigDecimal totalSales     = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.amount }     ?: 0.0G
         BigDecimal totalPurchases = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.amount }     ?: 0.0G
         BigDecimal salesPaid      = transactions.findAll { it.type == TransactionType.SALE     }.sum { it.paidAmount } ?: 0.0G
         BigDecimal purchasePaid   = transactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.paidAmount } ?: 0.0G
 
-        BigDecimal salesDue       = totalSales - salesPaid
-        BigDecimal purchaseDue    = totalPurchases - purchasePaid
+        def notes = balanceCalculator.noteRepository?.findByPartyIdOrderByNoteDateAscIdAsc(partyId) ?: []
+        BigDecimal creditNotes    = notes.findAll { it.noteType == NoteType.CREDIT }.sum { it.amount } ?: 0.0G
+        BigDecimal debitNotes     = notes.findAll { it.noteType == NoteType.DEBIT }.sum { it.amount } ?: 0.0G
+
+        BigDecimal salesDue       = totalSales - salesPaid - creditNotes
+        BigDecimal purchaseDue    = totalPurchases - purchasePaid - debitNotes
         BigDecimal netPosition    = salesDue - purchaseDue - netAdvance
 
         return [
             party              : party,
-            lastTransactionDate: transactions.sort { it.transactionDate }.last()?.transactionDate,
+            lastTransactionDate: transactions*.transactionDate.max(),
             totalSales         : totalSales,
             totalPurchases     : totalPurchases,
             salesDue           : salesDue,
             purchaseDue        : purchaseDue,
+            creditNotes        : creditNotes,
+            debitNotes         : debitNotes,
             advanceGiven       : advanceGiven,
             advanceReceived    : advanceReceived,
             openingBalance     : openingForDisplay,
@@ -112,163 +105,52 @@ class PartyBalanceService {
     Map getPartyLedger(Long partyId) {
         def party = partyRepository.findById(partyId).orElse(null)
         def transactions = transactionRepository.findByPartyId(partyId)
-        // Force-load lazy paymentHistory collection to ensure all entries appear in ledger
-        transactions.each { t ->
-            t.paymentHistory?.size()
-        }
         def cashPayments = cashPaymentRepository.findByPartyIdAndPaymentDateBetween(
             partyId, LocalDate.of(2000, 1, 1), LocalDate.now()
         )
-        def openingCashPayment = cashPayments.find { it.paymentMode == PaymentMode.OPENING }
-
         def entries = []
-
-        cashPayments.each { p ->
-            // Skip opening balance from ledger table — show it as separate header
-            if (p.paymentMode == PaymentMode.OPENING) return
-
-            boolean isAdvance = p.paymentMode == PaymentMode.ADVANCE
-            String label = isAdvance ?
-                (p.type == PaymentType.PAID ? 'Advance Paid' : 'Advance Received') :
-                (p.type == PaymentType.PAID ? 'Cash Paid' : 'Cash Received')
-
-            def displayMoment = p.createdAt ?: p.paymentDate
-            entries << [
-                entryKind  : isAdvance ? 'advance-cash' : 'cash-payment',
-                date       : p.paymentDate,
-                sortDate   : p.createdAt ?: p.paymentDate,
-                dateDisplay: formatLedgerDate(displayMoment),
-                description: label,
-                debit      : p.type == PaymentType.PAID     ? p.amount : 0.0G,
-                credit     : p.type == PaymentType.RECEIVED ? p.amount : 0.0G,
-                actualAmount: p.amount,
-                advancePaymentType: isAdvance ? p.type : null,
-                isOpening  : false
-            ]
+        // Each line carries the date of the event, like its voucher, never the time it was typed.
+        def add = { LocalDate date, int order, Long id, String description, BigDecimal debit, BigDecimal credit ->
+            entries << [date: date, order: order, id: id, dateDisplay: LEDGER_DATE.format(date), description: description, debit: debit, credit: credit]
         }
 
+        // The opening balance is shown above the table, not as a line.
+        cashPayments.findAll { it.paymentMode != PaymentMode.OPENING }.each { p ->
+            boolean paid = p.type == PaymentType.PAID
+            add(p.paymentDate, 2, p.id, paid ? 'Cash Paid' : 'Cash Received', paid ? p.amount : 0.0G, paid ? 0.0G : p.amount)
+        }
+        balanceCalculator.noteRepository?.findByPartyIdOrderByNoteDateAscIdAsc(partyId)?.each { n ->
+            boolean credit = n.noteType == NoteType.CREDIT
+            add(n.noteDate, 3, n.id, "${credit ? 'Credit' : 'Debit'} note ${n.noteNumber} – ${n.reason}", credit ? 0.0G : n.amount, credit ? n.amount : 0.0G)
+        }
         transactions.each { txn ->
-            entries << [
-                entryKind  : 'transaction',
-                date       : txn.transactionDate,
-                sortDate   : txn.transactionDate,
-                dateDisplay: formatLedgerDate(txn.transactionDate),
-                description: "${txn.type} – ${txn.product.name}",
-                debit      : txn.type == TransactionType.SALE     ? txn.amount : 0.0G,
-                credit     : txn.type == TransactionType.PURCHASE ? txn.amount : 0.0G,
-                isOpening  : false
-            ]
-
+            boolean sale = txn.type == TransactionType.SALE
+            add(txn.transactionDate.toLocalDate(), 0, txn.id, "${txn.type} – ${txn.product.name}", sale ? txn.amount : 0.0G, sale ? 0.0G : txn.amount)
             txn.paymentHistory?.each { p ->
-                boolean isAdvance = p.paymentMode == PaymentMode.ADVANCE
-                BigDecimal pDebit  = 0.0G
-                BigDecimal pCredit = 0.0G
-
-                String pDescription = p.remarks ?: "Payment"
-                if (isAdvance) {
-                    pDescription = "Advance Adjusted"
-                    // Advance adjustment sits on the same side as the opening balance:
-                    // RECEIVED (Cr side) → Cr; PAID (Dr side) → Dr.
-                    if (openingCashPayment?.type == PaymentType.RECEIVED) pCredit = p.amount
-                    else                                                   pDebit  = p.amount
+                if (p.paymentMode == PaymentMode.ADVANCE) {
+                    // No money moves here: it was counted when received or paid.
+                    add(p.paymentDate, 4, p.id, "Advance of ₹${new Inr().fmt(p.amount)} used on the bill of ${txn.product.name}", 0.0G, 0.0G)
                 } else {
-                    // Regular payment: SALE → Credit (payment received), PURCHASE → Debit (payment made)
-                    if (txn.type == TransactionType.PURCHASE) pDebit  = p.amount
-                    else                                      pCredit = p.amount
+                    add(p.paymentDate, 1, p.id, p.remarks ?: 'Payment', sale ? 0.0G : p.amount, sale ? p.amount : 0.0G)
                 }
-
-                def pDisplayMoment = p.createdAt ?: txn.transactionDate
-                entries << [
-                    entryKind  : isAdvance ? 'advance-adjusted' : 'transaction-payment',
-                    date       : txn.transactionDate,
-                    sortDate   : p.createdAt ?: txn.transactionDate,
-                    dateDisplay: formatLedgerDate(pDisplayMoment),
-                    description: pDescription,
-                    debit      : pDebit,
-                    credit     : pCredit,
-                    actualAmount: p.amount,
-                    advancePaymentType: null,
-                    isOpening  : false
-                ]
             }
         }
+        entries.sort { x, y -> x.date <=> y.date ?: x.order <=> y.order ?: x.id <=> y.id }
 
-        entries = entries.sort { entry ->
-            def dateToSort = entry.sortDate ?: entry.date
-            if (dateToSort == null) {
-                LocalDateTime.of(LocalDate.of(1900, 1, 1), java.time.LocalTime.MIDNIGHT)
-            } else if (dateToSort instanceof LocalDateTime) {
-                dateToSort
-            } else {
-                ((LocalDate) dateToSort).atStartOfDay()
-            }
-        }
-
-        BigDecimal openingBalanceAmount = openingCashPayment?.type == PaymentType.RECEIVED
-            ? -(openingCashPayment.amount ?: 0.0G)
-            : (openingCashPayment?.amount ?: 0.0G)
-
-        BigDecimal cumulativeInvoice = 0.0G
-        BigDecimal currentAdvance = openingBalanceAmount.abs()
-        // Signed net position: +ve = they owe us (Dr), -ve = we owe them (Cr).
-        BigDecimal runningBalance = openingBalanceAmount
-
+        // Signed: more than 0 = they owe us (Dr), less than 0 = we owe them (Cr).
+        BigDecimal openingBalance = readOpeningCashPaymentAmount(partyId)
+        BigDecimal balance = openingBalance
         entries.each { e ->
-            // Route by structural kind, not description text — a product named "Cashew"
-            // would otherwise match .contains('cash') and land in the wrong branch.
-            switch (e.entryKind) {
-                case 'transaction':
-                    BigDecimal amt = ((e.debit > 0 ? e.debit : e.credit) ?: 0.0G) as BigDecimal
-                    cumulativeInvoice += amt
-                    break
-                case 'advance-adjusted':
-                    BigDecimal amt = (e.actualAmount ?: 0.0G) as BigDecimal
-                    cumulativeInvoice -= amt
-                    currentAdvance   -= amt
-                    break
-                case 'transaction-payment':
-                case 'cash-payment':
-                case 'advance-cash':
-                    BigDecimal amt = (e.actualAmount ?: e.debit ?: e.credit ?: 0.0G) as BigDecimal
-                    cumulativeInvoice -= amt
-                    break
-                default:
-                    break
-            }
-            // Applying an advance moves no money: it was counted when received or paid.
-            if (e.entryKind != 'advance-adjusted') {
-                runningBalance += (e.debit ?: 0.0G) - (e.credit ?: 0.0G)
-            }
-            e.runningBalance = runningBalance.setScale(2, java.math.RoundingMode.HALF_UP)
-            e.invoiceDue = cumulativeInvoice.max(0.0G)
-            e.advance    = currentAdvance.max(0.0G)
-
-            if (e.isOpening) {
-                e.rowClass = 'table-light fw-bold border-top border-bottom'
-            } else if (e.advancePaymentType != null) {
-                e.rowClass = e.advancePaymentType == PaymentType.RECEIVED ? 'table-danger' : 'table-success'
-            } else {
-                e.rowClass = ''
-            }
+            balance += e.debit - e.credit
+            e.runningBalance = balance.setScale(2, java.math.RoundingMode.HALF_UP)
         }
-
-        BigDecimal advanceUsed = ((transactions.sum { t ->
-            t.paymentHistory?.findAll { it.paymentMode == PaymentMode.ADVANCE }?.sum { it.amount } ?: 0.0G
-        } ?: 0.0G) as BigDecimal)
-
-        // Signed net so the CSS class reflects the *current* direction, not opening's.
-        // Positive = we owe party (received > given) → red; negative → green.
-        BigDecimal advanceNet       = (party?.advanceReceived ?: 0.0G) - (party?.advanceGiven ?: 0.0G)
-        BigDecimal advanceRemaining = advanceNet.abs()
-
         return [
             entries: entries,
             summary: [
-                openingBalance     : openingBalanceAmount,
-                openingBalanceClass: openingBalanceAmount < 0 ? 'text-danger' : 'text-success',
-                advanceUsed        : advanceUsed,
-                advanceRemaining   : advanceRemaining,
-                advanceBalanceClass: advanceNet > 0 ? 'text-danger' : 'text-success'
+                openingBalance: openingBalance,
+                billsDue      : party?.currentBalance ?: 0.0G,
+                advance       : (party?.advanceGiven ?: 0.0G) - (party?.advanceReceived ?: 0.0G),
+                balance       : balance
             ]
         ]
     }
@@ -277,12 +159,7 @@ class PartyBalanceService {
         cashPaymentRepository.findByPartyId(partyId).any { it.paymentMode == PaymentMode.OPENING }
     }
 
-    private static final DateTimeFormatter LEDGER_DATETIME = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm:ss")
     private static final DateTimeFormatter LEDGER_DATE = DateTimeFormatter.ofPattern("dd MMM yyyy")
-
-    private String formatLedgerDate(date) {
-        date instanceof LocalDateTime ? LEDGER_DATETIME.format(date) : LEDGER_DATE.format(date)
-    }
 
     BigDecimal getOpeningBalance(Long partyId) {
         readOpeningCashPaymentAmount(partyId)

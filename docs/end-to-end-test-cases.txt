@@ -1,0 +1,284 @@
+END-TO-END TEST CASES
+=====================
+What this is: every way a record can be created, changed, paid, deleted or viewed, and what "correct" means for each.
+How it runs:  EndToEndDryRunTest runs every case below through the real screens (same URLs and form fields a user sends),
+              on a database built by the real migration scripts.
+              ./mvnw -o test -Dtest=EndToEndDryRunTest      result table: target/dry-run-report.txt
+              Some cases only:  add  -Ddry.only=TE-01,PM-08
+Each case starts with a brand-new firm, so one failure cannot hide or cause another.
+The test fails if a case here is not run, or if it runs a case that is not listed here.
+
+THREE RULES USED EVERYWHERE
+  RIGHT-FIRST-TIME   After an edit, the books equal a firm where the correct value was typed the first time.
+  NEVER-HAPPENED     After a delete, the books equal a firm where the record was never entered.
+  TWO-WAYS-SAME      If two screens can record the same event, both leave the same books.
+"Refused" means: a clear message is shown and nothing at all is saved.
+"OPEN" in the result table means: the books tie, but what the app should do here is the owner's choice (marked OWNER DECIDES below).
+
+BOOK CHECKS (run automatically after EVERY case, and after every step of the full story)
+  B1  Every voucher has equal debit and credit; trial balance and balance sheet tie to the paisa.
+  B2  Every bill: amount = quantity x rate - discount + GST; paid = sum of its payments; due = amount - paid - notes.
+      A note on a bill that is already paid leaves nothing due; the party is then owed the note.
+  B3  Every cash, bank and loan balance on the Accounts page equals its ledger.
+  B4  Every party: balance on the Parties page equals its bills, its notes, its ledger, its reconciliation and the Party Ledger page.
+      Every line there has the date of the event, never of typing, and adds up line by line.
+  B5  A party has an advance on one side only (they are ahead, or we are), never both, never negative.
+      The advance ledgers equal the advances shown on the parties.
+  B6  Stock quantity = opening + bought - sold, never negative; stock value on the Stock page = Inventory ledger.
+  B7  Sales, GST collected and GST paid ledgers equal the bills.
+  B8  Every voucher belongs to a record that exists; every record has its voucher.
+  B9  Money at start + money in - money out = money at end.
+
+A. PARTIES
+PA-01  Create a buyer, a supplier and a both-type party, no opening balance.   Success: all balances zero, no voucher posted.
+PA-02  Buyer with "they owe us 1,000".      Success: shown as money to receive on Parties, Dashboard and Balance Sheet.
+PA-03  Supplier with "we owe them 1,000".   Success: shown as money to pay on the same three places.
+PA-04  Buyer with "we owe them" (advance).  Success: shown as customer advance, usable on a sale.
+PA-05  Supplier with "they owe us".         Success: shown as advance given, usable on a purchase.
+PA-06  Both-type party, opening each way.   Success: right side each time, books tie.
+PA-07  Opening balance date in the future.  Success: refused.
+PA-08  Change the opening balance later.    Success: refused (owner rule).
+PA-09  Rename a party that has bills.       Success: balances same; old bill keeps the name it was issued to.
+PA-10  Change party type.                   Success: allowed with no history, refused with history.
+PA-11  Blank name, bad phone, bad GSTIN.    Success: each refused.
+PA-12  Party limit 1,000.                   Success: bill, bill edit and cash payment above it refused; exactly 1,000 accepted.
+PA-13  Create a PROPRIETOR by hand.         Success: refused.
+PA-14  Sell to a supplier / buy from a buyer.   Success: refused.
+
+B. PRODUCTS AND STOCK
+PR-01  Create without opening stock.        Success: quantity 0, no voucher.
+PR-02  Create with 50 x 60 opening stock.   Success: stock page and Inventory ledger both 3,000.
+PR-03  Correct opening quantity and rate.   Success: RIGHT-FIRST-TIME.
+PR-04  Lower opening stock below what is already sold.   Success: refused (stock can never be negative).
+PR-05  Rename, change HSN or minimum level. Success: books unchanged.
+PR-06  Change GST rate after a bill.        Success: old bill keeps its GST, new bill uses the new rate.
+PR-07  Delete an unused product.            Success: NEVER-HAPPENED.
+PR-08  Delete a product that has bills.     Success: refused.
+PR-09  Blank name, negative stock, negative rate, GST 150%.   Success: each refused.
+
+C. NEW BILLS
+TX-01  Purchase on credit.                  Success: supplier owed the full bill incl. GST; stock up.
+TX-02  Purchase fully paid from bank.       Success: nothing owed; bank down by the bill.
+TX-03  Purchase part paid in cash.          Success: rest owed; cash down by the part.
+TX-04  Sale on credit.                      Success: buyer owes bill incl. GST; stock down; profit = taxable - cost.
+TX-05  Sale fully paid.                     Success: nothing due; money up.
+TX-06  Sale part paid.                      Success: rest due.
+TX-07  Sale and purchase with discount.     Success: GST on the discounted value; stock cost is net of discount.
+TX-08  18% GST on odd paise (3 x 33.33).    Success: books tie to the paisa.
+TX-09  0% GST product.                      Success: no GST entry.
+TX-10  Walk-in cash sale.                   Success: sale and cash recorded under the typed name.
+TX-11  Walk-in sale without a name.         Success: refused.
+TX-12  Sell more than in stock.             Success: refused.
+TX-13  Sell exactly all the stock.          Success: quantity 0 and Inventory ledger 0.
+TX-14  Pay more than the bill.              Success: refused.
+TX-15  Zero or negative quantity / rate, discount above the value.   Success: each refused.
+TX-16  Bill dated tomorrow.                 Success: refused.
+TX-17  Sale paid from the customer's advance.   Success: due and advance both fall by the amount used.
+TX-18  Use more advance than available.     Success: refused.
+TX-19  Payment taken from a loan account or an internal ledger (tampered form).   Success: refused.
+TX-20  Bill numbering.                      Success: 1, 2, 3 without reuse.
+TX-21  Buy at 10, sell, buy at 20, sell.    Success: cost of each sale uses the average cost at that time.
+
+D. CHANGING A BILL
+TE-01  Open an old sale and save without changing anything, after stock was bought at a new price.   Success: nothing changes, including profit.
+TE-02  Change only the remark.              Success: nothing but the remark changes.
+TE-03  Purchase quantity up and down.       Success: RIGHT-FIRST-TIME.
+TE-04  Purchase rate.                       Success: RIGHT-FIRST-TIME.
+TE-05  Discount.                            Success: RIGHT-FIRST-TIME.
+TE-06  Sale quantity up and down.           Success: RIGHT-FIRST-TIME.
+TE-07  Sale rate.                           Success: RIGHT-FIRST-TIME.
+TE-08  Product on a sale.                   Success: RIGHT-FIRST-TIME for both products.
+TE-09  Product on a purchase.               Success: RIGHT-FIRST-TIME for both products.
+TE-10  Date, inside the year.               Success: bill, its vouchers and payment made with it all move.
+TE-11  Date into another financial year.    Success: refused.
+TE-12  Change sale to purchase (tampered).  Success: refused.
+TE-13  Lower the bill below what is already paid.   Success: refused.
+TE-14  Amount paid at billing.              Success: RIGHT-FIRST-TIME.
+TE-15  Account it was paid into.            Success: RIGHT-FIRST-TIME.
+TE-16  Remove the payment made at billing.  Success: RIGHT-FIRST-TIME.
+TE-17  Add a payment to an unpaid bill by editing it.   Success: RIGHT-FIRST-TIME.
+TE-18  Edit a bill that has a later payment and an advance.   Success: both stay.
+TE-19  Lower a purchase below what is already sold.     Success: refused.
+TE-20  Swap the product on a purchase that is already sold.   Success: refused (stock would go negative).
+TE-21  Edit sent without the "paid" field.  Success: the existing payment stays in the bill AND in the bank ledger.
+TE-22  Raise a sale above available stock.  Success: refused.
+TE-23  Correct a purchase rate after part of it was sold.   Success: RIGHT-FIRST-TIME, so profit uses the corrected cost.
+TE-24  Edit a bill whose later payment was typed with the remark "Initial payment".   Success: that payment stays.
+
+E. PAYMENTS ON A BILL
+PM-01  Cash payment later.                  Success: due down, cash up.
+PM-02  Bank payment later.                  Success: due down, bank up.
+PM-03  Payment dated earlier (cheque date). Success: voucher carries that date.
+PM-04  Payment dated tomorrow or before the bill.       Success: refused.
+PM-05  Pay more than due; pay a settled bill.           Success: refused.
+PM-06  Use advance on an existing bill.     Success: due and advance both fall.
+PM-07  Use advance twice on one bill.       Success: refused.
+PM-08  Delete a later payment.              Success: NEVER-HAPPENED.
+PM-09  Delete the payment made at billing.  Success: NEVER-HAPPENED.
+PM-10  Delete an advance that was used.     Success: NEVER-HAPPENED, advance is available again.
+PM-11  Cheque without a bank; bank field pointing to a loan or cash.   Success: refused.
+PM-12  Delete a payment through another bill's address.                Success: refused.
+
+F. MONEY FROM / TO A PARTY (CASH PAYMENT SCREEN)
+CP-01  Receive from a buyer with no dues.   Success: becomes their advance.
+CP-02  Receive from a buyer with an old due.            Success: clears the old due first, rest is advance.
+CP-03  Pay a supplier with an old payable.  Success: clears it first, rest is advance given.
+CP-04  Refund a customer's advance.         Success: advance down, money down.
+CP-05  Use an advance given on a purchase.  Success: payable and advance both fall.
+CP-06  Delete an unused receipt or payment. Success: NEVER-HAPPENED.
+CP-07  Delete a receipt whose advance is already used on a bill.       Success: refused (remove it from the bill first), or books still tie.
+CP-08  Delete an earlier payment when a later one was set against it.  Success: NEVER-HAPPENED.
+CP-09  Mode OPENING or ADVANCE (tampered).  Success: refused.
+CP-10  Loan account or internal ledger (tampered).      Success: refused.
+CP-11  Future date, zero, negative, above 1 crore.      Success: each refused.
+CP-12  Both-type party: advance used, then money paid to them, then the used advance is taken back.   Success: one balance, not two.
+
+G. ACCOUNTS, TRANSFERS, LOANS, BANK STATEMENT
+AC-01  Bank with opening balance.           Success: page = ledger = opening.
+AC-02  Loan with opening balance.           Success: shown as owed; page = ledger.
+AC-03  Second cash account; repeated account number.    Success: refused.
+AC-04  Correct opening balance before use.  Success: RIGHT-FIRST-TIME.
+AC-05  Change opening balance after a bill payment, a loan movement or an asset purchase.   Success: refused each time.
+AC-06  Change an unused bank into a loan.   Success: RIGHT-FIRST-TIME.
+AC-07  Change a used bank into a loan.      Success: refused.
+AC-08  Hide an account that still holds money, or a loan still owed.   Success: refused (it would vanish from the page but stay in the books).
+AC-09  Hide an empty unused account.        Success: allowed, disappears from lists.
+TR-01  Cash to bank.                        Success: one down, one up, total same, not income.
+TR-02  Same account; zero; negative.        Success: refused.
+TR-03  Transfer to a loan or internal ledger.           Success: refused.
+TR-04  Delete a transfer.                   Success: NEVER-HAPPENED.
+TR-05  Tick a transfer as seen in the bank, one by one and several at once; delete a ticked one.   Success: books move only by the delete.
+LN-01  Loan received.                       Success: money up, loan up, profit same.
+LN-02  Loan repaid with interest.           Success: loan down by principal, interest is an expense.
+LN-03  Interest only.                       Success: loan same.
+LN-04  Repay out of another loan or internal ledger (tampered).        Success: refused, same rule as Loan Received.
+LN-05  Same repayment or receipt submitted twice, also as 1000 and 1000.00.   Success: second refused.
+LN-06  Zero, negative.                      Success: refused.
+LN-07  Repay more than is owed.             Success: refused.
+BR-01  Import a bank statement; mark its line matched, unmatched, ambiguous, overridden.   Success: the paid bill is found by itself; the books never move.
+BR-02  Match a line of one bill to a payment of another bill (tampered).   Success: refused.
+BR-03  Delete a payment that is matched to a statement line.   Success: NEVER-HAPPENED; the line is open again.
+BR-04  Remove that payment by editing the bill instead.        Success: RIGHT-FIRST-TIME; the line is open again.
+BR-05  Import a file that is no bank statement.                Success: refused.
+
+H. EXPENSES AND OTHER INCOME
+EX-01  One expense of each kind.            Success: each in its own ledger; owner's drawing is not an expense.
+EX-02  Edit amount, kind and account.       Success: RIGHT-FIRST-TIME (totals up to today).
+EX-03  Edit only the description of last month's expense.   Success: last month's profit and this month's profit do not move.
+EX-04  Delete an expense.                   Success: NEVER-HAPPENED (totals up to today).
+EX-05  Loan account or internal ledger, on create AND on edit.         Success: refused both times.
+EX-06  Zero, future date, 2-letter description, above 1 crore.         Success: refused on create AND on edit.
+IN-01  One income of each kind.             Success: owner's capital is not profit, the rest is.
+IN-02  Edit amount, kind and account.       Success: RIGHT-FIRST-TIME (totals up to today).
+IN-03  Edit only the description of last month's income.    Success: no month's profit moves.
+IN-04  Delete an income.                    Success: NEVER-HAPPENED (totals up to today).
+EX-08  Amount and date changed in one edit / amount first, then date.       Success: same books, month by month.
+EX-09  Amount and date changed in one edit / date first, then amount.       Success: same books, month by month.
+EX-07  Move last month's expense to today.   Success: RIGHT-FIRST-TIME, month by month.
+IN-06  Move last month's income to today.    Success: RIGHT-FIRST-TIME, month by month.
+IN-07  Same as EX-08 for income.            Success: same books, month by month.
+IN-08  Same as EX-09 for income.            Success: same books, month by month.
+EX-10  Move an expense that was corrected before 1 January 2027 (older voucher dates).   Success: all its vouchers of the old date move.
+IN-09  Same as EX-10 for income.            Success: all its vouchers of the old date move.
+IN-05  Loan account or internal ledger, on create AND on edit.         Success: refused both times.
+
+I. ASSETS
+AS-01  Buy from bank.                       Success: bank down, Fixed Assets up, profit same.
+AS-02  Record one with no account.          Success: owner's capital up.
+AS-03  Correct the cost.                    Success: RIGHT-FIRST-TIME.
+AS-04  Delete.                              Success: NEVER-HAPPENED.
+AS-05  Record depreciation twice in a month.            Success: posted once.
+AS-06  Sell at a gain, at a loss, and scrap for nothing.  Success: nothing of that asset is left in Fixed Assets; gain or loss in profit.
+AS-07  Sell twice; change the cost after selling.       Success: refused.
+AS-08  Bought from, or sold into, a loan or internal ledger (tampered).   Success: refused.
+
+J. CREDIT AND DEBIT NOTES
+CN-01  Credit note for a customer.          Success: what they owe falls by the same amount on Parties, Party Summary, Dashboard and Balance Sheet.
+CN-02  Debit note for a supplier.           Success: what we owe falls the same way.
+CN-03  Credit note on a purchase, debit note on a sale.   Success: refused.
+CN-04  Note above the bill amount; two notes that together exceed it.  Success: refused.
+CN-05  Note on one party's bill but for another party (tampered).      Success: refused.
+CN-06  Collect the full bill after a credit note.       Success: only the remaining due can be collected.
+CN-07  Note on a bill with GST.             OWNER DECIDES: should GST collected fall by its share of the note? Today it does not.
+CN-08  Note dated before its bill.          Success: refused.
+CN-09  Lower a bill below its notes.        Success: refused.
+CN-11  Move a bill to a day after its note. Success: refused.
+CN-10  Raise the payment at billing above what is left after a note.   Success: refused; exactly what is left is accepted.
+
+K. TWO WAYS, SAME RESULT
+EQ-01  Pay while billing / pay the same day afterwards.
+EQ-02  Receive on the bill / receive as cash payment and then use it as advance.
+EQ-03  Use advance while billing / use it afterwards.
+EQ-04  Change the payment by editing the bill / delete it and add it again.
+EQ-05  Bill typed by hand / same bill through Import Bill.
+EQ-06  Owner's money as bank opening balance / as income "owner capital".   (only "money came in" may differ: an opening balance came in earlier)
+EQ-07  Party adjustment screen (they say they owe 250 less) / cash receipt of 250.
+EQ-08  One bill of 10 / the same as two bills of 5.
+EQ-09  Profit on Dashboard, Business Summary, Profit & Loss (both views), Daily Ledger and CSV.   Success: one figure.
+EQ-10  Money to receive / to pay on Dashboard, Business Summary, Balance Sheet and Parties.       Success: one figure.
+EQ-11  Stock value on Stock page, Dashboard and Inventory ledger after buying at two prices.      Success: one figure.
+EQ-12  The same bills typed in date order / typed in any order with the same dates.
+EQ-13  Post the party adjustment, for every direction.   Success: afterwards their figure and ours are the same.
+EQ-14  Product from the Products form / from quick-add while importing a bill.
+EQ-15  Blank, 1-letter or too long name, GST 150% or -1%, long unit, 9-digit HSN, a name that exists: on both screens.   Success: each refused on both.
+
+L. REPORTS, SEARCH, EXPORT
+RP-01  Every page of a firm with data.      Success: opens without error.
+RP-02  Every page of an empty firm.         Success: opens without error.
+RP-03  Every CSV.                           Success: downloads; debit = credit; liabilities = assets.
+RP-04  Profit of two halves of a period.    Success: adds up to the whole.
+RP-05  From-date after to-date; nonsense date.          Success: clear message.
+RP-06  Search by party, product, bill number, expense.  Success: found with its own date, and each link opens.
+RP-07  Party named =1+1 in a CSV.           Success: stays text in Excel.
+RP-09  Names like Peter D'Souza or with script in them, on every page.      Success: shown as plain text, never run.
+RP-10  Export the bill list with a To-date at the end of the year.          Success: downloads the bills shown.
+RP-08  Admin check "records against vouchers" after edits and deletes.     Success: no gap shown, since there is none.
+
+M. YEAR CLOSE
+FY-01  Close last year.                     Success: profit and drawings move to capital; net worth same before and after.
+FY-02  Closed year's Profit & Loss.         Success: still shows its figures; new year starts at zero.
+FY-03  Close the running year; close twice; wrong label.   Success: refused.
+FY-04  Create anything dated in the closed year (all screens).         Success: refused on every screen.
+FY-05  Edit or delete anything in the closed year (all screens).       Success: refused on every screen, books unchanged.
+FY-07  Change stock (purchase or opening) so that the cost of a sale in the closed year would change.   Success: refused; other bills and the
+       product's name can still change.
+FY-08  Change a bank's or party's opening balance that belongs to the closed year.    Success: refused.
+FY-09  Close a year that has only receipts, loans or opening balances.     Success: closed and locked like any other; a year with nothing in it: refused.
+FY-10  Close a year that has only one receipt, one transfer, one asset or one bank opening.    Success: closed and locked, net worth the same.
+FY-11  Enter a purchase late and date it before stock that was sold on a bill of the closed year.   Success: refused, the closed year keeps its
+       profit; with a later date it is accepted and can be corrected.
+FY-12  Move an expense that had been moved out of the closed year before 1 January 2027.   Success: the closed year keeps its figures and the
+       running year stays open.
+FY-13  Close a year while an older one is still open.   Success: refused; closed in order, drawings are moved to capital once.
+FY-06  Collect this year on a bill from the closed year.   Success: allowed, recorded in this year.
+
+N. USERS AND FIRMS
+SC-01  Viewer tries every action that changes data.     Success: refused on every one.
+SC-02  Editor tries every delete.           Success: refused on every one.
+SC-03  Viewer without export right opens a CSV.         Success: refused.
+SC-04  Firm B uses the numbers of firm A's party, product, bill, payment, account, expense.       Success: not found, firm A unchanged.
+SC-05  Back up, go on working, restore the backup into the same firm.        Success: the books of the moment of the backup.
+SC-06  Two people sell the last stock at the same moment.   Success: one succeeds, one is refused.
+SC-07  Two people use the same advance at the same moment.  Success: one succeeds, one is refused.
+SC-16  Two people at the same moment change two bills, one from rice to sugar, the other from sugar to rice.   Success: both are saved.
+SC-08  Delete a firm that has everything.   Success: no row of it is left, its owner cannot log in.
+SC-09  Restore a backup, then delete an expense that was edited before the backup.   Success: same books as deleting it without the restore.
+SC-14  Restore a backup made before notes were part of it, when the firm has notes.   Success: restored; no note of a replaced bill is left.
+SC-15  Restore a backup made before the year was closed.   Success: the year is open again and can be closed again.
+SC-10  Restore a backup into another firm while the first firm is still here.  Success: refused (logins are unique), other firm unchanged.
+SC-11  Delete a firm, restore its backup into a new firm.   Success: same books.
+SC-12  Owner adds a user, changes the role, switches off and on, resets the password, removes.   Success: each works; weak password, higher role,
+       used login, removing or lowering the only admin, and any user of another firm are refused.
+SC-13  Admin switches a firm off and on.    Success: books unchanged.
+
+O. THE FULL STORY
+ST-01  One firm, about 40 steps in a row across last year and this year: openings, buying, selling, part payments, advances, edits,
+       deletes, notes, loans, transfers, assets, expenses, income, year close, then more trading.
+       Success: all book checks B1-B9 hold after EVERY step, and the final figures equal the ones worked out by hand.
+
+NOT IN THE DRY RUN (covered elsewhere or by hand)
+  Reading real bill PDFs              BillTextParserTest, SampleInvoicesParseTest, BillImportServiceTest
+  Scheduled backup, whole-DB restore  BackupSchedulerTest, DataPortabilityRoundTripTest, DataPortabilityFKIntegrityTest
+  Login page, first-login password    by hand: log in as a new user, must be asked to change the password
+  Print layout of the invoice         by hand: open an invoice, print preview
+  Attached documents, backup schedule by hand: attach a bill, open it, delete it; run a backup from the admin page

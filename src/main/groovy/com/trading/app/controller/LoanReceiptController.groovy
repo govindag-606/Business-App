@@ -59,6 +59,7 @@ class LoanReceiptController {
                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate receiveDate,
                   RedirectAttributes redirect) {
         try {
+            amount = amount?.setScale(2, java.math.RoundingMode.HALF_UP)   // 1000 and 1000.00 are the same receipt
             if (amount == null || amount.signum() <= 0)
                 throw new ValidationException("Amount received must be greater than zero.")
 
@@ -66,8 +67,7 @@ class LoanReceiptController {
             def bank = accountService.getById(bankAccountId)
             if (loan.type != AccountType.LIABILITY)
                 throw new ValidationException("Selected loan account is not a LIABILITY account.")
-            if (bank.type != AccountType.CASH && bank.type != AccountType.BANK)
-                throw new ValidationException("Money must be received into a Cash or Bank account.")
+            AccountService.requireMoneyAccount(bank, "Loan received")
 
             LocalDate effective = receiveDate ?: LocalDate.now()
             String fy = financialYearService.calculateFinancialYear(effective)

@@ -51,12 +51,8 @@ class ExpenseService {
     }
 
     Expense createExpense(Expense expense) {
-        if (expense.account == null)
-            throw new ValidationException("Expense account is required — balances cannot reconcile without it.")
-        if (expense.account.type == com.trading.app.entity.account.AccountType.LIABILITY)
-            throw new ValidationException(
-                "Expenses cannot be booked against a LIABILITY account ('${expense.account.accountHolderName}'). " +
-                "Repay loans via 'Transfer between my accounts' instead.")
+        AccountService.requireMoneyAccount(expense.account, "Expense")
+        inputValidator.validateAmount(expense.amount)
         inputValidator.validateDescription(expense.description, "Description")
 
         // Auto-calculate financial year based on expense date
@@ -84,7 +80,7 @@ class ExpenseService {
     //   Other         → Dr <expense ledger>      / Cr <bank-or-cash>
     //
     // Silent-skip + log on failure — Phase 1b must not break the save path.
-    private void postJournalForExpense(Expense expense) {
+    private void postJournalForExpense(Expense expense, LocalDate date = expense.expenseDate) {
         String ledgerName = CATEGORY_TO_LEDGER_NAME[expense.category]
         if (ledgerName == null) {
             throw new ValidationException("Unmapped expense category: ${expense.category}")
@@ -101,14 +97,16 @@ class ExpenseService {
         ]
         journalService.post(
             VoucherType.PAYMENT,
-            expense.expenseDate,
-            expense.description ?: "${expense.category.name()}",
+            date,
+            narration(expense),
             lines,
             null,
             "expense:${expense.id}" as String,
-            expense.financialYear
+            financialYearService.calculateFinancialYear(date)
         )
     }
+
+    private static String narration(Expense expense) { expense.description ?: expense.category.name() }
 
     /**
      * NEW-K (owner-approved 2026-12-30): edit an open expense in place. The source row
@@ -124,12 +122,13 @@ class ExpenseService {
                 "Cannot edit expense from closed financial year ${existing.financialYear}."
             )
         }
-        if (updates.account == null)
-            throw new ValidationException("Expense account is required.")
+        AccountService.requireMoneyAccount(updates.account, "Expense")
+        inputValidator.validateAmount(updates.amount)
         inputValidator.validateDescription(updates.description, "Description")
 
-        LocalDate today = LocalDate.now()
-        journalService.reverseBySourceRef("expense:${id}" as String, today, financialYearService.calculateFinancialYear(today))
+        boolean moneyChanged = existing.amount.compareTo(updates.amount) != 0 ||
+            existing.category != updates.category || existing.account?.id != updates.account.id
+        LocalDate movedTo = existing.expenseDate != updates.expenseDate ? updates.expenseDate : null
 
         existing.expenseDate      = updates.expenseDate
         existing.amount           = updates.amount
@@ -146,7 +145,7 @@ class ExpenseService {
             )
         }
         def saved = expenseRepository.save(existing)
-        postJournalForExpense(saved)
+        journalService.correct("expense:${id}" as String, narration(saved), moneyChanged, movedTo) { LocalDate on -> postJournalForExpense(saved, on) }
         return saved
     }
 

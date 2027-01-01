@@ -84,7 +84,7 @@ class ProductController {
             product.name = (body?.name as String)?.trim()
             product.unit = ((body?.unit as String)?.trim() ?: "KG")
             String hsn = (body?.hsnCode as String)?.trim()
-            if (hsn) product.hsnCode = hsn.take(8)
+            if (hsn) product.hsnCode = hsn
             if (body?.gstRate != null && body.gstRate.toString().trim() != '') {
                 BigDecimal g = new BigDecimal(body.gstRate.toString())
                 if (g < 0.0G || g > 100.0G) {

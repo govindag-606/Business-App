@@ -100,6 +100,7 @@ class PartyController {
     @PostMapping("/{id}")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String updateParty(@PathVariable("id") Long id, @Valid @ModelAttribute("party") Party partyDetails, BindingResult bindingResult,
+                       @RequestParam(name = "openingBalance", required = false) BigDecimal openingBalance,
                        Model model, RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
             model.addAttribute("error", "Validation failed: " + bindingResult.allErrors.collect { it.defaultMessage }.join(", "))
@@ -120,6 +121,7 @@ class PartyController {
 
         inputValidator.validateId(id, "party")
         inputValidator.validateParty(partyDetails)
+        partyDetails.openingBalance = openingBalance   // not on the edit form; PartyService refuses it with a clear message
         partyService.updateParty(id, partyDetails)
         redirectAttributes.addFlashAttribute("success", "Party updated successfully.")
         return "redirect:/parties"

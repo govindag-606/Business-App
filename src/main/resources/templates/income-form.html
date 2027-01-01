@@ -33,7 +33,7 @@
         <label for="category" class="form-label">Category *</label>
         <select class="form-control" id="category" th:field="*{category}" required>
           <option value="">Select category</option>
-          <option th:each="c : ${categories}" th:value="${c}" th:text="${c.name()}"></option>
+          <option th:each="c : ${categories}" th:value="${c}" th:text="${ {'OWNER_CAPITAL':'Owner Capital','BANK_INTEREST':'Bank Interest','REFUND':'Refund','ASSET_SALE':'Asset Sale','MISC':'Miscellaneous'}.get(c.name()) ?: c.name() }"></option>
         </select>
       </div>
     </div>
@@ -61,7 +61,7 @@
 
     <div class="row">
       <div class="col-12 col-md-4 mb-3">
-        <label for="referenceNumber" class="form-label">Voucher No.</label>
+        <label for="referenceNumber" class="form-label">Reference / Bill no.</label>
         <input type="text" class="form-control" id="referenceNumber" th:field="*{referenceNumber}" maxlength="100"
                placeholder="Optional">
       </div>

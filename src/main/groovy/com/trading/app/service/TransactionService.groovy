@@ -94,12 +94,11 @@ class TransactionService {
 
         // Skip product/inventory validations for CASH_ONLY transactions
         if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
-            inputValidator.validateQuantity(transaction.quantity)
-            inputValidator.validateRate(transaction.rate)
+            validateGoods(transaction)
             validateStock(transaction, null)
         }
 
-        // Party type validation is done via validatePartyType() helper and Transaction.validatePartyTypeConstraints()
+        transaction.validatePartyTypeConstraints()   // here for its clear message; the entity repeats it on save
 
         // Safety-net: customerName is NOT NULL on the entity. Controllers already snapshot it from
         // party.name (regular) or form input (walk-in); this fallback covers internal callers
@@ -124,11 +123,18 @@ class TransactionService {
             transaction.financialYear = financialYearService.calculateFinancialYear(transaction.transactionDate.toLocalDate())
         }
 
+        // For every way a bill is created: form, bill import, bulk import.
+        if (financialYearService.getClosedFinancialYears().contains(transaction.financialYear)) {
+            throw new ValidationException(
+                "Transaction date ${transaction.transactionDate.toLocalDate()} falls in closed financial year ${transaction.financialYear}.")
+        }
+
         // Allocate a monotonic per-FY sequence number. Only on first insert — edits never reassign.
         if (transaction.fySequence == null) {
             transaction.fySequence = invoiceSequenceService.nextForFinancialYear(transaction.financialYear)
         }
 
+        def closedBefore = inventoryService.closedYearCosts(transaction.product)
         BigDecimal initialPayment = transaction.initialPayment ?: 0.0G
 
         inputValidator.validateAmount(initialPayment, true)
@@ -137,7 +143,7 @@ class TransactionService {
         if (initialPayment > 0) {
             if (initialPaymentAccountId == null)
                 throw new ValidationException("Initial payment requires an account selection.")
-            initialPaymentAccount = accountService.getById(initialPaymentAccountId)
+            initialPaymentAccount = moneyAccount(initialPaymentAccountId)
             // Paid at the time of the invoice, so it carries the invoice date (bill import can back-date).
             paymentService.addPaymentRecord(transaction, initialPayment, transaction.transactionDate.toLocalDate(), "CASH", null, INITIAL_PAYMENT_REMARK, initialPaymentAccount)
             transaction.initialPayment = 0.0G  // materialized into PaymentHistory; drop the carrier
@@ -151,16 +157,15 @@ class TransactionService {
             transactionRepository.save(saved)  // Persist advance PaymentHistory that was added to the collection
         }
 
-        // Only recalculate inventory for STOCK transactions
-        if (transaction.transactionCategory == TransactionCategory.STOCK) {
-            inventoryService.recalculate(transaction.product)
-        }
-
         def transactions = transactionRepository.findByPartyId(transaction.party.id)
         balanceCalculator.recalculatePartyBalance(transaction.party, transactions)
         partyRepository.save(transaction.party)
 
         postJournalForNewTransaction(saved, initialPayment, initialPaymentAccount)
+        // After the vouchers: stock also posts the cost of goods of every sale it touches.
+        if (transaction.transactionCategory == TransactionCategory.STOCK) {
+            inventoryService.recalculate(transaction.product, closedBefore)
+        }
         return saved
     }
 
@@ -192,33 +197,7 @@ class TransactionService {
     // calls this method again — stale journals are no longer a concern.
     private void postJournalForNewTransaction(Transaction tx, BigDecimal initialPayment, Account initialPaymentAccount) {
         postMainVoucher(tx, initialPayment, initialPaymentAccount)
-        Account controlLedger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(
-            (tx.type == TransactionType.SALE) ? "Sales" : "Purchases")
-
-            // Phase 4d: perpetual COGS. For a STOCK sale, post COGS at weighted-average
-            // inventory cost (not Product.costPrice which can drift from actual valuation).
-            //   Dr COGS (EXPENSE)  /  Cr Inventory (ASSET)   = qty × Inventory.averagePrice
-            if (tx.type == TransactionType.SALE
-                && tx.transactionCategory == TransactionCategory.STOCK
-                && tx.product != null && tx.quantity != null && tx.quantity.signum() > 0) {
-                def inv = inventoryService.getByProduct(tx.product)
-                if (inv != null && inv.averagePrice != null && inv.averagePrice.signum() > 0) {
-                    Account cogs      = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Cost of Goods Sold")
-                    Account invAcct   = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
-                    if (cogs != null && invAcct != null) {
-                        BigDecimal cogsAmount = inv.averagePrice.multiply(tx.quantity).setScale(2, java.math.RoundingMode.HALF_UP)
-                        if (cogsAmount.signum() > 0) {
-                            journalService.post(
-                                VoucherType.JOURNAL, tx.transactionDate.toLocalDate(),
-                                "COGS for sale ${tx.invoiceNumber ?: ('#' + tx.id)} @ ₹${inv.averagePrice}/unit",
-                                [ journalService.debit (cogs,      cogsAmount),
-                                  journalService.credit(invAcct,   cogsAmount) ],
-                                null, "cogs:${tx.id}" as String, tx.financialYear
-                            )
-                        }
-                    }
-                }
-            }
+            // Cost of goods sold is posted by InventoryService.recalculate, which values the stock.
 
             // JM1 + A3 (owner-approved 2026-12-30): perpetual inventory IN for a STOCK purchase.
             // Transfer the NET purchase cost (qty × rate − discount, excluding GST) from the
@@ -231,12 +210,13 @@ class TransactionService {
                 BigDecimal stockValue = taxableValueForStock(tx)
                 if (stockValue.signum() > 0) {
                     Account inventory = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
+                    Account purchases = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Purchases")
                     if (inventory != null) {
                         journalService.post(
                             VoucherType.JOURNAL, tx.transactionDate.toLocalDate(),
                             "Stock in: ${tx.product?.name ?: 'items'}${tx.quantity ? ' × ' + tx.quantity : ''}",
                             [ journalService.debit (inventory,     stockValue),
-                              journalService.credit(controlLedger, stockValue) ],
+                              journalService.credit(purchases,     stockValue) ],
                             null, "inventoryIn:${tx.id}" as String, tx.financialYear
                         )
                     }
@@ -362,11 +342,8 @@ class TransactionService {
         tx.applyProductGst()
         tx.calculateAmount()
         def saved = transactionRepository.save(tx)
-        // Re-post journal from scratch — same machinery the UI edit path uses.
-        deleteJournalForTransaction(saved.id)
-        // initialPayment is unchanged by a CSV re-import; pass 0 + null and the
-        // helper skips the payment leg.
-        postJournalForNewTransaction(saved, 0.0G, null)
+        repostVouchers(saved)
+        if (saved.transactionCategory == TransactionCategory.STOCK) inventoryService.recalculate(saved.product)
         return saved
     }
 
@@ -389,31 +366,40 @@ class TransactionService {
         updateCoreFields(transaction, details, context)
         reconcileInitialPayment(transaction, newInitialAmount, initialPaymentAccountId)
         reconcileAdvancePayment(transaction, context, newParty)
-        recalculateInventoriesAndBalances(transaction, newParty, context)
-
         def saved = transactionRepository.save(transaction)
-
-        // Repost journal on edit so Day Book / Balance Sheet reflect the new figures.
-        // Delete prior sourceRef (main voucher + COGS + inventoryIn + advance), then re-post.
-        Account acct = initialPaymentAccountId != null ? accountService.getById(initialPaymentAccountId) : null
-        BigDecimal initial = newInitialAmount ?: 0.0G
-        deleteJournalForTransaction(saved.id)
-        postJournalForNewTransaction(saved, initial, acct)
-        // Re-post advance-application journal if this transaction carries an ADVANCE payment.
-        def advancePmt = saved.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }
-        if (advancePmt != null && advancePmt.amount != null && advancePmt.amount.signum() > 0) {
-            advanceService.postAdvanceApplicationJournal(saved, advancePmt.amount, advancePmt.paymentDate)
-        }
+        // Day Book / Balance Sheet follow the edit; stock comes last because it re-costs the sales.
+        repostVouchers(saved)
+        recalculateInventoriesAndBalances(saved, newParty, context)
         return saved
+    }
+
+    // The bill's own vouchers, rebuilt from the bill as it now stands (never from what a form happened to send).
+    private void repostVouchers(Transaction tx) {
+        deleteJournalForTransaction(tx.id)
+        def initial = initialPaymentOf(tx)
+        postJournalForNewTransaction(tx, initial?.amount ?: 0.0G, initial?.account)
+        def advance = tx.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }
+        if (advance?.amount?.signum() > 0) advanceService.postAdvanceApplicationJournal(tx, advance.amount, advance.paymentDate)
+    }
+
+    // The payment made while billing: its bank/cash leg sits inside the bill's own voucher. A payment typed in
+    // later can carry the same remark, but has its own "payment:{id}" voucher.
+    PaymentHistory initialPaymentOf(Transaction tx) {
+        tx.paymentHistory?.find {
+            it.remarks == INITIAL_PAYMENT_REMARK && it.paymentMode != PaymentMode.ADVANCE &&
+                (it.id == null || journalEntryRepository.findBySourceRef("payment:${it.id}" as String).isEmpty())
+        }
+    }
+
+    private Account moneyAccount(Long accountId) {
+        AccountService.requireMoneyAccount(accountService.getById(accountId), "Bill payment")
     }
 
     private void deleteJournalForTransaction(Long txId) {
         def main        = journalEntryRepository.findBySourceRef("transaction:${txId}" as String)
-        def cogs        = journalEntryRepository.findBySourceRef("cogs:${txId}" as String)
         def inventoryIn = journalEntryRepository.findBySourceRef("inventoryIn:${txId}" as String)
         def advance     = journalEntryRepository.findBySourceRef("advance:${txId}" as String)
         if (!main.isEmpty())        journalEntryRepository.deleteAll(main)
-        if (!cogs.isEmpty())        journalEntryRepository.deleteAll(cogs)
         if (!inventoryIn.isEmpty()) journalEntryRepository.deleteAll(inventoryIn)
         if (!advance.isEmpty())     journalEntryRepository.deleteAll(advance)
     }
@@ -430,6 +416,8 @@ class TransactionService {
             originalType: oldType,
             existingAdvance: transaction.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }?.amount ?: 0.0,
             productChanged: details.product && details.product.id != oldProduct.id,
+            closedBefore: inventoryService.closedYearCosts(details.product ?: oldProduct),
+            closedBeforeOldProduct: inventoryService.closedYearCosts(oldProduct),
             partyChanged: oldParty.id != newPartyId,
             typeChanged: oldType != details.type
         ]
@@ -443,6 +431,7 @@ class TransactionService {
             throw new ValidationException("Party cannot be changed after creation.")
         }
         if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
+            validateGoods(details)
             validateStock(details, transaction.id)
             validatePurchaseReduction(transaction, details, context.oldProduct)
         }
@@ -483,6 +472,10 @@ class TransactionService {
         // old invoice keeps the GST it was issued with even if the product's rate changed since.
         if (taxableChanged) transaction.applyProductGst()
         BigDecimal newAmount = transaction.calculateAmount() as BigDecimal
+        BigDecimal noted = transaction.notedAmount ?: 0.0G
+        if (newAmount < noted) {
+            throw new ValidationException("Updated amount ₹${newAmount} is below the ₹${noted} of credit/debit notes already given on this bill.")
+        }
         if (!transaction.party.isWithinMaxTransactionAmount(newAmount)) {
             throw new ValidationException(
                 "Updated amount ₹${newAmount} exceeds the cap for '${transaction.party.name}' " +
@@ -512,39 +505,43 @@ class TransactionService {
         String fy = transaction.financialYear ?: financialYearService.calculateFinancialYear(oldDate)
         if (financialYearService.calculateFinancialYear(newDate) != fy)
             throw new ValidationException("Transaction date must stay within financial year ${fy}.")
+        def initial = initialPaymentOf(transaction)
         def withInvoice = transaction.paymentHistory.findAll {
-            it.paymentDate == oldDate && (it.remarks == INITIAL_PAYMENT_REMARK || it.paymentMode == PaymentMode.ADVANCE)
+            it.paymentDate == oldDate && (it.is(initial) || it.paymentMode == PaymentMode.ADVANCE)
         }
         def earlier = transaction.paymentHistory.find { !withInvoice.contains(it) && it.paymentDate?.isBefore(newDate) }
         if (earlier)
             throw new ValidationException("Transaction date cannot be after a payment already dated ${earlier.paymentDate}.")
+        def note = balanceCalculator.noteRepository?.findByOriginalTransactionId(transaction.id)?.find { it.noteDate.isBefore(newDate) }
+        if (note)
+            throw new ValidationException("Transaction date cannot be after its note ${note.noteNumber}, dated ${note.noteDate}.")
         withInvoice.each { it.paymentDate = newDate }
         transaction.transactionDate = newDateTime
     }
 
     private void reconcileInitialPayment(Transaction transaction, BigDecimal newInitialAmount, Long initialPaymentAccountId) {
-        BigDecimal oldInitial = transaction.paymentHistory?.find { it.remarks == INITIAL_PAYMENT_REMARK }?.amount ?: 0.0
+        def existing = initialPaymentOf(transaction)
+        BigDecimal oldInitial = existing?.amount ?: 0.0G
         BigDecimal finalInitial = newInitialAmount != null ? newInitialAmount : oldInitial
-        BigDecimal otherPaymentsTotal = transaction.paymentHistory?.findAll { it.remarks != INITIAL_PAYMENT_REMARK }?.sum { it.amount } ?: 0.0
-        BigDecimal maxInitialAllowed = transaction.amount - otherPaymentsTotal
+        BigDecimal otherPaymentsTotal = transaction.paymentHistory?.findAll { !it.is(existing) }?.sum { it.amount } ?: 0.0G
+        BigDecimal maxInitialAllowed = transaction.amount - otherPaymentsTotal - (transaction.notedAmount ?: 0.0G)
 
         if (finalInitial > maxInitialAllowed)
             throw new ValidationException("Initial payment (₹${finalInitial}) exceeds remaining transaction amount (₹${maxInitialAllowed})")
 
         if (finalInitial != oldInitial) {
-            def existingInitialAccount = transaction.paymentHistory?.find { it.remarks == INITIAL_PAYMENT_REMARK }?.account
-            transaction.paymentHistory.removeIf { it.remarks == INITIAL_PAYMENT_REMARK }
+            def acct = initialPaymentAccountId ? moneyAccount(initialPaymentAccountId) : existing?.account
+            if (existing != null) {
+                paymentService.statementLines.reopenLinesMatchedTo(existing.id)
+                transaction.paymentHistory.removeIf { it.is(existing) }
+            }
             if (finalInitial > 0) {
-                def acct = initialPaymentAccountId ? accountService.getById(initialPaymentAccountId) : existingInitialAccount
                 if (acct == null) throw new ValidationException("Initial payment requires an account selection.")
                 paymentService.addPaymentRecord(transaction, finalInitial, transaction.transactionDate.toLocalDate(), "CASH", null, INITIAL_PAYMENT_REMARK, acct)
             }
-        } else if (finalInitial > 0 && initialPaymentAccountId != null) {
-            // Account-only edit: the voucher is re-posted on the new account, so the record must follow.
-            def existing = transaction.paymentHistory?.find { it.remarks == INITIAL_PAYMENT_REMARK }
-            if (existing != null && existing.account?.id != initialPaymentAccountId) {
-                existing.account = accountService.getById(initialPaymentAccountId)
-            }
+        } else if (existing != null && initialPaymentAccountId != null && existing.account?.id != initialPaymentAccountId) {
+            paymentService.statementLines.reopenLinesMatchedTo(existing.id)
+            existing.account = moneyAccount(initialPaymentAccountId)   // account-only edit
         }
     }
 
@@ -566,8 +563,10 @@ class TransactionService {
 
     private void recalculateInventoriesAndBalances(Transaction transaction, Party newParty, Map context) {
         if (transaction.transactionCategory == TransactionCategory.STOCK) {
-            inventoryService.recalculate(transaction.product)
-            if (context.productChanged) inventoryService.recalculate(context.oldProduct)
+            def products = [[transaction.product, context.closedBefore]]
+            if (context.productChanged) products << [context.oldProduct, context.closedBeforeOldProduct]
+            // Always the lower id first, so two edits that swap the same two products do not block each other.
+            products.sort { it[0].id }.each { product, closedBefore -> inventoryService.recalculate(product, closedBefore) }
         }
 
         def transactionsNewParty = transactionRepository.findByPartyId(newParty.id)
@@ -605,17 +604,12 @@ class TransactionService {
      */
     @Transactional
     void deletePayment(Long transactionId, Long paymentId) {
-        boolean initial = isInitialPayment(transactionId) { it.id == paymentId }
+        boolean initial = transactionRepository.findById(transactionId).map { initialPaymentOf(it)?.id == paymentId }.orElse(false)
         def reversal = paymentService.deletePayment(transactionId, paymentId)
         reversal.ifPresent { r ->
             advanceService.reverseAdvanceOnTransaction(r.party, r.transactionType, r.amount)
         }
         if (initial) repostInvoiceVoucher(transactionId)
-    }
-
-    private boolean isInitialPayment(Long transactionId, Closure<Boolean> removed) {
-        def tx = transactionRepository.findById(transactionId).orElse(null)
-        return tx?.paymentHistory?.any { it.remarks == INITIAL_PAYMENT_REMARK && removed(it) } ?: false
     }
 
     // The initial payment's bank/cash leg sits inside the invoice voucher. COGS, stock-in and
@@ -624,10 +618,7 @@ class TransactionService {
         def tx = transactionRepository.findById(transactionId).get()
         // An old payment dated in an open year is still deletable; a closed year's voucher is never rewritten.
         if (financialYearService.getClosedFinancialYears().contains(tx.financialYear)) return
-        // A typed extra payment can carry the same remark; it has its own "payment:{id}" voucher.
-        def remaining = tx.paymentHistory?.find {
-            it.remarks == INITIAL_PAYMENT_REMARK && it.paymentMode != PaymentMode.ADVANCE && journalEntryRepository.findBySourceRef("payment:${it.id}" as String).isEmpty()
-        }
+        def remaining = initialPaymentOf(tx)
         journalService.deleteBySourceRef("transaction:${transactionId}" as String)
         postMainVoucher(tx, remaining?.amount ?: 0.0G, remaining?.account)
     }
@@ -659,6 +650,14 @@ class TransactionService {
     }
 
     // ─── PRIVATE HELPERS ─────────────────────────────────────────────────────
+
+    private void validateGoods(Transaction t) {
+        inputValidator.validateQuantity(t.quantity)
+        inputValidator.validateRate(t.rate)
+        BigDecimal discount = t.discountAmount ?: 0.0G
+        if (discount.signum() < 0) throw new ValidationException("Discount cannot be negative.")
+        if (discount > t.quantity * t.rate) throw new ValidationException("Discount (₹${discount}) cannot be more than quantity × rate (₹${t.quantity * t.rate}).")
+    }
 
     private void validateStock(Transaction transaction, Long editingTransactionId) {
         if (transaction.type != TransactionType.SALE) return

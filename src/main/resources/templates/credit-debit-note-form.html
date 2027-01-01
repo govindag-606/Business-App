@@ -23,9 +23,9 @@
                         <option th:each="t : ${transactions}"
                                 th:value="${t.id}"
                                 th:selected="${originalTransactionId != null and t.id == originalTransactionId}"
-                                th:text="${'#' + t.id + ' · ' + t.transactionType + ' · ' + (t.party?.name ?: '') + ' · ₹' + @inr.fmt(t.amount)}"></option>
+                                th:text="${'#' + t.id + ' · ' + (t.type.name() == 'SALE' ? 'Sale' : 'Purchase') + ' · ' + (t.party?.name ?: '') + ' · ₹' + @inr.fmt(t.amount)}"></option>
                     </select>
-                    <div class="form-text">Credit note → SALE; Debit note → PURCHASE.</div>
+                    <div class="form-text">A credit note is for goods a customer returned; a debit note is for goods you returned to a supplier.</div>
                 </div>
 
                 <div class="col-md-6">
@@ -54,7 +54,7 @@
 
                 <div class="col-12">
                     <button type="submit" class="btn btn-primary">
-                        <i data-lucide="save"></i> Save note &amp; post journal
+                        <i data-lucide="save"></i> Save note
                     </button>
                 </div>
             </form>

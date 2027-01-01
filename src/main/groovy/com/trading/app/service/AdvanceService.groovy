@@ -148,6 +148,22 @@ class AdvanceService {
         def lockedParty = partyRepository.findByIdForUpdate(party.id)
             .orElseThrow { new ValidationException("Party not found") }
         advanceBalanceCalculator.reverseConsumption(lockedParty, type.name(), amount)
+        netOffSides(lockedParty)
         partyRepository.save(lockedParty)
+    }
+
+    /** Bring the party back to one balance after an entry was undone, in its two journal accounts as well. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void netOffSides(Party party) {
+        BigDecimal moved = advanceBalanceCalculator.netOff(party)
+        if (moved.signum() == 0) return
+        def received = partyLedgerAccountService.advanceBalanceAccount(party, true)
+        def given    = partyLedgerAccountService.advanceBalanceAccount(party, false)
+        LocalDate today = LocalDate.now()
+        journalService.post(
+            VoucherType.JOURNAL, today, "Advance balances set off — ${party.name}",
+            [ journalService.debit (moved > 0 ? received : given, moved.abs()),
+              journalService.credit(moved > 0 ? given : received, moved.abs()) ],
+            null, "advanceNet:${party.id}" as String, com.trading.app.util.FinancialYears.labelOf(today))
     }
 }

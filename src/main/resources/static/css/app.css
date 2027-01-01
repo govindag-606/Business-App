@@ -784,7 +784,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 .table th.text-end, .table td.text-end { text-align: right; }
 .table th.text-center, .table td.text-center { text-align: center; }
 /* Prevent card-sibling margin from offsetting cards inside grids/rows */
-.row > * > .card + .card, .col > .card + .card, [class*="col-"] > .card + .card { margin-top: 0; }
+.grid-stats > .card + .card, .row > * > .card + .card, .col > .card + .card, [class*="col-"] > .card + .card { margin-top: 0; }
 .card.m-0, .card.mt-0 { margin-top: 0 !important; }
 /* Below 768px, col-md-* needs to be full width */
 @media (max-width: 767.98px) {

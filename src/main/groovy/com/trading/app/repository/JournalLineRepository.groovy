@@ -23,18 +23,38 @@ interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
                                 @Param("from")      LocalDate from,
                                 @Param("to")        LocalDate to)
 
+    // [accountId, sum(debit - credit)] for every account with lines in the period: one query per
+    // statement instead of one per account.
+    @Query("""
+        SELECT jl.account.id, SUM(jl.debit - jl.credit)
+          FROM JournalLine jl
+         WHERE jl.journalEntry.entryDate BETWEEN :from AND :to
+         GROUP BY jl.account.id
+    """)
+    List<Object[]> sumSignedBalances(@Param("from") LocalDate from, @Param("to") LocalDate to)
+
     // Same, without year-end closing vouchers (sourceRef "fyClose:<FY>"), so a P&L for a closed
     // year still shows its real income and expenses instead of zero.
+    @Query("""
+        SELECT jl.account.id, SUM(jl.debit - jl.credit)
+          FROM JournalLine jl
+         WHERE jl.journalEntry.entryDate BETWEEN :from AND :to
+           AND (jl.journalEntry.sourceRef IS NULL OR jl.journalEntry.sourceRef NOT LIKE 'fyClose:%')
+         GROUP BY jl.account.id
+    """)
+    List<Object[]> sumSignedBalancesExcludingClosing(@Param("from") LocalDate from, @Param("to") LocalDate to)
+
+    // Opening stock entered with a product ("openingStock:<productId>") is stock brought in, not a purchase.
     @Query("""
         SELECT COALESCE(SUM(jl.debit - jl.credit), 0)
           FROM JournalLine jl
          WHERE jl.account.id = :accountId
            AND jl.journalEntry.entryDate BETWEEN :from AND :to
-           AND (jl.journalEntry.sourceRef IS NULL OR jl.journalEntry.sourceRef NOT LIKE 'fyClose:%')
+           AND jl.journalEntry.sourceRef LIKE 'openingStock:%'
     """)
-    BigDecimal sumSignedBalanceExcludingClosing(@Param("accountId") Long accountId,
-                                                @Param("from")      LocalDate from,
-                                                @Param("to")        LocalDate to)
+    BigDecimal sumOpeningStockEntered(@Param("accountId") Long accountId,
+                                      @Param("from")      LocalDate from,
+                                      @Param("to")        LocalDate to)
 
     // Loan EMIs, loan drawdowns and asset purchase/disposal exist only as vouchers; 'asset:%' does not match 'assetDep:'.
     @Query("""
@@ -47,6 +67,38 @@ interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
              OR jl.journalEntry.sourceRef LIKE 'assetDispose:%')
     """)
     BigDecimal sumJournalOnlyMovements(@Param("accountId") Long accountId)
+
+    // Same vouchers as above, counted: an account they touch is in use even when they net to zero.
+    @Query("""
+        SELECT COUNT(jl)
+          FROM JournalLine jl
+         WHERE jl.account.id = :accountId
+           AND (jl.journalEntry.sourceRef LIKE 'loanRepay:%'
+             OR jl.journalEntry.sourceRef LIKE 'loanReceive:%'
+             OR jl.journalEntry.sourceRef LIKE 'asset:%'
+             OR jl.journalEntry.sourceRef LIKE 'assetDispose:%')
+    """)
+    long countJournalOnlyMovements(@Param("accountId") Long accountId)
+
+    // Debit total per voucher reference, e.g. the posted cost of every sale of one product.
+    @Query("""
+        SELECT je.sourceRef, je.entryDate, SUM(jl.debit)
+          FROM JournalLine jl JOIN jl.journalEntry je
+         WHERE je.sourceRef IN :refs
+         GROUP BY je.sourceRef, je.entryDate
+    """)
+    List<Object[]> sumDebitsBySourceRef(@Param("refs") Collection<String> refs)
+
+    // What one asset still carries in the books: purchase less the depreciation recorded for it.
+    @Query("""
+        SELECT COALESCE(SUM(jl.debit - jl.credit), 0)
+          FROM JournalLine jl
+         WHERE jl.account.id = :accountId
+           AND (jl.journalEntry.sourceRef = :assetRef OR jl.journalEntry.sourceRef LIKE CONCAT(:depreciationPrefix, '%'))
+    """)
+    BigDecimal sumForAsset(@Param("accountId") Long accountId,
+                           @Param("assetRef") String assetRef,
+                           @Param("depreciationPrefix") String depreciationPrefix)
 
     // All lines for one account in a date range, newest first — used by Ledger page.
     @Query("""

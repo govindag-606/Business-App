@@ -6,15 +6,10 @@ import java.time.LocalDate
 @Service
 class TransactionExportValidator {
 
+    // A missing bound means "no limit on that side", as in the transactions list filter.
     void validateDateRange(LocalDate fromDate, LocalDate toDate) {
-        if (fromDate == null || toDate == null) {
-            throw new IllegalArgumentException("Both from date and to date are required")
-        }
-        if (fromDate.isAfter(toDate)) {
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
             throw new IllegalArgumentException("From date must be before or equal to to date")
-        }
-        if (toDate.isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("To date cannot be in the future")
         }
     }
 

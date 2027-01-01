@@ -67,6 +67,7 @@ class ProductService {
 
         BigDecimal oldStock = product.openingStock     ?: 0.0G   // captured to detect an opening-stock change
         BigDecimal oldRate  = product.openingStockRate ?: 0.0G
+        def closedBefore    = inventoryService.closedYearCosts(product)
         product.name             = details.name
         product.unit             = details.unit
         product.openingStock     = details.openingStock     ?: 0.0
@@ -75,9 +76,8 @@ class ProductService {
         product.hsnCode          = details.hsnCode?.trim()  ?: null
         product.minStockLevel    = details.minStockLevel
         def saved = productRepository.save(product)
-        inventoryService.recalculate(saved)
-        // Re-post the voucher only when opening stock or rate changed.
         if (oldStock.compareTo(saved.openingStock ?: 0.0G) != 0 || oldRate.compareTo(saved.openingStockRate ?: 0.0G) != 0) {
+            inventoryService.recalculate(saved, closedBefore)
             inventoryService.repostOpeningStockJournal(saved)
         }
         return saved

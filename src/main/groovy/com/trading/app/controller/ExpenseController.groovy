@@ -32,6 +32,7 @@ class ExpenseController {
         def all = expenseService.getAllExpenses()
         model.addAttribute("expenses",      all)
         model.addAttribute("totalExpenses", all.sum { it.amount } ?: 0.0)
+        model.addAttribute("ownerDrawings", all.findAll { it.category == ExpenseCategory.OWNER_DRAWING }.sum { it.amount } ?: 0.0)
         return "expenses"
     }
 
@@ -118,7 +119,7 @@ class ExpenseController {
                 account     : accountService.getById(form.accountId)
             )
             expenseService.updateExpense(id, updates)
-            redirectAttributes.addFlashAttribute("success", "Expense updated; old journal reversed and re-posted.")
+            redirectAttributes.addFlashAttribute("success", "Expense updated.")
         } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
             return "redirect:/expenses/${id}/edit"

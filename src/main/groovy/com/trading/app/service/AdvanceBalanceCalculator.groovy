@@ -107,6 +107,20 @@ class AdvanceBalanceCalculator {
         party.lastUpdated = new Date()
     }
 
+    /**
+     * A party is ahead on one side only. When undoing an entry leaves both sides filled, or one below zero,
+     * the two cancel out.
+     * @return amount taken off both sides (negative: the received side was overdrawn and was filled up)
+     */
+    BigDecimal netOff(Party party) {
+        BigDecimal received = party.advanceReceived ?: 0.0G
+        BigDecimal net = received - (party.advanceGiven ?: 0.0G)
+        party.advanceReceived = net.max(0.0G)
+        party.advanceGiven    = net.negate().max(0.0G)
+        party.lastUpdated = new Date()
+        return received - party.advanceReceived
+    }
+
     // ============================================================
     // QUERIES
     // ============================================================
