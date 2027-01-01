@@ -8,12 +8,13 @@ description: Project knowledge for the Trading App (Spring Boot 3 + Groovy 4 boo
 All knowledge for this project lives in this folder (`.claude/skills/trading-app/`) inside the repo. Do not create or use
 any profile under `~/.claude/profiles/` or auto-memory for it, and do not load office skills, trackers or house style here.
 
-## Snapshot (checked 2026-12-28, branch feature/standardise 04785c8)
+## Snapshot (checked 2027-01-01, branch feature/standardise 71c955d)
 - Web app for one or more firms (each firm = a FIRM user, data split by Hibernate `@TenantId`): parties, products/stock,
   SALE/PURCHASE transactions with GST tax invoices, payments and advances, cash/bank/loan accounts, expenses, income, assets,
   bill-PDF import, bank reconciliation, FY close, backups/CSV export.
 - Every money event also posts a balanced double-entry voucher (`JournalService.post`, same DB transaction, fail-hard);
   P&L, balance sheet, trial balance, day book and account ledger read `journal_line`.
+- Screens speak the owner's words; Tally names and CSV are one click away (`util/LedgerGroup`). Pages for people: `docs/index.html` (pitch), `docs/testing/`, `docs/issues/`.
 - Spring Boot 3.2.11, Java 17, Groovy 4 (all code Groovy), Thymeleaf + `layout.html`, Spring Security form login, H2 file DB `./data/tradingdb`,
   schema by Flyway (`db/migration/V<n>__*.sql`, `ddl-auto=validate`, since 2026-12-28). Runs only on 127.0.0.1:8080. No CI, no server, no tracker.
 - Owner: Govind Agarwal (only committer). Remote `git@github.com:govindag-606/Business-App.git`; `main` is old (2026-02-25), work is on `feature/standardise`.

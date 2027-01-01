@@ -11,7 +11,9 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | Payment against a bill | `controller/TransactionPaymentController`, `service/PaymentService` | `transaction-payment-form.html`, `PaymentHistory` |
 | Party-level cash payment / advance | `CashPaymentController`, `CashPaymentService`, `CashPaymentFactory` | `AdvanceBalanceCalculator` |
 | Settlement / party reconciliation | `SettlementService`, `PartyReconciliationService` | `party-reconciliation.html` |
-| Reports wrong (P&L, BS, TB, day book, ledger) | `JournalService`, `LedgerReportService`, `controller/LedgerReportController` | see journal.md; `JournalReconciliationService`, `JournalBackfillService` |
+| Reports wrong (P&L, BS, TB, day book, ledger) | `LedgerReportService`, `StatementService`, `JournalService` | see journal.md; `JournalReconciliationService` |
+| A name or group in a report or CSV | `util/LedgerGroup`, `util/StatementCsv` | `StatementExportController` |
+| Profit or stock value wrong after an edit | `InventoryService.recalculate` (`walk`, `postCosts`) | journal.md "Edit / delete" |
 | "Chart account 'X' not seeded" | `ChartOfAccountsSeeder` | `StartupSeed`, test setup |
 | Dashboard numbers / reports page | `DashboardController`, `ReportService`, `PartyRankingService`, `StockAlertService` | `dashboard.html`, `reports.html` |
 | Stock wrong / low-stock alert | `InventoryService`, `StockAlertService` | `Inventory`, `Product.openingStock`, `inventory.html` |
@@ -21,7 +23,7 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | Accounts, transfers, loans | `AccountService`, `AccountTransferService`, `LoanRepaymentController` | `account-form.html`, `loan-repay-form.html` |
 | Expense / income / asset | `ExpenseService`, `IncomeService`, `AssetService` | their forms |
 | Bank statement reconciliation | `BankStatementParser`, `ReconciliationService` | `static/js/reconciliation.js`, `reconciliation*.html` |
-| Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService`, `BulkImportService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |
+| Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService`, `BackupVersionService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |
 | Login, users, wrong firm's data visible / missing | `config/SecurityConfig`, `security/TenantInterceptor`, `CurrentTenantResolver` | `UserService`, `AdminUserController` — security-sensitive, flag for review |
 | Access control (roles / capabilities / audit) | `security/Roles`, `security/Capabilities`, `service/UserDetailsServiceImpl` (grants `ROLE_*` + `CAP_*`) | `controller/FirmUserController`, `service/FirmUserService`, `service/PermissionAuditService`, `entity/UserCapability`, `entity/PermissionAudit` |
 | Sub-user cannot log in though admin says active | `UserDetailsServiceImpl.loadUserByUsername` (owner-active check) | parent `app_user` row's `active` + `deleted_at` |

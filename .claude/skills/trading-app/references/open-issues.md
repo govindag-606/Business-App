@@ -2,17 +2,32 @@
 Paths: `src/main/groovy/com/trading/app/` and `src/main/resources/templates/`. Status: OPEN / PARTIAL / DONE / WONTFIX.
 Owner rule (2026-12-30): one line per row, no per-fix notes.
 
-## OPEN / PARTIAL
+## OPEN / PARTIAL (2027-01-01; same ids and order as `docs/issues/index.html`, change both together)
 | ID | What | Where |
 |---|---|---|
-All remaining items now have owner decisions logged in `decisions-2026-12-30.md`.
-In-flight batch: delete + journal reversal, CN/DN, purchase→stock, multi-line bill, attachment backup, NEW-H, OI46 cap, #15 column drop, NEW-L DTOs, F1b, #10, NEW7 splits, NEW-P unification.
-Done items move to the Fixed table below.
-| NEW7 (ongoing) | DataPortabilityService (now ~890) + TransactionService (666) still over 500; further splits are higher risk | service/ |
+| NEW9 | OWNER: credit/debit note lowers the due and sales but not GST Output, and returned goods do not go back to stock (case CN-07) | CreditDebitNoteService |
+| NEW10 | OWNER: a bill cannot be deleted or cancelled, only corrected or credited | TransactionService |
+| NEW11 | OWNER: two correction styles — bill/asset voucher is replaced on its own date; edited expense/income and deleted expense/income/transfer/receipt get a reversal dated today | JournalService |
+| NEW12 | OWNER: GST Input is under "Loans & Advances (Asset)" in the CSV; Tally has it under "Duties & Taxes" | util/LedgerGroup |
+| NEW14 | OWNER: printed invoice is rounded to the rupee, the books are not, so paise stay due | invoice template, TransactionService |
+| NEW21 | OWNER: invoice copies 2 and 3 are labelled "for recipient" (rule: transporter, supplier) | invoice template |
+| NEW23 | OWNER: a date before a closed year is still accepted (e.g. a machine bought in 2020) and changes that year's opening figures | FinancialYearService.getClosedFinancialYears |
+| NEW20 | REVIEW by a person before use: export right on every CSV, restore (clears and checks more), payment/advance rules | SecurityConfig, DataPortabilityService, PaymentService, CashPaymentService |
+| NEW13 | Viewer/editor see buttons the server refuses | templates/ |
+| NEW16 | Loan receipt/repayment has no edit or delete | LoanReceiptController, LoanRepaymentController |
+| NEW15 | New account's opening balance is dated today, not at the start of the year (NEW-B) | AccountService.postOpeningCapitalJournal |
+| NEW18 | Two bills saved at the same moment: one may get the "invoice number is already in use" message; saving again works | TransactionService, GlobalExceptionHandler |
+| NEW19 | Existing database: stock value follows the moving average only after the product's next bill; a newer year closed before an older one is not put right | V11 migration, InventoryService |
+| NEW22 | Firm backup of schema version 9 or older is refused on restore (V10 does not create the firm row); nothing is changed | V10__firm_entity.sql, BackupVersionService |
+| NEW24 | New bill (purchase or sale) dated before the arrival of stock that a closed-year sale used is refused (case FY-11); it needs a later date | InventoryService.recalculate |
+| NEW17 | Nothing calls BulkImportService, AccountingReportService or JournalPaymentReplayService; delete needs the owner's yes | service/ |
+| NEW7 | Over 500 lines: DataPortabilityService 936, TransactionService 674, BillTextParser 547, TransactionController 520 | service/, controller/ |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| E2E | 39 faults found by the 211-case dry run, listed with their cases in `docs/testing/index.html` | 71c955d |
+| VIEW | Owner words by default, one profit figure on every page, Tally groups and CSV on demand for balance sheet, P&L, trial balance, day book, account ledger | 71c955d |
 | AC | Multi-user per firm: FIRM_VIEWER/EDITOR sub-users, capabilities (CAN_EXPORT/BACKUP_RESTORE/IMPORT_BILL/MANAGE_USERS), audit, @EnableMethodSecurity (was off); FIRM→FIRM_ADMIN migration | a751084, 7a66afc |
 | AC-1 | @PreAuthorize FIRM_EDITOR on all firm-data create/edit POSTs (party/product/transaction/income/expense/account/transfer/asset/document/loan/CN-DN/reconciliation); FIRM_ADMIN on account-deactivate, settings-save, FY-close | 83a09a5 |
 | AC-2 | Firm backup/restore now includes APP_USER sub-users, USER_CAPABILITY and PERMISSION_AUDIT (owner-id rewritten on import, FKs remapped via APP_USER remap seeded with sourceOwner→target) | d6546c5 |
@@ -78,6 +93,6 @@ Done items move to the Fixed table below.
 · G40 / G40-JS (previously stamped stale/re-scoped — 0e2b5bd)
 
 ## Owner rules in force
-- Fix bugs only on the broken path; existing `./data` not needed; tests not committed; Flyway allowed.
+- Fix bugs only on the broken path; existing `./data` not needed; tests are committed (owner, 2027-01-01); Flyway allowed.
 - #01 top name on bill is seller; #02 keep last-seq counter, gaps OK; #04 opening balance not editable; #05 any payment mode OK for B2B; #10 every firm gets its own schedule.
 - Auth/tenancy/backup changes (F1b, NEW5, #10) flag for human review.

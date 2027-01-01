@@ -11,6 +11,11 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 ./mvnw -q -o verify -DskipTests
 ```
 
+## Pages to open in a browser
+- `docs/index.html` — what the app is, for an owner, an interviewer or a new developer
+- `docs/testing/index.html` — what was tested, on which commit, and how to run it again
+- `docs/issues/index.html` — open decisions and jobs
+
 ## Where the knowledge lives
 - `.claude/skills/trading-app/SKILL.md` — entry point; project rules and map
 - `.claude/skills/trading-app/references/architecture.md` — layers, tenancy, security, tables

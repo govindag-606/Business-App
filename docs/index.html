@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading App: type the bill once, read it two ways</title>
+<meta name="description" content="Bookkeeping for a small Indian trading firm, in plain words for the owner and in double entry for the accountant.">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="cover book-below">
+  <nav class="in"><b>Trading App</b><a href="index.html" aria-current="page">Overview</a><a href="testing/index.html">What was tested</a><a href="issues/index.html">Open issues</a><a href="architecture/index.html">Architecture</a></nav>
+  <header class="in">
+    <h1>Type the bill once.<br>Read it two ways.</h1>
+    <p class="lede">Trading App keeps the books of a small Indian trading firm. The owner gets plain answers: who has to pay me, what did I earn. The accountant gets proper double-entry books. Both come from the same entry.</p>
+  </header>
+</div>
+
+<main>
+<div class="in book">
+  <div class="tabs" role="tablist" aria-label="Choose what happened in the shop"><button role="tab" id="t0" aria-controls="e0" aria-selected="true">Sell on credit</button><button role="tab" id="t1" aria-controls="e1" aria-selected="false" tabindex=-1>Buy stock</button><button role="tab" id="t2" aria-controls="e2" aria-selected="false" tabindex=-1>Customer pays</button><button role="tab" id="t3" aria-controls="e3" aria-selected="false" tabindex=-1>Pay a loan</button><button role="tab" id="t4" aria-controls="e4" aria-selected="false" tabindex=-1>Take money home</button><button role="tab" id="t5" aria-controls="e5" aria-selected="false" tabindex=-1>Fix a mistake</button></div>
+    <div class="spread" role="tabpanel" id="e0" aria-labelledby="t0">
+      <div class="leaf"><div class="owner"><h3>Sold 10 kg rice at ₹80 to Ramesh, 5% GST, ₹300 paid now</h3><p class="say">Ramesh has to pay you <mark>₹540</mark>.</p><ul><li>Cash went up by ₹300.</li><li>You earned ₹180: the rice cost you ₹62 a kg.</li><li>₹40 of it is GST. It is not yours to keep.</li><li>Stock went down by 10 kg.</li></ul></div></div>
+      <div class="leaf acct"><h3>Sales voucher, and the cost of what was sold</h3><table><thead><tr><th>Particulars</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody><tr><td>Ramesh Kirana</td><td class="num"><mark>540.00</mark></td><td></td></tr><tr><td>Cash in Hand</td><td class="num">300.00</td><td></td></tr><tr><td class="cr">Sales</td><td></td><td class="num">800.00</td></tr><tr><td class="cr">GST Output</td><td></td><td class="num">40.00</td></tr><tr class="gap"><td>Cost of Goods Sold</td><td class="num">620.00</td><td></td></tr><tr><td class="cr">Inventory</td><td></td><td class="num">620.00</td></tr></tbody><tfoot><tr><td>Total</td><td class="num">1,460.00</td><td class="num">1,460.00</td></tr></tfoot></table></div>
+    </div>
+    <div class="spread" role="tabpanel" id="e1" aria-labelledby="t1" hidden>
+      <div class="leaf"><div class="owner"><h3>Bought 100 kg rice at ₹62 from Krishna Mills, 5% GST, nothing paid yet</h3><p class="say">You have to pay Krishna Mills <mark>₹6,510</mark>.</p><ul><li>Stock went up by 100 kg, worth ₹6,200.</li><li>₹310 of GST can be set against the GST you collect.</li><li>Profit has not changed: you have only swapped money for goods.</li></ul></div></div>
+      <div class="leaf acct"><h3>Purchase voucher, and the goods into stock</h3><table><thead><tr><th>Particulars</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody><tr><td>Purchases</td><td class="num">6,200.00</td><td></td></tr><tr><td>GST Input</td><td class="num">310.00</td><td></td></tr><tr><td class="cr">Krishna Mills</td><td></td><td class="num"><mark>6,510.00</mark></td></tr><tr class="gap"><td>Inventory</td><td class="num">6,200.00</td><td></td></tr><tr><td class="cr">Purchases</td><td></td><td class="num">6,200.00</td></tr></tbody><tfoot><tr><td>Total</td><td class="num">12,710.00</td><td class="num">12,710.00</td></tr></tfoot></table></div>
+    </div>
+    <div class="spread" role="tabpanel" id="e2" aria-labelledby="t2" hidden>
+      <div class="leaf"><div class="owner"><h3>Sita Stores owed ₹14,000 from before and hands over ₹20,000</h3><p class="say">Old dues cleared. <mark>₹6,000</mark> is their advance.</p><ul><li>Cash went up by ₹20,000.</li><li>The advance can be used on the next bill.</li><li>This is not a new sale, so profit stays the same.</li></ul></div></div>
+      <div class="leaf acct"><h3>Receipt voucher, split by itself</h3><table><thead><tr><th>Particulars</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody><tr><td>Cash in Hand</td><td class="num">20,000.00</td><td></td></tr><tr><td class="cr">Sita Stores</td><td></td><td class="num">14,000.00</td></tr><tr><td class="cr">Customer Advances</td><td></td><td class="num"><mark>6,000.00</mark></td></tr></tbody><tfoot><tr><td>Total</td><td class="num">20,000.00</td><td class="num">20,000.00</td></tr></tfoot></table></div>
+    </div>
+    <div class="spread" role="tabpanel" id="e3" aria-labelledby="t3" hidden>
+      <div class="leaf"><div class="owner"><h3>Paid the bank ₹11,500: ₹10,000 of loan and ₹1,500 interest</h3><p class="say">You owe <mark>₹10,000</mark> less.</p><ul><li>Only the ₹1,500 interest is an expense.</li><li>Bank went down by ₹11,500.</li></ul></div></div>
+      <div class="leaf acct"><h3>Payment voucher</h3><table><thead><tr><th>Particulars</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody><tr><td>Shop Loan</td><td class="num"><mark>10,000.00</mark></td><td></td></tr><tr><td>Interest Paid</td><td class="num">1,500.00</td><td></td></tr><tr><td class="cr">SBI Current</td><td></td><td class="num">11,500.00</td></tr></tbody><tfoot><tr><td>Total</td><td class="num">11,500.00</td><td class="num">11,500.00</td></tr></tfoot></table></div>
+    </div>
+    <div class="spread" role="tabpanel" id="e4" aria-labelledby="t4" hidden>
+      <div class="leaf"><div class="owner"><h3>The owner takes ₹20,000 for the house</h3><p class="say">Your own <mark>₹20,000</mark>. Profit does not change.</p><ul><li>Bank went down by ₹20,000.</li><li>It is shown apart, as money the owner took out.</li></ul></div></div>
+      <div class="leaf acct"><h3>Payment voucher, against capital and not expenses</h3><table><thead><tr><th>Particulars</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody><tr><td>Drawings A/c</td><td class="num"><mark>20,000.00</mark></td><td></td></tr><tr><td class="cr">SBI Current</td><td></td><td class="num">20,000.00</td></tr></tbody><tfoot><tr><td>Total</td><td class="num">20,000.00</td><td class="num">20,000.00</td></tr></tfoot></table></div>
+    </div>
+    <div class="spread" role="tabpanel" id="e5" aria-labelledby="t5" hidden>
+      <div class="leaf"><div class="owner"><h3>Rent was typed as ₹9,000 and should have been ₹900</h3><p class="say">Rent is now <mark>₹900</mark>.</p><ul><li>Cash and profit are what they would have been if it had been typed right the first time.</li><li>Nobody has to know which entry to cancel.</li></ul></div></div>
+      <div class="leaf acct"><h3>The wrong entry stays visible and is cancelled by a second one</h3><table><thead><tr><th>Particulars</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody><tr><td>Rent</td><td class="num">9,000.00</td><td></td></tr><tr><td class="cr">Cash in Hand</td><td></td><td class="num">9,000.00</td></tr><tr class="gap"><td>Cash in Hand</td><td class="num">9,000.00</td><td></td></tr><tr><td class="cr">Rent</td><td></td><td class="num">9,000.00</td></tr><tr class="gap"><td>Rent</td><td class="num"><mark>900.00</mark></td><td></td></tr><tr><td class="cr">Cash in Hand</td><td></td><td class="num">900.00</td></tr></tbody><tfoot><tr><td>Total</td><td class="num">18,900.00</td><td class="num">18,900.00</td></tr></tfoot></table></div>
+    </div>
+  <p class="hint">Left is what the owner reads, right is what the app posts by itself. Yellow marks the same figure on both sides. These are the app’s own vouchers for six events typed into a demo firm.</p>
+</div>
+
+<section class="in">
+  <h2>It answers in the owner’s words</h2>
+  <p>A shop owner does not ask for a trial balance. The Business Summary page is built from the questions they do ask.</p>
+  <div class="beside">
+    <figure><img class="shot" src="assets/business-summary.png" width="1338" height="1230" alt="Business Summary page: sales, profit, money in and out, who has to pay, whom to pay, stock"><figcaption>Demo firm. Every name and figure in these pictures is invented.</figcaption></figure>
+    <dl>
+      <dt>How much did I earn?</dt><dd>Sales, less what the goods cost, less each expense: <b>₹92,878.59</b> this year.</dd>
+      <dt>Where did the money go?</dt><dd>From <b>₹4,50,000</b> at the start to <b>₹2,49,220</b> today, line by line. Profit and cash are not the same thing, and the page says why.</dd>
+      <dt>Who has to pay me?</dt><dd>Five customers, <b>₹2,18,265.62</b>, largest first.</dd>
+      <dt>What is my stock worth?</dt><dd><b>₹1,94,875.59</b> at what it cost.</dd>
+      <dt>What is the business worth?</dt><dd>What it owns less what it owes: <b>₹3,10,578.59</b>.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="in">
+  <h2>The accountant gets real books</h2>
+  <p>One button turns the same balance sheet into the form an accountant expects, with Tally’s group names and every ledger under its group. Both add up to ₹7,40,329.60.</p>
+  <div class="switch" role="group" aria-label="Choose the reader"><button type="button" aria-pressed="true" data-show="s0">Owner’s view</button><button type="button" aria-pressed="false" data-show="s1">Accountant’s view</button></div>
+  <figure class="sheet" id="s0"><img class="shot" src="assets/balance-owner.png" width="1338" height="580" alt="Balance sheet in plain words: what you own, what you owe, net worth"></figure>
+  <figure class="sheet" id="s1" hidden><img class="shot" src="assets/balance-accountant.png" width="1338" height="960" alt="The same balance sheet with Capital Account, Loans, Current Liabilities, Fixed Assets and Current Assets"></figure>
+  <figcaption>Balance Sheet, Profit &amp; Loss, Trial Balance, Day Book, every ledger and the bill list can be downloaded as CSV files with standard names and columns.</figcaption>
+</section>
+
+<section class="in">
+  <h2>Paper you can hand over</h2>
+  <div class="pair">
+    <figure><img class="shot" src="assets/party-ledger.png" width="1338" height="930" alt="Ledger of one customer with running balance and who owes whom"><figcaption>A customer’s ledger. Each line says who owes whom.</figcaption></figure>
+    <figure><img class="shot" src="assets/invoice.png" width="1000" height="1168" alt="GST tax invoice with HSN code, CGST, SGST and amount in words"><figcaption>The GST invoice comes from the same bill.</figcaption></figure>
+  </div>
+</section>
+
+<section class="in">
+  <h2>What it covers</h2>
+  <div class="scroll"><table>
+    <tr><th scope="row">Buying and selling</th><td>Customers, suppliers and those who are both. Bills with GST and discount, walk-in cash sales, part payments, advances, credit and debit notes. Supplier bills can be read from a PDF.</td></tr>
+    <tr><th scope="row">Stock</th><td>Quantity and value after every bill, low-stock warnings. Nobody can sell what is not there.</td></tr>
+    <tr><th scope="row">Money</th><td>Cash, bank accounts, loans with interest, transfers, expenses, other income, machines and their sale. Bank statements can be matched with payments.</td></tr>
+    <tr><th scope="row">Year end</th><td>Close the year on 31 March: profit moves to capital and the year is locked.</td></tr>
+    <tr><th scope="row">People and safety</th><td>Several firms on one installation. Each has an owner, editors and viewers with their own rights. Backups can be scheduled, and restored per firm.</td></tr>
+  </table></div>
+</section>
+
+<section class="in">
+  <h2>Why the figures can be trusted</h2>
+  <p>Most bookkeeping faults hide in corrections: an edit that fixes the bill and forgets the stock. So every correction is held against a firm where the mistake was never made.</p>
+  <div class="rules">
+    <div><h3>Right the first time</h3><p>After an edit, the books equal those of a firm where the right value was typed at once.</p></div>
+    <div><h3>Never happened</h3><p>After a delete, the books equal those of a firm where the record was never entered.</p></div>
+    <div><h3>Two ways, same result</h3><p>If two screens can record the same thing, both leave the same books.</p></div>
+  </div>
+  <p class="big">211 cases run through the real screens. After each one, nine checks go over the whole set of books.</p>
+  <p><a href="testing/index.html">See every case, what it found, and the exact code it ran on</a></p>
+</section>
+
+<div class="hood"><section class="in">
+  <h2>Under the hood</h2>
+  <p>Spring Boot 3 and Groovy on Java 17, server-rendered pages, an H2 database with Flyway migrations. One program and one file of data, which suits a shop with one computer.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="How a bill is saved and read"><svg class="diagram" viewBox="0 0 1060 330" role="img" aria-label="A screen calls a service. Inside one database transaction the service locks and checks, saves the record, posts the balanced voucher and updates stock and balances. All reports read the vouchers."><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1b2333"/></marker></defs><rect x="4" y="52" width="128" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="68.0" y="83.0" text-anchor="middle">Screen</text><text class="s" x="68.0" y="103.0" text-anchor="middle">form, or bill PDF</text><rect x="168" y="52" width="128" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="232.0" y="83.0" text-anchor="middle">Rights</text><text class="s" x="232.0" y="103.0" text-anchor="middle">role, firm</text><rect x="332" y="14" width="724" height="146" rx="6" fill="none" stroke="#9e1b20" stroke-width="2.5" stroke-dasharray="9 7"/><text class="h" x="350" y="38" style="fill:#9e1b20">One database transaction. If any step fails, nothing is saved.</text><rect x="350" y="56" width="154" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="427.0" y="87.0" text-anchor="middle">Lock and check</text><text class="s" x="427.0" y="107.0" text-anchor="middle">party, stock, year</text><rect x="528" y="56" width="154" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="605.0" y="87.0" text-anchor="middle">Save the record</text><text class="s" x="605.0" y="107.0" text-anchor="middle">bill, payment</text><rect x="706" y="56" width="154" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="783.0" y="87.0" text-anchor="middle">Post the voucher</text><text class="s" x="783.0" y="107.0" text-anchor="middle">debit = credit</text><rect x="884" y="56" width="154" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="961.0" y="87.0" text-anchor="middle">Update</text><text class="s" x="961.0" y="107.0" text-anchor="middle">stock, balances</text><path d="M132 87L166 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><path d="M296 87L348 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><path d="M504 87L526 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><path d="M682 87L704 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><path d="M860 87L882 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><rect x="660" y="212" width="246" height="76" rx="4" fill="#f5b90a" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="783.0" y="246.0" text-anchor="middle">Journal</text><text class="s" x="783.0" y="266.0" text-anchor="middle">every rupee, in double entry</text><path d="M783 126L783 210" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><rect x="236" y="196" width="286" height="36" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="379.0" y="219.0" text-anchor="middle">Owner view, plain words</text><path d="M660 250L524 214" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><rect x="236" y="240" width="286" height="36" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="379.0" y="263.0" text-anchor="middle">Accountant view, Tally groups</text><path d="M660 250L524 258" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><rect x="236" y="284" width="286" height="36" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="379.0" y="307.0" text-anchor="middle">CSV for the accountant</text><path d="M660 250L524 302" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/></svg></div>
+  <h3>Decisions worth asking about</h3>
+  <div class="scroll"><table><thead><tr><th>The problem</th><th>What the app does</th><th>Where</th><th>Proof</th></tr></thead><tbody><tr><td><b>Every event must reach the books, or none of it</b></td><td>The record and its balanced voucher are saved in one transaction. If the voucher fails, the bill is not saved either.</td><td><code>JournalService</code></td><td>B1, B8 after every case</td></tr><tr><td><b>An old purchase price is corrected after half of it was sold</b></td><td>Stock is valued at a moving average. The app walks through that product again and corrects the cost of the later sales. Sales in a closed year keep theirs.</td><td><code>InventoryService</code></td><td>TE-23, FY-07</td></tr><tr><td><b>Two people sell the last bag at the same moment</b></td><td>The stock row and the party row are locked while a bill is saved. One sale goes through, the other is told there is no stock.</td><td><code>findByProductForUpdate</code></td><td>SC-06, SC-07</td></tr><tr><td><b>One firm must never see another firm’s data</b></td><td>Each row carries its firm, and the data layer adds the firm to every query. Opening a record by number is checked again, since the framework does not do that by itself.</td><td><code>TenantAwareRepository</code></td><td>SC-04</td></tr><tr><td><b>Two vocabularies, one set of books</b></td><td>Each ledger group holds both names, the owner’s and Tally’s. The two views are two readings of one list, not two calculations.</td><td><code>LedgerGroup</code></td><td>EQ-09, EQ-10</td></tr><tr><td><b>The database changes while firms have years of data in it</b></td><td>Numbered migration scripts change it step by step. A firm backup from version 10 on is brought forward by the same scripts when it is restored; an older one is refused.</td><td><code>V1</code> to <code>V11</code></td><td>SC-05, SC-14</td></tr></tbody></table></div>
+</section></div>
+
+<section class="in">
+  <h2>What it does not do</h2>
+  <ul>
+    <li>It does not file GST returns or create e-invoices. GST on expenses is not tracked.</li>
+    <li>It runs on one computer and is not open to the network. Putting it online needs more security work first.</li>
+    <li>A saved bill can be corrected but not deleted.</li>
+    <li>A few accounting choices still wait for the owner or a chartered accountant.</li>
+  </ul>
+  <p><a href="issues/index.html">All open issues and decisions</a></p>
+</section>
+
+<section class="in notes">
+  <h2>Speaker notes</h2>
+  <p>One minute for each listener. Not printed.</p>
+  <details><summary><b>To a business owner</b></summary><p>“You already write down who took goods and who paid. Here you write it once. At night you open one page and see what you earned, who has to pay you and what your stock is worth. If you typed something wrong, you correct it and everything follows. And when your accountant asks for the books, you press one button.” Then open <i>Sell on credit</i> above, and after it <i>Take money home</i>: most owners think that is an expense.</p></details>
+  <details><summary><b>To an interviewer</b></summary><p>“It is a double-entry accounting system that does not look like one. The hard part was not the screens but keeping every figure true after corrections. So 211 test cases compare a corrected firm with one that never made the mistake. They found real faults, such as a year that said it was closed and was not locked.” Then go to <i>Decisions worth asking about</i>: moving average after a back-dated correction, and two people selling the last bag, lead to good questions.</p></details>
+  <details><summary><b>To someone joining the project</b></summary><p>“Everything that moves money goes through a service that saves the record and posts a voucher in one transaction. The statements only read vouchers. Before you change anything, read the test cases: they say what correct means for each screen.” Then start the app with the commands below and run the cases once.</p></details>
+</section>
+</main>
+
+<footer class="in">
+  <pre><code>export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+./mvnw spring-boot:run      # then open http://127.0.0.1:8080</code></pre>
+  <p>Written on 1 January 2027. To share this page on paper, print it: every example is then shown.</p>
+</footer>
+<script>
+const tabs=[...document.querySelectorAll('[role=tab]')],pick=t=>tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;document.getElementById(b.getAttribute('aria-controls')).hidden=!on});
+tabs.forEach((b,i)=>{b.onclick=()=>pick(b);b.onkeydown=e=>{const n={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];if(n===undefined)return;e.preventDefault();const t=tabs[(n+tabs.length)%tabs.length];pick(t);t.focus()}});
+const sw=document.querySelectorAll('.switch button');sw.forEach(b=>b.onclick=()=>sw.forEach(x=>{x.setAttribute('aria-pressed',x===b);document.getElementById(x.dataset.show).hidden=x!==b}));
+</script>
+</body>
+</html>

@@ -33,8 +33,7 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 - FY is fixed 1 April – 31 March (`util/FinancialYears`; settings field is read-only text). `FirmSettings.financialYearStart` is informational only.
 - Close: Settings page → "Close Financial Year" → POST `/settings/close-fy` → `FinancialYearService.closeFinancialYear` (FIRM user only; label must be a real FY like 2024-25; only after the FY end, which follows the firm's FY start). Batch `@Modifying` updates set `closedAt` on transactions, expenses, income, then closing journals move P&L and Drawings into Capital A/c (proprietorship; Retained Earnings unused). P&L reports exclude `fyClose:` vouchers, so a closed year still shows its figures; balance sheet adds profit of earlier unclosed years. Closed rows are read-only (`isEditable`). Irreversible.
 - `getClosedFinancialYears` is cached per firm (key = TenantContext user id); evicted after commit of a close. `getClosableFinancialYears` lists ended, unclosed years with data.
-- Open: credit / debit notes (Sec 34) do not exist; `createAdjustmentEntry` is the stub.
-- `createAdjustmentEntry` (no UI): always a PURCHASE, so works only for supplier parties, and posts no journal — owner decision needed before wiring.
+- Credit / debit notes exist (`CreditDebitNoteService`): lower the party's due and sales/purchases, never more than the bill; no GST and no stock yet (NEW9, owner decides).
 
 ## Invoice numbers
 - `InvoiceSequenceService.nextForFinancialYear` uses a persistent `InvoiceCounter` per firm + FY. Owner decision: never reuse a number after delete; gaps are fine.

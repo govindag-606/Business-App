@@ -6,7 +6,11 @@ Paths are under `src/main/groovy/com/trading/app/`. Verify the name still exists
 | Validate input at a controller/service boundary | `util/InputValidator.validate*` — Amount, DecimalRange, IntRange, Quantity, Rate, Id, LocalDate, Required, StringLength, StringMinLength, Description (3-500), Phone, Gstin (trims + uppercases), PaymentMode, PaymentType, Party, Product, Account, Transaction |
 | Rounding / zero / scale | `util/AppConstants` — `ZERO`, `HUNDRED`, `DECIMAL_SCALE`, `CALCULATION_SCALE`, `DATA_EPOCH`, `END_OF_DAY_*`, `HISTORY_DAYS_30/90`. Money is BigDecimal, `setScale(2, HALF_UP)` |
 | Show rupees (en-IN 1,23,456.00) | `util/Inr.fmt` |
-| CSV out | `util/CsvEscaper.escape`/`row`, `util/LedgerCsvExporter.buildLedgerCsv`, `TransactionExportService` |
+| CSV out | `util/CsvEscaper.escape`/`row`, `util/StatementCsv` (statements, Tally names), `util/LedgerCsvExporter.buildLedgerCsv`, `TransactionExportService` |
+| Tally group, balance-sheet head and owner words of an account | `util/LedgerGroup` |
+| From / to dates of a report | `InputValidator.validatePeriod(from, to)` (static) |
+| Correct the voucher of an edited record | `JournalService.correct(sourceRef, narration, moneyChanged, movedTo) { date -> post }` |
+| Refuse a change to something dated in a closed year | `JournalService.requireOpenYear(sourceRef, what)` |
 | GST for a line / transaction | `service/GstCalculator.calculateGst`, `calculateGstAmount`, `calculateLineTotal`, `isExempt` |
 | Financial year of a date, FY lock | `FinancialYearService.calculateFinancialYear`, `isEditable`, `getClosedFinancialYears` (cached) |
 | FY dates / label (fixed 1 April – 31 March) | `util/FinancialYears.startOf(date)`, `labelOf(date)`, `startOf(label)`, `endOf(label)`. Never hard-code `LocalDate.of(y, 4, 1)` |
@@ -31,7 +35,6 @@ Paths are under `src/main/groovy/com/trading/app/`. Verify the name still exists
 | Firm settings (returns unsaved default if none) | `FirmSettingsService.getSettings`, `saveSettings` |
 | Bill / document files | `DocumentService.uploadDocument`, `uploadBillBytes`, `getPrimaryBill` |
 | Party/transaction lookups for update | repositories' `findByIdForUpdate` (pessimistic write lock) before changing balances |
-| Backfill vouchers for payments made after the invoice | `JournalPaymentReplayService.replayPayments` (called from `JournalBackfillService.replayForCurrentTenant`) |
 | Validate transaction export date range / format | `TransactionExportValidator.validateDateRange`, `validateFormat` |
 | Errors | `exception/*`: `ValidationException`, `DomainException`, `InvalidTransactionException`, `InvalidPartyException`, `BusinessRuleViolationException`, `AdvanceBalanceException`, `ReconciliationException`, `InvalidProductException`; `GlobalExceptionHandler` renders them |
 | Force a user to change password on next login | set `User.mustChangePassword = true` (column `must_change_password`); `security/MustChangePasswordInterceptor` redirects every request (except /login, /logout, /error, static assets, and `/me/change-password`) to `/me/change-password`; `UserService.updatePassword` clears the flag |

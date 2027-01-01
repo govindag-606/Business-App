@@ -1,4 +1,4 @@
-# Build, run, test (checked 2026-12-24)
+# Build, run, test (checked 2027-01-01)
 
 ## JDK trap
 Default `java` on this machine is 1.8 → Maven fails with `invalid flag: --release`. Always set JDK 17:
@@ -13,31 +13,31 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 | Compile | `./mvnw -q -o compile` |
 | All tests | `./mvnw -q -o test` (offline works; about 1-2 min) |
 | One class | `./mvnw -q -o test -Dtest=GstCalculatorTest` |
+| End-to-end dry run (211 cases, 2-4 min) | `./mvnw -o test -Dtest=EndToEndDryRunTest`; some cases: `-Ddry.only=TE-01,PM-08`; result in `target/dry-run-report.txt` |
 | Stale-class check | `./mvnw -o verify` runs `scripts/check-stale-classes.sh` (phantom `.class` after rename/move → ConflictingBeanDefinition); fix with `./mvnw clean` |
 | Run app | `./mvnw spring-boot:run` → http://127.0.0.1:8080 (stop it by its own PID when done) |
 | Results | `target/surefire-reports/*.txt` |
 Project rules: run tests after every code change; build must pass before a commit; keep files under 500 lines.
 
-## Baseline (2026-12-28, 04785c8; same counts at f8deee8)
-214 run · 0 failures · 4 errors · 2 skipped (2026-12-24 before the fixes: 184 / 4 / 11). A change is clean when it adds no new failure/error.
-| Test | State | Why |
-|---|---|---|
-| `AtomicDualWriteAuditTest` (3) | error | scaffold from 5069d30: passes `PartyDTO` where `Party` expected; runs without `TenantContext` (tenant 1 != -1) |
-| `IntensiveBusinessLogicTest.testCreateTransactionWithInitialPaymentAtCreation` | error | "Chart account 'Purchases' not seeded" — journal is fail-hard since a7033b6 and this test does not seed the chart |
-| `SampleInvoicesParseTest` (2 of 4, local-only file, git-ignored since 2026-12-25: holds real bill values) | skipped | parser picks firm name / wrong invoice number on 2 real PDFs |
+## Baseline (2027-01-01, 71c955d)
+218 run · 0 failures · 0 errors · 2 skipped, plus the dry run: 211 cases, 0 failed, 1 waiting for the owner (CN-07). A change is clean when it adds no new failure/error.
+The 2 skipped are in `SampleInvoicesParseTest` (local-only, real bill values, git-ignored): the parser picks the firm's name / a wrong invoice number on 2 real PDFs.
 
 ## Test map
 | Area | Tests (`src/test/groovy/com/trading/app/`) |
 |---|---|
+| Everything through the real screens, books checked after each case | `dryrun/EndToEndDryRunTest` (plan `docs/end-to-end-test-cases.txt`, results page `docs/testing/index.html`) |
+| Owner words and Tally names, CSV | `service/OwnerAndAccountantViewTest` |
 | End-to-end business rules | `BusinessLogicVerificationTest`, `DeepBusinessLogicValidationTest`, `IntensiveBusinessLogicTest`, `ComprehensiveIntegrationTest` |
-| Journal / chart | `service/JournalServiceTest`, `service/ChartOfAccountsSeederTest`, `AtomicDualWriteAuditTest`, `service/AccountingReportServiceTest`, `service/AdvanceJournalTest` |
+| Journal / chart | `service/JournalServiceTest`, `service/ChartOfAccountsSeederTest`, `service/AccountingReportServiceTest`, `service/AdvanceJournalTest` |
 | Financial year close | `service/FinancialYearCloseTest` (real FIRM `User` + SecurityContext, because `requireFirmOwner` checks it) |
 | GST / invoice | `service/GstCalculatorTest`, `entity/TransactionGstRulesTest`, `entity/TransactionInvoiceEligibilityTest`, `InvoiceEligibilityIntegrationTest`, `entity/TransactionDiscountTest`, `AmountInWordsTest` |
 | Balances / advances | `service/AdvanceBalanceCalculatorTest`, `service/BalanceCalculatorTest` |
 | Bill import | `service/BillTextParserTest`, `service/BillImportServiceTest`, `service/SampleInvoicesParseTest` (needs `src/test/resources/bill-samples/`, real bills, git-ignored) |
 | Backup / export | `BackupSchedulerTest`, `DataPortabilityFKIntegrityTest`, `DataPortabilityRoundTripTest`, `CsvBundleExportTest` |
 | Assets | `entity/AssetValueAtTest` |
-Tests use in-memory H2 with `create-drop` (`src/test/resources/application.properties`), never `./data/tradingdb`.
+Tests use in-memory H2 with `create-drop` (`src/test/resources/application.properties`), never `./data/tradingdb`; the dry run uses its own in-memory DB built by Flyway (`validate`).
+After a full run: add a line under Runs in `docs/testing/index.html` with the commit and `git rev-parse HEAD:src/main`.
 
 ## Test-writing rules learned here
 - `@Formula` fields (computed paid amounts) are stale in a `@Transactional` test after saving a related row: `flush()` then `entityManager.evict(entity)` before re-reading.

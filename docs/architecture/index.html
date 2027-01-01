@@ -7,10 +7,12 @@
 </head>
 <body>
 <nav class="top">
+  <a href="../index.html">Overview</a>
   <span class="here">index</span>
   <a href="data-model.html">data-model</a>
   <a href="glossary.html">glossary</a>
   <a href="accounting-refactor.md">accounting-refactor</a>
+  <a href="../testing/index.html">What was tested</a>
   <a href="../issues/index.html">Open issues</a>
 </nav>
 
@@ -35,16 +37,15 @@
 <ul>
   <li><strong>Chart of accounts</strong>: 27 system accounts seeded per firm (Debtors, Creditors, Customer / Supplier Advances, Capital, Drawings, Opening Balance Equity, Sales, Purchases, <strong>Cost of Goods Sold</strong>, <strong>GST Output</strong>, <strong>GST Input</strong>, expense and asset accounts, &hellip;). <code>Account.category</code> &isin; {ASSET, LIABILITY, EQUITY, INCOME, EXPENSE} is the primary classifier. <code>Account.type</code> &isin; {CASH, BANK, LIABILITY} (plus deprecated LEDGER) is the user-pickable sub-type &mdash; <strong>NULL</strong> on chart rows. Seeded at startup, on firm creation and lazily on journal post.</li>
   <li><strong>Party sub-accounts</strong>: lazily created under Debtors or Creditors control, one per party, linked via <code>Account.partyId</code>.</li>
-  <li><strong>Voucher types</strong>: SALE, PURCHASE, RECEIPT, PAYMENT, CONTRA, JOURNAL. Each save path chooses the right one; collapsed voucher shape bakes the initial payment into the Sale/Purchase entry (Tally-style).</li>
+  <li><strong>Voucher types</strong>: SALE, PURCHASE, RECEIPT, PAYMENT, CONTRA, JOURNAL, CREDIT_NOTE, DEBIT_NOTE. Each save path chooses the right one; collapsed voucher shape bakes the initial payment into the Sale/Purchase entry (Tally-style).</li>
   <li><strong>Reports</strong>: Balance Sheet, P&amp;L, Trial Balance, Day Book, per-Account Ledger — all computed as SQL formulas over <code>journal_line</code>. User sees "What you have / What you owe / What's yours / Profit this FY" tiles on the dashboard; raw Dr/Cr lives in a collapsed <em>Accountant Tools</em> section.</li>
   <li><strong>Year-end close</strong>: Settings page &rarr; <code>POST /settings/close-fy</code>. Closing journals move P&amp;L and Drawings into <strong>Capital A/c</strong> (proprietorship; Retained Earnings is unused). P&amp;L excludes <code>fyClose:</code> vouchers so a closed year still shows its figures; the balance sheet adds profit of earlier unclosed years (<code>priorPeriodProfit</code>).</li>
   <li><strong>Opening balances</strong>: Cash/Bank account opening posts <code>Dr Account / Cr Capital A/c</code>; LIABILITY opening posts <code>Dr Opening Balance Equity / Cr Loan</code>. Account opening is editable only while the account is unused (then re-posted), else rejected. Party opening balances use Opening Balance Equity as contra.</li>
   <li><strong>GST voucher legs</strong>: <code>Dr Debtor (incl GST) / Cr Sales (net) / Cr GST Output</code>; mirror for purchases via <code>GST Input</code>. Single-line invoices use the stored <code>Transaction.gstAmount</code>, multi-line the per-line amounts.</li>
   <li><strong>Party netting</strong>: one running balance per party &mdash; money received first settles <code>advanceGiven</code>, money paid first refunds <code>advanceReceived</code>. The journal account per side comes from <code>PartyLedgerAccountService.advanceBalanceAccount</code>. Party type is locked once the party has history.</li>
-  <li><strong>Perpetual COGS</strong>: STOCK sales post <code>Dr Cost of Goods Sold / Cr Inventory</code> at <code>Inventory.averagePrice × qty</code> (weighted-average valuation, not drifting Product.costPrice). Separate from Purchases to avoid double-count.</li>
-  <li><strong>Dual-write atomicity</strong>: the journal post joins the save transaction, so a posting error rolls everything back. Some paths still skip silently (COGS with no average price or account; account opening when chart accounts are missing). Admin page <code>/admin/accounting/reconciliation</code> compares source rows with journal entries; <code>POST /admin/accounting/backfill</code> re-runs the backfill.</li>
-  <li><strong>Delete + edit lifecycle</strong>: deleting an expense, income, asset or payment removes its voucher via <code>JournalService.deleteBySourceRef</code>; edits delete and re-post. There is no transaction delete.</li>
-  <li><strong>Backfill auto-run on boot</strong>: <code>StartupSeed</code> invokes <code>JournalBackfillService.replayAll()</code> after chart seeding — idempotent via <code>sourceRef</code>, catches any legacy row that pre-dates dual-write.</li>
+  <li><strong>Perpetual COGS</strong>: STOCK sales post <code>Dr Cost of Goods Sold / Cr Inventory</code> at the moving weighted average cost. <code>InventoryService.recalculate</code> walks the product's bills in date order after every change, so correcting a purchase also corrects the cost of later sales. Sales of a closed year keep their cost.</li>
+  <li><strong>Dual-write atomicity</strong>: the journal post joins the save transaction, so a posting error rolls everything back. Admin page <code>/admin/accounting/reconciliation</code> compares source rows with journal entries (read-only).</li>
+  <li><strong>Delete + edit lifecycle</strong>: an edited bill or asset replaces its voucher on its own date. An edited expense or income, and a deleted expense, income, transfer or receipt, keeps the old voucher and adds a reversal dated today. There is no bill delete.</li>
 </ul>
 
 <h2>How to read this</h2>
@@ -178,9 +179,8 @@ Key dependencies:
 <tr><td><code>/assets</code></td><td>AssetController</td><td><a href="modules/assets.html">AssetService</a></td><td><a href="data-model.html#asset">Asset</a></td></tr>
 <tr><td><code>/income</code></td><td>IncomeController</td><td><a href="modules/income.html">IncomeService</a></td><td><a href="data-model.html#income">Income</a></td></tr>
 <tr><td><code>/reports</code>, <code>/daily-ledger</code>, <code>/</code></td><td>ReportController, DailyLedgerController, DashboardController</td><td><a href="modules/reports.html">ReportService</a>, AccountingReportService, LedgerReportService, PartyRankingService</td><td>— (read-only aggregations)</td></tr>
-<tr><td><code>/balance-sheet</code>, <code>/pnl</code>, <code>/trial-balance</code>, <code>/day-book</code>, <code>/account-ledger/{id}</code></td><td>LedgerReportController</td><td><a href="accounting-refactor.md">LedgerReportService</a></td><td><a href="data-model.html#journalentry">JournalEntry</a>, <a href="data-model.html#journalline">JournalLine</a> (read)</td></tr>
+<tr><td><code>/balance-sheet</code>, <code>/pnl</code>, <code>/trial-balance</code>, <code>/day-book</code>, <code>/account-ledger/{id}</code> (each + <code>/export</code>)</td><td>LedgerReportController, StatementExportController</td><td><a href="accounting-refactor.md">LedgerReportService</a>, StatementService</td><td><a href="data-model.html#journalentry">JournalEntry</a>, <a href="data-model.html#journalline">JournalLine</a> (read)</td></tr>
 <tr><td><code>/loan-repay</code></td><td>LoanRepaymentController</td><td>JournalService</td><td><a href="data-model.html#journalentry">JournalEntry</a> (direct)</td></tr>
-<tr><td><code>/admin/accounting/backfill</code></td><td>AdminController</td><td>JournalBackfillService</td><td>Replay historical rows → JournalEntry</td></tr>
 <tr><td><code>/admin/accounting/reconciliation</code></td><td>AdminController</td><td>JournalReconciliationService</td><td>Source vs journal row counts per sourceRef prefix</td></tr>
 <tr><td><code>/settings</code></td><td>SettingsController</td><td><a href="modules/firm-settings.html">FirmSettingsService</a></td><td><a href="data-model.html#firmsettings">FirmSettings</a></td></tr>
 <tr><td><code>/admin</code>, <code>/admin/users</code>, <code>/login</code>, <code>/backup</code></td><td>AdminController, AdminUserController, LoginController, BackupController</td><td><a href="modules/admin-auth.html">UserService</a>, <a href="modules/backup.html">BackupSchedulerService</a>, DataPortabilityService</td><td><a href="data-model.html#user">User</a></td></tr>

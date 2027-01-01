@@ -2,145 +2,39 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Open issues · Trading App</title>
-<link rel="stylesheet" href="../architecture/style.css">
+<link rel="stylesheet" href="../assets/site.css">
 </head>
 <body>
-<nav class="top">
-  <span class="here">issues</span>
-  <a href="../architecture/index.html">architecture</a>
-  <a href="../architecture/data-model.html">data-model</a>
-  <a href="../architecture/glossary.html">glossary</a>
-</nav>
-
-<h1>Open issues</h1>
-<p class="lede">Checked 2026-12-28 against 04785c8; refresh before acting</p>
-<p>Source of the owner's decisions: <code>docs/archive/2026-issue-inputs/read.txt</code>. Outside review: <code>docs/archive/2026-issue-inputs/suggest.txt</code>. Same list for readers: <code>docs/issues/index.html</code> (change both together).</p>
-<p>Status: DONE / PARTIAL / OPEN / WONTFIX (owner decided). Proof: PROVEN = reproduced by a test; code-reading = not run.</p>
-<p>Paths are under <code>src/main/groovy/com/trading/app/</code>; <code>templates/</code> is under <code>src/main/resources/</code>.</p>
-<p>IDs: <code>#nn</code> owner list (read.txt), <code>A</code>/<code>SG</code> suggest.txt, <code>F</code> bug sweep 2026-12-26, <code>JM</code> journal.md, <code>L46</code>/<code>OI</code>/<code>G</code> earlier notes, <code>NEW</code> found 2026-12-26 / 2026-12-28.</p>
-<p>Fix run 2026-12-28 (commit 04785c8): details, tests and verifier notes in <code>.claude/runs/2026-12-28-fix-all/</code> (local). Its tests were not committed (owner, 2026-12-28); they are in <code>patches/final-tests-only.patch</code> there.</p>
-<p>Owner, 2026-12-28: existing data in <code>./data</code> is not needed; schema changes are allowed. Flyway migrations added the same day (see architecture.md).</p>
-
-<h2>Security &amp; data</h2>
-<table>
-<tr><th>ID</th><th>What is wrong</th><th>Where</th><th>Severity</th><th>Proof</th></tr>
-<tr><td>F1b<br><span class="src">OPEN</span></td><td>The by-id firm check (F1 fix) covers <code>findById</code>/<code>deleteById</code> only; <code>getReferenceById</code>, lazy association loads and saving a detached entity with a client-sent id are not covered. None shown reachable. Tenancy: human review.</td><td class="src">repository/TenantAwareRepository.groovy</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>NEW5<br><span class="src">OPEN</span></td><td>Firm import remaps party and parent ids on accounts, but not <code>FIRM_SETTINGS.DEFAULT_BANK_ACCOUNT_ID</code>, so a restored firm's default bank can point to a stale id.</td><td class="src">service/DataPortabilityService.groovy (FK map ~:434)</td><td>Low</td><td>code-reading</td></tr>
-</table>
-
-<h2>Accounting bugs</h2>
-<table>
-<tr><th>ID</th><th>What is wrong</th><th>Where</th><th>Severity</th><th>Proof</th></tr>
-<tr><td>F8b<br><span class="src">OPEN</span></td><td>Asset entries have no financial-year lock (rest of F8 fixed). Locking on the acquired year would block edits that work today: owner to decide.</td><td class="src">service/AssetService.groovy</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>NEW4<br><span class="src">OPEN</span></td><td>Asset edit form shows Acquired on blank (locale date format), so it must be re-entered on every edit. disposedOn got ISO format in 04785c8; acquiredOn did not.</td><td class="src">templates/asset-form.html:21; entity/Asset.groovy</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>NEW6<br><span class="src">OPEN</span></td><td>The initial payment is found by its remark text &quot;Initial payment&quot; (live re-post and backfill). A later payment typed with the same remark is excluded only when it already has its own <code>payment:&lt;id&gt;</code> voucher.</td><td class="src">service/TransactionService.groovy (INITIAL_PAYMENT_REMARK); service/JournalBackfillService.groovy</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>#10<br><span class="src">PARTIAL</span></td><td>The cross-firm backup leak is fixed (48a6e3a). Still missing: no screen sets a backup schedule or runs &quot;Backup now&quot; at all (no template posts to /admin/schedule or /admin/backup-now; the form was removed in b20b3f4), so scheduled backups run only if backupFrequency is already set in the DB; a firm cannot set its own schedule; there is no time of day.</td><td class="src">controller/AdminController.groovy:105-111; controller/SettingsController.groovy:66-110; entity/FirmSettings.groovy:35</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>JM1<br><span class="src">PARTIAL</span></td><td>Some journal legs are skipped with no error: cost of goods when there is no average price, stock-in when the Inventory account is missing. Other skips listed in journal.md are not checked. Needs the owner's cost rule.</td><td class="src">service/TransactionService.groovy</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>JM58<br><span class="src">PARTIAL</span></td><td>The backfill now rebuilds payment vouchers (04785c8). It still does not rebuild cost-of-goods, asset-disposal or depreciation vouchers: the history they need is not stored.</td><td class="src">service/JournalBackfillService.groovy</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>JM59<br><span class="src">OPEN</span></td><td>The backfill posts every cash payment to the advance accounts, including historic refunds. Needs a stored split or a date-order replay; low value while there is no old data.</td><td class="src">service/JournalBackfillService.groovy</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>A3<br><span class="src">PARTIAL</span></td><td>Purchase and cost of goods: cost is skipped when the average price is 0, stock-in ignores the discount, and only single-line bills are handled.</td><td class="src">service/TransactionService.groovy</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>A4<br><span class="src">PARTIAL</span></td><td>Deleting an initial payment now re-posts the invoice voucher (G41). Still no delete for transactions, cash payments or transfers (new feature).</td><td class="src">controller/TransactionPaymentController.groovy</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>A5<br><span class="src">PARTIAL</span></td><td>GST is in the ledger for sales and purchases only; expenses carry no GST and no GST payment to the government was found.</td><td class="src">service/TransactionService.groovy; service/ExpenseService.groovy (no GST field)</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>G40<br><span class="src">PARTIAL</span></td><td>Duplicated logic left: invoice lines do their own GST maths; active-account filter differs; party ledger looked up by loading all accounts.</td><td class="src">entity/ledger/InvoiceLineItem.groovy:102-103; service/AccountingReportService.groovy; service/PartyLedgerAccountService.groovy:62; service/JournalBackfillService.groovy</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>L46d<br><span class="src">OPEN</span></td><td>Bulk import in UPDATE mode never re-posts the journal. No caller exists, and TransactionImportDTO has no invoiceNumber/remarks; left as is.</td><td class="src">service/BulkImportService.groovy:235-248</td><td>Low</td><td>code-reading</td></tr>
-</table>
-
-<h2>Owner decisions needed</h2>
-<table>
-<tr><th>ID</th><th>What is wrong</th><th>Where</th><th>Severity</th><th>Proof</th></tr>
-<tr><td>L46a<br><span class="src">OPEN</span></td><td>A cash receipt does not settle open invoice dues; it becomes an advance.</td><td class="src">service/CashPaymentService.groovy:95-110</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>L46b<br><span class="src">OPEN</span></td><td>A BOTH-type party's opening dues sit in Supplier Advances.</td><td class="src">service/PartyLedgerAccountService.groovy:101-102</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>L46c<br><span class="src">OPEN</span></td><td>There are no credit or debit notes.</td><td class="src">src/main (nothing found)</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>L46e<br><span class="src">OPEN</span></td><td>PROPRIETOR cash payments go to the advance accounts.</td><td class="src">service/PartyLedgerAccountService.groovy:95-96</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>L46g<br><span class="src">OPEN</span></td><td>The transaction create form has no date field; the date is always today.</td><td class="src">controller/TransactionController.groovy:140</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>#08b<br><span class="src">OPEN</span></td><td>createAdjustmentEntry has no screen or caller, handles purchases only and posts no journal.</td><td class="src">service/FinancialYearService.groovy:190-231</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>#09<br><span class="src">OPEN</span></td><td>An account that is in use cannot be deactivated, while the confirm text says existing bills stay as they are.</td><td class="src">service/AccountService.groovy; templates/accounts.html:129</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>#15<br><span class="src">OPEN</span></td><td>TransactionStatus has a single value; its use case is still to be explained to the owner.</td><td class="src">entity/ledger/TransactionStatus.groovy:4</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>SG65<br><span class="src">OPEN</span></td><td>Multi-line bill import saves only the first line (a message says so).</td><td class="src">controller/BillImportController.groovy:253</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>SG67<br><span class="src">OPEN</span></td><td>Backups do not include attachment files.</td><td class="src">entity/Document.groovy:35; service/DataPortabilityService.groovy (never reads storagePath)</td><td>Medium</td><td>code-reading</td></tr>
-</table>
-
-<h2>Housekeeping</h2>
-<table>
-<tr><th>ID</th><th>What is wrong</th><th>Where</th><th>Severity</th><th>Proof</th></tr>
-<tr><td>OI42<br><span class="src">OPEN</span></td><td>Baseline test errors: AtomicDualWriteAuditTest (3) and IntensiveBusinessLogicTest (1). A test-only fix for Intensive is in the 2026-12-28 tests patch (not committed). AtomicDualWriteAuditTest, once its setup runs, fails because its expected values do not match the app's design (GST-inclusive amounts, per-party ledger, natural-side signs): owner to pick rewrite / disable / leave.</td><td class="src">src/test/groovy/com/trading/app/AtomicDualWriteAuditTest.groovy; IntensiveBusinessLogicTest.groovy</td><td>Low</td><td>PROVEN</td></tr>
-<tr><td>OI45<br><span class="src">OPEN</span></td><td>No screen records asset depreciation: no template posts to /assets/record-depreciation, so depreciation never reaches the books from the UI.</td><td class="src">controller/AssetController.groovy:73</td><td>Medium</td><td>code-reading</td></tr>
-<tr><td>OI46<br><span class="src">OPEN</span></td><td>Validation gaps: payment amount has no maximum; validatePhone and validateStringMinLength have no caller (no backend phone check); no validator tests.</td><td class="src">util/InputValidator.groovy; docs/VALIDATION_MASTER_PLAN.md</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>G40-JS<br><span class="src">OPEN</span></td><td>Form validation JavaScript is copied between the create and edit transaction forms.</td><td class="src">templates/transaction-form.html; templates/transaction-edit-form.html</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>NEW7<br><span class="src">OPEN</span></td><td>Files over the 500-line rule: TransactionService (651), DataPortabilityService (767 after the Flyway change), JournalBackfillService (587).</td><td class="src">service/</td><td>Low</td><td>code-reading</td></tr>
-<tr><td>NEW8<br><span class="src">OPEN</span></td><td>Flyway 9.22.3 logs that H2 2.2.224 is newer than it has tested; it works (fresh and existing DB start checked 2026-12-28). Recheck on a Spring Boot upgrade.</td><td class="src">pom.xml</td><td>Low</td><td>code-reading</td></tr>
-</table>
-
-<h2>Fixed</h2>
-<table>
-<tr><th>ID</th><th>What</th><th>Commit</th></tr>
-<tr><td>F1<br><span class="src">DONE</span></td><td>Loading a record by id (findById/deleteById) of another firm returns &quot;not found&quot; (residual: F1b)</td><td>04785c8</td></tr>
-<tr><td>F2<br><span class="src">DONE</span></td><td>Firm backup and restore cover all 19 firm tables; old 11-CSV bundles still import</td><td>04785c8</td></tr>
-<tr><td>F3<br><span class="src">DONE</span></td><td>Admin can delete a firm that has vouchers (also removes its journals, assets, income)</td><td>04785c8</td></tr>
-<tr><td>OI44<br><span class="src">DONE</span></td><td>Stale TARGET_TRANSACTION_ID removed from the import FK map</td><td>04785c8</td></tr>
-<tr><td>#04<br><span class="src">DONE</span></td><td>Party form keeps the real opening amount after a validation error</td><td>04785c8</td></tr>
-<tr><td>F6<br><span class="src">DONE</span></td><td>Disposal only through Dispose; edit/create refuse a disposal date</td><td>04785c8</td></tr>
-<tr><td>F8<br><span class="src">DONE</span></td><td>Asset edit keeps the original paid-from account; loan accounts refused as paid-from (FY lock: F8b)</td><td>04785c8</td></tr>
-<tr><td>JM49<br><span class="src">DONE</span></td><td>Deleting an asset removes its depreciation vouchers</td><td>04785c8</td></tr>
-<tr><td>F7<br><span class="src">DONE</span></td><td>Changing only the initial payment's account moves the payment record too</td><td>04785c8</td></tr>
-<tr><td>G41<br><span class="src">DONE</span></td><td>Deleting an initial payment re-posts the invoice voucher without its leg (not in a closed year)</td><td>04785c8</td></tr>
-<tr><td>A2<br><span class="src">DONE</span></td><td>A failed delete of an old voucher rolls the edit back</td><td>04785c8</td></tr>
-<tr><td>NEW3<br><span class="src">DONE</span></td><td>Edit error no longer points to a transaction delete</td><td>04785c8</td></tr>
-<tr><td>OI39<br><span class="src">DONE</span></td><td>Cap comments: null = no cap, 0 = zero cap</td><td>04785c8</td></tr>
-<tr><td>JM6<br><span class="src">DONE</span></td><td>Backfill runs per firm in one real transaction</td><td>04785c8</td></tr>
-<tr><td>JM60 / SG89<br><span class="src">DONE</span></td><td>Journal reconciliation compares amounts too; error rows render</td><td>04785c8</td></tr>
-<tr><td>F4<br><span class="src">DONE</span></td><td>Accounts page and dashboard balances include loan EMI and asset vouchers</td><td>04785c8</td></tr>
-<tr><td>OI36<br><span class="src">DONE</span></td><td>A new account gets its category at creation (same mapping as StartupSeed)</td><td>04785c8</td></tr>
-<tr><td>F5<br><span class="src">DONE</span></td><td>Opening-stock edit re-posts the voucher (original date; never in a closed year); product delete removes it</td><td>04785c8</td></tr>
-<tr><td>SG62<br><span class="src">DONE</span></td><td>Bank auto-match no longer matches an unpaid invoice</td><td>04785c8</td></tr>
-<tr><td>#07<br><span class="src">DONE</span></td><td>Not a bug: /reports shows old and journal figures side by side by design; its wrong cash/bank figure was F4</td><td>04785c8</td></tr>
-<tr><td>NEW1<br><span class="src">DONE</span></td><td>Close-year text says profit goes to Capital, as posted</td><td>04785c8</td></tr>
-<tr><td>NEW2<br><span class="src">DONE</span></td><td>Dead SettlementService.settleParty removed</td><td>04785c8</td></tr>
-<tr><td>OI37<br><span class="src">DONE</span></td><td>Reconciliation variance comment corrected</td><td>04785c8</td></tr>
-<tr><td>#05<br><span class="src">DONE</span></td><td>Payment page banner says any payment mode is allowed</td><td>04785c8</td></tr>
-<tr><td>OI43<br><span class="src">DONE</span></td><td>Unused InventoryRepository.findAllWithProducts removed</td><td>04785c8</td></tr>
-<tr><td>#01<br><span class="src">DONE</span></td><td>Bill upload picks the wrong party</td><td>5828391, 22915ea</td></tr>
-<tr><td>#02<br><span class="src">DONE</span></td><td>Invoice number reused after delete (FY adjustment entry skips the counter)</td><td>5e2d2a0</td></tr>
-<tr><td>#03<br><span class="src">DONE</span></td><td>Account transfers blocked for users (explanation to owner still owed)</td><td>5e2d2a0</td></tr>
-<tr><td>#08<br><span class="src">DONE</span></td><td>Close financial year has a screen</td><td>c9b196a</td></tr>
-<tr><td>#10 leak<br><span class="src">DONE</span></td><td>A firm backup folder received every firm's data</td><td>48a6e3a</td></tr>
-<tr><td>#12<br><span class="src">DONE</span></td><td>Expense delete asks for confirmation (still a GET link)</td><td>5e2d2a0</td></tr>
-<tr><td>#14<br><span class="src">DONE</span></td><td>Dead field PaymentHistory.targetTransaction removed</td><td>5e2d2a0</td></tr>
-<tr><td>A1<br><span class="src">DONE</span></td><td>Opening balance journal sign (rows already in a database: not checked)</td><td>c9b196a</td></tr>
-<tr><td>A6<br><span class="src">DONE</span></td><td>GST is part of the invoice amount and the single-line journal</td><td>6f25d02</td></tr>
-<tr><td>G35<br><span class="src">DONE</span></td><td>Cash-form advance posting (new rows; old vouchers keep the old posting)</td><td>c9b196a</td></tr>
-<tr><td>OI38<br><span class="src">DONE</span></td><td>A receipt first settles the advance we gave</td><td>6f25d02</td></tr>
-<tr><td>SG64<br><span class="src">DONE</span></td><td>An invoice of a closed year can be collected</td><td>6f25d02</td></tr>
-<tr><td>SG60<br><span class="src">DONE</span></td><td>Transfers are included in the cash balance; glossary formula updated 2026-12-26</td><td>commit not traced</td></tr>
-</table>
-
-<h2>Owner decided, no change</h2>
-<table>
-<tr><th>ID</th><th>What</th></tr>
-<tr><td>#06<br><span class="src">WONTFIX</span></td><td>Only one active cash account: intentional (<code>AccountService</code> enforces it)</td></tr>
-<tr><td>#11<br><span class="src">WONTFIX</span></td><td>Edit cannot change party or type: expected</td></tr>
-<tr><td>#13<br><span class="src">-</span></td><td>No ISSUE-13 text exists</td></tr>
-<tr><td>JM4<br><span class="src">WONTFIX</span></td><td>Opening balance is modelled as an advance (owner's form design)</td></tr>
-<tr><td>L46f<br><span class="src">WONTFIX</span></td><td>Skipped by owner: B2B invoice block, CGST/SGST/IGST ledgers, round-off ledger, intra-state e-way bill</td></tr>
-</table>
-
-<h2>Owner decisions already given (read.txt and 2026-12-28)</h2>
-<ul>
-<li>#01: one side of a bill is always ours; the fuzzy check only confirms; the top name is the seller.</li>
-<li>#02: keep a last-sequence counter; gaps are fine.</li>
-<li>#04: opening balance is not editable; show the real number.</li>
-<li>#05: only &quot;no bill&quot; for B2B; any payment mode is allowed.</li>
-<li>#07: do it only after a correctness check.</li>
-<li>#10: every configured firm gets backups on its own schedule.</li>
-<li>#15: get the use case first.</li>
-<li>2026-12-28: fix bugs only on the broken path; existing data not needed; tests not committed; Flyway approved for migrations.</li>
-</ul>
-<p>Each OPEN/PARTIAL item needs the owner's go-ahead before code changes.</p>
-<p>Auth, tenancy and backup changes (F1b, NEW5, #10) need human review.</p>
-
-<footer>
-Checked against <code>04785c8</code> · 2026-12-28 · 29 open or partial · <a href="../architecture/index.html">architecture docs</a>
-</footer>
+<div class="cover">
+  <nav class="in"><b>Trading App</b><a href="../index.html">Overview</a><a href="../testing/index.html">What was tested</a><a href="index.html" aria-current="page">Open issues</a><a href="../architecture/index.html">Architecture</a></nav>
+  <header class="in">
+    <h1>7 decisions, 10 jobs</h1>
+    <p class="lede">What is still open on 1 January 2027, after commit <code style="background:#7b1115">71c955d</code>. No known fault leaves the books out of balance.</p>
+  </header>
+</div>
+<main>
+<section class="in">
+  <h2>Waiting for the owner</h2>
+  <p>The books balance either way. The app needs to know which way is meant.</p>
+  <div class="issue"><div class="id">NEW9</div><div><h3>A credit note does not lower the GST you collected</h3><p>A customer returns goods worth ₹210, of which ₹10 is GST. The app lowers what they owe by ₹210 and your sales by ₹210, but GST collected stays the same. Returned goods are not added back to stock either.</p><p class="ask">Should a note carry its own GST and quantity? Recommended: yes, after a chartered accountant confirms it.</p></div></div><div class="issue"><div class="id">NEW10</div><div><h3>A bill cannot be deleted</h3><p>It can be corrected, and a credit note can cancel it. Expenses, receipts and transfers can be deleted.</p><p class="ask">Should there be a “cancel bill” that keeps the number and reverses the entries? Recommended: yes, GST numbering must not have unexplained gaps.</p></div></div><div class="issue"><div class="id">NEW11</div><div><h3>Corrections are written in two styles</h3><p>A corrected bill or machine replaces its old entry on its own date. A corrected expense or income, or a deleted receipt or transfer, keeps the old entry and adds a cancelling one dated today. Totals are right either way, but last month’s figures move only in the first style.</p><p class="ask">Which one should all screens use?</p></div></div><div class="issue"><div class="id">NEW12</div><div><h3>GST paid on purchases sits under “Loans & Advances (Asset)”</h3><p>Tally puts it under “Duties & Taxes”, next to the GST collected.</p><p class="ask">Which one does your accountant want in the CSV?</p></div></div><div class="issue"><div class="id">NEW14</div><div><h3>The printed invoice is rounded, the books are not</h3><p>An invoice of ₹11,114.25 prints ₹11,114.00. If the customer pays the printed amount, 25 paise stays due for ever.</p><p class="ask">Should the app post the rounding as its own entry? Rounding was left out on purpose earlier (L46f); this is its effect.</p></div></div><div class="issue"><div class="id">NEW21</div><div><h3>Invoice copies two and three say “for recipient”</h3><p>The GST invoice rule names the second copy “duplicate for transporter” and the third “triplicate for supplier”.</p><p class="ask">May the two labels be changed? Please have your accountant confirm.</p></div></div><div class="issue"><div class="id">NEW23</div><div><h3>A date before a closed year is still accepted</h3><p>After 2025-26 is closed, nothing can be dated in it, but a machine bought in 2020 can still be entered with its real date. That changes the closed year’s balance sheet.</p><p class="ask">Should every year before a closed one be locked too? Recommended: yes. Old machines would then be entered in the running year at what they are worth.</p></div></div>
+</section>
+<section class="in">
+  <h2>To be done</h2>
+  <p>Most important first.</p>
+  <div class="scroll"><table><thead><tr><th>Id</th><th>What</th><th>Where</th></tr></thead><tbody><tr><td><b>NEW20</b></td><td><b>Three changes need a second person’s review before they are used</b><br>Every CSV now needs the export right. Restoring a backup clears and checks more than before. The rules for payments and advances were tightened.</td><td>SecurityConfig, DataPortabilityService, payment services</td></tr><tr><td><b>NEW13</b></td><td><b>Viewers and editors see buttons they may not use</b><br>The server refuses the action with a message, so nothing can go wrong, but the button should not be there.</td><td>templates</td></tr><tr><td><b>NEW16</b></td><td><b>A loan receipt or repayment cannot be corrected</b><br>A wrong one has to be balanced by a second entry.</td><td>LoanReceiptController, LoanRepaymentController</td></tr><tr><td><b>NEW15</b></td><td><b>A new account’s opening balance is dated on the day it is typed</b><br>It should be dated at the start of the year, as decided for NEW-B.</td><td>AccountService.postOpeningCapitalJournal</td></tr><tr><td><b>NEW18</b></td><td><b>Two bills saved at the same moment can show the wrong message</b><br>One of them may say that the invoice number is already in use. Nothing wrong is saved; saving again works.</td><td>TransactionService</td></tr><tr><td><b>NEW19</b></td><td><b>Stock value in an existing database settles product by product</b><br>The new cost calculation starts for a product when its next bill is saved. A newer year that was closed before an older one is not put right.</td><td>V11 migration</td></tr><tr><td><b>NEW22</b></td><td><b>A firm backup from before the firm table cannot be restored</b><br>A backup of schema version 9 or older is refused with “Import failed”. Nothing is changed by the attempt.</td><td>V10 migration, BackupVersionService</td></tr><tr><td><b>NEW24</b></td><td><b>A bill entered late can be refused</b><br>Only when goods were sold on a bill of the closed year before they were bought, and the new bill is dated before that purchase. It has to carry a later date.</td><td>InventoryService.recalculate</td></tr><tr><td><b>NEW17</b></td><td><b>Three parts of the code are no longer used</b><br>Bulk import, an old report service and a payment replay are not reached from any screen. Removing them needs your yes.</td><td>BulkImportService, AccountingReportService, JournalPaymentReplayService</td></tr><tr><td><b>NEW7</b></td><td><b>Files longer than the 500-line limit</b><br>Harder to read and to change safely.</td><td>DataPortabilityService, TransactionService, BillTextParser, TransactionController</td></tr></tbody></table></div>
+</section>
+<section class="in">
+  <h2>Left as it is, on purpose</h2>
+  <p>The owner has decided these. They are limits to know about, not faults.</p>
+  <div class="scroll"><table><tbody><tr><td>One active cash account</td><td>#06</td></tr><tr><td>A saved bill cannot move to another party or from sale to purchase</td><td>#11</td></tr><tr><td>The opening balance of a party is fixed once saved</td><td>#04</td></tr><tr><td>A cash receipt first clears old dues, the rest becomes an advance; it does not pick bills by itself</td><td>L46a</td></tr><tr><td>No GST on expenses and no screen for paying GST to the government</td><td>A5</td></tr><tr><td>No separate CGST, SGST and IGST ledgers, no e-invoice, no return filing</td><td>L46f</td></tr><tr><td>Depreciation is recorded when asked, not every month by itself</td><td>OI45</td></tr></tbody></table></div>
+</section>
+<section class="in">
+  <h2>Fixed lately</h2>
+  <p>The faults found by the end-to-end test are on <a href="../testing/index.html">What was tested</a>. Everything older, with its commit, is in the tracker: <code>.claude/skills/trading-app/references/open-issues.md</code>. Change that file and this page together.</p>
+</section>
+</main>
+<footer class="in"><p>Ids are the same in the tracker and in commit messages.</p></footer>
 </body>
 </html>

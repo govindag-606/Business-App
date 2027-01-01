@@ -1,4 +1,4 @@
-# Routes (checked 2026-12-24; refresh: grep `@(Get|Post)Mapping` in `controller/`)
+# Routes (checked 2026-12-24, rows for reports, expenses, income, transfers 2027-01-01; refresh: grep `@(Get|Post)Mapping` in `controller/`)
 Template name usually equals the route noun (`/parties/new` → `party-form.html`). All pages extend `layout.html`.
 
 | Controller | Base | Endpoints |
@@ -13,15 +13,17 @@ Template name usually equals the route noun (`/parties/new` → `party-form.html
 | TransactionPaymentController | `/transactions` | GET/POST `/{id}/add-payment`; POST `/{transactionId}/delete-payment/{paymentId}` |
 | TransactionExportController | `/transactions` | GET `/export` |
 | BillImportController | `/transactions/import-bill` | GET upload; POST upload; GET `/{draftId}/review`; POST `/{draftId}/commit` |
-| CashPaymentController | | GET `/cash-payments`, `/cash-payments/new`; POST `/cash-payments` |
+| CashPaymentController | | GET `/cash-payments`, `/cash-payments/new`; POST `/cash-payments`, `/cash-payments/{id}/delete` |
 | AccountController | | GET `/accounts`, `/accounts/new`, `/accounts/{id}/edit`; POST `/accounts`, `/accounts/{id}`, `/accounts/{id}/deactivate` |
-| AccountTransferController | `/transfers` | POST create, `/{transferId}/reconcile`, `/api/bulk-reconcile` |
+| AccountTransferController | `/transfers` | POST create, `/{transferId}/delete`, `/{transferId}/reconcile`, `/api/bulk-reconcile` |
 | LoanRepaymentController | `/loan-repay` | GET; POST (repay: Dr loan+interest / Cr bank) |
 | LoanReceiptController | `/loan-receive` | GET; POST (borrow: Dr bank / Cr loan) |
-| ExpenseController | | GET `/expenses`, `/expenses/new`; POST `/expenses`, `/expenses/{id}/delete` |
-| IncomeController | | GET `/income`, `/income/new`; POST `/income`, `/income/{id}/delete` |
+| ExpenseController | | GET `/expenses`, `/expenses/new`; POST `/expenses`, `/expenses/{id}`, `/expenses/{id}/delete` |
+| IncomeController | | GET `/income`, `/income/new`; POST `/income`, `/income/{id}`, `/income/{id}/delete` |
 | AssetController | | GET `/assets`, `/assets/new`, `/assets/{id}/edit`; POST `/assets`, `/assets/{id}`, `/assets/{id}/delete`, `/assets/{id}/dispose`, `/assets/record-depreciation` |
 | LedgerReportController | | GET `/pnl`, `/balance-sheet`, `/trial-balance`, `/day-book`, `/account-ledger/{id}` |
+| StatementExportController | | GET the same five + `/export` (CSV with Tally names). Every `/*/export` needs `CAP_EXPORT` (SecurityConfig) |
+| CreditDebitNoteController | `/credit-debit-notes` | GET list, `/new`; POST create |
 | ReportController | `/reports` | GET |
 | DailyLedgerController | | GET `/daily-ledger`, `/daily-ledger/export` |
 | ReconciliationController | `/reconciliation` | GET, `/import`; POST `/import`, `/{id}/match`, `/{id}/unmatched`, `/{id}/ambiguous`, `/{id}/override` |
