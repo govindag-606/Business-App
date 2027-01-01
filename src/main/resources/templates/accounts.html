@@ -200,8 +200,9 @@
                 </table>
             </div>
             <div class="card-footer small text-muted">
-                To repay a loan: use "Transfer between my accounts" — from your Cash/Bank to the loan account.
-                To record new borrowing: transfer from the loan account to your Cash/Bank.
+                To repay a loan (with interest): use <a th:href="@{/loan-repay}">Loan Repaid</a>.
+                To record new borrowing: use <a th:href="@{/loan-receive}">Loan Received</a>.
+                Transfers below move money only between your Cash and Bank accounts.
             </div>
         </div>
     </section>
@@ -216,7 +217,8 @@
                         <label for="fromAccountId" class="form-label small mb-1">From</label>
                         <select class="form-control form-control-sm" id="fromAccountId" name="fromAccountId" required>
                             <option value="">Pick account</option>
-                            <option th:each="a : ${summary.accounts}" th:value="${a.account.id}"
+                            <option th:each="a : ${summary.accounts}"
+                                    th:if="${a.account.type?.name() != 'LIABILITY'}" th:value="${a.account.id}"
                                     th:text="${a.account.accountHolderName + ' (₹' + @inr.fmt(a.balance) + ')'}"></option>
                         </select>
                     </div>
@@ -224,7 +226,8 @@
                         <label for="toAccountId" class="form-label small mb-1">To</label>
                         <select class="form-control form-control-sm" id="toAccountId" name="toAccountId" required>
                             <option value="">Pick account</option>
-                            <option th:each="a : ${summary.accounts}" th:value="${a.account.id}"
+                            <option th:each="a : ${summary.accounts}"
+                                    th:if="${a.account.type?.name() != 'LIABILITY'}" th:value="${a.account.id}"
                                     th:text="${a.account.accountHolderName}"></option>
                         </select>
                     </div>

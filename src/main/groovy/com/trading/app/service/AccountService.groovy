@@ -282,13 +282,13 @@ class AccountService {
 
     // Belt against URL-poking: ensures a LIABILITY account can't become the account on an
     // Expense / Income / CashPayment / PaymentHistory row (any cash-flow entity). Those entities
-    // never affect LIABILITY.computeBalance (which is transfer-only), so letting them through
+    // never affect LIABILITY.computeBalance (legacy transfers + loan-repay/receive vouchers only), so letting them through
     // would silently leave the loan balance wrong.
     void assertNotLiability(Account account, String flow) {
         if (account?.type == AccountType.LIABILITY) {
             throw new ValidationException(
                 "${flow} cannot be booked against a LIABILITY account ('${account.accountHolderName}'). " +
-                "Use 'Transfer between my accounts' to move money to/from a loan."
+                "Use 'Loan Received' for new borrowing or 'Loan Repaid' to pay a loan."
             )
         }
     }

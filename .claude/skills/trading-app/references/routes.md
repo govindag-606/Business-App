@@ -16,7 +16,8 @@ Template name usually equals the route noun (`/parties/new` → `party-form.html
 | CashPaymentController | | GET `/cash-payments`, `/cash-payments/new`; POST `/cash-payments` |
 | AccountController | | GET `/accounts`, `/accounts/new`, `/accounts/{id}/edit`; POST `/accounts`, `/accounts/{id}`, `/accounts/{id}/deactivate` |
 | AccountTransferController | `/transfers` | POST create, `/{transferId}/reconcile`, `/api/bulk-reconcile` |
-| LoanRepaymentController | `/loan-repay` | GET; POST |
+| LoanRepaymentController | `/loan-repay` | GET; POST (repay: Dr loan+interest / Cr bank) |
+| LoanReceiptController | `/loan-receive` | GET; POST (borrow: Dr bank / Cr loan) |
 | ExpenseController | | GET `/expenses`, `/expenses/new`; POST `/expenses`, `/expenses/{id}/delete` |
 | IncomeController | | GET `/income`, `/income/new`; POST `/income`, `/income/{id}/delete` |
 | AssetController | | GET `/assets`, `/assets/new`, `/assets/{id}/edit`; POST `/assets`, `/assets/{id}`, `/assets/{id}/delete`, `/assets/{id}/dispose`, `/assets/record-depreciation` |

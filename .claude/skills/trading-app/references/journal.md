@@ -8,7 +8,7 @@ Every money event saves its business row AND a balanced `JournalEntry` (+ `Journ
 - `validate` throws `ValidationException`: null type/date, <2 lines, null account ("Line N: account is required."), negative, both/neither Dr+Cr, unbalanced.
 - `debit(account, amt, memo?)` / `credit(...)` build lines; `deleteBySourceRef(ref)` deletes by exact `sourceRef`.
 - Each voucher has a `sourceRef` naming its origin: `transaction:ID`, `cogs:ID`, `inventoryIn:ID`, `advance:txId`, `payment:paymentHistoryId`, `cashPayment:ID`,
-  `accountOpening:ID`, `openingStock:productId`, `expense:ID`, `income:ID`, `accountTransfer:ID`, `loanRepay:loanId:<millis>`, `asset:ID`,
+  `accountOpening:ID`, `openingStock:productId`, `expense:ID`, `income:ID`, `accountTransfer:ID`, `loanRepay:loanId:<date>:<principal>:<interest>`, `loanReceive:loanId:<date>:<amount>`, `asset:ID`,
   `assetDep:ID:YYYY-MM`, `assetDispose:ID`, `fyClose:FY`, `fyDrawings:FY`.
 
 ## Chart of accounts (`ChartOfAccountsSeeder`, 27 system accounts, `isSystem=true`, `type=null`)
@@ -36,8 +36,9 @@ User-made accounts: `AccountType` CASH/BANK/LIABILITY(loan)/LEDGER.
 | Opening stock | `InventoryService.postOpeningStockJournal` | Inventory | Capital |
 | Expense / drawings | `ExpenseService.postJournalForExpense` | category ledger / Drawings A/c | paying account |
 | Income / capital introduced | `IncomeService.postJournalForIncome` | receiving account | Interest/Other Income / Capital |
-| Account transfer, loan draw (CONTRA) | `AccountTransferService.postJournalForTransfer` | to-account | from-account |
-| Loan EMI | `LoanRepaymentController.submit` (journal only, no business row) | loan (principal) + Interest Paid | bank |
+| Account transfer (CONTRA) | `AccountTransferService.postJournalForTransfer` (CASH/BANK only; LIABILITY rejected) | to-account | from-account |
+| Loan EMI / repayment | `LoanRepaymentController.submit` (journal only, no business row) | loan (principal) + Interest Paid | bank |
+| Loan received / drawdown (RECEIPT) | `LoanReceiptController.submit` (journal only, no business row) | bank | loan |
 | Asset buy / depreciation / disposal | `AssetService.postJournalForAssetCreate` / `recordDepreciationForCurrentMonth` (POST `/assets/record-depreciation`, manual) / `dispose` | Fixed Assets / Depreciation / bank + Loss | paid-from (else Capital) / Fixed Assets / Fixed Assets + Gain |
 | Year-end close | `FinancialYearService.postClosingJournals` | Income accounts (+Capital if loss); Capital for drawings | Expense accounts (+Capital if profit); Drawings |
 
@@ -48,7 +49,7 @@ Received-side / given-side account = `PartyLedgerAccountService.advanceBalanceAc
 - Payment delete: deletes `payment:ID` (+ advance journal if ADVANCE). Deleting the initial payment re-posts only the `transaction:ID` voucher without its leg (`TransactionService.repostInvoiceVoucher`; skipped in a closed FY).
 - Expense / income delete: delete their `expense:`/`income:` voucher. Asset edit re-posts with the original paid-from account; asset delete removes `asset:`, `assetDispose:` and `assetDep:*`.
 - Product edit of opening stock/rate re-posts `openingStock:ID` with its original date; product delete removes it; both skip a voucher dated in a closed FY.
-- Account opening edit re-posts only while account unused. `AccountService.computeBalance` (Accounts page, dashboard) adds journal-only movements `loanRepay:`, `asset:`, `assetDispose:` (F4). No edit/delete for cash payments or transfers.
+- Account opening edit re-posts only while account unused. `AccountService.computeBalance` (Accounts page, dashboard) adds journal-only movements `loanRepay:`, `loanReceive:`, `asset:`, `assetDispose:` (F4). No edit/delete for cash payments or transfers.
 
 ## Reports
 - From journal (`LedgerReportService` via `JournalLineRepository.sumSignedBalance`/`findForAccount`): `/balance-sheet`, `/pnl`, `/trial-balance`, `/day-book`, `/account-ledger/{id}`, FY close, account balances, capital on party page.

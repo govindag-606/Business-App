@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(title='Loan Received', content=~{::.content})}">
+<body>
+<div class="content">
+    <div class="mx-auto" style="max-width: 640px;">
+        <div class="page-header">
+            <div>
+                <h1>Loan Received</h1>
+                <div class="page-subtitle">Record new borrowing or a loan drawdown. Money comes into your bank/cash and the loan owed goes up.</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <form method="post" action="/loan-receive">
+                    <div class="row">
+                        <div class="col-12 col-md-6 mb-3">
+                            <label class="form-label">Loan account *</label>
+                            <select name="loanAccountId" class="form-select" required>
+                                <option value="">Choose loan...</option>
+                                <option th:each="a : ${liabilityAccounts}" th:value="${a.id}" th:text="${a.accountHolderName}"></option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6 mb-3">
+                            <label class="form-label">Received into (bank/cash) *</label>
+                            <select name="bankAccountId" class="form-select" required>
+                                <option value="">Choose account...</option>
+                                <option th:each="a : ${bankAccounts}" th:value="${a.id}" th:text="${a.accountHolderName}"></option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12 col-md-6 mb-3">
+                            <label class="form-label">Amount (₹) *</label>
+                            <input type="number" step="0.01" min="0.01" name="amount" class="form-control form-control-lg" required>
+                        </div>
+                        <div class="col-12 col-md-6 mb-3">
+                            <label class="form-label">Date received</label>
+                            <input type="date" name="receiveDate" class="form-control">
+                            <div class="form-text">Blank = today.</div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12 mb-3">
+                            <label class="form-label">Note</label>
+                            <input type="text" name="remarks" class="form-control" placeholder="e.g. HDFC car loan disbursed">
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-2">
+                        <a th:href="@{/accounts}" class="btn btn-ghost">Cancel</a>
+                        <button type="submit" class="btn btn-primary"><i data-lucide="check"></i> Record Receipt</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

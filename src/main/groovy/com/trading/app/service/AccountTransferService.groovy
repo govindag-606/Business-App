@@ -48,6 +48,15 @@ class AccountTransferService {
         if (fromAccount.id == toAccount.id) {
             throw new IllegalArgumentException("Cannot transfer to the same account")
         }
+        // Loans never move through a plain transfer: a repayment may carry interest (P&L) and a
+        // drawdown is new borrowing, not your own money. Use "Loan Repaid" / "Loan Received".
+        if (fromAccount.type == com.trading.app.entity.account.AccountType.LIABILITY
+                || toAccount.type == com.trading.app.entity.account.AccountType.LIABILITY) {
+            throw new com.trading.app.exception.ValidationException(
+                "Transfers move money between your Cash and Bank accounts only. " +
+                "For a loan, use 'Loan Repaid' (to pay, with interest) or 'Loan Received' (new borrowing)."
+            )
+        }
 
         LocalDate effectiveDate = transferDate ?: LocalDate.now()
         String fy = financialYearService.calculateFinancialYear(effectiveDate)
@@ -70,13 +79,9 @@ class AccountTransferService {
     }
 
     // Phase 1b dual-write: mirror the transfer as a balanced JournalEntry.
-    //   Dr toAccount / Cr fromAccount — single shape for:
-    //     • CASH ↔ BANK  (contra)
-    //     • BANK → LIABILITY (loan repayment: loan owed decreases)
-    //     • LIABILITY → BANK (fresh borrowing:  loan owed increases)
-    //
-    // The LIABILITY sign is handled naturally by the category semantics (Dr increases
-    // Asset, Dr decreases Liability) — no sign flipping needed at post time.
+    //   Dr toAccount / Cr fromAccount — CASH ↔ BANK contra only.
+    //   Loan moves are rejected above and go through LoanRepaymentController /
+    //   LoanReceiptController instead (interest split / drawdown).
     private void postJournalForTransfer(AccountTransfer transfer) {
         def lines = [
             journalService.debit (transfer.toAccount,   transfer.amount),
