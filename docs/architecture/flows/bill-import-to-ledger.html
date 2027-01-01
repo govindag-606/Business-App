@@ -117,7 +117,7 @@ sequenceDiagram
     TS->>PmS: addPaymentRecord(txn, amount, bill date, "CASH", null, "Initial payment", acct)
   end
   TS->>TR: save(txn)
-  TS->>TS: postJournalForNewTransaction (transaction:, cogs: / inventoryIn:)
+  TS->>TS: BillVoucherService.post (transaction:, cogs: / inventoryIn:)
   TS->>IS: recalculate(product)  (STOCK only)  (INV-STOCK-01)
   TS->>TR: findByPartyId(party.id)
   TS->>BC: recalculatePartyBalance(party, txns)  (INV-PARTY-BAL-01)

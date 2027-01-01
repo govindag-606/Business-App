@@ -13,14 +13,14 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 | Compile | `./mvnw -q -o compile` |
 | All tests | `./mvnw -q -o test` (offline works; about 1-2 min) |
 | One class | `./mvnw -q -o test -Dtest=GstCalculatorTest` |
-| End-to-end dry run (250 cases, 2-5 min) | `./mvnw -o test -Dtest=EndToEndDryRunTest`; some cases: `-Ddry.only=TE-01,PM-08`; result in `target/dry-run-report.txt` |
+| End-to-end dry run (252 cases, 2-5 min) | `./mvnw -o test -Dtest=EndToEndDryRunTest`; some cases: `-Ddry.only=TE-01,PM-08`; result in `target/dry-run-report.txt` |
 | Stale-class check | `./mvnw -o verify` runs `scripts/check-stale-classes.sh` (phantom `.class` after rename/move → ConflictingBeanDefinition); fix with `./mvnw clean` |
 | Run app | `./mvnw spring-boot:run` → http://127.0.0.1:8080 (stop it by its own PID when done) |
 | Results | `target/surefire-reports/*.txt` |
 Project rules: run tests after every code change; build must pass before a commit; keep files under 500 lines.
 
-## Baseline (2027-01-01, 0deff48)
-210 run · 0 failures · 0 errors · 2 skipped, plus the dry run: 250 cases, 0 failed, none waiting for the owner. A change is clean when it adds no new failure/error.
+## Baseline (2027-01-01, d265db8)
+212 run · 0 failures · 0 errors · 2 skipped, plus the dry run: 252 cases, 0 failed, none waiting for the owner. A change is clean when it adds no new failure/error.
 The 2 skipped are in `SampleInvoicesParseTest` (local-only, real bill values, git-ignored): the parser picks the firm's name / a wrong invoice number on 2 real PDFs.
 
 ## Test map

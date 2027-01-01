@@ -28,10 +28,8 @@
 
 <h2>Public operations</h2>
 <ul>
-  <li><code>getEnhancedReports(from, to) → Map</code> — <code>ReportService.groovy:72</code></li>
-  <li><code>getFinancialSummaryData(from, to) → Map</code> — <code>ReportService.groovy:99</code>: profit, outstanding, cash received, stock snapshot/movement</li>
   <li><code>getDailyLedger(from, to) → Map</code> — <code>ReportService.groovy:189</code></li>
-  <li>Private helpers: <code>getCashFlowForPeriod</code>, <code>getInventorySnapshot</code>, <code>calculateStockMovement</code>, <code>extractProfitData</code>, <code>extractOutstanding</code>, <code>extractStockAnalysis</code>, <code>extractCashReceivedData</code> (<code>ReportService.groovy:42-319</code>)</li>
+  <li>Private helpers: <code>getCashFlowForPeriod</code>, <code>excludeOpeningPayments</code></li>
   <li>Cash payments with <code>paymentMode=OPENING</code> are excluded from all cash-flow aggregates via <code>excludeOpeningPayments</code> at <code>ReportService.groovy:37</code></li>
 </ul>
 

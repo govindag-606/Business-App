@@ -4,7 +4,7 @@ Paths are under `src/main/groovy/com/trading/app/`. Verify the name still exists
 | Need | Use |
 |---|---|
 | Validate input at a controller/service boundary | `util/InputValidator.validate*` — Amount, DecimalRange, IntRange, Quantity, Rate, Id, LocalDate, Required, StringLength, StringMinLength, Description (3-500), Phone, Gstin (trims + uppercases), PaymentMode, PaymentType, Party, Product, Account, Transaction |
-| Rounding / zero / scale | `util/AppConstants` — `ZERO`, `HUNDRED`, `DECIMAL_SCALE`, `CALCULATION_SCALE`, `DATA_EPOCH`, `END_OF_DAY_*`, `HISTORY_DAYS_30/90`. Money is BigDecimal, `setScale(2, HALF_UP)` |
+| Rounding / zero / scale | `util/AppConstants` — `ZERO`, `HUNDRED`, `DECIMAL_SCALE`, `CALCULATION_SCALE`, `END_OF_DAY_*`, `HISTORY_DAYS_30/90`. Money is BigDecimal, `setScale(2, HALF_UP)` |
 | Show rupees (en-IN 1,23,456.00) | `util/Inr.fmt` |
 | CSV out | `util/CsvEscaper.escape`/`row`, `util/StatementCsv` (statements, Tally names), `util/LedgerCsvExporter.buildLedgerCsv`, `TransactionExportService` |
 | Tally group, balance-sheet head and owner words of an account | `util/LedgerGroup` |
@@ -28,7 +28,7 @@ Paths are under `src/main/groovy/com/trading/app/`. Verify the name still exists
 | Advance usable / consume / reverse | `AdvanceBalanceCalculator.calculateAvailableAdvance`, `calculateUsableAdvance`, `consumeForTransaction`, `reverseConsumption`, `recordGiven`, `recordReceived`, `refundReceived`, `validateAdvanceAmount`, `refreshFromEvents(party, cashPayments, transactions)` (re-derives cached advanceReceived/Given from event stream after a delete/edit) |
 | Post opposite journal entry (reversal, for delete/edit) | `JournalService.reverseBySourceRef(sourceRef, reversalDate, reversalFinancialYear?)` — per-original-entry idempotent, swaps Dr/Cr, writes `reverse:entry:<id>` marker |
 | Fuzzy firm-name match (for bill import) | `util/BillNameMatcher.normalizeName`, `levenshteinDistance`, `fuzzyNameMatch` |
-| Tenant tables + source-ref remap (for firm backup) | `DataPortabilityTenantTables.TENANT_TABLES` (keyed on OWNER_USER_ID; USER_CAPABILITY and PERMISSION_AUDIT included, FK → APP_USER), `SOURCE_REF_TABLES`, `tenantTablesChildrenFirst()`, `remapSourceRef(ref, remap)`. `APP_USER` sub-users are handled separately in `DataPortabilityService.importSubUsersFromCsv` (special-cased because they have no OWNER_USER_ID column — tenancy is via PARENT_FIRM_USER_ID) |
+| Tenant tables + source-ref remap (for firm backup) | `DataPortabilityTenantTables.TENANT_TABLES` (keyed on FIRM_ID; USER_CAPABILITY and PERMISSION_AUDIT included, FK → APP_USER), `SOURCE_REF_TABLES`, `tenantTablesChildrenFirst()`, `remapSourceRef(ref, remap)`. `APP_USER` sub-users are handled separately in `FirmBackupBundle.importSubUsersFromCsv` |
 | Settlement analysis (settle-all removed 04785c8) | `SettlementService.getSettlementAnalysis` |
 | Stock on hand / for a sale | `InventoryService.getQuantity`, `availableForNewSale`, `availableForEditSale`, `recalculate`, `getAveragePrice`; low stock `StockAlertService.getLowStockAlerts` |
 | Filter transactions list | `TransactionFilterService.filter` with `dto/TransactionFilterCriteria` |

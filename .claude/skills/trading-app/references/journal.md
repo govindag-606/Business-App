@@ -1,4 +1,4 @@
-# Double-entry journal ("dual-write") — code map, checked 2027-01-01 (0deff48)
+# Double-entry journal ("dual-write") — code map, checked 2027-01-01 (d265db8)
 Design intent: `docs/architecture/accounting-refactor.md` (may lag). Paths under `src/main/groovy/com/trading/app/`.
 Every money event saves its business row AND a balanced `JournalEntry` (+ `JournalLine`s) in the same DB transaction.
 
@@ -24,7 +24,7 @@ User-made accounts: `AccountType` CASH/BANK/LIABILITY(loan)/LEDGER.
 ## Who posts what
 | Event | Method | Dr | Cr |
 |---|---|---|---|
-| Sale | `TransactionService.postJournalForNewTransaction` | party ledger (unpaid) + bank/cash (paid at create) | Sales (net) + GST Output ± Round Off |
+| Sale | `BillVoucherService.post` | party ledger (unpaid) + bank/cash (paid at create) | Sales (net) + GST Output ± Round Off |
 | Purchase | same | Purchases (net) + GST Input | party ledger (unpaid) + bank/cash (paid) |
 | Stock purchase, extra | same (`inventoryIn:`) | Inventory (qty×rate − discount, no GST) | Purchases |
 | COGS on stock sale | `InventoryService.recalculate` (`cogs:`) | Cost of Goods Sold (moving weighted average) | Inventory |

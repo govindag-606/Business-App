@@ -86,7 +86,7 @@ sequenceDiagram
   S->>TR: findByPartyId(party.id)
   S->>BC: recalculatePartyBalance(party, txns)
   S->>PR: save(party)
-  S->>S: postJournalForNewTransaction (transaction:, cogs:, inventoryIn:)
+  S->>S: BillVoucherService.post (transaction:, cogs:, inventoryIn:)
 </pre>
 <h4>Guards</h4>
 <ul>
@@ -170,7 +170,7 @@ sequenceDiagram
       <li>Compute amounts: <code>gross = qty·rate</code>; <code>taxable = amount</code> (already discounted); <code>tax = transaction.gstAmount</code> (stored, the figure the journal posted); <code>total = amount</code>, a whole number of rupees on a sale; <code>roundOff</code> is stored and posted to the Round Off ledger. Only bills from before V12 (<code>roundOff</code> empty) are rounded while printing.</li>
       <li>Determine inter-state: buyer GSTIN state code (first 2 digits) vs <code>firm.stateCode</code>. See <a href="../glossary.html#inv-gst-split">INV-GST-SPLIT-01</a>. B2C defaults to intra-state.</li>
       <li>Build sequential invoice label <code>{fyLabel(txnDate)}/{fySequence or countTransactionsForUser()}</code>. <code>fySequence</code> is stored at create from a per-firm, per-year counter and never reused; the count is only a fallback for rows without it. See <a href="../glossary.html#inv-fy-invnum">INV-FY-INVNUM-01</a>.</li>
-      <li>Convert the total to Indian-numbering words via local <code>amountInWords()</code>.</li>
+      <li>Convert the total to Indian-numbering words via <code>AmountInWords</code>.</li>
       <li>Render <code>invoice.html</code> template (three copies: recipient, transporter, supplier; stamped CANCELLED when <code>cancelledAt</code> is set).</li>
     </ul>
   </li>

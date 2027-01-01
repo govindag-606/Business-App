@@ -8,15 +8,16 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW25 | ACCOUNTANT: GST share on credit/debit notes; no check of the 30 November limit (sec. 34); the last note carries any GST-rate correction made between notes | CreditDebitNoteService |
 | NEW26 | ACCOUNTANT: GST Input under "Duties & Taxes", "Round Off" ledger, invoice copy labels | util/LedgerGroup, invoice template |
 | NEW20 | REVIEW by a person before use: GST posting, bill cancel, buttons by role, export right on every CSV, restore, payment/advance rules | SecurityConfig, DataPortabilityService, CreditDebitNoteService, BillCancellationService, PaymentService, CashPaymentService |
-| NEW22 | Firm backup of schema version 9 or older is refused on restore (V10 does not create the firm row); nothing is changed | V10__firm_entity.sql, BackupVersionService |
-| NEW24 | New bill (purchase or sale) dated before the arrival of stock that a closed-year sale used is refused (case FY-11); it needs a later date | InventoryService.recalculate |
-| NEW28 | New-bill form: a slow stock reply of the product picked before can overwrite the new one; the server still checks | transaction-form.html loadProductStock |
-| NEW27 | Unused: nothing calls getFinancialSummaryData (and its helpers) | ReportService |
-| NEW7 | Over 500 lines: DataPortabilityService 936, TransactionService 657, BillTextParser 547, TransactionController 519 | service/, controller/ |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW22 | Backups of schema version 9 or older restore: firms are made from the owners' logins; one firm's backup keeps the logins and rights that are there (SC-20) | d265db8 |
+| NEW24 | A bill entered after a year was closed never comes before a sale of that year, whatever its date (FY-11, FY-17) | d265db8 |
+| NEW28 | New-bill form ignores a late stock reply of the product or type picked before | d265db8 |
+| NEW27 | Unused ReportService.getFinancialSummaryData and its helpers deleted | d265db8 |
+| NEW7 | Every Groovy file under 500 lines: BillVoucherService, FirmBackupBundle, FullBackupBundle, BillLineItems, AmountInWords split off | d265db8 |
+| NEW29 | Adding staff or restoring was refused when no login had the firm's number (V10 left two links on app_user); V13 drops them | d265db8 |
 | NEW9 | Credit/debit note takes back its share of GST and round-off; returned quantity moves stock (sec. 34 limit of 30 November is not enforced) | 0deff48 |
 | NEW10 | "Cancel this bill": keeps the number, entries reversed on the bill's date; refused with a payment, a note or a closed year | 0deff48 |
 | NEW11 | Decided: bills and machines keep correcting on their own date; loan entries do too | n/a |

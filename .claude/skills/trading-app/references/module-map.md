@@ -6,7 +6,7 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 |---|---|---|
 | Party balance, outstanding, advance wrong | `service/PartyBalanceService` (`getPartyLedger`, `entryKind` routing) | `BalanceCalculator`, `AdvanceBalanceCalculator`, `AdvanceService`, `party-history.html`, `party-summary.html` |
 | Opening balance | `PartyService.createParty`/`updateParty`, `CashPaymentService` (mode OPENING) | `party-form.html` |
-| Sale/purchase create or edit fails / wrong total | `controller/TransactionController`, `service/TransactionService` | `TransactionValidator`, `entity/ledger/Transaction` (`calculateAmount`, invoice eligibility), `InvoiceLineItem`, `transaction-form.html`, `transaction-edit-form.html` |
+| Sale/purchase create or edit fails / wrong total | `controller/TransactionController`, `service/TransactionService`, vouchers: `service/BillVoucherService` | `TransactionValidator`, `entity/ledger/Transaction` (`calculateAmount`, invoice eligibility), `InvoiceLineItem`, `transaction-form.html`, `transaction-edit-form.html` |
 | Invoice page / number | `TransactionController` `/{id}/invoice`, `invoice.html` | `InvoiceSequenceService`, `InvoiceCounter`, `GstCalculator` |
 | Payment against a bill | `controller/TransactionPaymentController`, `service/PaymentService` | `transaction-payment-form.html`, `PaymentHistory` |
 | Party-level cash payment / advance | `CashPaymentController`, `CashPaymentService`, `CashPaymentFactory` | `AdvanceBalanceCalculator` |
@@ -17,7 +17,7 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | "Chart account 'X' not seeded" | `ChartOfAccountsSeeder` | `StartupSeed`, test setup |
 | Dashboard numbers / reports page | `DashboardController`, `ReportService`, `PartyRankingService`, `StockAlertService` | `dashboard.html`, `reports.html` |
 | Stock wrong / low-stock alert | `InventoryService`, `StockAlertService` | `Inventory`, `Product.openingStock`, `inventory.html` |
-| Bill PDF import | `BillTextParser` (`detectDirection`, `findFirmNameAboveGstin`) | `BillImportService`, `bill-import-review.html`; flow `docs/architecture/flows/bill-import-to-ledger.html` |
+| Bill PDF import | `BillTextParser` (`detectDirection`, `findFirmNameAboveGstin`), rows: `BillLineItems` | `BillImportService`, `bill-import-review.html`; flow `docs/architecture/flows/bill-import-to-ledger.html` |
 | GST amount | `GstCalculator` | `Product.gstRate`, `InvoiceLineItem` |
 | FY close / "cannot edit closed" | `FinancialYearService` | repositories' `closeFinancialYear` |
 | Accounts, transfers, loans | `AccountService`, `AccountTransferService`, `LoanService` | `account-form.html`, `accounts.html`, `loan-repay-form.html` |
@@ -25,7 +25,7 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | Credit / debit note, returned goods | `CreditDebitNoteService` | `InventoryService.recalculate`, `credit-debit-note-form.html` |
 | Expense / income / asset | `ExpenseService`, `IncomeService`, `AssetService` | their forms |
 | Bank statement reconciliation | `BankStatementParser`, `ReconciliationService` | `static/js/reconciliation.js`, `reconciliation*.html` |
-| Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService`, `BackupVersionService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |
+| Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService` (files: `FirmBackupBundle`, `FullBackupBundle`), `BackupVersionService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |
 | Login, users, wrong firm's data visible / missing | `config/SecurityConfig`, `security/TenantInterceptor`, `CurrentTenantResolver` | `UserService`, `AdminUserController` — security-sensitive, flag for review |
 | Access control (roles / capabilities / audit) | `security/Roles`, `security/Capabilities`, `service/UserDetailsServiceImpl` (grants `ROLE_*` + `CAP_*`) | `controller/FirmUserController`, `service/FirmUserService`, `service/PermissionAuditService`, `entity/UserCapability`, `entity/PermissionAudit` |
 | Sub-user cannot log in though admin says active | `UserDetailsServiceImpl.loadUserByUsername` (owner-active check) | parent `app_user` row's `active` + `deleted_at` |
