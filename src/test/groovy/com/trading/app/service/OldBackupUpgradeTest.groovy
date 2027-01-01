@@ -1,0 +1,42 @@
+package com.trading.app.service
+
+import org.flywaydb.core.Flyway
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+
+import java.sql.DriverManager
+import java.sql.Statement
+
+import static org.junit.jupiter.api.Assertions.assertEquals
+
+/** A full backup from before the firm table: every owner's login becomes a firm, staff and records follow. One firm's backup: SC-20. */
+class OldBackupUpgradeTest {
+
+    @ParameterizedTest
+    @ValueSource(strings = ['7', '9'])
+    void everyOwnerBecomesAFirm(String version) {
+        String url = "jdbc:h2:mem:old-${UUID.randomUUID()}"
+        def flyway = { String target ->
+            def config = Flyway.configure().dataSource(url, 'sa', '').locations('classpath:db/migration')
+            if (target) config.target(target)
+            config.load()
+        }
+        DriverManager.getConnection(url, 'sa', '').withCloseable { conn -> conn.createStatement().withCloseable { Statement s ->
+            flyway(version).migrate()
+            boolean staff = version == '9'      // staff came with version 8
+            String owner = staff ? 'FIRM_ADMIN' : 'FIRM'
+            s.execute("INSERT INTO app_user (id, username, password_hash, role, firm_name) VALUES (1, 'admin', '-', 'ADMIN', NULL), (2, 'ramesh', '-', '${owner}', 'Ramesh Traders'), (4, 'sita', '-', '${owner}', ' ')")
+            if (staff) s.execute("INSERT INTO app_user (id, username, password_hash, role, parent_firm_user_id) VALUES (3, 'helper', '-', 'FIRM_EDITOR', 2)")
+            s.execute("INSERT INTO party (owner_user_id, name, category, type) VALUES (2, 'Buyer', 'INDIVIDUAL', 'BUYER'), (4, 'Buyer', 'INDIVIDUAL', 'BUYER')")
+
+            new BackupVersionService(flyway(null)).upgradeRestored(s)
+
+            def rows = { String sql -> def out = []; s.executeQuery(sql).withCloseable { rs -> while (rs.next()) out << rs.getString(1) }; out }
+            assertEquals(['2 Ramesh Traders', '4 sita'], rows("SELECT id || ' ' || name FROM firm ORDER BY id"))
+            assertEquals(['admin -', 'ramesh 2'] + (staff ? ['helper 2'] : []) + ['sita 4'], rows("SELECT username || ' ' || COALESCE(CAST(firm_id AS VARCHAR), '-') FROM app_user ORDER BY id"))
+            assertEquals(['2', '4'], rows("SELECT firm_id FROM party WHERE name = 'Buyer' ORDER BY id"))
+            s.execute("INSERT INTO firm (name, date_created, last_updated) VALUES ('Next', LOCALTIMESTAMP, LOCALTIMESTAMP)")
+            assertEquals(['5'], rows("SELECT id FROM firm WHERE name = 'Next'"))
+        } }
+    }
+}

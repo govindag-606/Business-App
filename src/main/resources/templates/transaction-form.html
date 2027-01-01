@@ -415,9 +415,12 @@ function loadProductStock() {
     window.currentStock = null;     // and no limit of the product picked before
     document.getElementById('quantity').removeAttribute('max');
     document.getElementById('quantityMessage')?.remove();
+    // The product or type was changed before the reply came: a newer request answers for them
+    const late = () => productId !== document.getElementById('product').value || type !== document.getElementById('type').value;
     fetch(`/api/products/${productId}/stock`)
         .then(response => response.ok ? response.json() : Promise.reject(response.status))
         .then(data => {
+            if (late()) return;
             window.currentStock = data.quantity || 0;
             stockUnit = data.unit || 'KG';
 
@@ -462,7 +465,7 @@ function loadProductStock() {
         })
         .catch(error => {
             console.error('Error loading stock:', error);
-            document.getElementById('stockInfo').style.display = 'none';
+            if (!late()) document.getElementById('stockInfo').style.display = 'none';
         });
 }
 

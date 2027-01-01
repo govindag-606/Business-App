@@ -16,16 +16,14 @@ import java.time.LocalDate
 class ReportService {
 
     @PackageScope final TransactionRepository transactionRepository
-    @PackageScope final ProductRepository productRepository
     @PackageScope final InventoryRepository inventoryRepository
     @PackageScope final CashPaymentRepository cashPaymentRepository
     @PackageScope final BalanceCalculator balanceCalculator
     // NEW-P: journal-sourced totals so dashboard + daily-ledger agree with P&L.
     @PackageScope final LedgerReportService ledgerReportService
 
-    ReportService(TransactionRepository transactionRepository, ProductRepository productRepository, InventoryRepository inventoryRepository, CashPaymentRepository cashPaymentRepository, BalanceCalculator balanceCalculator, LedgerReportService ledgerReportService) {
+    ReportService(TransactionRepository transactionRepository, InventoryRepository inventoryRepository, CashPaymentRepository cashPaymentRepository, BalanceCalculator balanceCalculator, LedgerReportService ledgerReportService) {
         this.transactionRepository = transactionRepository
-        this.productRepository = productRepository
         this.inventoryRepository = inventoryRepository
         this.cashPaymentRepository = cashPaymentRepository
         this.balanceCalculator = balanceCalculator
@@ -67,96 +65,6 @@ class ReportService {
             totalCashIn: totalCashIn, totalCashOut: totalCashOut,
             netCashFlow: (totalCashIn - totalCashOut).setScale(2, java.math.RoundingMode.HALF_UP)
         ]
-    }
-
-    Map getFinancialSummaryData(LocalDate fromDate, LocalDate toDate) {
-        def cashPayments = excludeOpeningPayments(cashPaymentRepository.findByPaymentDateBetween(fromDate, toDate))
-        def transactions = transactionRepository.findByCancelledAtIsNullAndTransactionDateBetween(fromDate.atStartOfDay(), toDate.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
-
-        def cashReceivedData = extractCashReceivedData(cashPayments, transactions)
-        def stockMovements = calculateStockMovement(fromDate, toDate)
-        def allTransactions = transactions.sort { it.transactionDate }
-
-        return [
-            fromDate: fromDate,
-            toDate: toDate,
-            cashReceived: cashReceivedData,
-            stockMovement: [
-                startInventory: getInventorySnapshot(fromDate.minusDays(1)),
-                endInventory: getInventorySnapshot(toDate),
-                purchases: stockMovements.purchases,
-                sales: stockMovements.sales,
-                purchaseQuantity: stockMovements.purchaseQuantity ?: 0.0,
-                saleQuantity: stockMovements.saleQuantity ?: 0.0,
-                netMovement: stockMovements.netMovement
-            ],
-            transactions: allTransactions,
-            summary: [
-                totalTransactions: allTransactions.size(),
-                totalPurchaseAmount: allTransactions.findAll { it.type == TransactionType.PURCHASE }.sum { it.amount } ?: 0.0,
-                totalSaleAmount: allTransactions.findAll { it.type == TransactionType.SALE }.sum { it.amount } ?: 0.0
-            ]
-        ]
-    }
-
-    private Map getInventorySnapshot(LocalDate date) {
-        def products = productRepository.findAll()
-        def allTransactionsUntilDate = transactionRepository.findByCancelledAtIsNullAndTransactionDateBetween(
-            AppConstants.DATA_EPOCH.atStartOfDay(), date.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
-
-        def snapshot = products.collect { product ->
-            def transactionsForProduct = allTransactionsUntilDate.findAll { it.product.id == product.id }
-
-            def opening = product.openingStock ?: 0.0
-            def purchases = transactionsForProduct.findAll { it.type == TransactionType.PURCHASE }.sum { it.quantity } ?: 0.0
-            def sales = transactionsForProduct.findAll { it.type == TransactionType.SALE }.sum { it.quantity } ?: 0.0
-            def quantity = opening + purchases - sales
-
-            return [
-                productName: product.name,
-                quantity: quantity,
-                unit: product.unit
-            ]
-        }
-
-        return [
-            date: date,
-            products: snapshot,
-            totalQuantity: snapshot.sum { it.quantity } ?: 0.0
-        ]
-    }
-
-    private Map calculateStockMovement(LocalDate fromDate, LocalDate toDate) {
-        def transactions = transactionRepository.findByCancelledAtIsNullAndTransactionDateBetween(fromDate.atStartOfDay(), toDate.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
-
-        def purchases = transactions.findAll { it.type == TransactionType.PURCHASE }
-        def sales = transactions.findAll { it.type == TransactionType.SALE }
-
-        def purchaseQuantity = purchases.sum { it.quantity } ?: 0.0
-        def saleQuantity = sales.sum { it.quantity } ?: 0.0
-        def netMovement = purchaseQuantity - saleQuantity
-
-        return [
-            purchases: purchases,
-            sales: sales,
-            purchaseQuantity: purchaseQuantity,
-            saleQuantity: saleQuantity,
-            netMovement: netMovement
-        ]
-    }
-
-    private List getTransactionPaymentsDetail(List transactions, TransactionType type) {
-        return transactions.findAll { it.type == type && it.paymentHistory != null }.collect { transaction ->
-            // Exclude ADVANCE-mode rows — they reuse advance already counted in cashPayments,
-            // matching the aggregation filter at line 199 to keep detail consistent with totals.
-            def nonAdvancePayments = transaction.paymentHistory.findAll { it.paymentMode != PaymentMode.ADVANCE }
-            def totalPaid = nonAdvancePayments.sum { it.amount } ?: 0.0
-            return [
-                transaction: transaction,
-                totalPaid: totalPaid,
-                paymentDetails: nonAdvancePayments
-            ]
-        }
     }
 
     Map getDailyLedger(LocalDate fromDate, LocalDate toDate) {
@@ -204,23 +112,6 @@ class ReportService {
                 expenseTotal : pnl.expenseTotal,
                 netProfit    : pnl.netProfit
             ]
-        ]
-    }
-
-    // ===== EXTRACTED HELPERS (from god-methods) =====
-
-    private Map extractCashReceivedData(List cashPayments, List transactions) {
-        def advanceReceived = cashPayments.findAll { it.type == PaymentType.RECEIVED }.sum { it.amount } ?: 0.0
-        def transactionPaymentsReceived = transactions.findAll { it.type == TransactionType.SALE && it.paymentHistory != null }
-            .sum { it.realCashPaid() } ?: 0.0
-        def totalCashReceived = advanceReceived + transactionPaymentsReceived
-
-        return [
-            advanceReceived: advanceReceived,
-            transactionPaymentsReceived: transactionPaymentsReceived,
-            totalCashReceived: totalCashReceived,
-            cashPayments: cashPayments.findAll { it.type == PaymentType.RECEIVED },
-            transactionPayments: getTransactionPaymentsDetail(transactions, TransactionType.SALE)
         ]
     }
 }

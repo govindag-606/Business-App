@@ -26,8 +26,8 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
     // Make sure this method exists
     List<Transaction> findAllByOrderByTransactionDateDesc()
 
-    /** id, date, type, quantity, rate, discount, invoice number, financial year: plain values, since every save of the product reads them all. */
-    @Query("SELECT t.id, t.transactionDate, t.type, t.quantity, t.rate, t.discountAmount, t.invoiceNumber, t.financialYear FROM Transaction t WHERE t.product.id = :productId AND t.cancelledAt IS NULL")
+    /** id, date, type, quantity, rate, discount, invoice number, financial year, entered at, year closed at: plain values, since every save of the product reads them all. */
+    @Query("SELECT t.id, t.transactionDate, t.type, t.quantity, t.rate, t.discountAmount, t.invoiceNumber, t.financialYear, t.dateCreated, t.closedAt FROM Transaction t WHERE t.product.id = :productId AND t.cancelledAt IS NULL")
     List<Object[]> findStockMoves(@Param("productId") Long productId)
     List<Transaction> findByProductIdAndTransactionDateBetween(Long productId, LocalDateTime startDate, LocalDateTime endDate)
 

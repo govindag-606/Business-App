@@ -80,9 +80,23 @@ class YearAccessCases {
         }
         // sold last year, bought this year: an earlier purchase found later would change what was sold in the closed year
         check('FY-11') {
-            def b = ok(party('Buyer', 'BUYER')), s = ok(party('Supplier', 'SUPPLIER')), r = ok(product('Rice')); ok buy(s, r, 100, 50); ok sell(b, r, 90, 80, date: lastYear); ok close(); def before = profit(FinancialYears.startOf(last), FinancialYears.endOf(last))
-            no({ buy(s, r, 95, 40, date: today.minusDays(1)) }, 'purchase dated before that stock came in'); def late = ok(buy(s, r, 95, 40)); ok edit(late, rate: 41); ok sell(b, r, 5, 90)
-            eq before, profit(FinancialYears.startOf(last), FinancialYears.endOf(last)), 'profit of the closed year'; eq((10 * 50 + 95 * 41) * 100 / 105, book('Inventory'), 'stock left')
+            def b = ok(party('Buyer', 'BUYER')), s = ok(party('Supplier', 'SUPPLIER')), r = ok(product('Rice')), early = [yearStart, today.minusDays(1)].max()
+            def used = ok(buy(s, r, 100, 50)), old = ok(sell(b, r, 90, 80, date: lastYear)); ok close(); def before = profit(FinancialYears.startOf(last), FinancialYears.endOf(last))
+            def same = { String when -> eq before, profit(FinancialYears.startOf(last), FinancialYears.endOf(last)), "profit of the closed year after ${when}" }
+            def late = ok(buy(s, r, 95, 40, date: early)); same('a purchase dated before that stock'); eq 10 * 50 + 95 * 40, book('Inventory'), 'stock left'
+            def out = ok(sell(b, r, 5, 90, date: early)); same('a sale dated before it'); eq((10 * 50 + 95 * 40) * 100 / 105, book('Inventory'), 'stock left after the sale')
+            ok edit(late, rate: 41); same('correcting that purchase'); eq((10 * 50 + 95 * 41) * 100 / 105, book('Inventory'), 'stock left after the correction')
+            ok note('CREDIT', old, 800, qty: 10); same('goods of the old sale came back'); ok note('DEBIT', late, 205, qty: 5); same('goods went back to the supplier')
+            no({ edit(used, rate: 60) }, 'price of the stock the closed year sold'); no({ edit(used, quantity: 80) }, 'less of it'); no({ cancel(used) }, 'cancelling it')
+            ok cancel(out); same('cancelling the sale')
+        }
+        // the older year sold stock that came in the year after it, and that year is closed as well
+        check('FY-17') {
+            def b = ok(party('Buyer', 'BUYER')), s = ok(party('Supplier', 'SUPPLIER')), r = ok(product('Rice')), older = lastYear.minusYears(1), label = FinancialYears.labelOf(older)
+            def profits = { [label, last].collect { profit(FinancialYears.startOf(it), FinancialYears.endOf(it)) } }
+            ok buy(s, r, 100, 50, date: lastYear); ok sell(b, r, 90, 80, date: older); ok close(label); def first = profits()[0]
+            ok buy(s, r, 95, 40, date: lastYear.minusDays(1)); ok sell(b, r, 5, 90, date: lastYear.minusDays(1)); eq first, profits()[0], 'older year'; ok close(); def both = profits()
+            ok buy(s, r, 20, 70); ok sell(b, r, 30, 90); expect profits() == both, "closed years made ${profits()}, before ${both}"; eq(((10 * 50 + 95 * 40) * 100 / 105 + 20 * 70) * 90 / 120, book('Inventory'), 'stock left')
         }
         // moved across 31 March when a correction still left the first voucher, reversed, in the old year
         check('FY-12') {
@@ -177,6 +191,14 @@ class YearAccessCases {
             rows().findAll { table, left -> left && table != 'APP_USER' }.each { table, left -> fail("${left.size()} rows left in ${table}") }; expect !users.findByUsername(ownerLogin).present, 'owner can still log in'
             newFirm()
         }
+        // the same backup with every file's text changed; null leaves the file out
+        def rewrite = { byte[] zip, Closure change ->
+            def out = new ByteArrayOutputStream(), from = new ZipInputStream(new ByteArrayInputStream(zip))
+            new ZipOutputStream(out).withCloseable { to -> for (def e = from.nextEntry; e; e = from.nextEntry) {
+                def raw = from.readAllBytes(); def file = e.name.contains('/') ? raw : change(e.name, new String(raw, 'UTF-8'))?.getBytes('UTF-8')
+                if (file != null) { to.putNextEntry(new ZipEntry(e.name)); to << file; to.closeEntry() } } }
+            out.toByteArray()
+        }
         // Restore through the admin screen; the restored rows get new ids, so cash is looked up again.
         def restore = { byte[] zip, Long into, String login ->
             TenantContext.clear(); signIn('admin', ['ROLE_ADMIN']); def r = upload("/admin/firms/${into}/import", zip)
@@ -196,17 +218,29 @@ class YearAccessCases {
         same('SC-09', { everything(); ok restore(backup.exportFirmCsvBundle(firm), firm, ownerLogin); expenses.findAll().findAll { it.expenseDate >= yearStart }*.id.each { ok send("/expenses/${it}/delete") } },
                       { def i = everything(); ok send("/expenses/${i.expense}/delete") })
         check('SC-14') {      // backups made before notes were part of them
-            def i = PathCases.busyFirm(app); def out = new ByteArrayOutputStream(), from = new ZipInputStream(new ByteArrayInputStream(backup.exportFirmCsvBundle(firm)))
-            new ZipOutputStream(out).withCloseable { to -> for (def e = from.nextEntry; e; e = from.nextEntry) if (e.name != 'CREDIT_DEBIT_NOTE.csv') { to.putNextEntry(new ZipEntry(e.name)); to << from.readAllBytes(); to.closeEntry() } }
-            ok note('CREDIT', i.sale, 5); ok restore(out.toByteArray(), firm, ownerLogin); expect rows()['CREDIT_DEBIT_NOTE'].empty, 'notes of the replaced bills are still there'; newFirm()
+            def i = PathCases.busyFirm(app); byte[] zip = rewrite(backup.exportFirmCsvBundle(firm)) { name, text -> name == 'CREDIT_DEBIT_NOTE.csv' ? null : text }
+            ok note('CREDIT', i.sale, 5); ok restore(zip, firm, ownerLogin); expect rows()['CREDIT_DEBIT_NOTE'].empty, 'notes of the replaced bills are still there'; newFirm()
         }
         check('SC-19') {      // a backup of the version before the stock values were worked out again
             def s = ok(party('Supplier', 'SUPPLIER')), r = ok(product('Rice')); ok buy(s, r, 10, 10); ok sell(ok(party('Buyer', 'BUYER')), r, 5, 50); ok buy(s, r, 5, 20)
             jdbc.update('UPDATE INVENTORY SET STOCK_VALUE = 1, AVERAGE_PRICE = 1 WHERE FIRM_ID = ?', firm)
-            def json = new com.fasterxml.jackson.databind.ObjectMapper(), out = new ByteArrayOutputStream(), from = new ZipInputStream(new ByteArrayInputStream(backup.exportFirmCsvBundle(firm)))
-            new ZipOutputStream(out).withCloseable { to -> for (def e = from.nextEntry; e; e = from.nextEntry) { to.putNextEntry(new ZipEntry(e.name)); def bytes = from.readAllBytes()
-                to << (e.name == 'manifest.json' ? json.writeValueAsBytes(json.readValue(bytes, Map) + [schemaVersion: '11']) : bytes); to.closeEntry() } }
-            ok restore(out.toByteArray(), firm, ownerLogin); eq 150, inventory.getProductWiseSummary().totalValue, 'stock value right after the restore'; newFirm()
+            ok restore(rewrite(backup.exportFirmCsvBundle(firm)) { name, text -> name == 'manifest.json' ? text.replaceFirst(/"schemaVersion": "\d+"/, '"schemaVersion": "11"') : text }, firm, ownerLogin)
+            eq 150, inventory.getProductWiseSummary().totalValue, 'stock value right after the restore'; newFirm()
+        }
+        check('SC-20') {      // versions 9 and 7: rows belong to the owner's login, which is not in the backup; staff came with version 8, the walk-in party with 9
+            ['9', '7'].each { String version ->
+                def i = PathCases.busyFirm(app); ok sell(i.b, i.r, 3, 33.33); def before = picture(true), staff = "old${System.nanoTime()}" as String
+                ok send('/firm/users', [username: staff, password: 'dry-run-1', role: 'FIRM_VIEWER', capabilities: 'CAN_EXPORT']); def logins = { jdbc.queryForList('SELECT U.USERNAME, U.ROLE, U.ACTIVE, C.CAPABILITY FROM APP_USER U LEFT JOIN USER_CAPABILITY C ON C.USER_ID = U.ID WHERE U.FIRM_ID = ? ORDER BY U.ID', firm) }, kept = logins()
+                byte[] zip = rewrite(backup.exportFirmCsvBundle(firm)) { name, text ->
+                    if (name == 'manifest.json') return text.replace('sourceFirmId', 'sourceOwnerUserId').replaceFirst(/"schemaVersion": "\d+"/, "\"schemaVersion\": \"${version}\"")
+                    if (version == '7' && name in ['USER_CAPABILITY.csv', 'PERMISSION_AUDIT.csv', 'APP_USER.csv']) return null
+                    if (version == '7' && name == 'PARTY.csv') text = text.readLines().findAll { !it.contains('Walk-in Customer') }.join('\n')
+                    text.replaceFirst('"FIRM_ID"', name == 'APP_USER.csv' ? '"PARENT_FIRM_USER_ID"' : '"OWNER_USER_ID"')
+                }
+                ok party('After the backup', 'BUYER', -50); ok restore(zip, firm, ownerLogin); def after = picture(true)
+                (before.keySet() + after.keySet()).each { eq before[it], after[it], "version ${version}, restored ${it}" }; expect logins() == kept, "logins ${logins()}"
+                ok sell(null, products.findAll()[0].id, 1, 100, customer: 'Passer By', paid: 105); newFirm()
+            }
         }
         check('SC-10') {
             everything(); byte[] zip = backup.exportFirmCsvBundle(firm); newFirm(); ok party('Mine', 'BUYER', -70)

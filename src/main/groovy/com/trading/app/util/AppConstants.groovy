@@ -1,10 +1,7 @@
 package com.trading.app.util
 
-import java.time.LocalDate
-
 class AppConstants {
     // Date/Time
-    static final LocalDate DATA_EPOCH = LocalDate.of(2020, 1, 1)
     static final int END_OF_DAY_HOUR = 23
     static final int END_OF_DAY_MINUTE = 59
     static final int END_OF_DAY_SECOND = 59

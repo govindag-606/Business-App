@@ -283,8 +283,9 @@ FY-07  Change stock (purchase or opening) so that the cost of a sale in the clos
 FY-08  Change a bank's or party's opening balance that belongs to the closed year.    Success: refused.
 FY-09  Close a year that has only receipts, loans or opening balances.     Success: closed and locked like any other; a year with nothing in it: refused.
 FY-10  Close a year that has only one receipt, one transfer, one asset or one bank opening.    Success: closed and locked, net worth the same.
-FY-11  Enter a purchase late and date it before stock that was sold on a bill of the closed year.   Success: refused, the closed year keeps its
-       profit; with a later date it is accepted and can be corrected.
+FY-11  Enter a purchase, a sale and returns late, dated before stock that was sold on a bill of the closed year; correct and cancel them.
+       Success: accepted, the closed year keeps its profit; changing the stock the closed year sold is refused.
+FY-17  The same with two closed years, the older one having sold stock of the newer one.   Success: both keep their profit.
 FY-12  Move an expense that had been moved out of the closed year before 1 January 2027.   Success: the closed year keeps its figures and the
        running year stays open.
 FY-13  Close a year while an older one is still open.   Success: refused; closed in order, drawings are moved to capital once.
@@ -309,6 +310,7 @@ SC-08  Delete a firm that has everything.   Success: no row of it is left, its o
 SC-09  Restore a backup, then delete an expense that was edited before the backup.   Success: same books as deleting it without the restore.
 SC-14  Restore a backup made before notes were part of it, when the firm has notes.   Success: restored; no note of a replaced bill is left.
 SC-19  Restore a backup made by the version before this one.   Success: stock values are worked out from the bills at once.
+SC-20  Restore a backup made when a firm was still its owner's login (versions 7 and 9).   Success: same books; the firm's logins stay as they are.
 SC-15  Restore a backup made before the year was closed.   Success: the year is open again and can be closed again.
 SC-10  Restore a backup into another firm while the first firm is still here.  Success: refused (logins are unique), other firm unchanged.
 SC-11  Delete a firm, restore its backup into a new firm.   Success: same books.

@@ -60,7 +60,8 @@ class InventoryService {
      * Moving weighted average: bills are walked by date (same day: in the order they were entered) and each sale
      * takes out quantity × (value on hand / quantity on hand). Whatever is left is exactly what the Inventory ledger
      * holds, so the Stock page and the balance sheet cannot drift apart, and correcting a purchase also corrects the
-     * cost of the sales made after it. Sales of a closed year keep the cost they were closed with.
+     * cost of the sales made after it. Sales of a closed year keep the cost they were closed with, and bills entered later
+     * never come before them, whatever date they carry.
      * Goods returned with a credit or debit note go back at the value their own bill moved them at.
      *
      * @param closedBefore closedYearCosts taken before the change, where a change can reach into a closed year
@@ -126,15 +127,20 @@ class InventoryService {
             m.cost = m.incoming ? money(value) - money(before) : money(before) - money(value)
         }
         // A sale dated before its stock arrived waits, and is costed when enough has come in; goods returned from it wait with it.
-        Closure ready = { Map m -> m.incoming ? (!m.of || m.of.cost != null) : m.quantity <= quantity }
+        // While a sale of a closed year waits, so does every bill entered after that year was closed: it was costed without them.
         List<Map> waiting = []
-        moves.each { Map m ->
-            waiting << m
+        Map<String, Date> closedAt = moves.findAll { it.closedAt }.collectEntries { [it.year, it.closedAt] }
+        Closure held = { Map m -> m.entered && waiting.any { Map w -> closedAt[w.year] && closedYear[w.year] && m.entered.after(closedAt[w.year]) } }
+        Closure ready = { Map m -> (m.incoming ? (!m.of || m.of.cost != null) : m.quantity <= quantity) && !held(m) }
+        Closure moveReady = {
             for (Map next = waiting.find(ready); next != null; next = waiting.find(ready)) {
                 waiting.removeElement(next)
                 move(next)
             }
         }
+        moves.each { Map m -> waiting << m; moveReady() }
+        // The stock it was closed with is gone again: what came in later has to do.
+        if (waiting && closedAt) { closedAt.clear(); moveReady() }
         return [moves: moves, quantity: quantity, value: value, waiting: waiting, posted: posted, closedCosts: closedCosts]
     }
 
@@ -152,23 +158,23 @@ class InventoryService {
 
     // Every purchase, sale and return of the product, oldest first. ref = its cost voucher (no screen creates line items).
     private List<Map> movementsOf(Product product) {
-        Closure move = { Long id, def date, TransactionType type, BigDecimal quantity, BigDecimal rate, BigDecimal discount, String number, String year, String ref ->
+        Closure move = { Long id, def date, TransactionType type, BigDecimal quantity, BigDecimal rate, BigDecimal discount, String number, String year, String ref, Date entered, Date closedAt ->
             boolean incoming = type == TransactionType.PURCHASE
             [id: id, date: date.toLocalDate(), incoming: incoming, quantity: quantity ?: 0.0G, value: incoming ? stockCost(quantity, rate, discount) : 0.0G,
-             number: number, year: year, ref: incoming ? null : ref]
+             number: number, year: year, ref: incoming ? null : ref, entered: entered, closedAt: closedAt]
         }
         List<Map> moves = transactionRepository.findStockMoves(product.id).collect { Object[] r ->
-            move(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], "cogs:${r[0]}" as String)
+            move(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], "cogs:${r[0]}" as String, r[8], r[9])
         }
         if (invoiceLineItemRepository.count() > 0L) TransactionType.values().each { type ->
             invoiceLineItemRepository.findByProductIdAndTransactionType(product.id, type).findAll { it.transaction.cancelledAt == null }.each {
-                moves << move(it.transaction.id, it.transaction.transactionDate, type, it.quantity, it.rate, it.discountAmount, null, null, null)
+                moves << move(it.transaction.id, it.transaction.transactionDate, type, it.quantity, it.rate, it.discountAmount, null, null, null, null, null)
             }
         }
         Map<Long, Map> bills = moves.collectEntries { [it.id, it] }
         noteRepository.findReturns(product.id).each { Object[] r ->
             Map bill = bills[r[3] as Long]
-            moves << [id: r[0], date: r[1], incoming: !bill.incoming, quantity: r[2], of: bill, number: r[4], year: r[5], ref: "stockReturn:${r[0]}" as String]
+            moves << [id: r[0], date: r[1], incoming: !bill.incoming, quantity: r[2], of: bill, number: r[4], year: r[5], ref: "stockReturn:${r[0]}" as String, entered: r[6]]
         }
         return moves.sort { a, b -> a.date <=> b.date ?: (a.of ? 1 : 0) <=> (b.of ? 1 : 0) ?: a.id <=> b.id }
     }
@@ -219,7 +225,7 @@ class InventoryService {
     }
 
     // Net of discount, excluding GST: the same value the purchase voucher books into the Inventory ledger
-    // (TransactionService.taxableValueForStock), so cost of goods sold takes out what was put in.
+    // (BillVoucherService.taxableValueForStock), so cost of goods sold takes out what was put in.
     private static BigDecimal stockCost(BigDecimal quantity, BigDecimal rate, BigDecimal discount) {
         money(((quantity ?: 0.0G) * (rate ?: 0.0G) - (discount ?: 0.0G)).max(0.0G))
     }

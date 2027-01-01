@@ -40,7 +40,11 @@ class EndToEndDryRunTest {
 
     @Test
     void everythingUnderOneRoof() {
-        newRun().with { unlockAdmin(); newFirm() }      // stops here with one clear error if firms cannot be created at all
+        newRun().with {
+            unlockAdmin()
+            jdbc.execute('ALTER TABLE FIRM ALTER COLUMN ID RESTART WITH 1000')      // never the number of a login, so mixing the two up shows
+            newFirm()      // stops here with one clear error if firms cannot be created at all
+        }
 
         // Every case has its own firm, so the parts can run side by side.
         List<Closure> parts = StoryCase.parts() + EditCases.parts() + YearAccessCases.parts(routes) + PathCases.parts() + MoneyCases.parts() + TradeCases.parts() + CorrectionCases.parts(routes)
