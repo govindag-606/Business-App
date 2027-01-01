@@ -63,6 +63,7 @@ class AccountService {
             }
         }
         normalizeBankFields(account)
+        assertAccountNumberFree(account.accountNumber, null)
         // Same mapping as StartupSeed, so reports include the account before the next restart.
         if (account.category == null) account.category = categoryFor(account.type)
         def saved = accountRepository.save(account)
@@ -138,6 +139,8 @@ class AccountService {
             throw new IllegalStateException("No tenant context available for account update")
         }
         def account = getById(id)
+        // Before any field changes: the lookup would otherwise auto-flush the duplicate.
+        if (type != AccountType.CASH) assertAccountNumberFree(blankToNull(accountNumber), id)
         // Ensure the tenant ID is set (should already exist, but set for safety)
         account.firmId = currentUserId
 
@@ -214,6 +217,18 @@ class AccountService {
         account.accountNumber     = blankToNull(account.accountNumber)
         account.ifscCode          = blankToNull(account.ifscCode)
         account.bankBranch        = blankToNull(account.bankBranch)
+    }
+
+    // uk_account_firm_number also covers deactivated accounts.
+    private void assertAccountNumberFree(String number, Long selfId) {
+        if (number == null) return
+        def holder = accountRepository.findAll().find { it.id != selfId && it.accountNumber == number }
+        if (holder) {
+            String state = holder.active == false ? " (deactivated)" : ""
+            throw new ValidationException(
+                "Account number is already used by '${holder.accountHolderName}'${state}. " +
+                "Enter a different number.")
+        }
     }
 
     private static String blankToNull(String s) {
