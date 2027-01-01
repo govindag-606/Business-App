@@ -12,6 +12,7 @@ import com.trading.app.repository.PaymentHistoryRepository
 import com.trading.app.repository.ExpenseRepository
 import com.trading.app.repository.FirmSettingsRepository
 import com.trading.app.security.TenantContext
+import com.trading.app.util.FinancialYears
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -85,8 +86,7 @@ class AccountService {
     // (a contra-equity account) rather than inflating/deflating Capital A/c. Capital A/c
     // reflects only true owner contributions (opening cash + OWNER_CAPITAL via income form).
     // Idempotent via sourceRef "accountOpening:${id}" so the backfill never double-posts.
-    // openingDate: null → firm's FY start if known, else today. Caller passes a date when the UI lets the user pick one.
-    private void postOpeningCapitalJournal(Account account, LocalDate openingDate = null) {
+    private void postOpeningCapitalJournal(Account account) {
         BigDecimal opening = account.openingBalance ?: 0.0G
         if (opening.signum() <= 0) return
         def capital = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Capital A/c")
@@ -105,12 +105,10 @@ class AccountService {
                       journalService.credit(capital, opening) ]
             narration = "Opening balance for ${account.accountHolderName} — owner's capital"
         }
-        // Opening date = when this account joined the books. Default = today (account created now);
-        // caller passes an explicit date for a back-dated opening.
-        LocalDate postingDate = openingDate ?: LocalDate.now()
+        // An opening balance is what was there when the year began, not on the day it is typed (NEW-B).
         journalService.post(
             com.trading.app.entity.ledger.VoucherType.JOURNAL,
-            postingDate,
+            FinancialYears.startOf(LocalDate.now()),
             narration,
             lines,
             null,

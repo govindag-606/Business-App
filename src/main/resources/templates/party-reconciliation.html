@@ -78,7 +78,7 @@
     <div th:if="${report.historical and report.variance != null and report.variance != 0}" class="alert alert-info">
         This variance is as of a past date. An adjustment is posted with today's date, so compare as of today to post one.
     </div>
-    <div th:if="${!report.historical and report.variance != null and report.variance != 0}" class="card mb-4">
+    <div th:if="${canEdit and !report.historical and report.variance != null and report.variance != 0}" class="card mb-4">
         <div class="card-header">Post Adjustment</div>
         <div class="card-body">
             <p class="text-muted small" th:text="${report.variance > 0 ? 'Their figure is higher than yours: this records money you paid them that is missing from your books.' : 'Their figure is lower than yours: this records money received from them that is missing from your books.'}"></p>

@@ -90,7 +90,7 @@
                         <div class="nav-section">Admin</div>
                         <a th:if="${isFirmAdmin}" class="nav-link" th:href="@{/firm/users}"><i data-lucide="users"></i> Users &amp; Access</a>
                         <a class="nav-link" th:href="@{/settings}"><i data-lucide="settings"></i> Settings</a>
-                        <a class="nav-link" th:href="@{/backup}"><i data-lucide="hard-drive"></i> Backup</a>
+                        <a th:if="${canBackupRestore}" class="nav-link" th:href="@{/backup}"><i data-lucide="hard-drive"></i> Backup</a>
                     </th:block>
                     <a th:if="${isAdmin}" class="nav-link" th:href="@{/admin/firms}">
                         <i data-lucide="building-2"></i> Firms

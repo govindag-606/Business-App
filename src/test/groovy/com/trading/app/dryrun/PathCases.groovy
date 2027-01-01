@@ -42,10 +42,10 @@ class PathCases {
         }
     } }
 
-    static Map importBill(DryRun app, Long party, Long product, def qty, def rate, def date, def paid = 0) {
+    static Map importBill(DryRun app, Long party, Long product, def qty, def rate, def date, def paid = 0, String type = 'PURCHASE') {
         def session = new MockHttpSession()
-        session.setAttribute('billDraft_dry', new BillDraftDTO(draftId: 'dry', direction: TransactionType.PURCHASE, partyId: party, lines: []))
-        app.send('/transactions/import-bill/dry/commit', [direction: 'PURCHASE', verified: true, productId: product, quantity: qty, rate: rate,
+        session.setAttribute('billDraft_dry', new BillDraftDTO(draftId: 'dry', direction: TransactionType.valueOf(type), partyId: party, lines: []))
+        app.send('/transactions/import-bill/dry/commit', [direction: type, verified: true, productId: product, quantity: qty, rate: rate,
                                                           invoiceNumber: 'INV-7', invoiceDate: date, paidAmount: paid], session)
     }
 
@@ -92,7 +92,11 @@ class PathCases {
 
     private static void opens(DryRun app, List<String> urls) {
         urls.each { url ->
-            try { def p = app.page(url); app.expect(p.status == 200 && !p.text.contains('Something went wrong'), "${url} gave ${p.status}") }
+            try {
+                def p = app.page(url); app.expect(p.status == 200 && !p.text.contains('Something went wrong'), "${url} gave ${p.status}")
+                def missing = (p.text =~ /onsubmit="return (\w+)\(/).collect { it[1] }.findAll { it != 'confirm' && !p.text.contains("function ${it}(") }
+                app.expect missing.empty, "${url}: the form calls ${missing}, which is not on the page"
+            }
             catch (Throwable t) { app.fail("${url} crashed: ${t.class.simpleName}: ${t.message?.take(150)}") }
         }
     }

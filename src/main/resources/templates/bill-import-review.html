@@ -359,7 +359,7 @@
 
         <div class="d-flex gap-2 justify-content-end">
             <a th:href="@{/transactions/import-bill}" class="btn btn-outline-secondary">Cancel</a>
-            <button type="submit" class="btn btn-primary"
+            <button type="submit" th:if="${canEdit}" class="btn btn-primary"
                     th:disabled="${draft.duplicateOfTransactionId != null}">
                 <i data-lucide="check-circle"></i> Create Transaction
             </button>

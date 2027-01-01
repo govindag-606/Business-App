@@ -122,14 +122,16 @@ class StatementService {
             BigDecimal amount = -(others.sum { signed(it) } as BigDecimal)
             return [((amount.signum() > 0) != undo ? 'Machines and equipment sold' : 'Machines and equipment bought'): amount]
         }
-        return others.groupBy { kind(LedgerGroup.of(it.account)) }.collectEntries { String kind, List<JournalLine> lines ->
+        return others.groupBy { kind(it.account) }.collectEntries { String kind, List<JournalLine> lines ->
             BigDecimal amount = -(lines.sum { signed(it) } as BigDecimal)
             [(label(kind, (amount.signum() > 0) != undo)): amount]
         }
     }
 
-    private static String kind(LedgerGroup group) {
-        if (group in PARTY_MONEY) return 'party'
+    private static String kind(Account account) {
+        LedgerGroup group = LedgerGroup.of(account)
+        // Paise rounded on a bill paid at once are part of what the customer handed over, not an expense.
+        if (group in PARTY_MONEY || (account.isSystem && account.accountHolderName == 'Round Off')) return 'party'
         switch (group) {
             case LedgerGroup.CAPITAL:          return 'owner'
             case LedgerGroup.LOANS:            return 'loan'
@@ -174,6 +176,7 @@ class StatementService {
     private static List plainLines(List rows) {
         rows.groupBy { it.group }.sort { it.key }
             .collect { LedgerGroup group, List members -> [label: group.plainName, amount: money(members.sum { it.balance })] }
+            .findAll { it.amount.signum() != 0 }
     }
 
     private static List tallyHeads(List rows) {

@@ -19,8 +19,13 @@
         </div>
 
         <form id="transactionForm" th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post" th:object="${form}"
-              th:attr="data-orig-gst=${transaction.gstAmount},data-orig-qty=${transaction.quantity},data-orig-rate=${transaction.rate},data-orig-discount=${transaction.discountAmount},data-orig-product=${form.productId}">
+              th:attr="data-orig-gst=${transaction.gstAmount},data-orig-round-off=${transaction.roundOff},data-orig-qty=${transaction.quantity},data-orig-rate=${transaction.rate},data-orig-discount=${transaction.discountAmount},data-orig-product=${form.productId}">
             <div id="validationErrors" style="display: none;"></div>
+            <div class="alert alert-warning" th:if="${transaction.cancelledAt != null}">
+                <span>This bill was cancelled on <span th:text="${#dates.format(transaction.cancelledAt, 'dd MMM yyyy')}"></span>.
+                It keeps its number for your records and counts for nothing. To bill again, enter a new transaction.</span>
+            </div>
+            <fieldset th:disabled="${transaction.cancelledAt != null or !canEdit}">
             <!-- Amount Summary (Display Only) -->
             <div class="grid-stats mb-4">
                 <div class="card stat-card">
@@ -187,7 +192,7 @@
                                 <td th:text="${payment.referenceNumber} ?: '-'"></td>
                                 <td th:text="${payment.remarks} ?: '-'"></td>
                                 <td style="text-align: right;">
-                                    <button type="button" class="btn btn-icon btn-outline-danger"
+                                    <button type="button" th:if="${canDelete}" class="btn btn-icon btn-outline-danger"
                                             th:onclick="'deletePayment(' + ${payment.id} + ')'"
                                             title="Delete Payment">
                                         <i data-lucide="trash-2"></i>
@@ -202,7 +207,7 @@
             <!-- Add Payment Button -->
             <div class="d-flex justify-content-end mt-3 mb-3">
                 <a th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
-                   class="btn btn-secondary" th:if="${transaction.dueAmount > 0}">
+                   class="btn btn-secondary" th:if="${canEdit and transaction.dueAmount > 0}">
                     <i data-lucide="plus"></i> Add New Payment
                 </a>
             </div>
@@ -289,6 +294,7 @@
                     </details>
                 </div>
             </div>
+            </fieldset>
         </form>
 
         <!-- Attachments: primary bill (0 or 1) and supporting documents (0..N) -->
@@ -332,7 +338,7 @@
                             <a th:href="@{/documents/{id}/download(id=${primaryBill.id})}" class="btn btn-icon btn-ghost">
                                 <i data-lucide="download"></i>
                             </a>
-                            <form method="post" th:action="@{/documents/{id}/delete(id=${primaryBill.id})}" style="display:inline;">
+                            <form method="post" th:if="${canDelete}" th:action="@{/documents/{id}/delete(id=${primaryBill.id})}" style="display:inline;">
                                 <input type="hidden" name="transactionId" th:value="${transaction.id}">
                                 <button type="submit" class="btn btn-icon btn-outline-danger"
                                         onclick="return confirm('Remove the stored bill? The app-generated invoice will be shown instead.')">
@@ -341,7 +347,7 @@
                             </form>
                         </div>
                     </div>
-                    <div th:if="${transaction.id}">
+                    <div th:if="${canEdit}">
                         <form method="post" action="/documents/upload" enctype="multipart/form-data">
                             <input type="hidden" name="transactionId" th:value="${transaction.id}">
                             <input type="hidden" name="kind" value="PRIMARY_BILL">
@@ -362,7 +368,7 @@
                 </div>
                 <div class="tab-pane fade" id="supportingPane" role="tabpanel">
                     <p class="small text-muted mb-3">Transport, e-way, clearance, etc.</p>
-                    <div th:if="${transaction.id}" class="mb-3">
+                    <div th:if="${canEdit}" class="mb-3">
                         <form method="post" action="/documents/upload" enctype="multipart/form-data">
                             <input type="hidden" name="transactionId" th:value="${transaction.id}">
                             <input type="hidden" name="kind" value="SUPPORTING">
@@ -413,7 +419,7 @@
                                         <a th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-icon btn-ghost">
                                             <i data-lucide="download"></i>
                                         </a>
-                                        <form method="post" th:action="@{/documents/{id}/delete(id=${doc.id})}" style="display: inline;">
+                                        <form method="post" th:if="${canDelete}" th:action="@{/documents/{id}/delete(id=${doc.id})}" style="display: inline;">
                                             <input type="hidden" name="transactionId" th:value="${transaction.id}">
                                             <button type="submit" class="btn btn-icon btn-outline-danger" onclick="return confirm('Delete this document?')">
                                                 <i data-lucide="trash-2"></i>
@@ -432,9 +438,13 @@
             </div>
         </div>
 
-        <div class="d-flex justify-content-end gap-2 mt-4">
-            <a th:href="@{/transactions}" class="btn btn-ghost">Cancel</a>
-            <button type="submit" form="transactionForm" class="btn btn-primary btn-lg"><i data-lucide="check"></i> Update Transaction</button>
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-4" th:if="${transaction.cancelledAt == null}">
+            <form method="post" th:action="@{/transactions/{id}/cancel(id=${transaction.id})}" class="me-auto" th:if="${canDelete}"
+                  onsubmit="return confirm('Cancel this bill? It keeps its number, and its amount, GST and stock are taken out of your books. This cannot be undone.')">
+                <button type="submit" class="btn btn-outline-danger btn-lg"><i data-lucide="ban"></i> Cancel this bill</button>
+            </form>
+            <a th:href="@{/transactions}" class="btn btn-ghost">Back</a>
+            <button type="submit" form="transactionForm" th:if="${canEdit}" class="btn btn-primary btn-lg"><i data-lucide="check"></i> Update Transaction</button>
         </div>
 
         <script th:inline="javascript">
@@ -442,6 +452,7 @@
             var transactionPaid = [[${transaction.paidAmount}]];
             var transactionDue = [[${transaction.dueAmount}]];
             var notedAmount = [[${transaction.notedAmount}]] || 0;      // credit / debit notes on this bill
+            var billCancelled = [[${transaction.cancelledAt != null}]];
             var currentTransactionId = [[${transaction.id}]];  // SINGLE SOURCE OF TRUTH
         </script>
 
@@ -550,6 +561,7 @@ function hideStockInfo() {
             }
 
             function updateAmountDisplay() {
+    if (billCancelled) return;
     const quantity = parseFloat(document.getElementById('quantity').value) || 0;
     const rate = parseFloat(document.getElementById('rate').value) || 0;
     const discount = parseFloat(document.getElementById('discountAmount').value) || 0;
@@ -562,7 +574,9 @@ function hideStockInfo() {
         && discount === (parseFloat(orig.origDiscount) || 0) && productId === orig.origProduct;
     const gstRate = parseFloat(document.getElementById('product').selectedOptions[0]?.dataset.gstRate) || 0;
     const gst = unchanged ? (parseFloat(orig.origGst) || 0) : Math.round(taxable * gstRate) / 100;
-    const totalAmount = taxable + gst;
+    const exact = Math.round((taxable + gst) * 100) / 100;
+    const rounded = document.getElementById('type').value === 'SALE' && Math.round(exact) > 0 ? Math.round(exact) : exact;
+    const totalAmount = unchanged ? exact + (parseFloat(orig.origRoundOff) || 0) : rounded;
 
     const initialInput = parseFloat(document.getElementById('initialAmount').value) || 0;
 

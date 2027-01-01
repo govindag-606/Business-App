@@ -2,6 +2,7 @@ package com.trading.app.service
 
 import com.trading.app.entity.ledger.Transaction
 import com.trading.app.entity.Expense
+import com.trading.app.entity.account.Account
 import com.trading.app.entity.User
 import com.trading.app.entity.party.Party
 import com.trading.app.repository.TransactionRepository
@@ -148,8 +149,12 @@ class FinancialYearService {
         // 1. Close I/E into the proprietor's Capital A/c (Indian proprietorship practice;
         //    Retained Earnings is a company concept)
         def closingLines = []
-        pnl.income  .each { closingLines << journalService.debit (it.account, it.balance) }
-        pnl.expenses.each { closingLines << journalService.credit(it.account, it.balance) }
+        // A head can stand on its other side: round-off in our favour, or last year's expense lowered this year.
+        Closure close = { Account account, BigDecimal credit ->
+            closingLines << (credit.signum() > 0 ? journalService.credit(account, credit) : journalService.debit(account, credit.abs()))
+        }
+        pnl.income  .each { close(it.account, it.balance.negate()) }
+        pnl.expenses.each { close(it.account, it.balance) }
         BigDecimal netProfit = pnl.netProfit as BigDecimal
         if (netProfit.signum() > 0) {
             closingLines << journalService.credit(capital, netProfit)
@@ -225,6 +230,18 @@ class FinancialYearService {
         return financialYearStates().findAll { it.value }.keySet().sort().reverse()
     }
 
+    /**
+     * May nothing dated in this year be added, changed or removed? True for a closed year and for every year before it:
+     * an entry there would change the opening figures of a year that was already handed in. Labels sort by year.
+     * Same cache as the list above, so the same eviction clears it.
+     */
+    @Cacheable(value = "closedFinancialYears",
+               key = "'locked:' + T(java.util.Objects).toString(T(com.trading.app.security.TenantContext).getUserId()) + ':' + #financialYear")
+    boolean isClosed(String financialYear) {
+        String last = getClosedFinancialYears().max()
+        return financialYear != null && last != null && financialYear <= last
+    }
+
     /** Financial years that have data, have fully ended and are not closed yet — oldest first. */
     @Transactional(readOnly = true)
     List<String> getClosableFinancialYears() {
@@ -232,7 +249,7 @@ class FinancialYearService {
         return financialYearStates().findAll { !it.value && today.isAfter(fyEnd(it.key)) }.keySet().sort()
     }
 
-    /** financialYear → true if any transaction, expense, income or voucher of that year is closed. */
+    /** financialYear → true if any transaction, expense, income or voucher of that year is closed, or a later year is. */
     private Map<String, Boolean> financialYearStates() {
         Map<String, Boolean> closedByYear = [:]
         Closure add = { String fy, Object closed -> closedByYear[fy] = (closedByYear[fy] ?: false) || (closed as Boolean) }
@@ -242,7 +259,8 @@ class FinancialYearService {
         journalEntryRepository.findMonthClosedFlags().each { Object[] row ->
             add(FinancialYears.labelOf(LocalDate.of(row[0] as int, row[1] as int, 1)), row[2])
         }
-        return closedByYear
+        String last = closedByYear.findAll { it.value }.keySet().max()
+        return closedByYear.collectEntries { fy, closed -> [fy, closed || (last != null && fy < last)] }
     }
 
     @CacheEvict(value = "closedFinancialYears", allEntries = true)

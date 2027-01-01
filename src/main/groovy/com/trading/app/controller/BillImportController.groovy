@@ -192,7 +192,7 @@ class BillImportController {
             // ── Duplicate detection (warning only; database constraint enforces uniqueness) ──
             def cleanInvNo = invoiceNumber?.trim()
             if (cleanInvNo) {
-                def dupes = transactionRepository.findByInvoiceNumberAndPartyId(cleanInvNo, partyId)
+                def dupes = transactionRepository.findByCancelledAtIsNullAndInvoiceNumberAndPartyId(cleanInvNo, partyId)
                 if (!dupes.isEmpty()) {
                     dupeWarning = "Invoice number '${cleanInvNo}' already exists for this party (transaction #${dupes[0].id})."
                 }
@@ -222,6 +222,7 @@ class BillImportController {
                 type: txnType,
                 invoiceNumber: cleanInvNo,
                 initialPayment: paidAmount,
+                keepPaise: true,
                 remarks: lineDescription?.trim()?.take(500) ?: null
             )
             txn.applyProductGst()
@@ -257,6 +258,7 @@ class BillImportController {
                         type: txnType,
                         invoiceNumber: cleanInvNo,
                         initialPayment: 0.0G,         // Initial payment stays on line 1 only.
+                        keepPaise: true,
                         remarks: line.description?.trim()?.take(500) ?: null
                     )
                     lineTxn.applyProductGst()

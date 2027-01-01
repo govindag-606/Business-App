@@ -17,10 +17,10 @@
                 <button th:if="${canExport}" type="button" class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#exportModal">
                     <i data-lucide="download"></i> Export
                 </button>
-                <a th:href="@{/transactions/import-bill}" class="btn btn-outline-primary">
+                <a th:if="${canEdit and canImportBill}" th:href="@{/transactions/import-bill}" class="btn btn-outline-primary">
                     <i data-lucide="upload"></i> Import Bill
                 </a>
-                <a th:href="@{/transactions/new}" class="btn btn-primary">
+                <a th:if="${canEdit}" th:href="@{/transactions/new}" class="btn btn-primary">
                     <i data-lucide="plus"></i> New Transaction
                 </a>
             </div>
@@ -153,6 +153,7 @@
                             <td>
                                 <span th:if="${transaction.type.name() == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
                                 <span th:if="${transaction.type.name() == 'SALE'}" class="badge bg-success">Sale</span>
+                                <span th:if="${transaction.cancelled}" class="badge bg-secondary">Cancelled</span>
                             </td>
                             <td class="text-nowrap" style="text-align: right;" th:text="${@inr.fmt(transaction.quantity) + ' ' + transaction.productUnit}"></td>
                             <td class="text-nowrap" style="text-align: right;" th:text="${'₹' + @inr.fmt(transaction.rate)}"></td>
@@ -160,7 +161,8 @@
                             <td class="text-nowrap fw-bold" style="text-align: right;" th:text="${'₹' + @inr.fmt(transaction.amount)}"></td>
                             <td class="text-nowrap" style="text-align: right;" th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></td>
                             <td class="text-nowrap">
-                                <span th:if="${transaction.type.name() == 'PURCHASE'}"
+                                <span th:if="${transaction.cancelled}" class="text-muted">Cancelled</span>
+                                <span th:if="${!transaction.cancelled and transaction.type.name() == 'PURCHASE'}"
                                       th:class="${transaction.dueAmount > 0} ? 'text-danger fw-bold' : 'text-success fw-bold'">
                                     <span th:if="${transaction.dueAmount > 0}">
                                         I Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
@@ -170,7 +172,7 @@
                                     </span>
                                 </span>
 
-                                <span th:if="${transaction.type.name() == 'SALE'}"
+                                <span th:if="${!transaction.cancelled and transaction.type.name() == 'SALE'}"
                                       th:class="${transaction.dueAmount > 0} ? 'text-warning fw-bold' : 'text-success fw-bold'">
                                     <span th:if="${transaction.dueAmount > 0}">
                                         They Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
@@ -197,11 +199,11 @@
                             </td>
                             <td class="text-nowrap" style="text-align: right;">
                                 <div class="d-inline-flex gap-1">
-                                    <a th:href="@{/transactions/{id}/edit(id=${transaction.id})}" class="btn btn-icon btn-ghost" title="Edit">
-                                        <i data-lucide="pencil"></i>
+                                    <a th:href="@{/transactions/{id}/edit(id=${transaction.id})}" class="btn btn-icon btn-ghost" th:title="${canEdit and !transaction.cancelled ? 'Edit' : 'Open'}">
+                                        <i th:attr="data-lucide=${canEdit and !transaction.cancelled ? 'pencil' : 'eye'}"></i>
                                     </a>
                                     <!-- Only show cash payment button when due amount exists -->
-                                    <a th:if="${transaction.dueAmount > 0}"
+                                    <a th:if="${canEdit and transaction.dueAmount > 0}"
                                        th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
                                        class="btn btn-icon btn-ghost"
                                        title="Add Payment">
@@ -214,7 +216,7 @@
                                        th:title="${transaction.hasPrimaryBill ? 'View Uploaded Bill' : 'View Invoice'}">
                                         <i class="bi" th:classappend="${transaction.hasPrimaryBill ? 'bi-file-earmark-pdf' : 'bi-file-text'}"></i>
                                     </a>
-                                    <button type="button"
+                                    <button type="button" th:if="${canEdit}"
                                             class="btn btn-icon btn-ghost"
                                             title="Attach Document"
                                             th:data-id="${transaction.id}" th:data-label="${transaction.partyName + ' – ' + transaction.productName}"
@@ -293,7 +295,7 @@
                                 <div class="empty-state">
                                     <i data-lucide="arrow-left-right"></i>
                                     <p class="mb-3">No transactions found</p>
-                                    <a th:href="@{/transactions/new}" class="btn btn-primary"><i data-lucide="plus"></i> New Transaction</a>
+                                    <a th:if="${canEdit}" th:href="@{/transactions/new}" class="btn btn-primary"><i data-lucide="plus"></i> New Transaction</a>
                                 </div>
                             </td>
                         </tr>
@@ -303,7 +305,7 @@
         </div>
 
         <!-- Upload Document Modal -->
-        <div class="modal fade" id="uploadDocModal" tabindex="-1" aria-labelledby="uploadDocModalLabel" aria-hidden="true">
+        <div class="modal fade" id="uploadDocModal" th:if="${canEdit}" tabindex="-1" aria-labelledby="uploadDocModalLabel" aria-hidden="true">
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">

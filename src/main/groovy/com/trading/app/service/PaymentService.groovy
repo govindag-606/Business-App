@@ -94,6 +94,7 @@ class PaymentService {
         // An invoice from a closed year can still be paid: the payment is its own voucher in the
         // year it is made (last year's dues collected this year). Only the payment date's FY must be open.
         LocalDate date = validatePaymentDate(paymentDate ?: LocalDate.now(), lockedTransaction)
+        if (lockedTransaction.cancelledAt != null) throw new ValidationException("This bill is cancelled, so nothing can be paid on it.")
 
         inputValidator.validateAmount(amount)
         if (!VALID_PAYMENT_MODES.contains(mode))
@@ -164,7 +165,7 @@ class PaymentService {
         if (invoiceDate != null && date.isBefore(invoiceDate))
             throw new ValidationException("Payment date ${date} cannot be before the invoice date ${invoiceDate}.")
         String fy = financialYearService.calculateFinancialYear(date)
-        if (financialYearService.getClosedFinancialYears().contains(fy))
+        if (financialYearService.isClosed(fy))
             throw new ValidationException("Payment date ${date} falls in closed financial year ${fy}.")
         return date
     }
@@ -219,7 +220,7 @@ class PaymentService {
         LocalDate lockDate = payment.paymentDate ?: transaction.transactionDate?.toLocalDate()
         if (lockDate != null) {
             String fy = financialYearService.calculateFinancialYear(lockDate)
-            if (financialYearService.getClosedFinancialYears().contains(fy))
+            if (financialYearService.isClosed(fy))
                 throw new InvalidTransactionException("Cannot delete a payment dated ${lockDate}: financial year ${fy} is closed.")
         }
         def party = partyRepository.findById(transaction.party.id)

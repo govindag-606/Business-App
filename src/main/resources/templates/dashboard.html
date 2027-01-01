@@ -96,7 +96,7 @@
         </div>
 
         <!-- Quick Actions -->
-        <div class="card mb-4">
+        <div class="card mb-4" th:if="${canEdit}">
             <div class="card-header">Quick Actions</div>
             <div class="card-body">
                 <!-- common day-to-day actions -->
@@ -192,7 +192,7 @@
             <div class="card-body">
                 <div th:if="${accountSummary.accounts.empty}" class="text-muted">
                     No accounts set up yet.
-                    <a th:href="@{/accounts/new}">Add opening cash balance</a> to see firm position.
+                    <a th:if="${canEdit}" th:href="@{/accounts/new}">Add opening cash balance</a> to see firm position.
                 </div>
                 <div th:unless="${accountSummary.accounts.empty}" class="row">
                     <!-- Cash & Bank Balances -->
@@ -238,13 +238,13 @@
                     <div class="col-md-4 col-12">
                         <div class="text-uppercase text-subtle fw-bold mb-2">Quick Links</div>
                         <div class="d-grid gap-1">
-                            <a th:href="@{/expenses/new}" class="btn btn-sm btn-outline-secondary">
+                            <a th:if="${canEdit}" th:href="@{/expenses/new}" class="btn btn-sm btn-outline-secondary">
                                 <i data-lucide="receipt"></i> Record Expense / Drawing
                             </a>
                             <a th:href="@{/expenses}" class="btn btn-sm btn-outline-secondary">
                                 <i data-lucide="list"></i> View All Expenses
                             </a>
-                            <a th:href="@{/accounts/new}" class="btn btn-sm btn-outline-secondary">
+                            <a th:if="${canEdit}" th:href="@{/accounts/new}" class="btn btn-sm btn-outline-secondary">
                                 <i data-lucide="landmark"></i> Add Bank Account
                             </a>
                         </div>

@@ -18,9 +18,11 @@ abstract class MoneyMovement {
     Long id
 
     @NotNull(message = "Amount cannot be null")
-    @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
     @DecimalMax(value = "999999999999", message = "Amount cannot exceed 999,999,999,999")
     BigDecimal amount = 0.0
+
+    @AssertTrue(message = "Amount must be greater than zero")
+    boolean isWorthSomething() { amount == null || amount >= 0.01G }
 
     @Size(max = 500, message = "Description cannot exceed 500 characters")
     String description

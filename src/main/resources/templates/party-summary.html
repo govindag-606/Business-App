@@ -21,11 +21,11 @@
                class="btn btn-secondary" title="View Full Ledger">
                 <i data-lucide="book-open"></i> Ledger
             </a>
-            <a th:href="@{'/cash-payments/new?partyId=' + ${summary.party.id}}"
+            <a th:if="${canEdit}" th:href="@{'/cash-payments/new?partyId=' + ${summary.party.id}}"
                class="btn btn-secondary" title="Advance Cash Payment">
                 <i data-lucide="banknote"></i> Cash Payment
             </a>
-            <a th:href="@{'/transactions/new?partyId=' + ${summary.party.id}}"
+            <a th:if="${canEdit}" th:href="@{'/transactions/new?partyId=' + ${summary.party.id}}"
                class="btn btn-primary" title="New Transaction">
                 <i data-lucide="arrow-left-right"></i> Transaction
             </a>

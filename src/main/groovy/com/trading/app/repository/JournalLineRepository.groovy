@@ -57,6 +57,7 @@ interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
                                       @Param("to")        LocalDate to)
 
     // Loan EMIs, loan drawdowns and asset purchase/disposal exist only as vouchers; 'asset:%' does not match 'assetDep:'.
+    // A corrected or deleted loan entry keeps its voucher next to a reversal; together they move nothing.
     @Query("""
         SELECT COALESCE(SUM(jl.debit - jl.credit), 0)
           FROM JournalLine jl
@@ -65,6 +66,8 @@ interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
              OR jl.journalEntry.sourceRef LIKE 'loanReceive:%'
              OR jl.journalEntry.sourceRef LIKE 'asset:%'
              OR jl.journalEntry.sourceRef LIKE 'assetDispose:%')
+           AND NOT EXISTS (SELECT 1 FROM JournalEntry r
+                            WHERE r.sourceRef = CONCAT('reverse:entry:', CAST(jl.journalEntry.id AS string)))
     """)
     BigDecimal sumJournalOnlyMovements(@Param("accountId") Long accountId)
 
@@ -77,6 +80,8 @@ interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
              OR jl.journalEntry.sourceRef LIKE 'loanReceive:%'
              OR jl.journalEntry.sourceRef LIKE 'asset:%'
              OR jl.journalEntry.sourceRef LIKE 'assetDispose:%')
+           AND NOT EXISTS (SELECT 1 FROM JournalEntry r
+                            WHERE r.sourceRef = CONCAT('reverse:entry:', CAST(jl.journalEntry.id AS string)))
     """)
     long countJournalOnlyMovements(@Param("accountId") Long accountId)
 

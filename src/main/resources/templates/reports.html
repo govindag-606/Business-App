@@ -80,8 +80,8 @@
                         <td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td>
                     </tr>
                     <tr th:each="row : ${pnl.operatingExpenses}">
-                        <td th:text="|− ${row.account.accountHolderName}|"></td>
-                        <td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td>
+                        <td th:text="|${row.balance < 0 ? '+' : '−'} ${row.account.accountHolderName}|"></td>
+                        <td class="text-end" th:text="|₹${@inr.fmt(row.balance.abs())}|"></td>
                     </tr>
                     <tr class="sum-row"><td th:text="${pnl.netProfit >= 0} ? 'Profit' : 'Loss'">Profit</td>
                         <td class="text-end" th:classappend="${pnl.netProfit >= 0} ? 'text-success' : 'text-danger'"

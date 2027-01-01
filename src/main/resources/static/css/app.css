@@ -72,6 +72,7 @@
 /* ---------- Reset ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
+fieldset { min-width: 0; padding: 0; border: 0; }
 html { -webkit-text-size-adjust: 100%; font-feature-settings: "cv11", "ss01"; }
 body {
   font-family: var(--font-sans);

@@ -43,7 +43,7 @@ class EndToEndDryRunTest {
         newRun().with { unlockAdmin(); newFirm() }      // stops here with one clear error if firms cannot be created at all
 
         // Every case has its own firm, so the parts can run side by side.
-        List<Closure> parts = StoryCase.parts() + EditCases.parts() + YearAccessCases.parts(routes) + PathCases.parts() + MoneyCases.parts() + TradeCases.parts()
+        List<Closure> parts = StoryCase.parts() + EditCases.parts() + YearAccessCases.parts(routes) + PathCases.parts() + MoneyCases.parts() + TradeCases.parts() + CorrectionCases.parts(routes)
         def pool = Executors.newFixedThreadPool(6)
         Map<String, List<String>> results = [:], open = [:]
         try {

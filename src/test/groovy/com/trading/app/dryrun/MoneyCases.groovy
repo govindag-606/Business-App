@@ -174,7 +174,7 @@ class MoneyCases {
         check('CN-04') { shop(); def x = ok(sell(b, r, 10, 80)); no({ note('CREDIT', x, 800.01) }, 'note above the bill'); ok note('CREDIT', x, 500); no({ note('CREDIT', x, 300.01) }, 'two notes above the bill') }
         check('CN-05') { shop(); def x = ok(sell(b, r, 10, 80)), other = ok(party('Other', 'BUYER')); no({ note('CREDIT', x, 10, party: other) }, "another party's bill") }
         check('CN-06') { shop(); def x = ok(sell(b, r, 10, 80)); ok note('CREDIT', x, 200); no({ pay(x, 800) }, 'full bill after a note of 200'); ok pay(x, 600) }
-        ask('CN-07', 'Should a credit note also lower the GST collected?') { shop(5); ok note('CREDIT', ok(sell(b, r, 10, 80)), 210); eq(-30, book('GST Output'), 'GST collected: 40 less 10') }
+        check('CN-07') { shop(5); ok note('CREDIT', ok(sell(b, r, 10, 80)), 210); eq(-30, book('GST Output'), 'GST collected: 40 less 10'); eq(-600, book('Sales'), 'sales: 800 less 200') }
         check('CN-08') { shop(); def x = ok(sell(b, r, 10, 80)); no({ note('CREDIT', x, 10, date: today.minusDays(1)) }, 'note dated before its bill') }
         check('CN-10') { shop(); def x = ok(sell(b, r, 10, 80, paid: 100)); ok note('CREDIT', x, 500); no({ edit(x, initialAmount: 301) }, 'payment raised above what is left after the note'); ok edit(x, initialAmount: 300); eq 0, tx(x).dueAmount, 'due' }
         check('CN-11') { shop(); def x = ok(sell(b, r, 10, 80, date: [today.minusDays(9), yearStart].max())); ok note('CREDIT', x, 10, date: today.minusDays(4)); no({ edit(x, transactionDate: today) }, 'bill moved after its note'); ok edit(x, transactionDate: today.minusDays(4)) }

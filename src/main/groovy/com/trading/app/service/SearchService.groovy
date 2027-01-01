@@ -55,7 +55,7 @@ class SearchService {
                     type: "Transaction",
                     id: t.id,
                     title: "${t.type} - ${t.party?.name ?: 'N/A'}",
-                    description: "${t.product?.name ?: 'N/A'} • ₹${t.amount}",
+                    description: "${t.product?.name ?: 'N/A'} • ${t.cancelledAt != null ? 'Cancelled' : '₹' + t.amount}",
                     link: "/transactions/${t.id}/edit",
                     date: java.sql.Timestamp.valueOf(t.transactionDate)
                 )

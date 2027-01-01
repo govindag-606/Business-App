@@ -21,7 +21,7 @@
                 <div class="page-subtitle">Trading products, GST rates and stock levels</div>
             </div>
             <div class="page-actions">
-                <a th:href="@{/products/new}" class="btn btn-primary">
+                <a th:if="${canEdit}" th:href="@{/products/new}" class="btn btn-primary">
                     <i data-lucide="plus"></i> Add New Product
                 </a>
             </div>
@@ -58,11 +58,11 @@
                             </td>
                             <td class="text-muted text-nowrap" th:text="${#dates.format(product.dateCreated, 'dd MMM yyyy')}"></td>
                             <td class="num">
-                                <a th:href="@{'/products/' + ${product.id} + '/edit'}"
+                                <a th:if="${canEdit}" th:href="@{'/products/' + ${product.id} + '/edit'}"
                                    class="btn btn-sm btn-outline-secondary btn-icon" title="Edit Product" aria-label="Edit Product">
                                     <i data-lucide="pencil"></i>
                                 </a>
-                                <form th:action="@{'/products/' + ${product.id} + '/delete'}" method="post" class="d-inline"
+                                <form th:if="${canDelete}" th:action="@{'/products/' + ${product.id} + '/delete'}" method="post" class="d-inline"
                                       onsubmit="return confirm('Are you sure you want to delete this product?')">
                                     <button type="submit" class="btn btn-sm btn-outline-danger btn-icon" title="Delete Product" aria-label="Delete Product">
                                         <i data-lucide="trash-2"></i>
@@ -72,7 +72,7 @@
                         </tr>
                         <tr th:if="${products.empty}">
                             <td colspan="9" class="empty-state">
-                                No products found. <a th:href="@{/products/new}">Add your first product</a>
+                                No products found. <a th:if="${canEdit}" th:href="@{/products/new}">Add your first product</a>
                             </td>
                         </tr>
                     </tbody>

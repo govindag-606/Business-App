@@ -28,6 +28,7 @@ class BackupController {
     private final UserRepository userRepository
     private final FirmRepository firmRepository
     private final FirmSettingsService firmSettingsService
+    @org.springframework.beans.factory.annotation.Autowired com.trading.app.config.StartupSeed startupSeed
 
     BackupController(DataPortabilityService dataPortability, UserRepository userRepository,
                      FirmRepository firmRepository, FirmSettingsService firmSettingsService) {
@@ -81,6 +82,7 @@ class BackupController {
         }
         try {
             dataPortability.importFirmCsvBundle(file.getBytes(), firmId)
+            startupSeed.fillEmptyStockValues()
             redirectAttributes.addFlashAttribute("success",
                 "Imported backup into firm '${firm.name}'. Existing rows for that firm were replaced.")
         } catch (IllegalStateException e) {

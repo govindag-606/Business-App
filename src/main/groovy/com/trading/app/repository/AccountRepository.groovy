@@ -2,13 +2,20 @@ package com.trading.app.repository
 
 import com.trading.app.entity.account.Account
 import com.trading.app.entity.account.AccountType
+import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 
 @Repository
 interface AccountRepository extends JpaRepository<Account, Long> {
+
+    /** Locks the row, so that two changes to one loan do not both pass the check on what is still owed. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Account a WHERE a.id = :id")
+    Optional<Account> findByIdForUpdate(@Param("id") Long id)
 
     // Active accounts of a given type (BANK/CASH), name-sorted — for pick-lists.
     List<Account> findByTypeAndActiveTrueOrderByAccountHolderNameAsc(AccountType type)

@@ -14,7 +14,8 @@ import jakarta.persistence.LockModeType
 
 @Repository
 interface TransactionRepository extends JpaRepository<Transaction, Long> {
-    List<Transaction> findByTransactionDateBetween(LocalDateTime startDate, LocalDateTime endDate)
+    /** Cancelled bills are left out: they keep their quantity for the record but moved nothing. */
+    List<Transaction> findByCancelledAtIsNullAndTransactionDateBetween(LocalDateTime startDate, LocalDateTime endDate)
     List<Transaction> findByPartyIdAndTransactionDateBetween(Long partyId, LocalDateTime startDate, LocalDateTime endDate)
     List<Transaction> findByTypeAndTransactionDateBetween(TransactionType type, LocalDateTime startDate, LocalDateTime endDate)
     List<Transaction> findByPartyId(Long partyId)
@@ -24,10 +25,9 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
 
     // Make sure this method exists
     List<Transaction> findAllByOrderByTransactionDateDesc()
-    List<Transaction> findByProductIdAndType(Long productId, TransactionType type)
 
     /** id, date, type, quantity, rate, discount, invoice number, financial year: plain values, since every save of the product reads them all. */
-    @Query("SELECT t.id, t.transactionDate, t.type, t.quantity, t.rate, t.discountAmount, t.invoiceNumber, t.financialYear FROM Transaction t WHERE t.product.id = :productId")
+    @Query("SELECT t.id, t.transactionDate, t.type, t.quantity, t.rate, t.discountAmount, t.invoiceNumber, t.financialYear FROM Transaction t WHERE t.product.id = :productId AND t.cancelledAt IS NULL")
     List<Object[]> findStockMoves(@Param("productId") Long productId)
     List<Transaction> findByProductIdAndTransactionDateBetween(Long productId, LocalDateTime startDate, LocalDateTime endDate)
 
@@ -35,13 +35,13 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
     List<Transaction> findByProductId(Long productId)
 
     // Bill-import duplicate detection: same invoice number for same party
-    List<Transaction> findByInvoiceNumberAndPartyId(String invoiceNumber, Long partyId)
+    List<Transaction> findByCancelledAtIsNullAndInvoiceNumberAndPartyId(String invoiceNumber, Long partyId)
 
     /**
      * Bill-import duplicate detection: check if invoice number exists for ANY party.
      * Used to warn user about possible duplicates even if party isn't matched.
      */
-    List<Transaction> findByInvoiceNumber(String invoiceNumber)
+    List<Transaction> findByCancelledAtIsNullAndInvoiceNumber(String invoiceNumber)
 
     @Query("SELECT DISTINCT t FROM Transaction t LEFT JOIN FETCH t.paymentHistory WHERE t.id = :id")
     Optional<Transaction> findByIdWithPayments(@Param("id") Long id)

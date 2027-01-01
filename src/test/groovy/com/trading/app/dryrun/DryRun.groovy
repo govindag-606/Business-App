@@ -309,13 +309,20 @@ class DryRun {
     }
     Map note(Map opt = [:], String type, Long billId, def amt) {
         create('/credit-debit-notes', [noteType: type, originalTransactionId: billId, partyId: opt.party, noteDate: opt.date ?: today,
-                                       amount: amt, reason: 'Goods returned'], notes)
+                                       amount: amt, quantity: opt.qty, reason: 'Goods returned'], notes)
     }
-    Map takeLoan(Map opt = [:], def amt) { send('/loan-receive', [loanAccountId: opt.loan ?: loan, bankAccountId: opt.account ?: bank, amount: amt, receiveDate: opt.date]) }
+    Map cancel(Long billId) { send("/transactions/${billId}/cancel") }
+    /** opt.entry: correct this loan entry instead of adding one. */
+    Map takeLoan(Map opt = [:], def amt) {
+        send('/loan-receive', [loanAccountId: opt.loan ?: loan, bankAccountId: opt.account ?: bank, amount: amt, receiveDate: opt.date, entry: opt.entry])
+    }
     Map repayLoan(Map opt = [:], def principal, def interest = 0) {
-        send('/loan-repay', [loanAccountId: opt.loan ?: loan, bankAccountId: opt.account ?: bank, principal: principal, interest: interest, paymentDate: opt.date])
+        send('/loan-repay', [loanAccountId: opt.loan ?: loan, bankAccountId: opt.account ?: bank, principal: principal, interest: interest, paymentDate: opt.date, entry: opt.entry])
     }
     Map repayLoan(def principal, def interest) { repayLoan([:], principal, interest) }
+    Map deleteLoanEntry(Long id) { send("/loans/${id}/delete") }
+    /** The loan entries on the Accounts page, newest first. */
+    List<Map> loanEntries() { page('/accounts').model.loanEntries }
 
     // ── reading ──────────────────────────────────────────────────────────────
 

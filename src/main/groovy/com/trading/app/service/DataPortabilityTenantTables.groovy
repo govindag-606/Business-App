@@ -43,7 +43,7 @@ class DataPortabilityTenantTables {
         transaction: 'TRANSACTION', advance: 'TRANSACTION', cogs: 'TRANSACTION', inventoryIn: 'TRANSACTION',
         asset: 'ASSET', assetDep: 'ASSET', assetDispose: 'ASSET', cashPayment: 'CASH_PAYMENT',
         expense: 'EXPENSE', income: 'INCOME', payment: 'PAYMENT_HISTORY', openingStock: 'PRODUCT',
-        note: 'CREDIT_DEBIT_NOTE', advanceNet: 'PARTY'
+        note: 'CREDIT_DEBIT_NOTE', stockReturn: 'CREDIT_DEBIT_NOTE', advanceNet: 'PARTY'
     ]
 
     static List<String> tenantTablesChildrenFirst() {

@@ -13,7 +13,7 @@ import com.trading.app.entity.account.AccountType
 enum LedgerGroup {
     CAPITAL          ('Capital Account',          'Capital Account',     'Your own money in the business'),
     LOANS            ('Loans (Liability)',        'Loans (Liability)',   'Loans to repay'),
-    DUTIES_AND_TAXES ('Duties & Taxes',           'Current Liabilities', 'GST collected on sales'),
+    DUTIES_AND_TAXES ('Duties & Taxes',           'Current Liabilities', 'GST to pay (collected less paid)'),
     SUNDRY_CREDITORS ('Sundry Creditors',         'Current Liabilities', 'You have to pay suppliers'),
     CUSTOMER_ADVANCES('Advance from Customers',   'Current Liabilities', 'Advance taken from customers'),
     OTHER_LIABILITIES('Current Liabilities',      'Current Liabilities', 'Other amounts to pay'),
@@ -24,7 +24,7 @@ enum LedgerGroup {
     CASH             ('Cash-in-Hand',             'Current Assets',      'Cash'),
     BANK             ('Bank Accounts',            'Current Assets',      'Money in bank'),
     SUPPLIER_ADVANCES('Loans & Advances (Asset)', 'Current Assets',      'Advance given to suppliers'),
-    GST_CREDIT       ('Loans & Advances (Asset)', 'Current Assets',      'GST paid on purchases (credit)'),
+    GST_CREDIT       ('Duties & Taxes',           'Current Assets',      'GST credit left (paid less collected)'),
     OTHER_ASSETS     ('Current Assets',           'Current Assets',      'Other things you own'),
 
     SALES            ('Sales Accounts',           'Sales Accounts',      'Sales'),
@@ -48,7 +48,7 @@ enum LedgerGroup {
         'Debtors (Receivables)': SUNDRY_DEBTORS,
         'Inventory'            : STOCK,
         'Fixed Assets'         : FIXED_ASSETS,
-        'GST Input'            : GST_CREDIT,
+        'GST Input'            : DUTIES_AND_TAXES,      // both GST ledgers together, as in Tally; GST_CREDIT: see getBalanceSheet
         'Supplier Advances'    : SUPPLIER_ADVANCES,
         'Creditors (Payables)' : SUNDRY_CREDITORS,
         'Customer Advances'    : CUSTOMER_ADVANCES,

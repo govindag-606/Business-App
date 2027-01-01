@@ -192,11 +192,10 @@ class JournalService {
     @Transactional
     void correct(String sourceRef, String narration, boolean moneyChanged, LocalDate movedTo, Closure repost) {
         def entries = journalEntryRepository.findBySourceRef(sourceRef).sort { it.id }
-        List<String> closedYears = movedTo == null ? [] : financialYearService.getClosedFinancialYears()
         boolean ownFound = false
         if (movedTo != null) entries.eachWithIndex { entry, i ->
             // Until 2027-01-01 a record moved to another year left its first voucher, reversed, in the old one.
-            if (closedYears.contains(FinancialYears.labelOf(entry.entryDate))) return
+            if (financialYearService.isClosed(FinancialYears.labelOf(entry.entryDate))) return
             // A correction stays on the day it was made, which is the day its forerunner was reversed. Corrections made
             // before 2027-01-01 were posted on the record's own date instead, so they move with it.
             if (ownFound && reversalsOf(entries[i - 1]).any { it.entryDate == entry.entryDate }) return
@@ -218,7 +217,7 @@ class JournalService {
     /** A closed year's voucher is never rewritten, so what it stands for must not change or go either. */
     void requireOpenYear(String sourceRef, String what) {
         def closed = journalEntryRepository.findBySourceRef(sourceRef)*.entryDate.collect { FinancialYears.labelOf(it) }
-            .find { financialYearService.getClosedFinancialYears().contains(it) }
+            .find { financialYearService.isClosed(it) }
         if (closed) throw new ValidationException("${what} belongs to closed financial year ${closed} and cannot be changed.")
     }
 

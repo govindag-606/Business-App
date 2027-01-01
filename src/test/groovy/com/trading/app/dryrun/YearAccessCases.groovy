@@ -26,7 +26,7 @@ class YearAccessCases {
             i.purchase = ok(buy(i.s, i.r, 100, 50, date: lastYear)); i.sale = ok(sell(i.b, i.r, 40, 80, date: lastYear, paid: 500))
             ok pay(i.sale, 100, date: lastYear); i.receipt = ok(receive(i.b, 200, date: lastYear)); i.expense = ok(expense('RENT', 300, date: lastYear))
             i.drawing = ok(expense('OWNER_DRAWING', 50, date: lastYear)); i.income = ok(income('MISC', 70, date: lastYear))
-            i.transfer = ok(transfer(cash, bank, 10, date: lastYear)); i.asset = ok(asset('Scale', 600, account: bank, date: lastYear)); i
+            i.transfer = ok(transfer(cash, bank, 10, date: lastYear)); i.asset = ok(asset('Scale', 600, account: bank, date: lastYear)); ok takeLoan(5000, date: lastYear); i.loanEntry = loanEntries()[0].id; i
         }
         check('FY-01') {
             oldBooks(); def worth = ledger.getBalanceSheet(today).netWorth, capital = book('Capital A/c'); ok close()
@@ -43,10 +43,11 @@ class YearAccessCases {
         }
         check('FY-05') {
             def i = oldBooks(), first = { true }; ok close()
-            no({ edit(i.sale, rate: 90) }, 'bill edit'); no({ deletePayment(i.sale, first) }, 'payment delete'); no({ send("/cash-payments/${i.receipt}/delete") }, 'cash payment delete')
+            no({ edit(i.sale, rate: 90) }, 'bill edit'); no({ cancel(i.sale) }, 'bill cancel'); no({ takeLoan(1, entry: i.loanEntry) }, 'loan entry edit'); no({ deleteLoanEntry(i.loanEntry) }, 'loan entry delete'); no({ deletePayment(i.sale, first) }, 'payment delete'); no({ send("/cash-payments/${i.receipt}/delete") }, 'cash payment delete')
             no({ editExpense(i.expense, amount: 1) }, 'expense edit'); no({ send("/expenses/${i.expense}/delete") }, 'expense delete'); no({ editIncome(i.income, amount: 1) }, 'income edit')
             no({ send("/income/${i.income}/delete") }, 'income delete'); no({ send("/transfers/${i.transfer}/delete") }, 'transfer delete'); no({ send("/assets/${i.asset}/delete") }, 'asset delete')
             no({ send("/assets/${i.asset}", [name: 'Scale', cost: 1, acquiredOn: lastYear, depreciationRatePercent: 0, description: 'x']) }, 'asset edit')
+            takeLoan(70); no({ takeLoan(70, entry: loanEntries()[0].id, date: lastYear) }, 'loan entry moved into the closed year')
             def fresh = ok(expense('RENT', 5)); no({ editExpense(fresh, date: lastYear) }, 'expense moved into the closed year')
         }
         // stock that came in this year, or as opening stock, but was sold on a bill of last year
@@ -98,14 +99,19 @@ class YearAccessCases {
         check('FY-06') { def i = oldBooks(); ok close(); def left = due(i.sale); ok pay(i.sale, left); eq 0, due(i.sale), 'due'; eq 0, profit(yearStart, today), 'profit this year' }
     } }
 
-    private static void rights(DryRun app, RequestMappingHandlerMapping routes) { app.with {
-        def writes = routes.handlerMethods.findAll { info, m -> m.beanType.name.startsWith('com.trading') && info.methodsCondition.methods.any { it.name() != 'GET' } }
+    /** Every address that changes data, with the rule written on it. */
+    static Map<String, String> writeRoutes(RequestMappingHandlerMapping routes) {
+        routes.handlerMethods.findAll { info, m -> m.beanType.name.startsWith('com.trading') && info.methodsCondition.methods.any { it.name() != 'GET' } }
             .collectEntries { info, m -> [info.patternValues.first(), (m.getMethodAnnotation(PreAuthorize) ?: m.beanType.getAnnotation(PreAuthorize))?.value() ?: ''] }
-        // a route is safe when its own rule or the address rule in SecurityConfig stops this user; own password is everyone's
-        def openTo = { List<String> roles, String url, String rule ->
-            def who = new UsernamePasswordAuthenticationToken('someone', 'n/a', roles.collect { new SimpleGrantedAuthority(it) })
-            (!rule || rule.contains('isAuthenticated') || roles.any { rule.contains(it - 'ROLE_') }) && urlRules.isAllowed('', url.replaceAll(/\{[^}]+}/, '1'), 'POST', who)
-        }
+    }
+    // a route is safe when its own rule or the address rule in SecurityConfig stops this user; own password is everyone's
+    static boolean openTo(DryRun app, List<String> roles, String url, String rule) {
+        def who = new UsernamePasswordAuthenticationToken('someone', 'n/a', roles.collect { new SimpleGrantedAuthority(it) })
+        (!rule || rule.contains('isAuthenticated') || roles.any { rule.contains(it - 'ROLE_') }) && app.urlRules.isAllowed('', url.replaceAll(/\{[^}]+}/, '1'), 'POST', who)
+    }
+
+    private static void rights(DryRun app, RequestMappingHandlerMapping routes) { app.with {
+        def writes = writeRoutes(routes), openTo = { List<String> roles, String url, String rule -> openTo(app, roles, url, rule) }
         check('SC-01') {
             expect writes.size() > 50, "only ${writes.size()} write routes found"
             writes.findAll { url, rule -> !(url =~ /change-password/) && openTo(['ROLE_FIRM_VIEWER'], url, rule) }.each { url, rule -> fail("${url} has no rule that stops a viewer: '${rule}'") }
@@ -115,10 +121,10 @@ class YearAccessCases {
             no({ asset('X', 1) }, 'asset'); no({ takeLoan(1) }, 'loan'); no({ note('CREDIT', i.sale, 1) }, 'note'); no({ send('/settings', [firmName: 'X']) }, 'settings')
         }
         check('SC-02') {
-            writes.findAll { url, rule -> url =~ /delete|deactivate/ && openTo(['ROLE_FIRM_VIEWER', 'ROLE_FIRM_EDITOR'], url, rule) }.each { url, rule -> fail("${url} is open to an editor: '${rule}'") }
+            writes.findAll { url, rule -> url =~ /delete|deactivate|cancel/ && openTo(['ROLE_FIRM_VIEWER', 'ROLE_FIRM_EDITOR'], url, rule) }.each { url, rule -> fail("${url} is open to an editor: '${rule}'") }
             def i = PathCases.busyFirm(app); signIn(ownerLogin, ['ROLE_FIRM_VIEWER', 'ROLE_FIRM_EDITOR'])
             ["/expenses/${i.expense}/delete", "/income/${i.income}/delete", "/cash-payments/${i.cashPayment}/delete", "/transfers/${i.transfer}/delete", "/assets/${i.asset}/delete",
-             "/products/${i.r}/delete", "/accounts/${bank}/deactivate"].each { url -> no({ send(url as String) }, url as String) }
+             "/products/${i.r}/delete", "/accounts/${bank}/deactivate", "/transactions/${i.sale}/cancel", "/loans/${loanEntries()[0].id}/delete"].each { url -> no({ send(url as String) }, url as String) }
             no({ deletePayment(i.sale) { true } }, 'payment delete')
         }
         check('SC-03') { PathCases.busyFirm(app); signIn(ownerLogin, ['ROLE_FIRM_VIEWER']); (PathCases.CSVS + ["/account-ledger/${bank}/export" as String]).each { expect page(it).status == 403, "${it} open without the export right" } }
@@ -126,14 +132,14 @@ class YearAccessCases {
 
     private static void firms(DryRun app) { app.with {
         check('SC-04') {
-            def i = PathCases.busyFirm(app), a = [firm, ownerLogin, bank]; def before = picture(true), paymentId = tx(i.sale).paymentHistory.first().id
+            def i = PathCases.busyFirm(app), a = [firm, ownerLogin, bank], theirLoan = loanEntries()[0].id; def before = picture(true), paymentId = tx(i.sale).paymentHistory.first().id
             newFirm(); def b = ok(party('Mine', 'BUYER')), r = ok(product('Mine', 0, 10, 5)), mine = ok(sell(b, r, 1, 9))
             no({ sell(i.b, r, 1, 9) }, 'their party'); no({ sell(b, i.r, 1, 9) }, 'their product'); no({ pay(i.sale, 1) }, 'their bill'); no({ pay(mine, 1, account: a[2]) }, 'their bank')
             no({ sell(b, r, 1, 9, paid: 1, from: a[2]) }, 'their bank while billing'); no({ receive(b, 1, account: a[2]) }, 'their bank for a receipt'); no({ receive(i.b, 1) }, 'their party for a receipt')
             no({ expense('RENT', 1, account: a[2]) }, 'their bank for an expense'); no({ transfer(cash, a[2], 1) }, 'transfer to their bank'); no({ note('CREDIT', i.sale, 1, party: b) }, 'note on their bill')
-            no({ takeLoan(1, account: a[2]) }, 'loan into their bank')
+            no({ takeLoan(1, account: a[2]) }, 'loan into their bank'); no({ takeLoan(1, entry: theirLoan) }, 'their loan entry corrected')
             ["/expenses/${i.expense}/delete", "/income/${i.income}/delete", "/cash-payments/${i.cashPayment}/delete", "/transfers/${i.transfer}/delete", "/assets/${i.asset}/delete", "/products/${i.r}/delete",
-             "/accounts/${a[2]}/deactivate", "/transactions/${i.sale}/delete-payment/${paymentId}", "/transactions/${mine}/delete-payment/${paymentId}"].each { url -> no({ send(url as String) }, url as String) }
+             "/accounts/${a[2]}/deactivate", "/transactions/${i.sale}/delete-payment/${paymentId}", "/transactions/${mine}/delete-payment/${paymentId}", "/transactions/${i.sale}/cancel", "/loans/${theirLoan}/delete"].each { url -> no({ send(url as String) }, url as String) }
             ["/parties/${i.b}/summary", "/parties/${i.b}/history", "/transactions/${i.sale}/edit", "/transactions/${i.sale}/invoice", "/account-ledger/${a[2]}", "/expenses/${i.expense}/edit"]
                 .each { def p = page(it as String); expect !p.text.contains('Ramesh Kirana') && !p.text.contains('Dry run entry'), "${it} shows the other firm's data" }
             useFirm(a[0] as Long, a[1] as String); expect picture(true) == before, "the other firm's books changed"
@@ -163,7 +169,7 @@ class YearAccessCases {
     private static void wholeFirm(DryRun app) { app.with {
         def everything = {
             def i = PathCases.busyFirm(app); def p = ok(sell(i.b, i.r, 5, 90)); ok useAdvance(p, 100); ok editExpense(i.expense, amount: 450)
-            def debit = ok(note('DEBIT', i.purchase, 60)); ok expense('RENT', 30, date: lastYear); ok send('/settings/close-fy', [financialYear: FinancialYears.labelOf(lastYear)]); i
+            ok note('DEBIT', i.purchase, 126, qty: 2); ok cancel(ok(sell(i.b, i.r, 2, 90.3))); ok sell(i.b, i.r, 3, 33.33); takeLoan(70); ok deleteLoanEntry(loanEntries()[0].id); ok expense('RENT', 30, date: lastYear); ok send('/settings/close-fy', [financialYear: FinancialYears.labelOf(lastYear)]); i
         }
         check('SC-08') {
             everything(); Long gone = firm; def kept = users.findByUsername('admin').get(); expect rows().values().any { it }, 'the firm must have data first'
@@ -194,6 +200,14 @@ class YearAccessCases {
             new ZipOutputStream(out).withCloseable { to -> for (def e = from.nextEntry; e; e = from.nextEntry) if (e.name != 'CREDIT_DEBIT_NOTE.csv') { to.putNextEntry(new ZipEntry(e.name)); to << from.readAllBytes(); to.closeEntry() } }
             ok note('CREDIT', i.sale, 5); ok restore(out.toByteArray(), firm, ownerLogin); expect rows()['CREDIT_DEBIT_NOTE'].empty, 'notes of the replaced bills are still there'; newFirm()
         }
+        check('SC-19') {      // a backup of the version before the stock values were worked out again
+            def s = ok(party('Supplier', 'SUPPLIER')), r = ok(product('Rice')); ok buy(s, r, 10, 10); ok sell(ok(party('Buyer', 'BUYER')), r, 5, 50); ok buy(s, r, 5, 20)
+            jdbc.update('UPDATE INVENTORY SET STOCK_VALUE = 1, AVERAGE_PRICE = 1 WHERE FIRM_ID = ?', firm)
+            def json = new com.fasterxml.jackson.databind.ObjectMapper(), out = new ByteArrayOutputStream(), from = new ZipInputStream(new ByteArrayInputStream(backup.exportFirmCsvBundle(firm)))
+            new ZipOutputStream(out).withCloseable { to -> for (def e = from.nextEntry; e; e = from.nextEntry) { to.putNextEntry(new ZipEntry(e.name)); def bytes = from.readAllBytes()
+                to << (e.name == 'manifest.json' ? json.writeValueAsBytes(json.readValue(bytes, Map) + [schemaVersion: '11']) : bytes); to.closeEntry() } }
+            ok restore(out.toByteArray(), firm, ownerLogin); eq 150, inventory.getProductWiseSummary().totalValue, 'stock value right after the restore'; newFirm()
+        }
         check('SC-10') {
             everything(); byte[] zip = backup.exportFirmCsvBundle(firm); newFirm(); ok party('Mine', 'BUYER', -70)
             no({ restore(zip, firm, ownerLogin) }, "backup of a firm that is still here, into another firm")
@@ -221,6 +235,20 @@ class YearAccessCases {
             def b = ok(party('Buyer', 'BUYER')), r = ok(product('Rice', 0, 100, 50)); ok receive(b, 500); def bills = (1..2).collect { ok(sell(b, r, 10, 80)) }
             def turn = bills as java.util.concurrent.ConcurrentLinkedQueue, both = together { useAdvance(turn.poll(), 500) }
             expect both.count { it.ok } == 1, "same advance used ${both.count { it.ok }} times: ${both*.msg}"
+        }
+        check('SC-18') {
+            5.times {      // a firm without any bill yet, so both make the first number
+                newFirm(); def turn = ['Rice', 'Sugar'].collect { [ok(party("Buyer of ${it}", 'BUYER')), ok(product(it, 0, 100, 50))] } as java.util.concurrent.ConcurrentLinkedQueue
+                together { def t = turn.poll(); sell(t[0], t[1], 1, 80) }.each { ok it }; def n = transactions.findAll()*.fySequence.toSorted(); expect n == [1L, 2L], "numbers ${n}"
+            }
+        }
+        check('LN-14') {
+            def two = ok(account('Other Loan', 'LIABILITY'))
+            6.times { int n ->
+                ok takeLoan(1000 + n); def first = loanEntries()[0].id; ok takeLoan(2000 + n, loan: two); def second = loanEntries()[0].id
+                def turn = [{ takeLoan(1000 + n, entry: first, loan: two) }, { takeLoan(2000 + n, entry: second, loan: loan) }] as java.util.concurrent.ConcurrentLinkedQueue
+                together { turn.poll().call() }.each { ok it }
+            }
         }
         check('SC-16') {
             def r = ok(product('Rice', 0, 100, 50)), s = ok(product('Sugar', 0, 100, 40)), bills = [ok(sell(ok(party('Buyer', 'BUYER')), r, 1, 80)), ok(sell(ok(party('Buyer 2', 'BUYER')), s, 1, 80))]

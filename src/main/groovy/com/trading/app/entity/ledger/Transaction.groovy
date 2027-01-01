@@ -62,9 +62,17 @@ class Transaction extends MoneyMovement {
 
     // Single-line GST amount in ₹ (post-discount). For multi-line invoices this stays 0 and
     // GST comes from InvoiceLineItem.gstAmount per line. Allows single-line invoices to carry
-    // GST without forcing users through the multi-line flow. amount = qty*rate - discount + gstAmount.
+    // GST without forcing users through the multi-line flow. amount = qty*rate - discount + gstAmount + roundOff.
     @DecimalMin(value = "0", message = "GST amount cannot be negative")
     BigDecimal gstAmount = 0.0
+
+    // Paise added (+) or taken off (−) so that a sale is a whole number of rupees, as the invoice prints it.
+    // Included in amount. 0 on purchases (the supplier's figure counts) and on imported bills; empty on bills saved before V12.
+    BigDecimal roundOff = 0.0
+
+    /** Set by bill import: the total on the imported bill counts, so nothing is rounded. */
+    @Transient
+    boolean keepPaise = false
 
     @NotNull(message = "Transaction type must be specified")
     @Enumerated(EnumType.STRING)
@@ -142,6 +150,10 @@ class Transaction extends MoneyMovement {
     @Temporal(TemporalType.TIMESTAMP)
     Date closedAt
 
+    // Cancelled: the bill keeps its number, quantity and rate for the record, its amount is 0 and its vouchers are reversed.
+    @Temporal(TemporalType.TIMESTAMP)
+    Date cancelledAt
+
     @OneToMany(mappedBy = "transaction", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
     Set<PaymentHistory> paymentHistory = new LinkedHashSet<>()
 
@@ -153,20 +165,31 @@ class Transaction extends MoneyMovement {
     // ===== AMOUNT + COMPUTED PAYMENT STATE =====
 
     /**
-     * The one place single-line GST is set: product's HSN rate × (qty × rate − discount), 2 dp.
+     * The one place single-line GST and round-off are set: product's HSN rate × (qty × rate − discount), 2 dp.
      * Called explicitly at create and edit (never from @PreUpdate, so a later product-rate change
      * does not silently rewrite an old invoice). Multi-line and product-less rows carry 0 here.
      */
     void applyProductGst() {
+        this.roundOff = 0.0G
         if (this.lineItems?.size() > 0 || this.product == null) {
             this.gstAmount = 0.0G
             return
         }
         BigDecimal taxable = ((this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G)).max(0.0G)
         this.gstAmount = com.trading.app.service.GstCalculator.calculateGstAmount(taxable, this.product.gstRate)
+        if (this.type == TransactionType.SALE && !this.keepPaise) {
+            BigDecimal exact = (taxable + this.gstAmount).setScale(2, java.math.RoundingMode.HALF_UP)
+            BigDecimal rupees = exact.setScale(0, java.math.RoundingMode.HALF_UP)
+            if (rupees.signum() > 0) this.roundOff = rupees - exact      // a bill below 50 paise stays as it is
+        }
     }
 
+    /** Only a cancelled bill is worth nothing. */
+    @Override
+    boolean isWorthSomething() { cancelledAt != null || super.isWorthSomething() }
+
     def calculateAmount() {
+        if (this.cancelledAt != null) return this.amount = 0.0G
         if (this.lineItems?.size() > 0) {
             // Multi-line mode: sum all line totals (line amount + GST per line) with proper rounding
             this.amount = (this.lineItems.sum { (it.lineAmount ?: 0.0G) + (it.gstAmount ?: 0.0G) } ?: 0.0G).setScale(2, java.math.RoundingMode.HALF_UP)
@@ -174,7 +197,7 @@ class Transaction extends MoneyMovement {
             // Single-line mode: base (qty*rate - discount) + GST amount. Backward compat with
             // old product/quantity/rate fields. GST defaults to 0; set explicitly on the form.
             BigDecimal base = ((this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G))
-            this.amount = (base + (this.gstAmount ?: 0.0G)).setScale(2, java.math.RoundingMode.HALF_UP)
+            this.amount = (base + (this.gstAmount ?: 0.0G) + (this.roundOff ?: 0.0G)).setScale(2, java.math.RoundingMode.HALF_UP)
         }
         if (this.amount < 0) this.amount = 0.0G
         return this.amount

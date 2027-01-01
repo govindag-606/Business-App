@@ -18,6 +18,7 @@
     </div>
 
     <form th:action="@{/settings}" method="post">
+        <fieldset th:disabled="${!canDelete}">
 
         <!-- overflow visible: the pincode suggestions drop below the card edge -->
         <div class="card" style="overflow: visible;">
@@ -165,7 +166,7 @@
                     </select>
                     <div th:if="${bankAccounts.isEmpty()}" class="alert alert-info py-2 small mb-0">
                         No bank accounts yet.
-                        <a th:href="@{/accounts/new}">Create one</a> to have its details printed on invoices.
+                        <a th:href="@{/accounts}">Create one</a> to have its details printed on invoices.
                     </div>
                     <div class="form-text">Bank name, A/C number, IFSC, branch and holder name are all read from the selected account.</div>
                 </div>
@@ -205,7 +206,8 @@
             </div>
         </div>
 
-        <div class="d-flex justify-content-end">
+        </fieldset>
+        <div class="d-flex justify-content-end" th:if="${canDelete}">
             <button type="submit" class="btn btn-primary">
                 <i data-lucide="check"></i> Save Settings
             </button>
@@ -219,13 +221,13 @@
         <div class="card-body">
             <p class="text-muted small mb-3">
                 Closing a year locks all its sales, purchases, payments, expenses and income so they can no longer be
-                edited, and moves the year's profit or loss into the proprietor's Capital account. This cannot be undone.
+                edited, locks every year before it too, and moves the year's profit or loss into the proprietor's Capital account. This cannot be undone.
             </p>
             <p class="small mb-3" th:if="${closedYears != null and !closedYears.isEmpty()}">
                 Closed: <span th:each="fy, st : ${closedYears}"><span class="badge bg-secondary" th:text="${fy}">2024-25</span>
                 <span th:unless="${st.last}"> </span></span>
             </p>
-            <form th:if="${closableYears != null and !closableYears.isEmpty()}" th:action="@{/settings/close-fy}" method="post"
+            <form th:if="${canDelete and closableYears != null and !closableYears.isEmpty()}" th:action="@{/settings/close-fy}" method="post"
                   class="row g-2 align-items-end"
                   onsubmit="return confirm('Close financial year ' + this.financialYear.value + '? All its entries will be locked. This cannot be undone.');">
                 <div class="col-md-4">

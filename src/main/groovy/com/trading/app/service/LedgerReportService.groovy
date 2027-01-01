@@ -57,6 +57,7 @@ class LedgerReportService {
      * any non-zero value means a bug (unbalanced journal) and should be flagged.
      * A party is listed on the side its balance is on today: a customer we owe money to is a
      * creditor, whatever its type, so "to receive" and "to pay" are never netted across parties.
+     * The two GST ledgers are netted, as in Tally's Duties & Taxes: to pay, or credit left when more was paid than collected.
      */
     @Transactional(readOnly = true)
     Map getBalanceSheet(LocalDate asOf = LocalDate.now()) {
@@ -64,13 +65,16 @@ class LedgerReportService {
         def all = accountRepository.findAll().findAll { it.category != null }
         Map<Long, BigDecimal> signed = signedBalances(BEGINNING, asOf)
 
+        boolean gstCredit = (all.findAll { LedgerGroup.of(it) == LedgerGroup.DUTIES_AND_TAXES }.sum { signed[it.id] ?: 0.0G } ?: 0.0G) > 0
+
         Map<AccountCategory, List> bucket = [:].withDefault { [] }
         all.each { Account a ->
             BigDecimal dr = money(signed[a.id])
             if (dr.signum() == 0) return
             LedgerGroup group = LedgerGroup.of(a, dr)
-            AccountCategory side = group == LedgerGroup.SUNDRY_DEBTORS   ? AccountCategory.ASSET :
-                                   group == LedgerGroup.SUNDRY_CREDITORS ? AccountCategory.LIABILITY : a.category
+            if (group == LedgerGroup.DUTIES_AND_TAXES && gstCredit) group = LedgerGroup.GST_CREDIT
+            AccountCategory side = group in [LedgerGroup.SUNDRY_DEBTORS, LedgerGroup.GST_CREDIT]         ? AccountCategory.ASSET :
+                                   group in [LedgerGroup.SUNDRY_CREDITORS, LedgerGroup.DUTIES_AND_TAXES] ? AccountCategory.LIABILITY : a.category
             bucket[side] << [account: a, balance: normaliseToNaturalSide(side, dr), group: group]
         }
         List assets      = bucket[AccountCategory.ASSET]    .sort { -it.balance }

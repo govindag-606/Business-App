@@ -30,7 +30,7 @@
             <tr class="sum-row"><td>Earned on sales <small class="text-muted fw-normal">(Gross Profit<th:block th:if="${pnl.grossMarginPercent != null}" th:text="|, ${pnl.grossMarginPercent}% of sales|"></th:block>)</small></td>
                 <td class="text-end" th:text="|₹${@inr.fmt(pnl.grossProfit)}|"></td></tr>
             <tr th:each="row : ${pnl.otherIncome}"><td th:text="|+ ${row.account.accountHolderName}|"></td><td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td></tr>
-            <tr th:each="row : ${pnl.operatingExpenses}"><td th:text="|− ${row.account.accountHolderName}|"></td><td class="text-end" th:text="|₹${@inr.fmt(row.balance)}|"></td></tr>
+            <tr th:each="row : ${pnl.operatingExpenses}"><td th:text="|${row.balance < 0 ? '+' : '−'} ${row.account.accountHolderName}|"></td><td class="text-end" th:text="|₹${@inr.fmt(row.balance.abs())}|"></td></tr>
             <tr class="sum-row"><td class="h3" th:text="${pnl.netProfit >= 0} ? 'Profit' : 'Loss'">Profit</td>
                 <td class="text-end h3" th:classappend="${pnl.netProfit >= 0} ? 'text-success' : 'text-danger'" th:text="|₹${@inr.fmt(pnl.netProfit.abs())}|"></td></tr>
         </table>

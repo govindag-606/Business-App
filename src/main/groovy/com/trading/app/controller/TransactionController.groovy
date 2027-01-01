@@ -351,16 +351,13 @@ class TransactionController {
         return "redirect:/transactions"
     }
 
-    // GST rules require 3 copies; label is a URL param (?copy=duplicate|triplicate).
-    private static final Map<String, String> COPY_LABELS = [
-        original  : 'ORIGINAL FOR RECIPIENT',
-        duplicate : 'DUPLICATE FOR TRANSPORTER',
-        triplicate: 'TRIPLICATE FOR SUPPLIER'
+    // The three copies of a GST invoice for goods, in the order they are printed.
+    private static final List<String> COPY_LABELS = [
+        'ORIGINAL FOR RECIPIENT', 'DUPLICATE FOR TRANSPORTER', 'TRIPLICATE FOR SUPPLIER'
     ].asImmutable()
 
     @GetMapping("/{id}/invoice")
     Object viewInvoice(@PathVariable("id") Long id,
-                       @RequestParam(defaultValue = "original") String copy,
                        Model model,
                        jakarta.servlet.http.HttpServletResponse response) {
         def transaction = transactionService.getById(id)
@@ -407,7 +404,7 @@ class TransactionController {
         // GST is the amount stored on the transaction (Transaction.applyProductGst) — the same figure
         // the journal posted — so the printed invoice always agrees with the books.
         def tax = transaction.gstAmount ?: 0.0G
-        def taxable = (transaction.amount ?: 0.0G) - tax  // == gross - discount
+        def taxable = (transaction.amount ?: 0.0G) - tax - (transaction.roundOff ?: 0.0G)  // == gross - discount
         // Rate printed must match the stored tax: the product's rate unless it changed after the invoice
         // was issued, in which case the rate implied by the stored tax.
         def productRate = product.gstRate ?: 0.0G
@@ -415,9 +412,11 @@ class TransactionController {
             : (com.trading.app.service.GstCalculator.calculateGstAmount(taxable, productRate).compareTo(tax) == 0
                 ? productRate
                 : (tax * 100 / taxable).setScale(2, java.math.RoundingMode.HALF_UP))
+        // What is printed is what is posted, so paying it leaves no due. Only bills saved before the round-off was
+        // posted (roundOff empty) print rounded and not as posted: that is the paper the customer already has.
         def grandRaw = transaction.amount ?: 0.0G
-        def grandRounded = grandRaw.setScale(0, java.math.RoundingMode.HALF_UP)
-        def roundOff = grandRounded - grandRaw
+        def grandRounded = transaction.roundOff != null ? grandRaw : (grandRaw.setScale(0, java.math.RoundingMode.HALF_UP) ?: grandRaw)
+        def roundOff = grandRounded - taxable - tax
 
         // Inter-state = buyer's GSTIN state code (first 2 digits) differs from firm's stateCode.
         // ponytail: no buyer GSTIN → assume intra-state (B2C default). Add a place-of-supply
@@ -433,7 +432,7 @@ class TransactionController {
         model.addAttribute("product", product)
         model.addAttribute("firm", firm)
         model.addAttribute("bankAccount", bankAccount)
-        model.addAttribute("copyNumbers", [1, 2, 3])
+        model.addAttribute("copyLabels", COPY_LABELS)
         // Sequential invoice number — stamped at create via InvoiceSequenceService.
         // Legacy rows (pre-fySequence) fall back to the current total count.
         def invoiceSequence = transaction.fySequence ?: transactionService.countTransactionsForUser()
@@ -441,7 +440,6 @@ class TransactionController {
             // Sequential invoice number: FY-label/sequence (e.g. 2026-27/1)
             // FY stored at creation (1 April – 31 March); computed only for rows saved before that field existed.
             invoiceNumber: "${transaction.financialYear ?: financialYearService.calculateFinancialYear(transaction.transactionDate.toLocalDate())}/${invoiceSequence}",
-            copyLabel: COPY_LABELS[copy?.toLowerCase()] ?: COPY_LABELS.original,
             placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,
             buyerType: isB2B ? 'B2B' : 'B2C',
             amountInWords: amountInWords(grandRounded),
@@ -455,6 +453,7 @@ class TransactionController {
             gstRateFormatted: String.format("%.1f", gstRate),
             taxAmountFormatted: String.format("%.2f", tax),
             hasRoundOff: roundOff.compareTo(0.0G) != 0,
+            lineTotalFormatted: String.format("%.2f", taxable + tax),
             roundOffFormatted: String.format("%.2f", roundOff),
             totalAmountFormatted: String.format("%.2f", grandRounded),
             isInterState: isInterState,

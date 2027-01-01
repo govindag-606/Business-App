@@ -39,6 +39,16 @@ class ChartOfAccountsSeederTest {
     }
 
     @Test
+    @DisplayName("a firm's own account with the same name does not stand in for the system one")
+    void ownAccountOfSameName() {
+        Long tenant = 90004L
+        jdbc.update("INSERT INTO account (firm_id, name, type, category, is_system, opening_balance, active, version) VALUES (?, 'Round Off', 'BANK', 'ASSET', FALSE, 0, TRUE, 0)", tenant)
+
+        assertEquals(ChartOfAccountsSeeder.SEEDED_ACCOUNTS.size(), seeder.seedForUser(tenant))
+        assertEquals(0, seeder.seedForUser(tenant))
+    }
+
+    @Test
     @DisplayName("every seeded account has a category; type is NULL (chart row marker)")
     void seededAccountsHaveCategory() {
         Long tenant = 90002L

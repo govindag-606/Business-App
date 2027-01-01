@@ -13,6 +13,7 @@ import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
 import com.trading.app.util.InputValidator
 import groovy.transform.PackageScope
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -23,11 +24,17 @@ import java.time.LocalDate
  *
  *   Credit Note (sales return, type=CREDIT):
  *     Dr "Sales"            — reduces income
+ *     Dr "GST Output"       — reduces the GST collected by the note's share of the bill's GST
  *     Cr party ledger       — reduces receivable / increases what we owe the buyer
  *
  *   Debit Note (purchase return, type=DEBIT):
  *     Dr party ledger       — reduces payable / increases what the supplier owes us
+ *     Cr "GST Input"        — reduces the GST paid in the same way
  *     Cr "Purchases"        — reduces expense
+ *
+ * A note without a bill has no GST share. Returned goods (quantity > 0) go into or out of stock through
+ * InventoryService.recalculate, which posts "stockReturn:<note id>".
+ * A note on a whole bill, or several that add up to it, undoes every ledger of that bill exactly.
  *
  * Numbering is separate from invoice counters: CN-/DN- series keyed per FY via
  * InvoiceSequenceService using a distinct FY string ("CN-2026-27" / "DN-2026-27").
@@ -45,6 +52,7 @@ class CreditDebitNoteService {
     @PackageScope final FinancialYearService financialYearService
     @PackageScope final InputValidator inputValidator
     @PackageScope final BalanceCalculator balanceCalculator
+    @Autowired InventoryService inventoryService
 
     CreditDebitNoteService(CreditDebitNoteRepository noteRepository,
                            TransactionRepository transactionRepository,
@@ -74,7 +82,8 @@ class CreditDebitNoteService {
                                Long partyId,
                                LocalDate noteDate,
                                BigDecimal amount,
-                               String reason) {
+                               String reason,
+                               BigDecimal quantity = null) {
         if (type == null) throw new ValidationException("Note type is required.")
         if (noteDate == null) noteDate = LocalDate.now()
         inputValidator.validateAmount(amount)
@@ -103,26 +112,42 @@ class CreditDebitNoteService {
         // Locked: the party's balance changes with the note, and two notes must not both use up the same bill.
         def party = partyRepository.findByIdForUpdate(partyId)
             .orElseThrow { new InvalidTransactionException("Party not found: ${partyId}") }
-        amount = amount.setScale(2, java.math.RoundingMode.HALF_UP)
         if (original != null) {
-            BigDecimal left = original.amount - (noteRepository.findByOriginalTransactionId(original.id).sum { it.amount } ?: 0.0G)
+            original = transactionRepository.findByIdWithPaymentsForUpdate(original.id).get()
+            if (original.cancelledAt != null) throw new ValidationException("This bill is cancelled, so no note can be given on it.")
+        }
+        amount = amount.setScale(2, java.math.RoundingMode.HALF_UP)
+        def earlier = original == null ? [] : noteRepository.findByOriginalTransactionId(original.id)
+        BigDecimal noted = earlier.sum { it.amount } ?: 0.0G
+        boolean usesUpBill = false
+        if (original != null) {
+            BigDecimal left = original.amount - noted
+            usesUpBill = amount == left
             if (amount > left) {
                 throw new ValidationException("Note of ₹${amount} is more than the ₹${left} of bill ${original.invoiceNumber ?: '#' + original.id} not yet covered by notes.")
             }
         }
 
         String fy = financialYearService.calculateFinancialYear(noteDate)
-        if (financialYearService.getClosedFinancialYears().contains(fy)) {
+        if (financialYearService.isClosed(fy)) {
             throw new ValidationException(
                 "Cannot create a ${type.name().toLowerCase()} note in closed financial year ${fy}."
             )
         }
+
+        quantity = quantity ?: 0.0G
+        if (quantity.signum() != 0) checkReturnedGoods(quantity, original, earlier)
+        def closedBefore = quantity.signum() > 0 ? inventoryService.closedYearCosts(original.product) : [:]
 
         // Separate sequence keyed per note-type + FY.
         String seqKey = "${type == NoteType.CREDIT ? 'CN' : 'DN'}-${fy}"
         Long seq = invoiceSequenceService.nextForFinancialYear(seqKey)
         String noteNumber = String.format("%s-%04d", type == NoteType.CREDIT ? "CN" : "DN", seq)
 
+        // The note that uses up the bill takes all that is left of its GST and round-off: the bill may have been
+        // corrected since the earlier notes, and notes from before V12 carry no GST.
+        BigDecimal gstLeft = (original?.gstAmount ?: 0.0G) - (earlier.sum { it.gstAmount } ?: 0.0G)
+        BigDecimal roundOffLeft = (original?.roundOff ?: 0.0G) - (earlier.sum { it.roundOff } ?: 0.0G)
         def note = new CreditDebitNote(
             noteType: type,
             noteNumber: noteNumber,
@@ -130,37 +155,55 @@ class CreditDebitNoteService {
             party: party,
             noteDate: noteDate,
             amount: amount,
+            gstAmount: usesUpBill ? gstLeft : shareOf(original?.gstAmount, original, noted, amount).min(gstLeft).max(0.0G),
+            roundOff: usesUpBill ? roundOffLeft : shareOf(original?.roundOff, original, noted, amount),
+            quantity: quantity,
             reason: reason,
             financialYear: fy
         )
-        def saved = noteRepository.save(note)
+        def saved = noteRepository.saveAndFlush(note)
         postJournalForNote(saved)
+        if (quantity.signum() > 0) inventoryService.recalculate(original.product, closedBefore)
         balanceCalculator.recalculatePartyBalance(party, transactionRepository.findByPartyId(party.id))
         partyRepository.save(party)
         return saved
     }
 
-    private void postJournalForNote(CreditDebitNote note) {
-        def partyAccount = partyLedgerAccountService.getOrCreateForParty(note.party)
-        def lines
-        String narration
-        if (note.noteType == NoteType.CREDIT) {
-            def sales = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Sales")
-            if (sales == null) throw new ValidationException("Chart account 'Sales' not seeded.")
-            lines = [
-                journalService.debit (sales,        note.amount),
-                journalService.credit(partyAccount, note.amount)
-            ]
-            narration = "Credit Note ${note.noteNumber}: ${note.reason}"
-        } else {
-            def purchases = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Purchases")
-            if (purchases == null) throw new ValidationException("Chart account 'Purchases' not seeded.")
-            lines = [
-                journalService.debit (partyAccount, note.amount),
-                journalService.credit(purchases,    note.amount)
-            ]
-            narration = "Debit Note ${note.noteNumber}: ${note.reason}"
+    private void checkReturnedGoods(BigDecimal quantity, Transaction original, List<CreditDebitNote> earlier) {
+        if (original?.product == null) throw new ValidationException("Pick the bill the returned goods were on.")
+        inputValidator.validateQuantity(quantity)
+        String unit = original.product.unit ?: ''
+        BigDecimal left = original.quantity - (earlier.sum { it.quantity } ?: 0.0G)
+        if (quantity > left) throw new ValidationException("Only ${left} ${unit} of this bill can still be returned; you entered ${quantity}.")
+        if (original.type == TransactionType.PURCHASE) {
+            BigDecimal onHand = inventoryService.getQuantity(original.product)
+            if (quantity > onHand) throw new ValidationException("Only ${onHand} ${unit} of '${original.product.name}' is in stock, so ${quantity} cannot go back to the supplier.")
         }
+    }
+
+    // The note's share of a part of the bill (GST, round-off), counted from the first note on so that rounding never adds up.
+    private static BigDecimal shareOf(BigDecimal part, Transaction bill, BigDecimal noted, BigDecimal amount) {
+        if (!part || !bill?.amount) return 0.0G
+        Closure upTo = { BigDecimal covered -> (part * covered).divide(bill.amount, 2, java.math.RoundingMode.HALF_UP) }
+        return upTo(noted + amount) - upTo(noted)
+    }
+
+    private void postJournalForNote(CreditDebitNote note) {
+        boolean credit = note.noteType == NoteType.CREDIT
+        def partyAccount = partyLedgerAccountService.getOrCreateForParty(note.party)
+        // What the note takes back from each ledger of the bill; the party gets the sum.
+        Map<String, BigDecimal> parts = [
+            (credit ? 'Sales' : 'Purchases')     : note.amount - note.gstAmount - note.roundOff,
+            (credit ? 'GST Output' : 'GST Input'): note.gstAmount,
+            'Round Off'                          : note.roundOff
+        ]
+        def lines = [credit ? journalService.credit(partyAccount, note.amount) : journalService.debit(partyAccount, note.amount)]
+        parts.findAll { it.value.signum() != 0 }.each { String name, BigDecimal part ->
+            def ledger = accountRepository.findFirstByIsSystemTrueAndAccountHolderName(name)
+            if (ledger == null) throw new ValidationException("Chart account '${name}' not seeded.")
+            lines << (credit == (part.signum() > 0) ? journalService.debit(ledger, part.abs()) : journalService.credit(ledger, part.abs()))
+        }
+        String narration = "${credit ? 'Credit' : 'Debit'} Note ${note.noteNumber}: ${note.reason}"
         journalService.post(
             note.noteType == NoteType.CREDIT ? VoucherType.CREDIT_NOTE : VoucherType.DEBIT_NOTE,
             note.noteDate,

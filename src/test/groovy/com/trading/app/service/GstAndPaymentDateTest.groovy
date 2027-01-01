@@ -102,7 +102,7 @@ class GstAndPaymentDateTest {
 
         def model = new ExtendedModelMap()
         new TransactionTemplate(transactionManager).execute { _ ->
-            transactionController.viewInvoice(sale.id, "original", model, new MockHttpServletResponse())
+            transactionController.viewInvoice(sale.id, model, new MockHttpServletResponse())
         }
         Map invoice = model.getAttribute("invoice") as Map
         assertEquals("10000.00", invoice.amountFormatted)

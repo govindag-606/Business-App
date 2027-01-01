@@ -31,6 +31,7 @@ class AdminController {
 
     private final UserRepository userRepository
     private final FirmRepository firmRepository
+    @org.springframework.beans.factory.annotation.Autowired com.trading.app.config.StartupSeed startupSeed
 
     AdminController(FirmSettingsService firmSettingsService, DataPortabilityService dataPortabilityService, BackupSchedulerService backupSchedulerService, JournalReconciliationService journalReconciliationService, UserRepository userRepository, FirmRepository firmRepository) {
         this.userRepository = userRepository
@@ -197,6 +198,7 @@ class AdminController {
         if (file == null || file.empty) throw new ValidationException("No file selected.")
         if (!file.originalFilename?.endsWith(".zip")) throw new ValidationException("File must be a .zip bundle")
         dataPortabilityService.importCsvBundle(file.bytes)
+        startupSeed.fillEmptyStockValues()
         ra.addFlashAttribute("success", "Database restored from ${file.originalFilename}.")
         return "redirect:/admin/data"
     }

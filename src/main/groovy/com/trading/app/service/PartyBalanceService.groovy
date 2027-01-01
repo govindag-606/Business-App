@@ -125,7 +125,7 @@ class PartyBalanceService {
         }
         transactions.each { txn ->
             boolean sale = txn.type == TransactionType.SALE
-            add(txn.transactionDate.toLocalDate(), 0, txn.id, "${txn.type} – ${txn.product.name}", sale ? txn.amount : 0.0G, sale ? 0.0G : txn.amount)
+            add(txn.transactionDate.toLocalDate(), 0, txn.id, "${txn.type} – ${txn.product.name}${txn.cancelledAt ? ' (cancelled)' : ''}", sale ? txn.amount : 0.0G, sale ? 0.0G : txn.amount)
             txn.paymentHistory?.each { p ->
                 if (p.paymentMode == PaymentMode.ADVANCE) {
                     // No money moves here: it was counted when received or paid.

@@ -58,7 +58,7 @@ class CashPaymentService {
     private void assertFyNotClosed(CashPayment payment) {
         if (payment.paymentDate == null) return
         String fy = financialYearService.calculateFinancialYear(payment.paymentDate)
-        if (financialYearService.getClosedFinancialYears().contains(fy)) {
+        if (financialYearService.isClosed(fy)) {
             throw new ValidationException(
                 "Cannot record cash payment in closed financial year ${fy}. " +
                 "Only adjustments to open years are allowed."
@@ -132,7 +132,7 @@ class CashPaymentService {
         def payment = cashPaymentRepository.findById(id)
             .orElseThrow { new InvalidTransactionException("Cash payment not found: ${id}") }
         String origFy = financialYearService.calculateFinancialYear(payment.paymentDate)
-        if (financialYearService.getClosedFinancialYears().contains(origFy)) {
+        if (financialYearService.isClosed(origFy)) {
             throw new ValidationException(
                 "Cannot delete a cash payment from closed financial year ${origFy}."
             )

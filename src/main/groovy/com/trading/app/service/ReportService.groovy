@@ -71,7 +71,7 @@ class ReportService {
 
     Map getFinancialSummaryData(LocalDate fromDate, LocalDate toDate) {
         def cashPayments = excludeOpeningPayments(cashPaymentRepository.findByPaymentDateBetween(fromDate, toDate))
-        def transactions = transactionRepository.findByTransactionDateBetween(fromDate.atStartOfDay(), toDate.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
+        def transactions = transactionRepository.findByCancelledAtIsNullAndTransactionDateBetween(fromDate.atStartOfDay(), toDate.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
 
         def cashReceivedData = extractCashReceivedData(cashPayments, transactions)
         def stockMovements = calculateStockMovement(fromDate, toDate)
@@ -101,7 +101,7 @@ class ReportService {
 
     private Map getInventorySnapshot(LocalDate date) {
         def products = productRepository.findAll()
-        def allTransactionsUntilDate = transactionRepository.findByTransactionDateBetween(
+        def allTransactionsUntilDate = transactionRepository.findByCancelledAtIsNullAndTransactionDateBetween(
             AppConstants.DATA_EPOCH.atStartOfDay(), date.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
 
         def snapshot = products.collect { product ->
@@ -127,7 +127,7 @@ class ReportService {
     }
 
     private Map calculateStockMovement(LocalDate fromDate, LocalDate toDate) {
-        def transactions = transactionRepository.findByTransactionDateBetween(fromDate.atStartOfDay(), toDate.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
+        def transactions = transactionRepository.findByCancelledAtIsNullAndTransactionDateBetween(fromDate.atStartOfDay(), toDate.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
 
         def purchases = transactions.findAll { it.type == TransactionType.PURCHASE }
         def sales = transactions.findAll { it.type == TransactionType.SALE }
@@ -160,7 +160,7 @@ class ReportService {
     }
 
     Map getDailyLedger(LocalDate fromDate, LocalDate toDate) {
-        def transactions = transactionRepository.findByTransactionDateBetween(fromDate.atStartOfDay(), toDate.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
+        def transactions = transactionRepository.findByCancelledAtIsNullAndTransactionDateBetween(fromDate.atStartOfDay(), toDate.atTime(AppConstants.END_OF_DAY_HOUR, AppConstants.END_OF_DAY_MINUTE, AppConstants.END_OF_DAY_SECOND))
 
         def purchases = transactions.findAll { it.type == TransactionType.PURCHASE }
         def sales = transactions.findAll { it.type == TransactionType.SALE }

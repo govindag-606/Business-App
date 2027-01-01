@@ -45,7 +45,7 @@ class JournalReconciliationService {
         )
         firmIds.each { uid ->
             [
-                [source: "transaction",   srcQuery: "SELECT COUNT(*) FROM TRANSACTION WHERE firm_id = ?",       sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM TRANSACTION WHERE firm_id = ?", prefix: "transaction:"],
+                [source: "transaction",   srcQuery: "SELECT COUNT(*) FROM TRANSACTION WHERE cancelled_at IS NULL AND firm_id = ?",       sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM TRANSACTION WHERE firm_id = ?", prefix: "transaction:"],
                 [source: "cashPayment",   srcQuery: "SELECT COUNT(*) FROM cash_payment WHERE firm_id = ?",      sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM cash_payment WHERE firm_id = ?", prefix: "cashPayment:"],
                 [source: "expense",       srcQuery: "SELECT COUNT(*) FROM expense WHERE firm_id = ?",           sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM expense WHERE firm_id = ?", prefix: "expense:"],
                 [source: "income",        srcQuery: "SELECT COUNT(*) FROM income WHERE firm_id = ?",            sumQuery: "SELECT COALESCE(SUM(amount), 0) FROM income WHERE firm_id = ?", prefix: "income:"],

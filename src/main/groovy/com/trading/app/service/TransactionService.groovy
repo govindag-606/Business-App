@@ -124,7 +124,7 @@ class TransactionService {
         }
 
         // For every way a bill is created: form and bill import.
-        if (financialYearService.getClosedFinancialYears().contains(transaction.financialYear)) {
+        if (financialYearService.isClosed(transaction.financialYear)) {
             throw new ValidationException(
                 "Transaction date ${transaction.transactionDate.toLocalDate()} falls in closed financial year ${transaction.financialYear}.")
         }
@@ -257,8 +257,9 @@ class TransactionService {
             BigDecimal gstTotal = (tx.lineItems?.size() > 0)
                 ? ((tx.lineItems.sum { (it.gstAmount ?: 0.0G) } ?: 0.0G) as BigDecimal)
                 : (tx.gstAmount ?: 0.0G)
-            BigDecimal netAmount = (tx.amount ?: 0.0G) - gstTotal
-            BigDecimal totalWithGst = tx.amount ?: 0.0G    // tx.amount already includes GST for multi-line; equals netAmount when no GST
+            BigDecimal roundOff  = tx.roundOff ?: 0.0G     // sales only
+            BigDecimal netAmount = (tx.amount ?: 0.0G) - gstTotal - roundOff
+            BigDecimal totalWithGst = tx.amount ?: 0.0G    // includes GST and round-off
             BigDecimal paid      = initialPayment ?: 0.0G
             BigDecimal remainder = totalWithGst - paid
 
@@ -277,6 +278,10 @@ class TransactionService {
                 if (paid.signum()      > 0) lines << journalService.debit (initialPaymentAccount, paid)
                 lines                                 << journalService.credit(controlLedger,     netAmount)
                 if (gstTotal.signum() > 0) lines    << journalService.credit(gstLedger,          gstTotal)
+                if (roundOff.signum() != 0) {
+                    Account rounding = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Round Off")
+                    lines << (roundOff.signum() > 0 ? journalService.credit(rounding, roundOff) : journalService.debit(rounding, roundOff.abs()))
+                }
             } else {
                 lines << journalService.debit(controlLedger, netAmount)
                 if (gstTotal.signum() > 0) lines    << journalService.debit (gstLedger,          gstTotal)   // GST Input is ASSET (ITC receivable)
@@ -309,7 +314,7 @@ class TransactionService {
      * Throw exception if attempting to modify a transaction locked by financial year closing.
      */
     private void validateNotClosed(Transaction transaction) {
-        if (transaction.closedAt != null) {
+        if (financialYearService.isClosed(transaction.financialYear)) {
             throw new InvalidTransactionException(
                 "Cannot edit transaction ${transaction.invoiceNumber}: financial year ${transaction.financialYear} is closed. " +
                 "Only adjustments are allowed."
@@ -329,6 +334,8 @@ class TransactionService {
         def transaction = transactionRepository.findById(transactionId)
             .orElseThrow { new InvalidTransactionException("Transaction not found") }
         validateNotClosed(transaction)  // Prevent editing closed FY transactions
+        if (transaction.cancelledAt != null)
+            throw new ValidationException("This bill is cancelled and can no longer be changed. Enter a new bill instead.")
 
         def newParty = partyRepository.findById(partyId)
             .orElseThrow { new InvalidTransactionException("Party not found") }
@@ -405,24 +412,25 @@ class TransactionService {
         if (transaction.transactionCategory != TransactionCategory.CASH_ONLY) {
             validateGoods(details)
             validateStock(details, transaction.id)
-            validatePurchaseReduction(transaction, details, context.oldProduct)
+            validatePurchaseReduction(transaction, details, context)
+        }
+        def notes = balanceCalculator.noteRepository?.findByOriginalTransactionId(transaction.id)
+        if (notes) {
+            BigDecimal returned = notes.sum { it.quantity }
+            context.notedGst = notes.sum { it.gstAmount }
+            if (context.productChanged)
+                throw new ValidationException("This bill has note ${notes[0].noteNumber}, so its product can no longer be changed.")
+            if (details.quantity < returned)
+                throw new ValidationException("Quantity cannot be below the ${returned} already returned with notes on this bill.")
         }
         details.validatePartyTypeConstraints()
     }
 
-    private void validatePurchaseReduction(Transaction transaction, Transaction details, Product oldProduct) {
-        if (transaction.type == TransactionType.PURCHASE && details.quantity < transaction.quantity) {
-            def allSales = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.SALE)
-            def allPurchases = transactionRepository.findByProductIdAndType(oldProduct.id, TransactionType.PURCHASE)
-            BigDecimal openingQty = oldProduct.openingStock ?: 0.0
-            BigDecimal otherPurchases = allPurchases.findAll { it.id != transaction.id }.sum { it.quantity } ?: 0.0
-            BigDecimal newTotal = openingQty + otherPurchases + details.quantity
-            BigDecimal totalSales = allSales.sum { it.quantity } ?: 0.0
-            if (newTotal < totalSales) {
-                BigDecimal min = [totalSales - openingQty - otherPurchases, 0.0].max()
-                throw new ValidationException("Cannot reduce purchase quantity. Total stock (${newTotal}) would be below total sales (${totalSales}). Minimum required: ${min}")
-            }
-        }
+    private void validatePurchaseReduction(Transaction transaction, Transaction details, Map context) {
+        if (transaction.type != TransactionType.PURCHASE || context.productChanged) return      // swapped: recalculate checks both
+        BigDecimal onHand = inventoryService.getQuantity(context.oldProduct)
+        if (transaction.quantity - details.quantity > onHand)
+            throw new ValidationException("Cannot reduce purchase quantity: only ${onHand} of it is still in stock. Minimum required: ${transaction.quantity - onHand}")
     }
 
     private void updateCoreFields(Transaction transaction, Transaction details, Map context) {
@@ -447,6 +455,9 @@ class TransactionService {
         BigDecimal noted = transaction.notedAmount ?: 0.0G
         if (newAmount < noted) {
             throw new ValidationException("Updated amount ₹${newAmount} is below the ₹${noted} of credit/debit notes already given on this bill.")
+        }
+        if ((transaction.gstAmount ?: 0.0G) < (context.notedGst ?: 0.0G)) {
+            throw new ValidationException("GST of ₹${transaction.gstAmount} is below the ₹${context.notedGst} already given back with notes on this bill.")
         }
         if (!transaction.party.isWithinMaxTransactionAmount(newAmount)) {
             throw new ValidationException(
@@ -589,7 +600,7 @@ class TransactionService {
     private void repostInvoiceVoucher(Long transactionId) {
         def tx = transactionRepository.findById(transactionId).get()
         // An old payment dated in an open year is still deletable; a closed year's voucher is never rewritten.
-        if (financialYearService.getClosedFinancialYears().contains(tx.financialYear)) return
+        if (financialYearService.isClosed(tx.financialYear)) return
         def remaining = initialPaymentOf(tx)
         journalService.deleteBySourceRef("transaction:${transactionId}" as String)
         postMainVoucher(tx, remaining?.amount ?: 0.0G, remaining?.account)

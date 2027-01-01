@@ -12,7 +12,7 @@
             <div class="page-subtitle">Balances, loans and transfers between your accounts</div>
         </div>
         <div class="page-actions">
-            <a th:href="@{/accounts/new}" class="btn btn-primary">
+            <a th:if="${canEdit}" th:href="@{/accounts/new}" class="btn btn-primary">
                 <i data-lucide="plus"></i> Add Account
             </a>
         </div>
@@ -60,7 +60,7 @@
         <h3 class="d-flex align-items-center gap-2 mb-2"><i data-lucide="landmark"></i> Bank Accounts</h3>
         <div class="card">
             <div th:if="${summary.bankAccounts.empty}" class="card-body text-muted">
-                No bank accounts yet. <a th:href="@{/accounts/new}">Add one.</a>
+                No bank accounts yet. <a th:if="${canEdit}" th:href="@{/accounts/new}">Add one.</a>
             </div>
             <div class="table-responsive" th:unless="${summary.bankAccounts.empty}">
                 <table class="table table-hover">
@@ -91,10 +91,10 @@
                                 </span>
                             </td>
                             <td class="text-end text-nowrap">
-                                <a th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-ghost">
+                                <a th:if="${canEdit}" th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-ghost">
                                     <i data-lucide="pencil"></i> Edit
                                 </a>
-                                <form method="post" th:action="@{/accounts/{id}/deactivate(id=${item.account.id})}" style="display:inline"
+                                <form th:if="${canDelete}" method="post" th:action="@{/accounts/{id}/deactivate(id=${item.account.id})}" style="display:inline"
                                       th:data-name="${item.account.accountHolderName}"
                                       onsubmit="return confirm('Hide account &quot;' + this.dataset.name + '&quot;? Only works if no payments, expenses, income, or transfers reference it; otherwise it will be refused.')">
                                     <button type="submit" class="btn btn-sm btn-ghost text-danger">
@@ -114,7 +114,7 @@
         <h3 class="d-flex align-items-center gap-2 mb-2"><i data-lucide="banknote"></i> Cash Accounts</h3>
         <div class="card">
             <div th:if="${summary.cashAccounts.empty}" class="card-body text-muted">
-                No cash accounts yet. <a th:href="@{/accounts/new}">Add one.</a>
+                No cash accounts yet. <a th:if="${canEdit}" th:href="@{/accounts/new}">Add one.</a>
             </div>
             <div class="table-responsive" th:unless="${summary.cashAccounts.empty}">
                 <table class="table table-hover">
@@ -137,10 +137,10 @@
                                 </span>
                             </td>
                             <td class="text-end text-nowrap">
-                                <a th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-ghost">
+                                <a th:if="${canEdit}" th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-ghost">
                                     <i data-lucide="pencil"></i> Edit
                                 </a>
-                                <form method="post" th:action="@{/accounts/{id}/deactivate(id=${item.account.id})}" style="display:inline"
+                                <form th:if="${canDelete}" method="post" th:action="@{/accounts/{id}/deactivate(id=${item.account.id})}" style="display:inline"
                                       th:data-name="${item.account.accountHolderName}"
                                       onsubmit="return confirm('Hide account &quot;' + this.dataset.name + '&quot;? Only works if no payments, expenses, income, or transfers reference it; otherwise it will be refused.')">
                                     <button type="submit" class="btn btn-sm btn-ghost text-danger">
@@ -184,10 +184,10 @@
                                 </span>
                             </td>
                             <td class="text-end text-nowrap">
-                                <a th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-ghost">
+                                <a th:if="${canEdit}" th:href="@{/accounts/{id}/edit(id=${item.account.id})}" class="btn btn-sm btn-ghost">
                                     <i data-lucide="pencil"></i> Edit
                                 </a>
-                                <form method="post" th:action="@{/accounts/{id}/deactivate(id=${item.account.id})}" style="display:inline"
+                                <form th:if="${canDelete}" method="post" th:action="@{/accounts/{id}/deactivate(id=${item.account.id})}" style="display:inline"
                                       th:data-name="${item.account.accountHolderName}"
                                       onsubmit="return confirm('Hide loan &quot;' + this.dataset.name + '&quot;? Repay fully before hiding.')">
                                     <button type="submit" class="btn btn-sm btn-ghost text-danger">
@@ -199,9 +199,37 @@
                     </tbody>
                 </table>
             </div>
+            <div class="table-responsive border-top" th:unless="${loanEntries.empty}">
+                <h6 class="text-muted text-uppercase px-3 pt-3 pb-2">Loan money received and repaid</h6>
+                <table class="table table-sm">
+                    <thead>
+                        <tr><th>Date</th><th></th><th>Loan</th><th>Bank / cash</th><th class="text-end">Amount</th><th class="text-end">Of which interest</th><th>Note</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="e : ${loanEntries}">
+                            <td class="text-nowrap" th:text="${#temporals.format(e.date, 'dd MMM yyyy')}"></td>
+                            <td><span class="badge" th:classappend="${e.received} ? 'bg-info' : 'bg-success'" th:text="${e.received} ? 'Received' : 'Repaid'"></span></td>
+                            <td th:text="${e.loan?.accountHolderName}"></td>
+                            <td th:text="${e.bank.accountHolderName}"></td>
+                            <td class="text-end fw-bold text-nowrap" th:text="${'₹' + @inr.fmt(e.amount)}"></td>
+                            <td class="text-end text-nowrap" th:text="${e.interest > 0} ? ${'₹' + @inr.fmt(e.interest)} : '—'"></td>
+                            <td class="text-muted" th:text="${e.remarks ?: '—'}"></td>
+                            <td class="text-end text-nowrap">
+                                <a th:if="${canEdit}" th:href="@{${e.received ? '/loan-receive' : '/loan-repay'}(entry=${e.id})}" class="btn btn-sm btn-ghost" title="Correct">
+                                    <i data-lucide="pencil"></i>
+                                </a>
+                                <form method="post" th:if="${canDelete}" th:action="@{/loans/{id}/delete(id=${e.id})}" style="display:inline"
+                                      onsubmit="return confirm('Delete this loan entry? The bank balance and the amount still owed change back.');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger ms-1" title="Delete"><i data-lucide="trash-2"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
             <div class="card-footer small text-muted">
-                To repay a loan (with interest): use <a th:href="@{/loan-repay}">Loan Repaid</a>.
-                To record new borrowing: use <a th:href="@{/loan-receive}">Loan Received</a>.
+                <span th:if="${canEdit}">To repay a loan (with interest): use <a th:href="@{/loan-repay}">Loan Repaid</a>.
+                To record new borrowing: use <a th:href="@{/loan-receive}">Loan Received</a>.</span>
                 Transfers below move money only between your Cash and Bank accounts.
             </div>
         </div>
@@ -211,7 +239,7 @@
     <section class="mb-5">
         <h3 class="d-flex align-items-center gap-2 mb-2"><i data-lucide="arrow-left-right"></i> Transfer between my accounts</h3>
         <div class="card">
-            <div class="card-body">
+            <div class="card-body" th:if="${canEdit}">
                 <form method="post" th:action="@{/transfers}" class="row align-items-end">
                     <div class="col-12 col-md-3 mb-2">
                         <label for="fromAccountId" class="form-label small mb-1">From</label>
@@ -260,14 +288,14 @@
                             <td class="text-muted" th:text="${t.description ?: '—'}"></td>
                             <td class="text-end">
                                 <form method="post" th:action="@{/transfers/{id}/reconcile(id=${t.id})}" style="display:inline"
-                                      th:if="${t.reconciliationStatus?.name() == 'PENDING'}">
+                                      th:if="${canEdit and t.reconciliationStatus?.name() == 'PENDING'}">
                                     <button type="submit" class="btn btn-sm btn-outline-secondary">
                                         <i data-lucide="check"></i> Mark reconciled
                                     </button>
                                 </form>
                                 <span th:unless="${t.reconciliationStatus?.name() == 'PENDING'}"
                                       class="badge bg-success" th:text="${t.reconciliationStatus?.label}"></span>
-                                <form method="post" th:action="@{/transfers/{id}/delete(id=${t.id})}" style="display:inline"
+                                <form th:if="${canDelete}" method="post" th:action="@{/transfers/{id}/delete(id=${t.id})}" style="display:inline"
                                       onsubmit="return confirm('Delete this transfer? The money will go back to the account it came from.');">
                                     <button type="submit" class="btn btn-sm btn-outline-danger ms-1">
                                         <i data-lucide="trash-2"></i>

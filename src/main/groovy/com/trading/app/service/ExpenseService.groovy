@@ -61,8 +61,7 @@ class ExpenseService {
         }
 
         // Prevent creating expenses in closed financial years (same as transactions)
-        List<String> closedYears = financialYearService.getClosedFinancialYears()
-        if (closedYears.contains(expense.financialYear)) {
+        if (financialYearService.isClosed(expense.financialYear)) {
             throw new ValidationException(
                 "Cannot create expense in closed financial year ${expense.financialYear}. " +
                 "To record corrections, use adjustment entries."
@@ -117,7 +116,7 @@ class ExpenseService {
     Expense updateExpense(Long id, Expense updates) {
         def existing = expenseRepository.findById(id)
             .orElseThrow { new InvalidTransactionException("Expense not found: ${id}") }
-        if (existing.closedAt != null) {
+        if (financialYearService.isClosed(existing.financialYear)) {
             throw new ValidationException(
                 "Cannot edit expense from closed financial year ${existing.financialYear}."
             )
@@ -139,7 +138,7 @@ class ExpenseService {
         existing.remarks          = updates.remarks
         existing.account          = updates.account
         existing.financialYear    = financialYearService.calculateFinancialYear(existing.expenseDate)
-        if (financialYearService.getClosedFinancialYears().contains(existing.financialYear)) {
+        if (financialYearService.isClosed(existing.financialYear)) {
             throw new ValidationException(
                 "Cannot move expense to closed financial year ${existing.financialYear}."
             )
@@ -152,7 +151,7 @@ class ExpenseService {
     void deleteExpense(Long id) {
         def expense = expenseRepository.findById(id)
             .orElseThrow { new InvalidTransactionException("Expense not found: $id") }
-        if (expense.closedAt != null) {
+        if (financialYearService.isClosed(expense.financialYear)) {
             throw new ValidationException(
                 "Cannot delete expense from closed financial year ${expense.financialYear}. " +
                 "To record corrections, use adjustment entries."

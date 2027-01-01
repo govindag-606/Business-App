@@ -16,15 +16,15 @@ class TransactionExportService {
     String exportTransactionsAsCsv(List<TransactionDTO> transactions) {
         def sb = new StringBuilder()
         sb << CsvEscaper.row(
-            "ID", "Date", "Party", "Type", "Product", "Quantity", "Unit", "Rate", "Discount", "Taxable Value", "GST Amount",
-            "Amount", "Paid", "Due", "Payments", "Invoice#", "Vehicle#", "Remarks")
+            "ID", "Date", "Party", "Type", "Product", "Quantity", "Unit", "Rate", "Discount", "Taxable Value", "GST Amount", "Round Off",
+            "Amount", "Paid", "Due", "Payments", "Invoice#", "Vehicle#", "Remarks", "Cancelled")
         transactions.each { t ->
             sb << CsvEscaper.row(
                 t.id, t.transactionDate?.format(DATE), t.partyName, t.type?.name(), t.productName,
                 money(t.quantity), t.productUnit, money(t.rate), money(t.discountAmount),
-                money((t.amount ?: 0.0G) - (t.gstAmount ?: 0.0G)), money(t.gstAmount),
+                money((t.amount ?: 0.0G) - (t.gstAmount ?: 0.0G) - (t.roundOff ?: 0.0G)), money(t.gstAmount), money(t.roundOff),
                 money(t.amount), money(t.paidAmount), money(t.dueAmount), t.paymentHistory?.size() ?: 0,
-                t.invoiceNumber, t.vehicleNumber, t.remarks)
+                t.invoiceNumber, t.vehicleNumber, t.remarks, t.cancelled ? "Yes" : "")
         }
         return sb.toString()
     }

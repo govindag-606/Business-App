@@ -1,8 +1,11 @@
 package com.trading.app.service
 
 import com.trading.app.entity.ledger.InvoiceCounter
+import com.trading.app.repository.FirmRepository
 import com.trading.app.repository.InvoiceCounterRepository
+import com.trading.app.security.TenantContext
 import groovy.transform.PackageScope
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -15,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional
 class InvoiceSequenceService {
 
     @PackageScope final InvoiceCounterRepository invoiceCounterRepository
+    @Autowired FirmRepository firmRepository
 
     InvoiceSequenceService(InvoiceCounterRepository invoiceCounterRepository) {
         this.invoiceCounterRepository = invoiceCounterRepository
@@ -30,13 +34,18 @@ class InvoiceSequenceService {
         if (!financialYear?.trim()) {
             throw new IllegalArgumentException("Financial year is required to allocate an invoice sequence")
         }
-        def counter = invoiceCounterRepository.findByFinancialYearForUpdate(financialYear)
-            .orElseGet {
-                invoiceCounterRepository.save(new InvoiceCounter(financialYear: financialYear, counter: 0L))
-            }
+        def counter = invoiceCounterRepository.findByFinancialYearForUpdate(financialYear).orElseGet { firstOfYear(financialYear) }
         counter.counter = (counter.counter ?: 0L) + 1L
         invoiceCounterRepository.save(counter)
         return counter.counter
+    }
+
+    // There is no row to lock yet, so two first bills of a year would both add one: the firm's row is locked instead,
+    // and the second bill then finds the counter of the first.
+    private InvoiceCounter firstOfYear(String financialYear) {
+        firmRepository.findByIdForUpdate(TenantContext.getUserId())
+        return invoiceCounterRepository.findByFinancialYearForUpdate(financialYear)
+            .orElseGet { invoiceCounterRepository.save(new InvoiceCounter(financialYear: financialYear, counter: 0L)) }
     }
 
     /**

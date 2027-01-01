@@ -183,10 +183,9 @@ class AssetService {
 
     // Same rule as bills, payments, expenses and income: nothing dated in a closed year is added, changed or removed.
     private void requireOpenYear(Asset asset, String action, LocalDate... dates) {
-        List<String> closed = financialYearService.getClosedFinancialYears()
         dates.findAll { it != null }.each { d ->
             String fy = financialYearService.calculateFinancialYear(d)
-            if (closed.contains(fy)) {
+            if (financialYearService.isClosed(fy)) {
                 throw new ValidationException(
                     "Cannot ${action} asset '${asset.name}': ${d} falls in closed financial year ${fy}. " +
                     "Pass an adjustment in the current FY instead.")
@@ -231,7 +230,7 @@ class AssetService {
             throw new ValidationException("Disposal date cannot be before acquisition date.")
         }
         String disposalFy = financialYearService.calculateFinancialYear(disposedOn)
-        if (financialYearService.getClosedFinancialYears().contains(disposalFy)) {
+        if (financialYearService.isClosed(disposalFy)) {
             throw new ValidationException("Cannot dispose an asset in closed financial year ${disposalFy}.")
         }
         BigDecimal procAmount = proceeds ?: 0.0G

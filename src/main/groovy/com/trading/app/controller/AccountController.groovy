@@ -21,11 +21,14 @@ class AccountController {
 
     private final AccountService accountService
     private final com.trading.app.service.AccountTransferService accountTransferService
+    private final com.trading.app.service.LoanService loanService
 
     AccountController(AccountService accountService,
-                      com.trading.app.service.AccountTransferService accountTransferService) {
+                      com.trading.app.service.AccountTransferService accountTransferService,
+                      com.trading.app.service.LoanService loanService) {
         this.accountService = accountService
         this.accountTransferService = accountTransferService
+        this.loanService = loanService
     }
 
     @ModelAttribute("categories")
@@ -46,6 +49,7 @@ class AccountController {
     String accounts(Model model) {
         model.addAttribute("summary", accountService.getBalanceSummary())
         model.addAttribute("recentTransfers", accountTransferService.getRecentTransfers())
+        model.addAttribute("loanEntries", loanService.entries())
         return "accounts"
     }
 

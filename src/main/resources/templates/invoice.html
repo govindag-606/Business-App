@@ -32,6 +32,7 @@
         .company-info-label { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
         .title-block { text-align: right; }
         .invoice-title { font-size: 18px; font-weight: 700; letter-spacing: .08em; color: #4f46e5; }
+        .cancelled { font-size: 22px; font-weight: 700; letter-spacing: .12em; color: #b91c1c; border: 2px solid #b91c1c; border-radius: 6px; padding: 2px 12px; margin: 6px 0; display: inline-block; }
         .copy-label { font-size: 10px; font-weight: 600; letter-spacing: .06em; color: #71717a; margin-bottom: 12px; }
         .invoice-meta p { margin: 3px 0; }
         .invoice-meta-label { color: #71717a; }
@@ -74,7 +75,7 @@
         <button onclick="window.print()">Print</button>
     </div>
 
-    <div class="invoice-wrapper" th:each="copyNum : ${copyNumbers}">
+    <div class="invoice-wrapper" th:each="copyLabel : ${copyLabels}">
         <div class="invoice-header">
             <div class="company-info">
                 <div class="company-info-label" th:text="${firm.firmName}">M/S TRADING COMPANY</div>
@@ -87,7 +88,8 @@
             </div>
             <div class="title-block">
                 <div class="invoice-title">TAX INVOICE</div>
-                <div class="copy-label" th:text="${copyNum == 1 ? 'ORIGINAL FOR RECIPIENT' : (copyNum == 2 ? 'DUPLICATE FOR RECIPIENT' : 'TRIPLICATE FOR RECIPIENT')}"></div>
+                <div class="cancelled" th:if="${transaction.cancelled}">CANCELLED</div>
+                <div class="copy-label" th:text="${copyLabel}"></div>
                 <div class="invoice-meta">
                     <p><span class="invoice-meta-label">Invoice #:</span> <strong th:text="${invoice.invoiceNumber}"></strong></p>
                     <p><span class="invoice-meta-label">Invoice Date:</span> <span th:text="${#temporals.format(transaction.transactionDate, 'dd MMM yyyy')}"></span></p>
@@ -144,7 +146,7 @@
                     <td class="text-right">₹<span th:text="${invoice.amountFormatted}"></span></td>
                     <td class="text-right"><span th:text="${invoice.gstRateFormatted}"></span>%</td>
                     <td class="text-right">₹<span th:text="${invoice.taxAmountFormatted}"></span></td>
-                    <td class="text-right">₹<span th:text="${invoice.totalAmountFormatted}"></span></td>
+                    <td class="text-right">₹<span th:text="${invoice.lineTotalFormatted}"></span></td>
                 </tr>
             </tbody>
         </table>

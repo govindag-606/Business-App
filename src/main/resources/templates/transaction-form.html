@@ -151,6 +151,7 @@
                         <div class="stat-card rounded-lg bg-light">
                             <div class="stat-label">Total Amount</div>
                             <div class="stat-value" id="totalAmount">₹0.00</div>
+                            <div class="stat-sub" id="roundOffNote"></div>
                         </div>
                         <div class="stat-card rounded-lg bg-light">
                             <div class="stat-label">Paid Amount</div>
@@ -198,7 +199,7 @@
                                 <div class="form-text" th:if="${invoiceSequencePreview != null}">
                                     <i data-lucide="receipt" class="icon-sm"></i>
                                     Next invoice number will be <strong th:text="${invoiceSequencePreview}">2026-27/1</strong>
-                                    (gaps may occur if transactions are deleted).
+                                    (a cancelled bill keeps its number).
                                 </div>
                             </div>
                         </div>
@@ -324,13 +325,13 @@
 
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <a th:href="@{/transactions}" class="btn btn-ghost">Cancel</a>
-                <button type="submit" class="btn btn-primary btn-lg" id="submitBtn"><i data-lucide="check"></i> Create Transaction</button>
+                <button type="submit" th:if="${canEdit}" class="btn btn-primary btn-lg" id="submitBtn"><i data-lucide="check"></i> Create Transaction</button>
             </div>
         </form>
 
         <script>
             // State variables
-            window.currentStock = 0;
+            window.currentStock = null;      // null = not known (yet); the server checks the stock in any case
             let stockUnit = 'KG';
             let partyAdvance = 0;
             // Helper to format currency
@@ -361,6 +362,7 @@
 
                 if (isWalkIn) {
                     typeSelect.innerHTML = '<option value="SALE" selected>Sale (Walk-in)</option>';
+                    onTypeChange();
                 } else {
                     updateTransactionType();
                 }
@@ -410,8 +412,11 @@ function loadProductStock() {
         return;
     }
 
+    window.currentStock = null;     // and no limit of the product picked before
+    document.getElementById('quantity').removeAttribute('max');
+    document.getElementById('quantityMessage')?.remove();
     fetch(`/api/products/${productId}/stock`)
-        .then(response => response.json())
+        .then(response => response.ok ? response.json() : Promise.reject(response.status))
         .then(data => {
             window.currentStock = data.quantity || 0;
             stockUnit = data.unit || 'KG';
@@ -475,6 +480,8 @@ function loadProductStock() {
                 updateAmounts();
             }
 
+            let billAmount = 0;      // what the bill will be saved with; the check before saving uses it too
+
             // Update total, paid, due amounts and validate stock
             function updateAmounts() {
                 const quantity = parseFloat(document.getElementById('quantity').value) || 0;
@@ -488,8 +495,13 @@ function loadProductStock() {
                 const amountInput = document.getElementById('amountReceivedNow');
                 const paid = parseFloat(amountInput.value) || 0;
 
-                const total = Math.max(0, quantity * rate - discount + gst);
+                const exact = Math.round((Math.max(0, quantity * rate - discount) + gst) * 100) / 100;
+                const isSale = document.getElementById('type').value === 'SALE';
+                const total = isSale && Math.round(exact) > 0 ? Math.round(exact) : exact;
                 const due = total - paid;
+                billAmount = total;
+                document.getElementById('roundOffNote').textContent =
+                    total === exact ? '' : 'Rounded from ' + formatCurrency(exact);
 
                 document.getElementById('totalAmount').textContent = formatCurrency(total);
                 document.getElementById('paidAmount').textContent = formatCurrency(paid);
@@ -510,7 +522,7 @@ function loadProductStock() {
                 const type = document.getElementById('type').value;
                 if (type === 'SALE') {
                     const stockAvailable = window.currentStock;
-                    if (quantity > stockAvailable) {
+                    if (stockAvailable !== null && quantity > stockAvailable) {
                         document.getElementById('availableStock').classList.add('stock-error');
                         document.getElementById('availableStock').classList.remove('stock-available');
                     } else {
@@ -574,7 +586,6 @@ function loadProductStock() {
                 updateAmounts();
             });
         </script>
-    </div>
 
         <script>
 /**
@@ -597,7 +608,9 @@ function validateTransactionForm(formId) {
     const fromAdvance = document.getElementById('paymentSource')?.value === 'ADVANCE';
     
     // Validation rules (mirrors backend InputValidator)
-    if (!party) {
+    if (document.getElementById('customerModeWalkIn').checked) {
+        if (!document.getElementById('customerName').value.trim()) errors.push("Customer name is required for a walk-in sale");
+    } else if (!party) {
         errors.push("Party must be selected");
     }
 
@@ -619,7 +632,7 @@ function validateTransactionForm(formId) {
         errors.push("Rate must be greater than zero");
     }
 
-    const amount = Math.max(0, quantity * rate - discount);
+    const amount = billAmount;
     if (amount <= 0) {
         errors.push("Amount must be greater than zero");
     }
@@ -636,8 +649,8 @@ function validateTransactionForm(formId) {
 
     // Stock validation for SALE
     if (type === 'SALE') {
-        const stockAvailable = window.currentStock || 0;
-        if (quantity > stockAvailable) {
+        const stockAvailable = window.currentStock;
+        if (stockAvailable !== null && quantity > stockAvailable) {
             errors.push(`Insufficient stock! Available: ${stockAvailable}, Requested: ${quantity}`);
         }
     }
@@ -686,6 +699,7 @@ function displayValidationErrors(errors) {
 }
 
         </script>
+    </div>
 
     </body>
 </html>

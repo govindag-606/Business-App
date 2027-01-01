@@ -14,11 +14,18 @@ import jakarta.persistence.LockModeType
 interface InventoryRepository extends JpaRepository<Inventory, Long> {
     Inventory findByProduct(Product product)
 
+    // Only the number: loading the row here would leave an old copy in the way when it is locked and changed later on.
+    @Query("SELECT i.quantity FROM Inventory i WHERE i.product = :product")
+    BigDecimal findQuantity(@Param("product") Product product)
+
     /**
      * Get all inventory items
      */
     @EntityGraph(attributePaths = ["product"])   // one join, not one select per product
     List<Inventory> findAll()
+
+    @EntityGraph(attributePaths = ["product"])
+    List<Inventory> findByStockValueIsNull()
 
     @EntityGraph(attributePaths = ["product"])
     List<Inventory> findByProductIdIn(Collection<Long> productIds)

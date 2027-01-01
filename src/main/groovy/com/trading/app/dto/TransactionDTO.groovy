@@ -25,6 +25,8 @@ class TransactionDTO implements Serializable {
     BigDecimal discountAmount
     BigDecimal amount
     BigDecimal gstAmount       // single-line GST included in amount (Transaction.applyProductGst)
+    BigDecimal roundOff        // paise added or taken off a sale, included in amount; empty on bills from before V12
+    boolean cancelled          // keeps its number, counts for nothing
     TransactionType type
     TransactionCategory transactionCategory
     BigDecimal paidAmount
@@ -65,6 +67,8 @@ class TransactionDTO implements Serializable {
         this.discountAmount = txn.discountAmount ?: 0.0G
         this.amount = txn.amount
         this.gstAmount = txn.gstAmount ?: 0.0G
+        this.roundOff = txn.roundOff
+        this.cancelled = txn.cancelledAt != null
         this.type = txn.type
         this.transactionCategory = txn.transactionCategory
         this.paidAmount = txn.paidAmount

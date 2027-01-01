@@ -2,8 +2,10 @@ package com.trading.app.config
 
 import com.trading.app.entity.User
 import com.trading.app.repository.*
+import com.trading.app.security.TenantContext
 import com.trading.app.service.AccountService
 import com.trading.app.service.ChartOfAccountsSeeder
+import com.trading.app.service.InventoryService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -34,6 +36,7 @@ class StartupSeed implements CommandLineRunner {
     @Autowired PasswordEncoder          passwordEncoder
     @Autowired JdbcTemplate             jdbc
     @Autowired ChartOfAccountsSeeder    chartOfAccountsSeeder
+    @Autowired InventoryService         inventoryService
     @Value('${app.admin.username:admin}')  String adminUsername
     @Value('${app.admin.password:}')       String adminPassword
 
@@ -46,6 +49,7 @@ class StartupSeed implements CommandLineRunner {
         backfillAccountCategory()
         migrateLedgerTypeToNull()
         chartOfAccountsSeeder.seedForAllFirmUsers()
+        fillEmptyStockValues()
         logRowCounts()
     }
 
@@ -149,6 +153,22 @@ class StartupSeed implements CommandLineRunner {
                 log.warn("============================================================")
             } else {
                 log.info("Seeded ADMIN user '{}' (change password after first login)", adminUsername)
+            }
+        }
+    }
+
+    // V12 empties every stock value, in this database and in an older backup that is restored: it is worked out from the
+    // bills once here, and not only at a product's next bill.
+    void fillEmptyStockValues() {
+        Long caller = TenantContext.getUserId()
+        jdbc.queryForList("SELECT DISTINCT i.firm_id FROM inventory i JOIN firm f ON f.id = i.firm_id WHERE i.stock_value IS NULL AND f.deleted_at IS NULL", Long).each { Long firmId ->
+            try {
+                TenantContext.setUserId(firmId)
+                inventoryService.fillEmptyStockValues()
+            } catch (Exception e) {
+                log.warn("Stock values of firm {} not brought up to date; the next start tries again: {}", firmId, e.message)
+            } finally {
+                caller == null ? TenantContext.clear() : TenantContext.setUserId(caller)
             }
         }
     }

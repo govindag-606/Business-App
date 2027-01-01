@@ -9,10 +9,13 @@ import com.trading.app.entity.ledger.JournalEntry
 import com.trading.app.entity.ledger.VoucherType
 import com.trading.app.exception.ValidationException
 import com.trading.app.repository.AccountRepository
+import com.trading.app.repository.CreditDebitNoteRepository
 import com.trading.app.repository.InventoryRepository
 import com.trading.app.repository.JournalEntryRepository
 import com.trading.app.repository.JournalLineRepository
 import com.trading.app.repository.TransactionRepository
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
@@ -23,6 +26,8 @@ import java.time.LocalDate
 @Service
 class InventoryService {
 
+    private static final Logger log = LoggerFactory.getLogger(InventoryService.class)
+
     @PackageScope final InventoryRepository inventoryRepository
     @PackageScope final TransactionRepository transactionRepository
     @PackageScope final com.trading.app.repository.InvoiceLineItemRepository invoiceLineItemRepository
@@ -32,6 +37,8 @@ class InventoryService {
     // @Lazy: FinancialYearService sits higher in the service graph; avoids a constructor cycle.
     @Autowired @Lazy FinancialYearService financialYearService
     @Autowired JournalLineRepository journalLineRepository
+    @Autowired CreditDebitNoteRepository noteRepository
+    @Autowired @Lazy InventoryService self      // one database transaction per product
 
     InventoryService(InventoryRepository inventoryRepository,
                      TransactionRepository transactionRepository,
@@ -54,6 +61,7 @@ class InventoryService {
      * takes out quantity × (value on hand / quantity on hand). Whatever is left is exactly what the Inventory ledger
      * holds, so the Stock page and the balance sheet cannot drift apart, and correcting a purchase also corrects the
      * cost of the sales made after it. Sales of a closed year keep the cost they were closed with.
+     * Goods returned with a credit or debit note go back at the value their own bill moved them at.
      *
      * @param closedBefore closedYearCosts taken before the change, where a change can reach into a closed year
      * @throws ValidationException if more would be sold than was ever bought, whichever screen caused it
@@ -85,7 +93,7 @@ class InventoryService {
     }
 
     /**
-     * Cost of each sale of a closed year, worked out from the bills as they stand. Take it before a change and hand it to
+     * Cost of each sale and return of a closed year, worked out from the bills as they stand. Take it before a change and hand it to
      * recalculate: a different answer means the change reaches into the closed year, and it is refused.
      */
     Map<String, BigDecimal> closedYearCosts(Product product) {
@@ -97,39 +105,52 @@ class InventoryService {
         List<Map> moves = movementsOf(product)
         BigDecimal quantity = product.openingStock ?: 0.0G
         BigDecimal value    = money(quantity * (product.openingStockRate ?: 0.0G))
-        List<String> closedYears = financialYearService.getClosedFinancialYears()
         Map<String, List> posted = postedCosts(moves.findAll { it.ref }*.ref)
         Map<String, BigDecimal> closedCosts = [:]
+        Map<String, Boolean> closedYear = [:].withDefault { String year -> financialYearService.isClosed(year) }
 
-        // A sale dated before its stock arrived waits, and is costed when enough has come in.
-        List<Map> waiting = []
-        Closure takeOut = { Map sale ->
-            BigDecimal cost = (value * sale.quantity).divide(quantity, 20, RoundingMode.HALF_UP)
-            sale.closed = sale.ref != null && closedYears.contains(sale.year)
-            if (sale.closed) {
-                closedCosts[sale.ref as String] = money(cost)
-                cost = posted[sale.ref]?.get(1) ?: 0.0G
+        Closure move = { Map m ->
+            BigDecimal average = m.incoming ? null : (value * m.quantity).divide(quantity, 20, RoundingMode.HALF_UP)
+            BigDecimal worth = m.of ? returnedValue(m) : (m.incoming ? m.value : average)
+            if (m.of && !m.incoming && worth > value) worth = average       // most of that purchase is sold: never below zero
+            if (m.ref && closedYear[m.year as String]) {
+                m.closed = true
+                closedCosts[m.ref as String] = money(worth)
+                worth = posted[m.ref]?.get(1) ?: 0.0G
             }
-            quantity -= sale.quantity
-            BigDecimal left = quantity.signum() == 0 && !sale.closed && value.signum() > 0 ? 0.0G : value - cost
+            quantity += m.incoming ? m.quantity : -m.quantity
+            BigDecimal before = value
+            value += m.incoming ? worth : -worth
+            if (!m.incoming && quantity.signum() == 0 && !m.closed && before.signum() > 0) value = 0.0G
             // Only the posted cost is in paise; the value keeps its fractions, so one sale of 10 costs the same as two of 5.
-            sale.cost = money(value) - money(left)
-            value     = left
+            m.cost = m.incoming ? money(value) - money(before) : money(before) - money(value)
         }
+        // A sale dated before its stock arrived waits, and is costed when enough has come in; goods returned from it wait with it.
+        Closure ready = { Map m -> m.incoming ? (!m.of || m.of.cost != null) : m.quantity <= quantity }
+        List<Map> waiting = []
         moves.each { Map m ->
-            if (m.incoming) {
-                quantity += m.quantity
-                value    += m.value
-                waiting = waiting.findAll { Map sale -> if (sale.quantity > quantity) return true; takeOut(sale); return false }
-            } else if (m.quantity > quantity) waiting << m
-            else takeOut(m)
+            waiting << m
+            for (Map next = waiting.find(ready); next != null; next = waiting.find(ready)) {
+                waiting.removeElement(next)
+                move(next)
+            }
         }
         return [moves: moves, quantity: quantity, value: value, waiting: waiting, posted: posted, closedCosts: closedCosts]
     }
 
+    // The returned part of what the bill itself put into or took out of stock. Counted from the first return on, so that
+    // returning everything in any number of notes gives back exactly what the bill moved.
+    private static BigDecimal returnedValue(Map note) {
+        Map bill = note.of
+        BigDecimal before = bill.returned ?: 0.0G
+        bill.returned = before + note.quantity
+        Closure part = { BigDecimal q -> money((bill.cost * q).divide(bill.quantity, 20, RoundingMode.HALF_UP)) }
+        return part(bill.returned) - part(before)
+    }
+
     private static BigDecimal money(BigDecimal amount) { amount.setScale(2, RoundingMode.HALF_UP) }
 
-    // Every purchase and sale of the product, oldest first. ref = its cost voucher (bills only; no screen creates line items).
+    // Every purchase, sale and return of the product, oldest first. ref = its cost voucher (no screen creates line items).
     private List<Map> movementsOf(Product product) {
         Closure move = { Long id, def date, TransactionType type, BigDecimal quantity, BigDecimal rate, BigDecimal discount, String number, String year, String ref ->
             boolean incoming = type == TransactionType.PURCHASE
@@ -140,11 +161,16 @@ class InventoryService {
             move(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], "cogs:${r[0]}" as String)
         }
         if (invoiceLineItemRepository.count() > 0L) TransactionType.values().each { type ->
-            invoiceLineItemRepository.findByProductIdAndTransactionType(product.id, type).each {
+            invoiceLineItemRepository.findByProductIdAndTransactionType(product.id, type).findAll { it.transaction.cancelledAt == null }.each {
                 moves << move(it.transaction.id, it.transaction.transactionDate, type, it.quantity, it.rate, it.discountAmount, null, null, null)
             }
         }
-        return moves.sort { a, b -> a.date <=> b.date ?: a.id <=> b.id }
+        Map<Long, Map> bills = moves.collectEntries { [it.id, it] }
+        noteRepository.findReturns(product.id).each { Object[] r ->
+            Map bill = bills[r[3] as Long]
+            moves << [id: r[0], date: r[1], incoming: !bill.incoming, quantity: r[2], of: bill, number: r[4], year: r[5], ref: "stockReturn:${r[0]}" as String]
+        }
+        return moves.sort { a, b -> a.date <=> b.date ?: (a.of ? 1 : 0) <=> (b.of ? 1 : 0) ?: a.id <=> b.id }
     }
 
     /** cost voucher reference → [date, amount] as posted now. */
@@ -154,15 +180,19 @@ class InventoryService {
         return posted
     }
 
-    //   Dr Cost of Goods Sold (EXPENSE) / Cr Inventory (ASSET); only vouchers whose amount or date changed are touched.
-    private void postCosts(List<Map> sales, Map<String, List> posted) {
-        def changed = sales.findAll { Map s ->
+    //   sale                 Dr Cost of Goods Sold / Cr Inventory
+    //   customer's return    Dr Inventory / Cr Cost of Goods Sold
+    //   return to supplier   Dr Purchases / Cr Inventory (the note credits Purchases with what the supplier gives back)
+    // Only vouchers whose amount or date changed are touched.
+    private void postCosts(List<Map> moved, Map<String, List> posted) {
+        def changed = moved.findAll { Map s ->
             def now = posted[s.ref]
             now == null ? s.cost > 0 : (now[0] != s.date || now[1].compareTo(s.cost) != 0)
         }
         if (changed.isEmpty()) return
         journalService.chartOfAccountsSeeder.ensureSeededForCurrentTenant()
         Account cogs      = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Cost of Goods Sold")
+        Account purchases = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Purchases")
         Account inventory = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Inventory")
         Map<String, JournalEntry> vouchers = [:]
         changed.findAll { posted[it.ref] }*.ref.collate(1000).each { part -> journalEntryRepository.findWithLinesBySourceRefIn(part).each { vouchers[it.sourceRef] = it } }
@@ -172,16 +202,19 @@ class InventoryService {
                 if (voucher) journalEntryRepository.delete(voucher)
                 return
             }
-            String narration = "COGS for sale ${s.number ?: ('#' + s.id)} @ ₹${s.cost.divide(s.quantity, 2, RoundingMode.HALF_UP)}/unit"
+            String narration = "${s.of ? 'Goods returned,' : 'COGS for sale'} ${s.number ?: ('#' + s.id)} @ ₹${s.cost.divide(s.quantity, 2, RoundingMode.HALF_UP)}/unit"
             if (voucher) {
                 voucher.entryDate = s.date
                 voucher.narration = narration
                 voucher.lines.each { if (it.debit > 0) it.debit = s.cost else it.credit = s.cost }
                 journalEntryRepository.save(voucher)
-            } else journalService.post(
-                VoucherType.JOURNAL, s.date, narration,
-                [ journalService.debit(cogs, s.cost), journalService.credit(inventory, s.cost) ],
-                null, s.ref as String, s.year)
+            } else {
+                Account from = s.incoming ? cogs : inventory, to = s.incoming ? inventory : (s.of ? purchases : cogs)
+                journalService.post(
+                    VoucherType.JOURNAL, s.date, narration,
+                    [ journalService.debit(to, s.cost), journalService.credit(from, s.cost) ],
+                    null, s.ref as String, s.year)
+            }
         }
     }
 
@@ -249,7 +282,7 @@ class InventoryService {
 
     BigDecimal getQuantity(Product product) {
         if (product == null) return 0.0
-        inventoryRepository.findByProduct(product)?.quantity ?: 0.0
+        inventoryRepository.findQuantity(product) ?: 0.0
     }
 
     // Max quantity available for a brand-new sale.
@@ -257,17 +290,26 @@ class InventoryService {
         getQuantity(product)
     }
 
-    // Max quantity available when editing an existing sale (excluding the transaction being edited).
-    BigDecimal availableForEditSale(Product product, Long excludeTransactionId) {
+    // Max quantity available when editing an existing sale: what is on hand and what that sale itself took out.
+    BigDecimal availableForEditSale(Product product, Long editedTransactionId) {
         if (product == null) return 0.0
-        def purchases  = transactionRepository.findByProductIdAndType(product.id, TransactionType.PURCHASE)
-        def allSales   = transactionRepository.findByProductIdAndType(product.id, TransactionType.SALE)
+        def edited = transactionRepository.findById(editedTransactionId).orElse(null)
+        boolean ownGoods = edited?.type == TransactionType.SALE && edited.product?.id == product.id && edited.cancelledAt == null
+        return getQuantity(product) + (ownGoods ? edited.quantity : 0.0G)
+    }
 
-        BigDecimal openingQty      = product.openingStock ?: 0.0
-        BigDecimal totalPurchases  = purchases.sum { it.quantity } ?: 0.0
-        BigDecimal otherSales      = allSales.findAll { it.id != excludeTransactionId }.sum { it.quantity } ?: 0.0
-
-        return [openingQty + totalPurchases - otherSales, 0.0].max()
+    /**
+     * Work out the stock of the signed-in firm again wherever its value is empty: after the update that emptied it, and
+     * after a backup from before it. A product whose bills do not add up keeps quantity × average price and is named in the log.
+     */
+    void fillEmptyStockValues() {
+        inventoryRepository.findByStockValueIsNull().each { Inventory row ->
+            try {
+                self.recalculate(row.product)
+            } catch (ValidationException e) {
+                log.warn("Stock value of product {} not brought up to date: {}", row.product?.id, e.message)
+            }
+        }
     }
 
     @Transactional(readOnly = true)

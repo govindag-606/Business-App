@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.ledger.NoteType
+import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.exception.ValidationException
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
@@ -52,7 +53,9 @@ class CreditDebitNoteController {
         // Hide the internal walk-in party from the dropdown — a credit/debit note needs a named,
         // trackable party (walk-in customers have no identity to settle against).
         model.addAttribute("parties", partyRepository.findAll().findAll { !it.isWalkIn })
-        model.addAttribute("transactions", transactionRepository.findAll())
+        def side = resolved == NoteType.CREDIT ? TransactionType.SALE : TransactionType.PURCHASE
+        model.addAttribute("transactions", transactionRepository.findAllByOrderByTransactionDateDesc()
+            .findAll { it.type == side && it.amount > it.notedAmount })      // a cancelled bill has amount 0
         model.addAttribute("originalTransactionId", originalTransactionId)
         model.addAttribute("today", LocalDate.now())
         return "credit-debit-note-form"
@@ -66,6 +69,7 @@ class CreditDebitNoteController {
                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate noteDate,
                   @RequestParam BigDecimal amount,
                   @RequestParam String reason,
+                  @RequestParam(required = false) BigDecimal quantity,
                   RedirectAttributes redirectAttributes) {
         try {
             def note = noteService.createNote(
@@ -74,7 +78,8 @@ class CreditDebitNoteController {
                 partyId,
                 noteDate,
                 amount,
-                reason
+                reason,
+                quantity
             )
             redirectAttributes.addFlashAttribute("success", "Note ${note.noteNumber} created.")
         } catch (ValidationException | IllegalArgumentException e) {

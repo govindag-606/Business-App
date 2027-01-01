@@ -15,8 +15,8 @@ import org.springframework.transaction.annotation.Transactional
  * standard voucher mapping used by JournalService. The user never sees most
  * of these in dashboards — they live under Accountant Tools → Chart of Accounts.
  *
- * Idempotent: `seedForUser(id)` is a no-op if that firm already has a system
- * account named "Capital A/c" (the sentinel). Safe to re-run on every startup
+ * Idempotent: `seedForUser(id)` is a no-op if that firm already has the system
+ * account added last (the sentinel), so a firm seeded earlier gets the new ones. Safe to re-run on every startup
  * and on firm-user creation.
  *
  * Uses JdbcTemplate / native SQL — admin creating a firm user doesn't have
@@ -61,7 +61,7 @@ class ChartOfAccountsSeeder {
         [AccountCategory.LIABILITY, "Customer Advances"],
         [AccountCategory.LIABILITY, "GST Output"],
 
-        // Equity — proprietor (Capital A/c is the sentinel for idempotency).
+        // Equity — proprietor.
         // Opening Balance Equity: contra account for historical pre-app balances (loans
         // already owed, bank/cash balances at app-start). Keeps Capital A/c pure for
         // true owner contributions recorded via OWNER_CAPITAL income.
@@ -88,10 +88,12 @@ class ChartOfAccountsSeeder {
         [AccountCategory.EXPENSE,   "Interest Paid"],
         [AccountCategory.EXPENSE,   "Discount Given"],
         [AccountCategory.EXPENSE,   "Misc Expenses"],
-        [AccountCategory.EXPENSE,   "Loss on Sale of Assets"]
+        [AccountCategory.EXPENSE,   "Loss on Sale of Assets"],
+        // Paise by which a sale was rounded to whole rupees; either side.
+        [AccountCategory.EXPENSE,   "Round Off"]
     ]
 
-    private static final String SENTINEL_NAME = "Capital A/c"
+    private static final String SENTINEL_NAME = SEEDED_ACCOUNTS.last()[1]
 
     /** Seed for the current tenant if not already seeded. Called from dual-write entry
      *  points so chart accounts are guaranteed present at post time — covers tests and
@@ -123,10 +125,10 @@ class ChartOfAccountsSeeder {
             AccountCategory category = (AccountCategory) row[0]
             String          name     = (String)          row[1]
 
-            // Skip rows that happen to already exist (admin may have added a
-            // user-created account with the same name before upgrade).
+            // Only system rows count: postings look for those, so a bank account the firm itself
+            // named "Rent" or "Round Off" cannot stand in for one.
             int already = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM account WHERE firm_id = ? AND name = ?",
+                "SELECT COUNT(*) FROM account WHERE firm_id = ? AND is_system = TRUE AND name = ?",
                 Integer, firmId, name
             )
             if (already > 0) return

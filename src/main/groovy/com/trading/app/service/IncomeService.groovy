@@ -63,8 +63,7 @@ class IncomeService {
             income.financialYear = financialYearService.calculateFinancialYear(income.incomeDate)
         }
 
-        List<String> closedYears = financialYearService.getClosedFinancialYears()
-        if (closedYears.contains(income.financialYear)) {
+        if (financialYearService.isClosed(income.financialYear)) {
             throw new ValidationException(
                 "Cannot record income in closed financial year ${income.financialYear}. " +
                 "To record corrections, use adjustment entries."
@@ -118,7 +117,7 @@ class IncomeService {
     Income updateIncome(Long id, Income updates) {
         def existing = incomeRepository.findById(id)
             .orElseThrow { new InvalidTransactionException("Income not found: ${id}") }
-        if (existing.closedAt != null) {
+        if (financialYearService.isClosed(existing.financialYear)) {
             throw new ValidationException(
                 "Cannot edit income from closed financial year ${existing.financialYear}."
             )
@@ -140,7 +139,7 @@ class IncomeService {
         existing.remarks          = updates.remarks
         existing.account          = updates.account
         existing.financialYear    = financialYearService.calculateFinancialYear(existing.incomeDate)
-        if (financialYearService.getClosedFinancialYears().contains(existing.financialYear)) {
+        if (financialYearService.isClosed(existing.financialYear)) {
             throw new ValidationException(
                 "Cannot move income to closed financial year ${existing.financialYear}."
             )
@@ -153,7 +152,7 @@ class IncomeService {
     void deleteIncome(Long id) {
         def income = incomeRepository.findById(id)
             .orElseThrow { new InvalidTransactionException("Income not found: $id") }
-        if (income.closedAt != null) {
+        if (financialYearService.isClosed(income.financialYear)) {
             throw new ValidationException(
                 "Cannot delete income from closed financial year ${income.financialYear}. " +
                 "To record corrections, use adjustment entries."

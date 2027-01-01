@@ -53,6 +53,18 @@ class CreditDebitNote {
     @Column(nullable = false, precision = 18, scale = 2)
     BigDecimal amount = 0.0
 
+    // Parts of amount, worked out from the bill when the note is made. Notes made before 2027 carry 0.
+    @Column(name = "gst_amount", nullable = false)
+    BigDecimal gstAmount = 0.0
+
+    @Column(name = "round_off", nullable = false)
+    BigDecimal roundOff = 0.0
+
+    /** Goods that came back from the customer or went back to the supplier; 0 = only the price was corrected. */
+    @DecimalMin(value = "0", message = "Returned quantity cannot be negative")
+    @Column(nullable = false)
+    BigDecimal quantity = 0.0
+
     @NotBlank(message = "Reason is required")
     @Size(min = 3, max = 500)
     @Column(nullable = false, length = 500)

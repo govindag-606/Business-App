@@ -82,7 +82,7 @@ class BillImportService {
         
         if (draft.partyId) {
             // Party is matched: check for exact duplicate (same invoice + same party)
-            def dupes = transactionRepository.findByInvoiceNumberAndPartyId(
+            def dupes = transactionRepository.findByCancelledAtIsNullAndInvoiceNumberAndPartyId(
                 draft.invoiceNumber.trim(), draft.partyId)
             if (!dupes.isEmpty()) {
                 draft.duplicateOfTransactionId = dupes[0].id
@@ -91,7 +91,7 @@ class BillImportService {
         }
         
         // Also warn if same invoice exists for ANY party (could be duplicate with wrong party match)
-        def allWithInvoice = transactionRepository.findByInvoiceNumber(draft.invoiceNumber.trim())
+        def allWithInvoice = transactionRepository.findByCancelledAtIsNullAndInvoiceNumber(draft.invoiceNumber.trim())
         if (!allWithInvoice.isEmpty()) {
             def partyName = allWithInvoice[0].party?.name ?: "unknown"
             draft.warnings << "Invoice number '${draft.invoiceNumber}' already exists (for party: ${partyName}). Verify this is not a duplicate."

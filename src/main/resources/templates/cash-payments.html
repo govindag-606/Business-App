@@ -20,7 +20,7 @@
                 <div class="page-subtitle">Money received from and paid to parties</div>
             </div>
             <div class="page-actions">
-                <a th:href="@{/cash-payments/new}" class="btn btn-primary">
+                <a th:if="${canEdit}" th:href="@{/cash-payments/new}" class="btn btn-primary">
                     <i data-lucide="plus"></i> New Payment
                 </a>
             </div>
@@ -61,7 +61,7 @@
                                 <div class="cp-remarks text-truncate text-muted" th:text="${payment.remarks}" th:title="${payment.remarks}"></div>
                             </td>
                             <td class="text-end">
-                                <form method="post" th:action="@{/cash-payments/{id}/delete(id=${payment.id})}" style="display:inline"
+                                <form th:if="${canDelete}" method="post" th:action="@{/cash-payments/{id}/delete(id=${payment.id})}" style="display:inline"
                                       onsubmit="return confirm('Delete this payment? The account and party balances will be corrected.');">
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i data-lucide="trash-2"></i></button>
                                 </form>

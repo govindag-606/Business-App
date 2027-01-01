@@ -106,7 +106,7 @@ class TradeCases {
             eq 1600, book('Inventory') - 5000, 'stock cost net of discount'
             def sale = tx(ok(sell(b, p, 10, 120, discount: 100))); eq 110, sale.gstAmount, 'GST'; eq 300, profit(), 'profit'
         }
-        check('TX-08') { shop(18); def sale = tx(ok(sell(b, r, 3, 33.33))); eq 18.00, sale.gstAmount, 'GST'; eq 117.99, sale.amount, 'bill' }
+        check('TX-08') { shop(18); def sale = tx(ok(sell(b, r, 3, 33.33))); eq 18.00, sale.gstAmount, 'GST'; eq 118, sale.amount, 'bill, rounded to the rupee as printed'; eq 0.01, sale.roundOff, 'round-off' }
         check('TX-09') { shop(0); eq 800, tx(ok(sell(b, r, 10, 80))).amount, 'bill'; eq 0, book('GST Output'), 'GST' }
         check('TX-10') {
             shop(); def w = ok(sell(null, r, 1, 100, customer: 'Passer By', paid: 105)); expect tx(w).customerName == 'Passer By', 'typed name'

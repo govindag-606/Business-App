@@ -6,7 +6,7 @@
     <div class="mx-auto" style="max-width: 640px;">
         <div class="page-header">
             <div>
-                <h1>Loan Repayment</h1>
+                <h1 th:text="${entry == null ? 'Loan Repayment' : 'Correct Loan Repayment'}">Loan Repayment</h1>
                 <div class="page-subtitle">Record an EMI or lump-sum repayment. Enter principal and interest separately so P&amp;L shows interest correctly.</div>
             </div>
         </div>
@@ -14,19 +14,20 @@
         <div class="card">
             <div class="card-body">
                 <form method="post" action="/loan-repay">
+                    <input type="hidden" name="entry" th:if="${entry != null}" th:value="${entry.id}">
                     <div class="row">
                         <div class="col-12 col-md-6 mb-3">
                             <label class="form-label">Loan account *</label>
                             <select name="loanAccountId" class="form-select" required>
                                 <option value="">Choose loan...</option>
-                                <option th:each="a : ${liabilityAccounts}" th:value="${a.id}" th:text="${a.accountHolderName}"></option>
+                                <option th:each="a : ${liabilityAccounts}" th:value="${a.id}" th:text="${a.accountHolderName}" th:selected="${a.id == entry?.get('loan')?.id}"></option>
                             </select>
                         </div>
                         <div class="col-12 col-md-6 mb-3">
                             <label class="form-label">Paid from (bank/cash) *</label>
                             <select name="bankAccountId" class="form-select" required>
                                 <option value="">Choose account...</option>
-                                <option th:each="a : ${bankAccounts}" th:value="${a.id}" th:text="${a.accountHolderName}"></option>
+                                <option th:each="a : ${bankAccounts}" th:value="${a.id}" th:text="${a.accountHolderName}" th:selected="${a.id == entry?.get('bank')?.id}"></option>
                             </select>
                         </div>
                     </div>
@@ -34,11 +35,11 @@
                     <div class="row">
                         <div class="col-6 mb-3">
                             <label class="form-label">Principal (₹) *</label>
-                            <input type="number" step="0.01" min="0" name="principal" class="form-control form-control-lg" required>
+                            <input type="number" step="0.01" min="0" name="principal" class="form-control form-control-lg" th:value="${entry?.principal}" required>
                         </div>
                         <div class="col-6 mb-3">
                             <label class="form-label">Interest (₹)</label>
-                            <input type="number" step="0.01" min="0" name="interest" class="form-control form-control-lg" value="0">
+                            <input type="number" step="0.01" min="0" name="interest" class="form-control form-control-lg" th:value="${entry == null ? '0' : entry.interest}">
                             <div class="form-text">Goes to Interest Paid on P&amp;L.</div>
                         </div>
                     </div>
@@ -46,18 +47,18 @@
                     <div class="row">
                         <div class="col-12 col-md-6 mb-3">
                             <label class="form-label">Payment date</label>
-                            <input type="date" name="paymentDate" class="form-control">
-                            <div class="form-text">Blank = today.</div>
+                            <input type="date" name="paymentDate" class="form-control" th:value="${entry?.date}" th:required="${entry != null}">
+                            <div class="form-text" th:if="${entry == null}">Blank = today.</div>
                         </div>
                         <div class="col-12 col-md-6 mb-3">
                             <label class="form-label">Note</label>
-                            <input type="text" name="remarks" class="form-control" placeholder="e.g. Oct EMI">
+                            <input type="text" name="remarks" maxlength="500" class="form-control" th:value="${entry?.remarks}" placeholder="e.g. Oct EMI">
                         </div>
                     </div>
 
                     <div class="d-flex justify-content-end gap-2 mt-2">
                         <a th:href="@{/accounts}" class="btn btn-ghost">Cancel</a>
-                        <button type="submit" class="btn btn-primary"><i data-lucide="check"></i> Record Repayment</button>
+                        <button type="submit" th:if="${canEdit}" class="btn btn-primary"><i data-lucide="check"></i> <span th:text="${entry == null ? 'Record Repayment' : 'Save correction'}"></span></button>
                     </div>
                 </form>
             </div>

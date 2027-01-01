@@ -54,7 +54,7 @@ class AccountTransferService {
 
         LocalDate effectiveDate = transferDate ?: LocalDate.now()
         String fy = financialYearService.calculateFinancialYear(effectiveDate)
-        if (financialYearService.getClosedFinancialYears().contains(fy)) {
+        if (financialYearService.isClosed(fy)) {
             throw new com.trading.app.exception.ValidationException("Cannot record a transfer in closed financial year ${fy}.")
         }
 
@@ -74,8 +74,8 @@ class AccountTransferService {
 
     // Phase 1b dual-write: mirror the transfer as a balanced JournalEntry.
     //   Dr toAccount / Cr fromAccount — CASH ↔ BANK contra only.
-    //   Loan moves are rejected above and go through LoanRepaymentController /
-    //   LoanReceiptController instead (interest split / drawdown).
+    //   Loan moves are rejected above and go through LoanService
+    //   instead (interest split / drawdown).
     private void postJournalForTransfer(AccountTransfer transfer) {
         def lines = [
             journalService.debit (transfer.toAccount,   transfer.amount),
@@ -102,7 +102,7 @@ class AccountTransferService {
             .orElseThrow { new IllegalArgumentException("Transfer not found: $transferId") }
         LocalDate today = LocalDate.now()
         String origFy = financialYearService.calculateFinancialYear(transfer.transferDate)
-        if (financialYearService.getClosedFinancialYears().contains(origFy)) {
+        if (financialYearService.isClosed(origFy)) {
             throw new com.trading.app.exception.ValidationException(
                 "Cannot delete a transfer from closed financial year ${origFy}."
             )

@@ -32,6 +32,17 @@ interface JournalEntryRepository extends JpaRepository<JournalEntry, Long> {
 
     List<JournalEntry> findBySourceRefStartingWith(String prefix)
 
+    // Loan money received and repaid, newest first, without what was corrected or deleted since.
+    @Query("""
+        SELECT DISTINCT e FROM JournalEntry e
+          LEFT JOIN FETCH e.lines l
+          LEFT JOIN FETCH l.account
+         WHERE (e.sourceRef LIKE 'loanReceive:%' OR e.sourceRef LIKE 'loanRepay:%')
+           AND NOT EXISTS (SELECT 1 FROM JournalEntry r WHERE r.sourceRef = CONCAT('reverse:entry:', CAST(e.id AS string)))
+         ORDER BY e.entryDate DESC, e.id DESC
+    """)
+    List<JournalEntry> findLiveLoanEntries()
+
     // One row per (calendar year, month, closed?): the date, because receipts, transfers and assets leave financialYear empty.
     // Years closed before vouchers were stamped are known by their closing voucher, the only ones whose reference starts with "fy".
     @Query("SELECT DISTINCT YEAR(e.entryDate), MONTH(e.entryDate), CASE WHEN e.closedAt IS NOT NULL OR e.sourceRef LIKE 'fy%' THEN true ELSE false END FROM JournalEntry e")

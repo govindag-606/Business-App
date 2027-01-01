@@ -11,7 +11,7 @@
             <h1>Business Assets</h1>
         </div>
         <div class="page-actions">
-            <a th:href="@{/assets/new}" class="btn btn-primary">
+            <a th:if="${canEdit}" th:href="@{/assets/new}" class="btn btn-primary">
                 <i data-lucide="plus"></i> Record Asset
             </a>
         </div>
@@ -29,7 +29,7 @@
             <div th:if="${rows.empty}" class="empty-state">
                 <i data-lucide="building-2"></i>
                 <p class="mb-3">No assets recorded yet.</p>
-                <a th:href="@{/assets/new}" class="btn btn-primary">Record First Asset</a>
+                <a th:if="${canEdit}" th:href="@{/assets/new}" class="btn btn-primary">Record First Asset</a>
             </div>
 
             <div class="table-responsive" th:unless="${rows.empty}">
@@ -63,16 +63,16 @@
                             <td class="text-end fw-bold text-nowrap h3" th:text="${'₹' + @inr.fmt(r.value)}"></td>
                             <td>
                                 <div class="d-flex justify-content-end gap-1">
-                                <a th:href="@{/assets/{id}/edit(id=${r.asset.id})}" class="btn btn-sm btn-ghost">
+                                <a th:if="${canEdit}" th:href="@{/assets/{id}/edit(id=${r.asset.id})}" class="btn btn-sm btn-ghost">
                                     <i data-lucide="pencil"></i> Edit
                                 </a>
-                                <button th:if="${r.asset.disposedOn == null}" type="button"
+                                <button th:if="${canEdit and (r.asset.disposedOn == null)}" type="button"
                                         class="btn btn-sm btn-ghost"
                                         data-bs-toggle="modal"
                                         th:data-bs-target="'#disposeModal-' + ${r.asset.id}">
                                     <i data-lucide="external-link"></i> Dispose
                                 </button>
-                                <form method="post" th:action="@{/assets/{id}/delete(id=${r.asset.id})}" style="display:inline"
+                                <form th:if="${canDelete}" method="post" th:action="@{/assets/{id}/delete(id=${r.asset.id})}" style="display:inline"
                                       onsubmit="return confirm('Delete this asset?');">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">
                                         <i data-lucide="trash-2"></i> Delete
@@ -84,7 +84,7 @@
                                 <div th:if="${r.asset.disposedOn == null}" class="modal fade" th:id="'disposeModal-' + ${r.asset.id}" tabindex="-1">
                                     <div class="modal-dialog">
                                         <div class="modal-content">
-                                            <form method="post" th:action="@{/assets/{id}/dispose(id=${r.asset.id})}">
+                                            <form th:if="${canEdit}" method="post" th:action="@{/assets/{id}/dispose(id=${r.asset.id})}">
                                                 <div class="modal-header">
                                                     <h5 class="modal-title">Dispose: <span th:text="${r.asset.name}"></span></h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
