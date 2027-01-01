@@ -20,9 +20,6 @@ import java.time.LocalDate
 /**
  * Reports computed over the double-entry ledger (journal_line).
  *
- * Replaces the party-balance-centric reports in AccountingReportService — those are
- * kept for backward compat during Phase 2 cutover but new UI reads from here.
- *
  * Sign convention follows standard accounting:
  *   ASSET / EXPENSE : natural debit  → balance = sum(Dr − Cr)
  *   LIABILITY / EQUITY / INCOME : natural credit → balance = sum(Cr − Dr)
