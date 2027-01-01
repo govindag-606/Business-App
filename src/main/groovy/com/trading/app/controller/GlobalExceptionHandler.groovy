@@ -1,72 +1,143 @@
 package com.trading.app.controller
 
-import com.trading.app.exception.ValidationException
-import com.trading.app.exception.InvalidTransactionException
+import com.trading.app.exception.DomainException
 import jakarta.servlet.http.HttpServletRequest
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
+import org.springframework.orm.ObjectOptimisticLockingFailureException
+import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.servlet.ModelAndView
 import org.springframework.web.servlet.NoHandlerFoundException
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
-import org.springframework.web.context.request.WebRequest
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
 
+import java.sql.SQLException
+
+// One place that turns every uncaught exception into a user-facing outcome, so new pages and
+// controllers are covered without adding their own try/catch.
+//
+// Two dispositions:
+//   * Recoverable (the user can fix their input): friendly message flashed as "error" and a
+//     redirect back to the page they came from (post-redirect-get). The message is rendered once,
+//     globally, by layout.html. Submitted form values are not preserved — the reason is shown and
+//     the user re-enters. When there is no safe page to go back to, the error view is rendered
+//     instead of redirecting, so a failing GET can never loop.
+//   * Unexpected (a bug): the error view with a reference id; the raw cause is logged, never shown.
+//
+// Database and framework messages are never surfaced verbatim — they can leak SQL, table and
+// column names. Integrity violations are mapped to a category message by SQLState.
 @ControllerAdvice
 class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler)
 
-    @ExceptionHandler(ValidationException)
-    String handleValidationException(ValidationException ex, RedirectAttributes redirectAttributes, WebRequest request) {
-        log.error("Validation error: {}", ex.message)
-        redirectAttributes.addFlashAttribute("error", ex.message)
-        return getRedirectPath(request)
+    // Business-rule failures (ValidationException / InvalidTransactionException / InvalidPartyException)
+    // already carry a message written for the user.
+    @ExceptionHandler(DomainException)
+    Object handleDomain(DomainException ex, HttpServletRequest req, RedirectAttributes flash) {
+        log.warn("Domain error on {}: {}", req.requestURI, ex.message)
+        return recover(req, flash, ex.message ?: "That action could not be completed. Please review your input.")
     }
 
-    @ExceptionHandler(InvalidTransactionException)
-    String handleInvalidTransaction(InvalidTransactionException ex, RedirectAttributes redirectAttributes, WebRequest request) {
-        log.warn("Invalid transaction operation: {}", ex.message)
-        redirectAttributes.addFlashAttribute("error", "Transaction operation failed: ${ex.message}")
-        return getRedirectPath(request)
+    // A path or query value of the wrong type, e.g. /accounts/abc/edit.
+    @ExceptionHandler(MethodArgumentTypeMismatchException)
+    Object handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest req, RedirectAttributes flash) {
+        log.warn("Bad parameter on {}: {}", req.requestURI, ex.message)
+        return recover(req, flash, "That link or value was not valid. Please try again.")
     }
 
-    // 404s for /favicon.ico and other missing routes are noise, not errors.
+    // Upload past the configured limit (see spring.servlet.multipart.max-file-size).
+    @ExceptionHandler(MaxUploadSizeExceededException)
+    Object handleUploadSize(MaxUploadSizeExceededException ex, HttpServletRequest req, RedirectAttributes flash) {
+        log.warn("Upload too large on {}", req.requestURI)
+        return recover(req, flash, "The file is too large. Please upload a smaller file (200 MB maximum).")
+    }
+
+    // Two edits to the same row collided; the @Version column caught it.
+    @ExceptionHandler(ObjectOptimisticLockingFailureException)
+    Object handleOptimisticLock(ObjectOptimisticLockingFailureException ex, HttpServletRequest req, RedirectAttributes flash) {
+        log.warn("Concurrent edit on {}: {}", req.requestURI, ex.message)
+        return recover(req, flash,
+            "Someone else changed this record while you had it open. Please reopen it and apply your change again.")
+    }
+
+    // A database constraint was hit (unique / foreign key / not-null / check). Mapped by SQLState so
+    // no SQL, table or column name reaches the user.
+    @ExceptionHandler(DataIntegrityViolationException)
+    Object handleIntegrity(DataIntegrityViolationException ex, HttpServletRequest req, RedirectAttributes flash) {
+        log.warn("Data integrity violation on {}: {}", req.requestURI, ex.mostSpecificCause?.message)
+        return recover(req, flash, integrityMessage(ex))
+    }
+
+    // An action endpoint (POST-only) opened with the wrong method, e.g. a GET to a stale link.
+    @ExceptionHandler(HttpRequestMethodNotSupportedException)
+    Object handleMethodNotSupported(HttpRequestMethodNotSupportedException ex, HttpServletRequest req, RedirectAttributes flash) {
+        log.warn("Method not supported on {}: {}", req.requestURI, ex.message)
+        return recover(req, flash, "That action cannot be opened directly. Please use the button or link that performs it.")
+    }
+
+    // Missing route (/favicon.ico and the like) — noise, not an error.
     @ExceptionHandler(NoHandlerFoundException)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     void handleNotFound(NoHandlerFoundException ex) {}
 
-    // Admin (no tenant) hitting a tenant-scoped page — expected, not a server error.
-    @ExceptionHandler(IllegalStateException)
-    String handleIllegalState(IllegalStateException ex, RedirectAttributes redirectAttributes, WebRequest request) {
-        log.warn("Illegal state: {}", ex.message)
-        redirectAttributes.addFlashAttribute("error", ex.message)
-        return getRedirectPath(request)
+    // Anything not matched above is treated as a bug: show the error page with a reference id and
+    // log the full cause. Never redirect — the failing page may be a GET, which would loop.
+    @ExceptionHandler(Exception)
+    ModelAndView handleUnexpected(Exception ex, HttpServletRequest req) {
+        String ref = UUID.randomUUID().toString().substring(0, 8).toUpperCase()
+        log.error("Unexpected error [ref=${ref}] on ${req.requestURI}:", ex)
+        return errorView(HttpStatus.INTERNAL_SERVER_ERROR,
+            "Something went wrong on our side. Please try again or report this.", req, ref)
     }
 
-    /**
-     * Framework / unexpected exceptions (NullPointer, MissingMethod, SQL, …) render the error
-     * view directly instead of flash-and-redirect. Reason: the crashing URL is often the page
-     * the user came from, so redirecting back = infinite 500 loop. A short reference id is
-     * shown to the user and included in logs so support can trace it.
-     */
-    @ExceptionHandler(Exception)
-    ModelAndView handleGenericException(Exception ex, HttpServletRequest request) {
-        String ref = UUID.randomUUID().toString().substring(0, 8).toUpperCase()
-        log.error("Unexpected error [ref=${ref}] on ${request.requestURI}:", ex)
+    // ---- helpers ----
+
+    // Flash the message and send the user back where they came from so the layout renders it once.
+    // Falls back to the error view when returning would loop (no Referer, or Referer is this same
+    // URL — typical for a GET that failed while rendering).
+    private Object recover(HttpServletRequest req, RedirectAttributes flash, String message) {
+        String referer = req.getHeader("Referer")
+        String current = req.requestURL?.toString()
+        if (referer && referer != current) {
+            flash.addFlashAttribute("error", message)
+            return "redirect:${referer}"
+        }
+        return errorView(HttpStatus.BAD_REQUEST, message, req, null)
+    }
+
+    private static ModelAndView errorView(HttpStatus status, String message, HttpServletRequest req, String ref) {
         def mav = new ModelAndView("error")
-        mav.status = HttpStatus.INTERNAL_SERVER_ERROR
-        mav.addObject("status", 500)
-        mav.addObject("error", "Something went wrong on our side. Please try again or report this.")
-        mav.addObject("errorRef", ref)
-        mav.addObject("path", request.requestURI)
+        mav.status = status
+        mav.addObject("status", status.value())
+        mav.addObject("error", message)
+        mav.addObject("path", req.requestURI)
+        if (ref != null) mav.addObject("errorRef", ref)
+        // Tells layout.html not to also show this as a top-of-page alert (the error card shows it).
+        mav.addObject("suppressLayoutAlert", true)
         return mav
     }
 
-    private String getRedirectPath(WebRequest request) {
-        String referrer = request.getHeader("Referer")
-        // Redirect to source page if Referer exists, else home
-        return referrer ? "redirect:${referrer}" : "redirect:/"
+    private static String integrityMessage(DataIntegrityViolationException ex) {
+        switch (sqlState(ex)) {
+            case "23505": return "This could not be saved because a value that must be unique is already in use. Please check for an existing entry."
+            case "23503": return "This could not be done because the record is linked to other data. Update or remove the related records first."
+            case "23502": return "A required value is missing. Please fill in all required fields."
+            case "23514": return "A value is outside the allowed range. Please review your input."
+            default:      return "This could not be saved because it breaks a data rule. Please review your input and try again."
+        }
+    }
+
+    private static String sqlState(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof SQLException) return ((SQLException) t).getSQLState()
+            if (t.getCause() == t) break
+        }
+        return null
     }
 }

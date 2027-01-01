@@ -31,11 +31,6 @@
             <div>Enter a search term to find transactions, parties, products, or expenses.</div>
         </div>
 
-        <div th:if="${error}" class="alert alert-danger">
-            <i data-lucide="alert-triangle"></i>
-            <span th:text="${error}"></span>
-        </div>
-
         <div th:if="${query.length() > 0}">
             <div class="mb-3 text-muted">
                 <span th:if="${resultCount > 0}">

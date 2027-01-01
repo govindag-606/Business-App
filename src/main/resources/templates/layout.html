@@ -101,8 +101,12 @@
 
         <!-- Main Content -->
         <main class="main-content">
-            <div th:if="${flashError}" class="alert alert-warning alert-dismissible fade show" role="alert">
-                <i data-lucide="alert-triangle"></i> <span th:text="${flashError}"></span>
+            <div th:if="${error != null and suppressLayoutAlert == null}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i data-lucide="alert-triangle"></i> <span th:text="${error}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            <div th:if="${warning}" class="alert alert-warning alert-dismissible fade show" role="alert">
+                <i data-lucide="alert-triangle"></i> <span th:text="${warning}"></span>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">

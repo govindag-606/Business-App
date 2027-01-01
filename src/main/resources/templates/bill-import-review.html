@@ -26,11 +26,6 @@
         <li><span class="badge">3</span> Create transaction</li>
     </ol>
 
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-        <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-
     <div th:if="${draft.duplicateOfTransactionId != null}" class="alert alert-danger flex-column">
         <strong><i data-lucide="x-octagon"></i> This bill is a duplicate</strong>
         <p class="mb-2">Invoice number <strong th:text="${draft.invoiceNumber}"></strong> for <strong th:text="${draft.partyName}"></strong> already exists as:</p>

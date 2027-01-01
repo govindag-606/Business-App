@@ -22,11 +22,6 @@
         <span th:text="${success}"></span>
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-        <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-
     <div class="card">
         <div th:if="${firms.empty}" class="empty-state">
             <i data-lucide="building-2" class="mx-auto"></i>

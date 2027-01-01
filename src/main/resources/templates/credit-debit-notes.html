@@ -21,11 +21,6 @@
         </div>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-        <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-
     <ul class="nav nav-pills mb-3">
         <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'ALL'}    ? 'active'" th:href="@{/credit-debit-notes}">All</a></li>
         <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'CREDIT'}  ? 'active'" th:href="@{/credit-debit-notes(type='CREDIT')}">Credit Notes</a></li>

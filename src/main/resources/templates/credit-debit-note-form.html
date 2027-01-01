@@ -11,8 +11,6 @@
         <a th:href="@{/credit-debit-notes}" class="btn btn-outline-secondary"><i data-lucide="arrow-left"></i> Back</a>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
-
     <div class="card">
         <div class="card-body">
             <form method="post" th:action="@{/credit-debit-notes}" class="row g-3">

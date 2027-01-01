@@ -11,11 +11,6 @@
         <a th:href="@{/transactions}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-        <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-
     <div class="card">
         <div class="card-body">
             <form th:action="@{/transactions/import-bill}" method="post" enctype="multipart/form-data">

@@ -18,11 +18,6 @@
         </div>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-        <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-
     <!-- Negative-balance warning: a payment debited an account below zero.
          No validation blocks this (by design) — just surface it so it isn't missed. -->
     <div th:if="${not #lists.isEmpty(summary.negatives)}"

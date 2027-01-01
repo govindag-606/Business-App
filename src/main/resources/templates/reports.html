@@ -62,12 +62,6 @@
         </div>
     </div>
 
-    <div th:if="${error != null}"
-         class="alert alert-danger"
-         role="alert"
-         th:text="${error}">
-    </div>
-
     <!-- NO DATA -->
     <div th:if="${error == null and (reportData == null or reportData.summary == null or !reportData.summary.hasData)}"
          class="card empty-state mb-4">

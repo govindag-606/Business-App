@@ -15,11 +15,6 @@
         </div>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-        <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-
     <div class="card">
         <div class="card-body">
             <form th:object="${form}" th:action="${account != null and account.id != null} ? @{/accounts/{id}(id=${account.id})} : @{/accounts}"

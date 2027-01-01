@@ -21,12 +21,6 @@
         <form id="transactionForm" th:action="@{'/transactions/' + ${transaction.id} + '/edit'}" method="post" th:object="${form}"
               th:attr="data-orig-gst=${transaction.gstAmount},data-orig-qty=${transaction.quantity},data-orig-rate=${transaction.rate},data-orig-discount=${transaction.discountAmount},data-orig-product=${form.productId}">
             <div id="validationErrors" style="display: none;"></div>
-            <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mb-4">
-                <i data-lucide="alert-triangle"></i>
-                <span th:text="${error}"></span>
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-
             <!-- Amount Summary (Display Only) -->
             <div class="grid-stats mb-4">
                 <div class="card stat-card">

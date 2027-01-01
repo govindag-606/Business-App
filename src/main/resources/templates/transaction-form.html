@@ -30,12 +30,6 @@
             </div>
         </div>
 
-        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i data-lucide="alert-triangle"></i>
-            <span th:text="${error}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-
         <form th:action="@{/transactions}" method="post" enctype="multipart/form-data" onsubmit="return validateTransactionForm()">
             <div id="validationErrors" style="display: none;"></div>
 

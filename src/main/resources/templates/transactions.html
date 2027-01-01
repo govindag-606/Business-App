@@ -26,12 +26,6 @@
             </div>
         </div>
 
-        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i data-lucide="alert-triangle"></i>
-            <span th:text="${error}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-
         <!-- FILTER -->
         <div class="card mb-4">
             <form class="card-body d-flex flex-wrap align-items-end gap-3" method="get" action="/transactions">

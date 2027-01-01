@@ -17,11 +17,6 @@
         </div>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-        <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-
     <form th:action="@{/settings}" method="post">
 
         <!-- overflow visible: the pincode suggestions drop below the card edge -->

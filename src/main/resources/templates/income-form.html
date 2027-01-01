@@ -14,11 +14,6 @@
     </div>
   </div>
 
-  <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-    <span th:text="${error}"></span>
-    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-  </div>
-
   <form method="post"
         th:action="${editingId != null} ? @{'/income/' + ${editingId}} : @{/income}"
         th:object="${income}" class="card">

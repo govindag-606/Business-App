@@ -18,12 +18,6 @@
             </div>
         </div>
 
-        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
-            <i data-lucide="alert-triangle"></i>
-            <span th:text="${error}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-
         <div th:if="${transaction?.partyIsRegistered}" class="alert alert-warning alert-dismissible fade show">
             <i data-lucide="info"></i>
             <span><strong>B2B Transaction:</strong> GST-registered party. Any payment mode (cash, bank, cheque, online) can be used.</span>
