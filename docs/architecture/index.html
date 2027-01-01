@@ -78,7 +78,7 @@
 │ │  └─ ...asset, income, expense, reconciliation services           │
 │ ├─ Calculators (AdvanceBalanceCalculator, GstCalculator, etc.)     │
 │ ├─ Factories (CashPaymentFactory)                                   │
-│ ├─ Validators (TransactionValidator, ImportValidationService)      │
+│ ├─ Validators (TransactionValidator)                               │
 │ └─ Parsers (BillTextParser, BankStatementParser)                   │
 ├─────────────────────────────────────────────────────────────────────┤
 │ Data Access Layer                                                   │
@@ -178,7 +178,7 @@ Key dependencies:
 <tr><td><code>/expenses</code></td><td>ExpenseController</td><td><a href="modules/expenses.html">ExpenseService</a></td><td><a href="data-model.html#expense">Expense</a></td></tr>
 <tr><td><code>/assets</code></td><td>AssetController</td><td><a href="modules/assets.html">AssetService</a></td><td><a href="data-model.html#asset">Asset</a></td></tr>
 <tr><td><code>/income</code></td><td>IncomeController</td><td><a href="modules/income.html">IncomeService</a></td><td><a href="data-model.html#income">Income</a></td></tr>
-<tr><td><code>/reports</code>, <code>/daily-ledger</code>, <code>/</code></td><td>ReportController, DailyLedgerController, DashboardController</td><td><a href="modules/reports.html">ReportService</a>, AccountingReportService, LedgerReportService, PartyRankingService</td><td>— (read-only aggregations)</td></tr>
+<tr><td><code>/reports</code>, <code>/daily-ledger</code>, <code>/</code></td><td>ReportController, DailyLedgerController, DashboardController</td><td><a href="modules/reports.html">ReportService</a>, LedgerReportService, StatementService, PartyRankingService</td><td>— (read-only aggregations)</td></tr>
 <tr><td><code>/balance-sheet</code>, <code>/pnl</code>, <code>/trial-balance</code>, <code>/day-book</code>, <code>/account-ledger/{id}</code> (each + <code>/export</code>)</td><td>LedgerReportController, StatementExportController</td><td><a href="accounting-refactor.md">LedgerReportService</a>, StatementService</td><td><a href="data-model.html#journalentry">JournalEntry</a>, <a href="data-model.html#journalline">JournalLine</a> (read)</td></tr>
 <tr><td><code>/loan-repay</code></td><td>LoanRepaymentController</td><td>JournalService</td><td><a href="data-model.html#journalentry">JournalEntry</a> (direct)</td></tr>
 <tr><td><code>/admin/accounting/reconciliation</code></td><td>AdminController</td><td>JournalReconciliationService</td><td>Source vs journal row counts per sourceRef prefix</td></tr>

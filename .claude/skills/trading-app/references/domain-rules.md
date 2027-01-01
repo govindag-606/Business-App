@@ -4,7 +4,7 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 
 ## GST
 - GST **rate** belongs only to `Product.gstRate` (HSN slab 0/5/12/18/28; default 0 = no GST). No rate fallback from party or firm.
-- Single-line GST amount is set in one place, `Transaction.applyProductGst()` (rate × (qty×rate − discount), 2 dp), called at create (controller, service, bill import, bulk import update) and on edit only when qty/rate/discount/product change. Stored in `Transaction.gstAmount`; `amount` includes it. Journal posts it to GST Output/Input; the invoice prints the stored figure (CGST = tax/2 rounded, SGST = rest). Forms show it read-only (JS mirror). 2026-12-25
+- Single-line GST amount is set in one place, `Transaction.applyProductGst()` (rate × (qty×rate − discount), 2 dp), called at create (controller, service, bill import) and on edit only when qty/rate/discount/product change. Stored in `Transaction.gstAmount`; `amount` includes it. Journal posts it to GST Output/Input; the invoice prints the stored figure (CGST = tax/2 rounded, SGST = rest). Forms show it read-only (JS mirror). 2026-12-25
 - Firm and party carry a GST **number** (GSTIN, 15 chars), `FirmSettings.gstNumber`, `Party.gstNumber`; validated and uppercased by `InputValidator.validateGstin`.
 - `InvoiceLineItem.gstRate` is copied from the product when the line is made (later product edits don't change old invoices).
 - Party category INDIVIDUAL = B2C (GSTIN optional, address shown), BUSINESS = B2B (GSTIN required). Line items carry CGST+SGST or IGST (`InvoiceLineItem.igstPercent` etc.).

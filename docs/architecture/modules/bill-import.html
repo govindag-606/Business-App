@@ -30,8 +30,6 @@
   <li><code>BillImportService.groovy</code> — PDF I/O + master matching + warnings</li>
   <li><code>BillTextParser.groovy</code> — pure, testable regex extraction (GSTIN detection, invoice number, line items, grand total, firm-name walk-back)</li>
   <li><code>BankStatementParser.groovy</code> — CSV parser for bank statements (used by <a href="reconciliation.html">reconciliation</a>)</li>
-  <li><code>BulkImportService.groovy</code> — CSV bulk ingest of parties / products / transactions</li>
-  <li><code>ImportValidationService.groovy</code> — <code>@Transactional(readOnly=true)</code> dry-run validation on bulk payloads</li>
 </ul>
 
 <h2>Controllers</h2>
@@ -155,15 +153,6 @@ sequenceDiagram
   <li>INSERT 1 <a href="../data-model.html#document">Document</a> with <code>kind=PRIMARY_BILL</code> (the uploaded PDF). Failure here is non-fatal: logged, flash warning emitted, transaction stays saved.</li>
 </ul>
 <p>Multi-line bills (<code>draft.lines.size() &gt; 1</code>): only the first line commits here. Rest surfaced in the success message for manual follow-up editing.</p>
-</div>
-</details>
-
-<details>
-<summary>Bulk import — BulkImportService.importAll(partiesCsv, productsCsv, transactionsCsv)</summary>
-<div class="body">
-<p class="src">Service: <code>BulkImportService.groovy</code> (<code>@Transactional</code>). Two-phase: validate via <code>ImportValidationService</code>, then import. Result packaged as <code>BulkImportResultDTO</code>.</p>
-<p>Validation DTOs: <code>PartyImportDTO</code>, <code>ProductImportDTO</code>, <code>TransactionImportDTO</code> (all declared in <code>ImportValidationService.groovy:225-253</code>).</p>
-<p>No controller or endpoint invokes this service; the implementation is scaffolded and awaits wiring.</p>
 </div>
 </details>
 

@@ -20,12 +20,12 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW19 | Existing database: stock value follows the moving average only after the product's next bill; a newer year closed before an older one is not put right | V11 migration, InventoryService |
 | NEW22 | Firm backup of schema version 9 or older is refused on restore (V10 does not create the firm row); nothing is changed | V10__firm_entity.sql, BackupVersionService |
 | NEW24 | New bill (purchase or sale) dated before the arrival of stock that a closed-year sale used is refused (case FY-11); it needs a later date | InventoryService.recalculate |
-| NEW17 | Nothing calls BulkImportService, AccountingReportService or JournalPaymentReplayService; delete needs the owner's yes | service/ |
-| NEW7 | Over 500 lines: DataPortabilityService 936, TransactionService 674, BillTextParser 547, TransactionController 520 | service/, controller/ |
+| NEW7 | Over 500 lines: DataPortabilityService 936, TransactionService 646, BillTextParser 547, TransactionController 520 | service/, controller/ |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW17 | Unused code deleted (owner-approved 2027-01-01): BulkImportService, ImportValidationService, TransactionService.reimportTransactionFields, AccountingReportService (+ its test), JournalPaymentReplayService | 2f2191c |
 | E2E | 39 faults found by the 211-case dry run, listed with their cases in `docs/testing/index.html` | 71c955d |
 | VIEW | Owner words by default, one profit figure on every page, Tally groups and CSV on demand for balance sheet, P&L, trial balance, day book, account ledger | 71c955d |
 | AC | Multi-user per firm: FIRM_VIEWER/EDITOR sub-users, capabilities (CAN_EXPORT/BACKUP_RESTORE/IMPORT_BILL/MANAGE_USERS), audit, @EnableMethodSecurity (was off); FIRM→FIRM_ADMIN migration | a751084, 7a66afc |
