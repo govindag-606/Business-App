@@ -5,26 +5,31 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 ## OPEN / PARTIAL (2027-01-01; same ids and order as `docs/issues/index.html`, change both together)
 | ID | What | Where |
 |---|---|---|
-| NEW9 | OWNER: credit/debit note lowers the due and sales but not GST Output, and returned goods do not go back to stock (case CN-07) | CreditDebitNoteService |
-| NEW10 | OWNER: a bill cannot be deleted or cancelled, only corrected or credited | TransactionService |
-| NEW11 | OWNER: two correction styles — bill/asset voucher is replaced on its own date; edited expense/income and deleted expense/income/transfer/receipt get a reversal dated today | JournalService |
-| NEW12 | OWNER: GST Input is under "Loans & Advances (Asset)" in the CSV; Tally has it under "Duties & Taxes" | util/LedgerGroup |
-| NEW14 | OWNER: printed invoice is rounded to the rupee, the books are not, so paise stay due | invoice template, TransactionService |
-| NEW21 | OWNER: invoice copies 2 and 3 are labelled "for recipient" (rule: transporter, supplier) | invoice template |
-| NEW23 | OWNER: a date before a closed year is still accepted (e.g. a machine bought in 2020) and changes that year's opening figures | FinancialYearService.getClosedFinancialYears |
-| NEW20 | REVIEW by a person before use: export right on every CSV, restore (clears and checks more), payment/advance rules | SecurityConfig, DataPortabilityService, PaymentService, CashPaymentService |
-| NEW13 | Viewer/editor see buttons the server refuses | templates/ |
-| NEW16 | Loan receipt/repayment has no edit or delete | LoanReceiptController, LoanRepaymentController |
-| NEW15 | New account's opening balance is dated today, not at the start of the year (NEW-B) | AccountService.postOpeningCapitalJournal |
-| NEW18 | Two bills saved at the same moment: one may get the "invoice number is already in use" message; saving again works | TransactionService, GlobalExceptionHandler |
-| NEW19 | Existing database: stock value follows the moving average only after the product's next bill; a newer year closed before an older one is not put right | V11 migration, InventoryService |
+| NEW25 | ACCOUNTANT: GST share on credit/debit notes; no check of the 30 November limit (sec. 34); the last note carries any GST-rate correction made between notes | CreditDebitNoteService |
+| NEW26 | ACCOUNTANT: GST Input under "Duties & Taxes", "Round Off" ledger, invoice copy labels | util/LedgerGroup, invoice template |
+| NEW20 | REVIEW by a person before use: GST posting, bill cancel, buttons by role, export right on every CSV, restore, payment/advance rules | SecurityConfig, DataPortabilityService, CreditDebitNoteService, BillCancellationService, PaymentService, CashPaymentService |
 | NEW22 | Firm backup of schema version 9 or older is refused on restore (V10 does not create the firm row); nothing is changed | V10__firm_entity.sql, BackupVersionService |
 | NEW24 | New bill (purchase or sale) dated before the arrival of stock that a closed-year sale used is refused (case FY-11); it needs a later date | InventoryService.recalculate |
-| NEW7 | Over 500 lines: DataPortabilityService 936, TransactionService 646, BillTextParser 547, TransactionController 520 | service/, controller/ |
+| NEW28 | New-bill form: a slow stock reply of the product picked before can overwrite the new one; the server still checks | transaction-form.html loadProductStock |
+| NEW27 | Unused: nothing calls getFinancialSummaryData (and its helpers) | ReportService |
+| NEW7 | Over 500 lines: DataPortabilityService 936, TransactionService 657, BillTextParser 547, TransactionController 519 | service/, controller/ |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW9 | Credit/debit note takes back its share of GST and round-off; returned quantity moves stock (sec. 34 limit of 30 November is not enforced) | 0deff48 |
+| NEW10 | "Cancel this bill": keeps the number, entries reversed on the bill's date; refused with a payment, a note or a closed year | 0deff48 |
+| NEW11 | Decided: bills and machines keep correcting on their own date; loan entries do too | n/a |
+| NEW12 | GST Input under "Duties & Taxes", shown net with GST Output on the balance sheet | 0deff48 |
+| NEW13 | Buttons a viewer/editor may not use are hidden; closed-year buttons stay and refuse | 0deff48 |
+| NEW14 | Sale is saved in whole rupees, paise go to "Round Off"; imported bills and bills from before V12 (round_off empty) keep their paise until edited | 0deff48 |
+| NEW15 | New account's opening balance is dated 1 April of the running year | 0deff48 |
+| NEW16 | Loan receipt and repayment can be corrected and deleted (LoanService; list on /accounts) | 0deff48 |
+| NEW18 | First two bills of a year saved at once both get a number (firm row locked) | 0deff48 |
+| NEW19 | V12 empties stock values, startup (and a restore) works them out for every product | 0deff48 |
+| NEW21 | Invoice copies: recipient, transporter, supplier | 0deff48 |
+| NEW23 | Every year before a closed one is locked too | 0deff48 |
+| FORM-CHECK | The check before saving a new bill was outside the served fragment and never ran; now it does (RP-01 guards every page) | 0deff48 |
 | NEW17 | Unused code deleted (owner-approved 2027-01-01): BulkImportService, ImportValidationService, TransactionService.reimportTransactionFields, AccountingReportService (+ its test), JournalPaymentReplayService | 2f2191c |
 | E2E | 39 faults found by the 211-case dry run, listed with their cases in `docs/testing/index.html` | 71c955d |
 | VIEW | Owner words by default, one profit figure on every page, Tally groups and CSV on demand for balance sheet, P&L, trial balance, day book, account ledger | 71c955d |
@@ -85,7 +90,7 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | OI42 | `AtomicDualWriteAuditTest` + `testCreateTransactionWithInitialPaymentAtCreation` deleted (owner rule: keep tests minimum, drop broken/incomplete) — baseline 209/0/0/2 | pending |
 
 ## WONTFIX (owner)
-#06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, round-off, intra-state e-way bill)
+#06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, intra-state e-way bill; round-off was taken up as NEW14)
 · L46a / L46b / L46e (2026-12-30: current always-to-advance routing matches firm's intent)
 · A5 / NEW-G (2026-12-30: no GST tracked on expenses, no remittance flow)
 · OI45 (2026-12-30: no monthly depreciation screen; CA lump-sums at FY close)

@@ -52,21 +52,21 @@
   <div class="beside">
     <figure><img class="shot" src="assets/business-summary.png" width="1338" height="1230" alt="Business Summary page: sales, profit, money in and out, who has to pay, whom to pay, stock"><figcaption>Demo firm. Every name and figure in these pictures is invented.</figcaption></figure>
     <dl>
-      <dt>How much did I earn?</dt><dd>Sales, less what the goods cost, less each expense: <b>₹92,878.59</b> this year.</dd>
-      <dt>Where did the money go?</dt><dd>From <b>₹4,50,000</b> at the start to <b>₹2,49,220</b> today, line by line. Profit and cash are not the same thing, and the page says why.</dd>
-      <dt>Who has to pay me?</dt><dd>Five customers, <b>₹2,18,265.62</b>, largest first.</dd>
+      <dt>How much did I earn?</dt><dd>Sales, less what the goods cost, less each expense: <b>₹92,879.97</b> this year.</dd>
+      <dt>Where did the money go?</dt><dd>From <b>₹4,50,000</b> at the start to <b>₹2,49,267</b> today, line by line. Profit and cash are not the same thing, and the page says why.</dd>
+      <dt>Who has to pay me?</dt><dd>Five customers, <b>₹2,18,220</b>, largest first.</dd>
       <dt>What is my stock worth?</dt><dd><b>₹1,94,875.59</b> at what it cost.</dd>
-      <dt>What is the business worth?</dt><dd>What it owns less what it owes: <b>₹3,10,578.59</b>.</dd>
+      <dt>What is the business worth?</dt><dd>What it owns less what it owes: <b>₹3,10,579.97</b>.</dd>
     </dl>
   </div>
 </section>
 
 <section class="in">
   <h2>The accountant gets real books</h2>
-  <p>One button turns the same balance sheet into the form an accountant expects, with Tally’s group names and every ledger under its group. Both add up to ₹7,40,329.60.</p>
+  <p>One button turns the same balance sheet into the form an accountant expects, with Tally’s group names and every ledger under its group. Both add up to ₹6,80,862.59.</p>
   <div class="switch" role="group" aria-label="Choose the reader"><button type="button" aria-pressed="true" data-show="s0">Owner’s view</button><button type="button" aria-pressed="false" data-show="s1">Accountant’s view</button></div>
   <figure class="sheet" id="s0"><img class="shot" src="assets/balance-owner.png" width="1338" height="580" alt="Balance sheet in plain words: what you own, what you owe, net worth"></figure>
-  <figure class="sheet" id="s1" hidden><img class="shot" src="assets/balance-accountant.png" width="1338" height="960" alt="The same balance sheet with Capital Account, Loans, Current Liabilities, Fixed Assets and Current Assets"></figure>
+  <figure class="sheet" id="s1" hidden><img class="shot" src="assets/balance-accountant.png" width="1338" height="1000" alt="The same balance sheet with Capital Account, Loans, Current Liabilities, Fixed Assets and Current Assets"></figure>
   <figcaption>Balance Sheet, Profit &amp; Loss, Trial Balance, Day Book, every ledger and the bill list can be downloaded as CSV files with standard names and columns.</figcaption>
 </section>
 
@@ -81,10 +81,10 @@
 <section class="in">
   <h2>What it covers</h2>
   <div class="scroll"><table>
-    <tr><th scope="row">Buying and selling</th><td>Customers, suppliers and those who are both. Bills with GST and discount, walk-in cash sales, part payments, advances, credit and debit notes. Supplier bills can be read from a PDF.</td></tr>
+    <tr><th scope="row">Buying and selling</th><td>Customers, suppliers and those who are both. Bills with GST and discount, walk-in cash sales, part payments, advances, returned goods with credit and debit notes, cancelled bills. Supplier bills can be read from a PDF.</td></tr>
     <tr><th scope="row">Stock</th><td>Quantity and value after every bill, low-stock warnings. Nobody can sell what is not there.</td></tr>
     <tr><th scope="row">Money</th><td>Cash, bank accounts, loans with interest, transfers, expenses, other income, machines and their sale. Bank statements can be matched with payments.</td></tr>
-    <tr><th scope="row">Year end</th><td>Close the year on 31 March: profit moves to capital and the year is locked.</td></tr>
+    <tr><th scope="row">Year end</th><td>Close the year on 31 March: profit moves to capital, and that year and all before it are locked.</td></tr>
     <tr><th scope="row">People and safety</th><td>Several firms on one installation. Each has an owner, editors and viewers with their own rights. Backups can be scheduled, and restored per firm.</td></tr>
   </table></div>
 </section>
@@ -97,7 +97,7 @@
     <div><h3>Never happened</h3><p>After a delete, the books equal those of a firm where the record was never entered.</p></div>
     <div><h3>Two ways, same result</h3><p>If two screens can record the same thing, both leave the same books.</p></div>
   </div>
-  <p class="big">211 cases run through the real screens. After each one, nine checks go over the whole set of books.</p>
+  <p class="big">250 cases run through the real screens. After each one, nine checks go over the whole set of books.</p>
   <p><a href="testing/index.html">See every case, what it found, and the exact code it ran on</a></p>
 </section>
 
@@ -106,7 +106,7 @@
   <p>Spring Boot 3 and Groovy on Java 17, server-rendered pages, an H2 database with Flyway migrations. One program and one file of data, which suits a shop with one computer.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="How a bill is saved and read"><svg class="diagram" viewBox="0 0 1060 330" role="img" aria-label="A screen calls a service. Inside one database transaction the service locks and checks, saves the record, posts the balanced voucher and updates stock and balances. All reports read the vouchers."><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1b2333"/></marker></defs><rect x="4" y="52" width="128" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="68.0" y="83.0" text-anchor="middle">Screen</text><text class="s" x="68.0" y="103.0" text-anchor="middle">form, or bill PDF</text><rect x="168" y="52" width="128" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="232.0" y="83.0" text-anchor="middle">Rights</text><text class="s" x="232.0" y="103.0" text-anchor="middle">role, firm</text><rect x="332" y="14" width="724" height="146" rx="6" fill="none" stroke="#9e1b20" stroke-width="2.5" stroke-dasharray="9 7"/><text class="h" x="350" y="38" style="fill:#9e1b20">One database transaction. If any step fails, nothing is saved.</text><rect x="350" y="56" width="154" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="427.0" y="87.0" text-anchor="middle">Lock and check</text><text class="s" x="427.0" y="107.0" text-anchor="middle">party, stock, year</text><rect x="528" y="56" width="154" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="605.0" y="87.0" text-anchor="middle">Save the record</text><text class="s" x="605.0" y="107.0" text-anchor="middle">bill, payment</text><rect x="706" y="56" width="154" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="783.0" y="87.0" text-anchor="middle">Post the voucher</text><text class="s" x="783.0" y="107.0" text-anchor="middle">debit = credit</text><rect x="884" y="56" width="154" height="70" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="961.0" y="87.0" text-anchor="middle">Update</text><text class="s" x="961.0" y="107.0" text-anchor="middle">stock, balances</text><path d="M132 87L166 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><path d="M296 87L348 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><path d="M504 87L526 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><path d="M682 87L704 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><path d="M860 87L882 87" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><rect x="660" y="212" width="246" height="76" rx="4" fill="#f5b90a" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="783.0" y="246.0" text-anchor="middle">Journal</text><text class="s" x="783.0" y="266.0" text-anchor="middle">every rupee, in double entry</text><path d="M783 126L783 210" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><rect x="236" y="196" width="286" height="36" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="379.0" y="219.0" text-anchor="middle">Owner view, plain words</text><path d="M660 250L524 214" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><rect x="236" y="240" width="286" height="36" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="379.0" y="263.0" text-anchor="middle">Accountant view, Tally groups</text><path d="M660 250L524 258" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/><rect x="236" y="284" width="286" height="36" rx="4" fill="#fff" stroke="#1b593b" stroke-width="1.5"/><text class="h" x="379.0" y="307.0" text-anchor="middle">CSV for the accountant</text><path d="M660 250L524 302" stroke="#1b2333" stroke-width="1.6" marker-end="url(#a)" fill="none"/></svg></div>
   <h3>Decisions worth asking about</h3>
-  <div class="scroll"><table><thead><tr><th>The problem</th><th>What the app does</th><th>Where</th><th>Proof</th></tr></thead><tbody><tr><td><b>Every event must reach the books, or none of it</b></td><td>The record and its balanced voucher are saved in one transaction. If the voucher fails, the bill is not saved either.</td><td><code>JournalService</code></td><td>B1, B8 after every case</td></tr><tr><td><b>An old purchase price is corrected after half of it was sold</b></td><td>Stock is valued at a moving average. The app walks through that product again and corrects the cost of the later sales. Sales in a closed year keep theirs.</td><td><code>InventoryService</code></td><td>TE-23, FY-07</td></tr><tr><td><b>Two people sell the last bag at the same moment</b></td><td>The stock row and the party row are locked while a bill is saved. One sale goes through, the other is told there is no stock.</td><td><code>findByProductForUpdate</code></td><td>SC-06, SC-07</td></tr><tr><td><b>One firm must never see another firm’s data</b></td><td>Each row carries its firm, and the data layer adds the firm to every query. Opening a record by number is checked again, since the framework does not do that by itself.</td><td><code>TenantAwareRepository</code></td><td>SC-04</td></tr><tr><td><b>Two vocabularies, one set of books</b></td><td>Each ledger group holds both names, the owner’s and Tally’s. The two views are two readings of one list, not two calculations.</td><td><code>LedgerGroup</code></td><td>EQ-09, EQ-10</td></tr><tr><td><b>The database changes while firms have years of data in it</b></td><td>Numbered migration scripts change it step by step. A firm backup from version 10 on is brought forward by the same scripts when it is restored; an older one is refused.</td><td><code>V1</code> to <code>V11</code></td><td>SC-05, SC-14</td></tr></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>The problem</th><th>What the app does</th><th>Where</th><th>Proof</th></tr></thead><tbody><tr><td><b>Every event must reach the books, or none of it</b></td><td>The record and its balanced voucher are saved in one transaction. If the voucher fails, the bill is not saved either.</td><td><code>JournalService</code></td><td>B1, B8 after every case</td></tr><tr><td><b>An old purchase price is corrected after half of it was sold</b></td><td>Stock is valued at a moving average. The app walks through that product again and corrects the cost of the later sales. Sales in a closed year keep theirs.</td><td><code>InventoryService</code></td><td>TE-23, FY-07</td></tr><tr><td><b>Two people sell the last bag at the same moment</b></td><td>The stock row and the party row are locked while a bill is saved. One sale goes through, the other is told there is no stock.</td><td><code>findByProductForUpdate</code></td><td>SC-06, SC-07</td></tr><tr><td><b>One firm must never see another firm’s data</b></td><td>Each row carries its firm, and the data layer adds the firm to every query. Opening a record by number is checked again, since the framework does not do that by itself.</td><td><code>TenantAwareRepository</code></td><td>SC-04</td></tr><tr><td><b>Two vocabularies, one set of books</b></td><td>Each ledger group holds both names, the owner’s and Tally’s. The two views are two readings of one list, not two calculations.</td><td><code>LedgerGroup</code></td><td>EQ-09, EQ-10</td></tr><tr><td><b>The database changes while firms have years of data in it</b></td><td>Numbered migration scripts change it step by step. A firm backup from version 10 on is brought forward by the same scripts when it is restored; an older one is refused.</td><td><code>V1</code> to <code>V12</code></td><td>SC-05, SC-14</td></tr></tbody></table></div>
 </section></div>
 
 <section class="in">
@@ -114,17 +114,17 @@
   <ul>
     <li>It does not file GST returns or create e-invoices. GST on expenses is not tracked.</li>
     <li>It runs on one computer and is not open to the network. Putting it online needs more security work first.</li>
-    <li>A saved bill can be corrected but not deleted.</li>
-    <li>A few accounting choices still wait for the owner or a chartered accountant.</li>
+    <li>A saved bill can be corrected or cancelled but never deleted, so no invoice number goes missing.</li>
+    <li>Two accounting choices, such as GST on credit notes, should be confirmed by a chartered accountant.</li>
   </ul>
-  <p><a href="issues/index.html">All open issues and decisions</a></p>
+  <p><a href="issues/index.html">All open issues and questions</a></p>
 </section>
 
 <section class="in notes">
   <h2>Speaker notes</h2>
   <p>One minute for each listener. Not printed.</p>
   <details><summary><b>To a business owner</b></summary><p>“You already write down who took goods and who paid. Here you write it once. At night you open one page and see what you earned, who has to pay you and what your stock is worth. If you typed something wrong, you correct it and everything follows. And when your accountant asks for the books, you press one button.” Then open <i>Sell on credit</i> above, and after it <i>Take money home</i>: most owners think that is an expense.</p></details>
-  <details><summary><b>To an interviewer</b></summary><p>“It is a double-entry accounting system that does not look like one. The hard part was not the screens but keeping every figure true after corrections. So 211 test cases compare a corrected firm with one that never made the mistake. They found real faults, such as a year that said it was closed and was not locked.” Then go to <i>Decisions worth asking about</i>: moving average after a back-dated correction, and two people selling the last bag, lead to good questions.</p></details>
+  <details><summary><b>To an interviewer</b></summary><p>“It is a double-entry accounting system that does not look like one. The hard part was not the screens but keeping every figure true after corrections. So 250 test cases compare a corrected firm with one that never made the mistake. They found real faults, such as a year that said it was closed and was not locked.” Then go to <i>Decisions worth asking about</i>: moving average after a back-dated correction, and two people selling the last bag, lead to good questions.</p></details>
   <details><summary><b>To someone joining the project</b></summary><p>“Everything that moves money goes through a service that saves the record and posts a voucher in one transaction. The statements only read vouchers. Before you change anything, read the test cases: they say what correct means for each screen.” Then start the app with the commands below and run the cases once.</p></details>
 </section>
 </main>

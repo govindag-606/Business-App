@@ -20,7 +20,9 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | Bill PDF import | `BillTextParser` (`detectDirection`, `findFirmNameAboveGstin`) | `BillImportService`, `bill-import-review.html`; flow `docs/architecture/flows/bill-import-to-ledger.html` |
 | GST amount | `GstCalculator` | `Product.gstRate`, `InvoiceLineItem` |
 | FY close / "cannot edit closed" | `FinancialYearService` | repositories' `closeFinancialYear` |
-| Accounts, transfers, loans | `AccountService`, `AccountTransferService`, `LoanRepaymentController` | `account-form.html`, `loan-repay-form.html` |
+| Accounts, transfers, loans | `AccountService`, `AccountTransferService`, `LoanService` | `account-form.html`, `accounts.html`, `loan-repay-form.html` |
+| Bill cancelled / cannot be cancelled | `BillCancellationService` | `transaction-edit-form.html` |
+| Credit / debit note, returned goods | `CreditDebitNoteService` | `InventoryService.recalculate`, `credit-debit-note-form.html` |
 | Expense / income / asset | `ExpenseService`, `IncomeService`, `AssetService` | their forms |
 | Bank statement reconciliation | `BankStatementParser`, `ReconciliationService` | `static/js/reconciliation.js`, `reconciliation*.html` |
 | Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService`, `BackupVersionService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |

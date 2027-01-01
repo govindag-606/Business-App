@@ -9,6 +9,7 @@ Each row came from a real bug in this repo. Add a row when a new cause is found.
 | "assigned tenant id differs from current tenant id: X!=-1" | code ran without `TenantContext` (test, scheduler, admin) | `TenantContext.setUserId(firmUserId)` … `clear()` |
 | Admin sees empty lists on firm pages | by design: ADMIN gets tenant -1 | log in as the FIRM user |
 | "Chart account 'X' not seeded; cannot post journal" | journal posting is fail-hard (a7033b6); firm/test has no chart | run `ChartOfAccountsSeeder` for that firm; in tests seed in setup |
+| A form saves without its own check; console "validate... is not defined" | the script stood after the `.content` element, so the layout dropped it | keep `<script>` inside `.content`; `PathCases.opens` checks every page (2027-01-01) |
 | Form refuses to submit silently; console "An invalid form control is not focusable" | hidden input invalid because JS set `max=0` before AJAX bound arrived | seed JS bounds from a server-rendered model value |
 | HTML5 validation "not working" per user | browser extension/tooltip off-screen | prove with Playwright: `input.validity`, `form.reportValidity()` |
 | Page CSS/JS from its `<head>` never loads (e.g. unstyled flatpickr calendar) | `layout.html` keeps only `.content` | move asset into layout or `.content`; prefer native inputs |

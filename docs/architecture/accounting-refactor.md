@@ -80,7 +80,7 @@ Double-entry rule: every JournalEntry has ≥2 JournalLines where SUM(Dr) == SUM
 
 ### Phase 1 — Chart of Accounts seeding + dual-write
 
-- [x] 1a — `ChartOfAccountsSeeder` seeds 27 system accounts (`isSystem=true`, `type=NULL`) per firm:
+- [x] 1a — `ChartOfAccountsSeeder` seeds 28 system accounts (`isSystem=true`, `type=NULL`) per firm:
   - ASSET: Debtors (Receivables), Inventory, Fixed Assets, GST Input, Supplier Advances
   - LIABILITY: Creditors (Payables), Customer Advances, GST Output
   - EQUITY: Capital A/c, Drawings A/c, Retained Earnings, Opening Balance Equity

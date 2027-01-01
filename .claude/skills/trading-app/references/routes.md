@@ -10,14 +10,14 @@ Template name usually equals the route noun (`/parties/new` → `party-form.html
 | ProductController | `/products` | GET list, `/new`, `/{id}/edit`; POST create, `/{id}`, `/{id}/delete`, `/api` (JSON) |
 | InventoryController | `/inventory` | GET |
 | TransactionController | `/transactions` | GET list, `/new`, `/{id}/edit`, `/{id}/invoice`; POST create, `/{id}/edit` |
+| BillCancellationController | `/transactions` | POST `/{id}/cancel` (FIRM_ADMIN) |
 | TransactionPaymentController | `/transactions` | GET/POST `/{id}/add-payment`; POST `/{transactionId}/delete-payment/{paymentId}` |
 | TransactionExportController | `/transactions` | GET `/export` |
 | BillImportController | `/transactions/import-bill` | GET upload; POST upload; GET `/{draftId}/review`; POST `/{draftId}/commit` |
 | CashPaymentController | | GET `/cash-payments`, `/cash-payments/new`; POST `/cash-payments`, `/cash-payments/{id}/delete` |
 | AccountController | | GET `/accounts`, `/accounts/new`, `/accounts/{id}/edit`; POST `/accounts`, `/accounts/{id}`, `/accounts/{id}/deactivate` |
 | AccountTransferController | `/transfers` | POST create, `/{transferId}/delete`, `/{transferId}/reconcile`, `/api/bulk-reconcile` |
-| LoanRepaymentController | `/loan-repay` | GET; POST (repay: Dr loan+interest / Cr bank) |
-| LoanReceiptController | `/loan-receive` | GET; POST (borrow: Dr bank / Cr loan) |
+| LoanController | | GET, POST `/loan-receive`, `/loan-repay` (`?entry=ID` corrects one); POST `/loans/{entry}/delete` (FIRM_ADMIN) |
 | ExpenseController | | GET `/expenses`, `/expenses/new`; POST `/expenses`, `/expenses/{id}`, `/expenses/{id}/delete` |
 | IncomeController | | GET `/income`, `/income/new`; POST `/income`, `/income/{id}`, `/income/{id}/delete` |
 | AssetController | | GET `/assets`, `/assets/new`, `/assets/{id}/edit`; POST `/assets`, `/assets/{id}`, `/assets/{id}/delete`, `/assets/{id}/dispose`, `/assets/record-depreciation` |

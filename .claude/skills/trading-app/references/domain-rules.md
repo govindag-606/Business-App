@@ -27,13 +27,15 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 - Later payment on an invoice carries a user-chosen date (`PaymentService.validatePaymentDate`): not future, not before the invoice, not in a closed FY. A closed-year invoice can be paid in an open year. Delete locks by the payment's own date FY. Initial payment is dated with the invoice.
 - Before changing a party's balance, lock it: `PartyRepository.findByIdForUpdate` (PESSIMISTIC_WRITE). Used in AdvanceService, PaymentService, TransactionService, PartyReconciliationService, PartyBalanceService, PartyService. `CashPaymentService` gets the party from its caller.
 - Transaction type (SALE/PURCHASE) and party cannot change on edit (owner: expected).
-- Only one CASH account is allowed (owner: intentional). Payments, expenses etc. cannot be booked against a LIABILITY (loan) account; money to/from a loan goes through account transfer (`AccountService.assertNotLiability`).
+- Only one CASH account is allowed (owner: intentional). Payments, expenses etc. cannot be booked against a LIABILITY (loan) account; money to/from a loan goes through Loan Received / Loan Repaid (`LoanService`).
 
 ## Financial year
 - FY is fixed 1 April – 31 March (`util/FinancialYears`; settings field is read-only text). `FirmSettings.financialYearStart` is informational only.
 - Close: Settings page → "Close Financial Year" → POST `/settings/close-fy` → `FinancialYearService.closeFinancialYear` (FIRM user only; label must be a real FY like 2024-25; only after the FY end, which follows the firm's FY start). Batch `@Modifying` updates set `closedAt` on transactions, expenses, income, then closing journals move P&L and Drawings into Capital A/c (proprietorship; Retained Earnings unused). P&L reports exclude `fyClose:` vouchers, so a closed year still shows its figures; balance sheet adds profit of earlier unclosed years. Closed rows are read-only (`isEditable`). Irreversible.
 - `getClosedFinancialYears` is cached per firm (key = TenantContext user id); evicted after commit of a close. `getClosableFinancialYears` lists ended, unclosed years with data.
-- Credit / debit notes exist (`CreditDebitNoteService`): lower the party's due and sales/purchases, never more than the bill; no GST and no stock yet (NEW9, owner decides).
+- Credit / debit notes exist (`CreditDebitNoteService`): lower the party's due, sales/purchases and their share of the GST, never more than the bill; a returned quantity moves stock. Notes that add up to the bill undo it to the paisa. The time limit of sec. 34 (30 November) is not enforced.
+- Round-off (`Transaction.roundOff`): a SALE is saved in whole rupees, a PURCHASE and an imported bill keep their paise (`keepPaise`). Sales from before V12 have it empty, print rounded as they always did and keep their paise until their amount is edited.
+- Cancelled bill (`Transaction.cancelledAt`): amount, GST and round-off 0, number kept, read-only, left out of stock, reports and the import's duplicate check.
 
 ## Invoice numbers
 - `InvoiceSequenceService.nextForFinancialYear` uses a persistent `InvoiceCounter` per firm + FY. Owner decision: never reuse a number after delete; gaps are fine.
