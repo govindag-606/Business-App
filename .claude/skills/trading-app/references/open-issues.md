@@ -12,6 +12,7 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW30 | "Saved" message was shown twice on /admin/firms, its users page and /firm/users; layout.html alone shows messages (RP-01 counts them) | 5023717 |
 | NEW22 | Backups of schema version 9 or older restore: firms are made from the owners' logins; one firm's backup keeps the logins and rights that are there (SC-20) | d265db8 |
 | NEW24 | A bill entered after a year was closed never comes before a sale of that year, whatever its date (FY-11, FY-17) | d265db8 |
 | NEW28 | New-bill form ignores a late stock reply of the product or type picked before | d265db8 |

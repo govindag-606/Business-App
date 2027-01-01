@@ -19,7 +19,7 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 | Results | `target/surefire-reports/*.txt` |
 Project rules: run tests after every code change; build must pass before a commit; keep files under 500 lines.
 
-## Baseline (2027-01-01, d265db8)
+## Baseline (2027-01-01, 5023717)
 212 run · 0 failures · 0 errors · 2 skipped, plus the dry run: 252 cases, 0 failed, none waiting for the owner. A change is clean when it adds no new failure/error.
 The 2 skipped are in `SampleInvoicesParseTest` (local-only, real bill values, git-ignored): the parser picks the firm's name / a wrong invoice number on 2 real PDFs.
 
