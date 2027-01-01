@@ -123,7 +123,34 @@ class GlobalExceptionHandler {
         return mav
     }
 
+    // Each known database constraint mapped to a message that names the real thing. Keyed by the
+    // constraint/index name as it appears in the driver's message (matched case-insensitively as a
+    // substring, so H2's "..._INDEX_E" suffixes still match). Legacy names from before the firm_id
+    // rename are kept as aliases. Add a line here when a new constraint is introduced; anything not
+    // listed falls back to the SQLState category message below.
+    private static final Map<String, String> CONSTRAINT_MESSAGES = [
+        "uk_account_firm_number"    : "That account number is already used by another account. Enter a different one.",
+        "uk_account_owner_number"   : "That account number is already used by another account. Enter a different one.",
+        "ux_account_owner_party"    : "An account for this party already exists.",
+        "uk_party_firm_name"        : "A party with this name already exists. Use a different name.",
+        "uk_party_owner_name"       : "A party with this name already exists. Use a different name.",
+        "uk_product_firm_name_unit" : "A product with this name and unit already exists. Use a different name or unit.",
+        "uk_product_key"            : "A product with this name and unit already exists. Use a different name or unit.",
+        "uk_app_user_username"      : "That username is already taken. Choose a different one.",
+        "uk_cdn_tenant_number"      : "A credit/debit note with this number already exists.",
+        "uk_invoice_counter_firm_fy": "The invoice number is already in use. Reload the page and try again.",
+        "uk_invoice_counter_tenant_fy": "The invoice number is already in use. Reload the page and try again.",
+        "uk_inventory_firm_product" : "Stock for this product already exists.",
+        "uk_inventory_tenant_product": "Stock for this product already exists.",
+        "uk_user_capability"        : "That capability is already granted to this user.",
+        "uk_firm_settings_firm"     : "Settings for this firm already exist.",
+        "uk_firm_settings_owner"    : "Settings for this firm already exist.",
+    ].asImmutable()
+
     private static String integrityMessage(DataIntegrityViolationException ex) {
+        String cause = ex.mostSpecificCause?.message?.toLowerCase() ?: ""
+        Map.Entry<String, String> hit = CONSTRAINT_MESSAGES.find { cause.contains(it.key) }
+        if (hit) return hit.value
         switch (sqlState(ex)) {
             case "23505": return "This could not be saved because a value that must be unique is already in use. Please check for an existing entry."
             case "23503": return "This could not be done because the record is linked to other data. Update or remove the related records first."
