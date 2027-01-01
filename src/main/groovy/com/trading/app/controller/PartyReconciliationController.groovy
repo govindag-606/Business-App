@@ -62,7 +62,7 @@ class PartyReconciliationController {
         try {
             reconciliationService.adjustForReconciliation(id, variance, reason, accountId)
             redirectAttributes.addFlashAttribute("success", "Adjustment posted")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         }
         return "redirect:/parties/${id}/reconciliation"

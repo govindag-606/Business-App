@@ -31,7 +31,7 @@ class SearchController {
                 results = searchService.search(query)
             } catch (Exception e) {
                 log.error("Search failed for query '{}': {}", query, e.message)
-                model.addAttribute("error", "Search failed: ${e.message}")
+                model.addAttribute("error", "Search failed. Please try again.")
             }
         }
 

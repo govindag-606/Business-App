@@ -47,7 +47,7 @@ class DocumentController {
             redirectAttributes.addFlashAttribute("success", "${label} uploaded successfully")
         } catch (Exception e) {
             log.warn("Document upload failed: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", "Upload failed: ${e.message}")
+            redirectAttributes.addFlashAttribute("error", "Upload failed. Please check the file and try again.")
         }
 
         if (partyId) {
@@ -106,7 +106,7 @@ class DocumentController {
             redirectAttributes.addFlashAttribute("success", "Document deleted successfully")
         } catch (Exception e) {
             log.warn("Document delete failed: {}", e.message)
-            redirectAttributes.addFlashAttribute("error", "Delete failed: ${e.message}")
+            redirectAttributes.addFlashAttribute("error", "Could not delete the document. Please try again.")
         }
         if (transactionId) {
             return "redirect:/transactions/${transactionId}/edit"

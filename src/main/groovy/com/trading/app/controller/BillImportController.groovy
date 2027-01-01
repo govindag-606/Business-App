@@ -86,7 +86,7 @@ class BillImportController {
             return "redirect:/transactions/import-bill"
         } catch (Exception e) {
             log.error("Bill import failed", e)
-            redirectAttributes.addFlashAttribute("error", "Bill import failed: ${e.message}")
+            redirectAttributes.addFlashAttribute("error", "Bill import failed. Please check the file is a readable PDF or image and try again.")
             return "redirect:/transactions/import-bill"
         }
     }
@@ -280,7 +280,7 @@ class BillImportController {
                     )
                 } catch (Exception e) {
                     log.warn("Transaction {} created but bill PDF could not be stored: {}", saved.id, e.message)
-                    billWarning = "Bill PDF could not be stored: ${e.message} — upload it manually from the edit page."
+                    billWarning = "The bill PDF could not be stored — you can upload it manually from the edit page."
                 }
             }
 
@@ -304,7 +304,7 @@ class BillImportController {
             return "redirect:/transactions/import-bill/${draftId}/review"
         } catch (Exception e) {
             log.error("Bill commit failed", e)
-            redirectAttributes.addFlashAttribute("error", "Bill commit failed: ${e.message}")
+            redirectAttributes.addFlashAttribute("error", "Could not save the imported bill. Please try again.")
             return "redirect:/transactions/import-bill/${draftId}/review"
         }
     }

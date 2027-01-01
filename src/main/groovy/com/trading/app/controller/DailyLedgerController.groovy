@@ -67,7 +67,7 @@ class DailyLedgerController {
             return ResponseEntity.ok().headers(headers).body(csv)
         } catch (RuntimeException e) {
             log.error("Error exporting daily ledger: {}", e.message)
-            return ResponseEntity.badRequest().body("Error exporting ledger: ${e.message}")
+            return ResponseEntity.badRequest().body("Could not export the ledger. Please check the dates and try again.")
         } catch (Exception e) {
             log.error("Unexpected error exporting daily ledger: ", e)
             return ResponseEntity.internalServerError().body("An unexpected error occurred while exporting the ledger.")

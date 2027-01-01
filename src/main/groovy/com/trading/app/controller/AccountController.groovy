@@ -153,7 +153,7 @@ class AccountController {
             accountService.deactivateAccount(id)
             redirectAttributes.addFlashAttribute("success",
                 "Account '${account.accountHolderName}' hidden. Existing bills are untouched.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         }
         return "redirect:/accounts"

@@ -34,7 +34,7 @@ class AjaxController {
             [advanceBalance: partyService.getAdvanceBalance(id)]
         } catch (RuntimeException e) {
             log.warn("Error retrieving advance balance for party {}: {}", id, e.message)
-            [error: e.message, advanceBalance: 0.0]
+            [error: "Could not load the advance balance.", advanceBalance: 0.0]
         } catch (Exception e) {
             log.error("Unexpected error retrieving advance balance for party {}: ", id, e)
             [error: "An unexpected error occurred.", advanceBalance: 0.0]
@@ -55,7 +55,7 @@ class AjaxController {
             ]
         } catch (RuntimeException e) {
             log.warn("Error retrieving stock for product {}: {}", id, e.message)
-            [error: e.message, quantity: 0, unit: "", productName: ""]
+            [error: "Could not load stock for this product.", quantity: 0, unit: "", productName: ""]
         } catch (Exception e) {
             log.error("Unexpected error retrieving stock for product {}: ", id, e)
             [error: "An unexpected error occurred.", quantity: 0, unit: "", productName: ""]
@@ -77,7 +77,7 @@ class AjaxController {
             return inventoryService.stockInfoForEdit(transactionId, product)
         } catch (RuntimeException e) {
             log.warn("Error retrieving available stock for edit - transaction {}, product {}: {}", transactionId, productId, e.message)
-            [error: e.message]
+            [error: "Could not load available stock."]
         } catch (Exception e) {
             log.error("Unexpected error retrieving available stock for edit - transaction {}, product {}: ", transactionId, productId, e)
             [error: "An unexpected error occurred."]
@@ -92,7 +92,8 @@ class AjaxController {
         try {
             cashPaymentService.calculateAvailableAdvance(id, dueAmount, transactionType, transactionId)
         } catch (Exception e) {
-            [availableAdvance: 0.0, maxAdvance: 0.0, error: e.message]
+            log.warn("Error calculating available advance for party {}: {}", id, e.message)
+            [availableAdvance: 0.0, maxAdvance: 0.0, error: "Could not calculate available advance."]
         }
     }
 }

@@ -28,6 +28,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes
 @Controller
 class AdminUserController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AdminUserController)
+
     private final UserRepository userRepository
     private final FirmRepository firmRepository
     private final PasswordEncoder passwordEncoder
@@ -154,7 +156,8 @@ class AdminUserController {
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", "Failed to delete firm: ${e.message}")
+            log.warn("Firm delete failed for firm {}: {}", id, e.message)
+            redirectAttributes.addFlashAttribute("error", "Could not delete the firm. Please try again.")
         }
         return "redirect:/admin/firms"
     }

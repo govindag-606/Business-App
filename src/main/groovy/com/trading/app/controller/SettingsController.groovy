@@ -51,7 +51,7 @@ class SettingsController {
         try {
             financialYearService.closeFinancialYear(financialYear?.trim() ?: "")
             redirectAttributes.addFlashAttribute("success", "Financial year ${financialYear} closed. Its entries are now locked.".toString())
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             log.warn("Closing financial year {} failed: {}", financialYear, e.message)
             redirectAttributes.addFlashAttribute("error", e.message)
         }
@@ -93,7 +93,7 @@ class SettingsController {
                         throw new NumberFormatException("Out of range")
                     settings.overdueThresholdDays = threshold
                 } catch (NumberFormatException e) {
-                    throw new RuntimeException("Overdue threshold must be a number between 1 and 365 days")
+                    throw new IllegalArgumentException("Overdue threshold must be a number between 1 and 365 days")
                 }
             }
 
@@ -107,12 +107,12 @@ class SettingsController {
             if (defaultBankAccountId?.trim()) {
                 Long bankId
                 try { bankId = Long.parseLong(defaultBankAccountId.trim()) }
-                catch (NumberFormatException ignored) { throw new RuntimeException("Invalid bank account selection") }
+                catch (NumberFormatException ignored) { throw new IllegalArgumentException("Invalid bank account selection") }
                 def acc = accountRepository.findById(bankId).orElseThrow {
-                    new RuntimeException("Selected bank account no longer exists")
+                    new IllegalArgumentException("Selected bank account no longer exists")
                 }
                 if (acc.type != AccountType.BANK || acc.active == false) {
-                    throw new RuntimeException("Selected account is not an active bank account")
+                    throw new IllegalArgumentException("Selected account is not an active bank account")
                 }
                 settings.defaultBankAccountId = bankId
             } else {
@@ -121,8 +121,8 @@ class SettingsController {
 
             firmSettingsService.saveSettings(settings)
             redirectAttributes.addFlashAttribute("success", "Settings saved successfully.")
-        } catch (RuntimeException e) {
-            log.error("Error saving firm settings: {}", e.message)
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
+            log.warn("Firm settings rejected: {}", e.message)
             redirectAttributes.addFlashAttribute("error", e.message)
         } catch (Exception e) {
             log.error("Unexpected error saving firm settings: ", e)

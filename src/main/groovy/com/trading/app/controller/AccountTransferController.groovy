@@ -42,7 +42,7 @@ class AccountTransferController {
             inputValidator.validateAmount(amount)
             transferService.createTransfer(fromAccountId, toAccountId, amount, description ?: "", transferDate)
             redirectAttributes.addFlashAttribute("success", "Transfer of ₹${amount} recorded.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         }
         return "redirect:/accounts"
@@ -57,7 +57,7 @@ class AccountTransferController {
             inputValidator.validateId(transferId, "transfer")
             transferService.deleteTransfer(transferId)
             redirectAttributes.addFlashAttribute("success", "Transfer deleted; reversal posted in today's journal.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         }
         return "redirect:/accounts"
@@ -71,7 +71,7 @@ class AccountTransferController {
         try {
             transferService.reconcileTransfer(transferId)
             redirectAttributes.addFlashAttribute("success", "Transfer reconciled.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         }
         return "redirect:/accounts"
@@ -90,7 +90,7 @@ class AccountTransferController {
                 transferService.reconcileTransfer(id)
                 reconciled.add(id)
             } catch (Exception e) {
-                failed.add([id: id, error: e.message])
+                failed.add([id: id, error: "Could not reconcile this transfer."])
             }
         }
 

@@ -85,7 +85,7 @@ class BackupController {
                 "Imported backup into firm '${firm.name}'. Existing rows for that firm were replaced.")
         } catch (Exception e) {
             log.warn("Firm import failed for firm {}: {}", firmId, e.message)
-            redirectAttributes.addFlashAttribute("error", "Import failed: ${e.message}")
+            redirectAttributes.addFlashAttribute("error", "Import failed. Please ensure the file is a valid backup bundle for this firm.")
         }
         return "redirect:/admin/firms"
     }

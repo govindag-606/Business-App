@@ -68,8 +68,8 @@ class ReportController {
             model.addAttribute("ledgerBalanceSheet", ledgerReportService.getBalanceSheet(to))
             model.addAttribute("ledgerPnl",          ledgerReportService.getProfitAndLoss(from, to))
             model.addAttribute("ledgerTrialBalance", ledgerReportService.getTrialBalance(to))
-        } catch (RuntimeException e) {
-            log.error("Error generating report", e)
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
+            log.warn("Report rejected: {}", e.message)
             model.addAttribute("error", e.message ?: "Unable to generate report.")
             model.addAttribute("reportData", [:])
         } catch (Exception e) {

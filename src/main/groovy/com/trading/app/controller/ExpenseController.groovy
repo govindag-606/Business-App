@@ -119,7 +119,7 @@ class ExpenseController {
             )
             expenseService.updateExpense(id, updates)
             redirectAttributes.addFlashAttribute("success", "Expense updated; old journal reversed and re-posted.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
             return "redirect:/expenses/${id}/edit"
         }

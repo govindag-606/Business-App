@@ -86,12 +86,8 @@ class AssetController {
     @PostMapping("/assets/record-depreciation")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String recordDepreciation(RedirectAttributes redirect) {
-        try {
-            int posted = assetService.recordDepreciationForCurrentMonth()
-            redirect.addFlashAttribute("success", "Depreciation posted for ${posted} asset(s) this month.")
-        } catch (Exception e) {
-            redirect.addFlashAttribute("error", "Depreciation posting failed: ${e.message}")
-        }
+        int posted = assetService.recordDepreciationForCurrentMonth()
+        redirect.addFlashAttribute("success", "Depreciation posted for ${posted} asset(s) this month.")
         return "redirect:/assets"
     }
 
@@ -106,8 +102,8 @@ class AssetController {
             LocalDate disposedOn = LocalDate.parse(disposedOnStr)
             assetService.dispose(id, disposedOn, proceeds, bankAccountId)
             redirect.addFlashAttribute("success", "Asset disposed and journal posted.")
-        } catch (Exception e) {
-            redirect.addFlashAttribute("error", "Disposal failed: ${e.message}")
+        } catch (java.time.format.DateTimeParseException e) {
+            redirect.addFlashAttribute("error", "Enter a valid disposal date.")
         }
         return "redirect:/assets"
     }

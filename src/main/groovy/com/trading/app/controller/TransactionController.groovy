@@ -211,7 +211,7 @@ class TransactionController {
                                                com.trading.app.entity.DocumentKind.PRIMARY_BILL, null)
             } catch (Exception e) {
                 log.warn("Failed to save bill for transaction {}: {}", created.id, e.message)
-                redirectAttributes.addFlashAttribute("warning", "Transaction created but bill could not be saved: ${e.message}")
+                redirectAttributes.addFlashAttribute("warning", "Transaction saved, but the bill could not be attached. You can add it again from the transaction.")
             }
         }
         // Supporting documents (0..N) — transport, e-way, clearance, etc.
@@ -223,7 +223,7 @@ class TransactionController {
                                                        com.trading.app.entity.DocumentKind.SUPPORTING, docCategory?.trim() ?: null)
                     } catch (Exception e) {
                         log.warn("Failed to save document '{}' for transaction {}: {}", file.originalFilename, created.id, e.message)
-                        redirectAttributes.addFlashAttribute("warning", "Transaction created but one or more documents could not be saved: ${e.message}")
+                        redirectAttributes.addFlashAttribute("warning", "Transaction saved, but one or more documents could not be attached. You can add them again from the transaction.")
                     }
                 }
             }

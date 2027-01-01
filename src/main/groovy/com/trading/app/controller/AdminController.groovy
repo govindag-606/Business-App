@@ -82,7 +82,7 @@ class AdminController {
             return ResponseEntity.ok().headers(headers).body(f.bytes)
         } catch (Exception e) {
             log.error("Auto-backup download failed for {}: {}", name, e.message)
-            return ResponseEntity.internalServerError().body(("Download failed: " + e.message).bytes)
+            return ResponseEntity.internalServerError().body("Download failed. Please try again.".bytes)
         }
     }
 
@@ -135,7 +135,7 @@ class AdminController {
             return ResponseEntity.ok().headers(headers).body(zip)
         } catch (Exception e) {
             log.error("Portable CSV export failed: ", e)
-            return ResponseEntity.internalServerError().body(("Export failed: " + e.message).bytes)
+            return ResponseEntity.internalServerError().body("Export failed. Please try again.".bytes)
         }
     }
 
@@ -152,7 +152,7 @@ class AdminController {
             return ResponseEntity.ok().headers(headers).body(sql)
         } catch (Exception e) {
             log.error("Backup export failed: ", e)
-            return ResponseEntity.internalServerError().body(("Backup failed: " + e.message).bytes)
+            return ResponseEntity.internalServerError().body("Backup failed. Please try again.".bytes)
         }
     }
 
@@ -169,7 +169,7 @@ class AdminController {
             return ResponseEntity.ok().headers(headers).body(compressed)
         } catch (Exception e) {
             log.error("Compressed backup export failed: ", e)
-            return ResponseEntity.internalServerError().body(("Backup failed: " + e.message).bytes)
+            return ResponseEntity.internalServerError().body("Backup failed. Please try again.".bytes)
         }
     }
 
@@ -184,8 +184,11 @@ class AdminController {
                 dataPortabilityService.validateSqlScript(file.bytes)
             }
             return "ok: ${file.originalFilename} appears valid."
-        } catch (RuntimeException e) {
+        } catch (com.trading.app.exception.ValidationException e) {
             return "error: ${e.message}"
+        } catch (Exception e) {
+            log.error("Restore-file validation failed", e)
+            return "error: Could not read this file. Please check it is a valid backup."
         }
     }
 

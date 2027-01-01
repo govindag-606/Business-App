@@ -76,7 +76,7 @@ class IncomeController {
             income.category = IncomeCategory.valueOf(category)
             incomeService.createIncome(income)
             redirectAttributes.addFlashAttribute("success", "Income recorded successfully.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         }
         return "redirect:/income"
@@ -112,7 +112,7 @@ class IncomeController {
             income.category = IncomeCategory.valueOf(category)
             incomeService.updateIncome(id, income)
             redirectAttributes.addFlashAttribute("success", "Income updated; old journal reversed and re-posted.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
             return "redirect:/income/${id}/edit"
         }
@@ -125,7 +125,7 @@ class IncomeController {
         try {
             incomeService.deleteIncome(id)
             redirectAttributes.addFlashAttribute("success", "Income deleted.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         }
         return "redirect:/income"

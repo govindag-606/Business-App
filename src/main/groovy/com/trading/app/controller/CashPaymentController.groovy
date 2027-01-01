@@ -85,7 +85,7 @@ class CashPaymentController {
             inputValidator.validateId(id, "cash payment")
             cashPaymentService.deleteCashPayment(id)
             flash.addFlashAttribute("success", "Cash payment deleted; reversal posted in today's journal. Verify party advance balances if needed.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
         }
         return "redirect:/cash-payments"

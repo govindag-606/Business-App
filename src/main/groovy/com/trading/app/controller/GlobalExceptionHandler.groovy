@@ -44,6 +44,14 @@ class GlobalExceptionHandler {
         return recover(req, flash, ex.message ?: "That action could not be completed. Please review your input.")
     }
 
+    // Business rules across the app raise these with a message written for the user
+    // (e.g. "Cannot transfer to the same account", "Financial year is already closed").
+    @ExceptionHandler([IllegalArgumentException, IllegalStateException])
+    Object handleIllegal(RuntimeException ex, HttpServletRequest req, RedirectAttributes flash) {
+        log.warn("Rejected on {}: {}", req.requestURI, ex.message)
+        return recover(req, flash, ex.message ?: "That action could not be completed. Please review your input.")
+    }
+
     // A path or query value of the wrong type, e.g. /accounts/abc/edit.
     @ExceptionHandler(MethodArgumentTypeMismatchException)
     Object handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest req, RedirectAttributes flash) {

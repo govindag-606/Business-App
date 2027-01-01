@@ -97,7 +97,7 @@ class LoanRepaymentController {
                 lines, null, sourceRef, fy
             )
             redirect.addFlashAttribute("success", "Loan EMI recorded: ₹${principal} principal + ₹${interest} interest.")
-        } catch (Exception e) {
+        } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirect.addFlashAttribute("error", e.message)
         }
         return "redirect:/accounts"
