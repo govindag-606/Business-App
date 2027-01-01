@@ -50,7 +50,7 @@
                         <div class="form-text">Delete and FY close stay with the firm owner (you).</div>
                     </div>
 
-                    <div>
+                    <div id="capBlock" th:style="*{role} == 'FIRM_ADMIN' ? 'display:none' : ''">
                         <label class="form-label mb-2">Extra capabilities</label>
                         <div class="form-text mb-2">Any role can be granted these independently.</div>
                         <div th:each="cap : ${allCapabilities}" class="form-check">
@@ -59,6 +59,10 @@
                                    th:checked="${grantedCapabilities.contains(cap)}">
                             <label class="form-check-label" th:for="'cap_' + ${cap}" th:text="${cap}"></label>
                         </div>
+                    </div>
+                    <div id="capAdminNote" class="form-text"
+                         th:style="*{role} == 'FIRM_ADMIN' ? '' : 'display:none'">
+                        FIRM_ADMIN has every capability by role — nothing extra to grant.
                     </div>
                 </div>
 
@@ -71,6 +75,19 @@
             </form>
         </div>
     </div>
+    <script>
+      (function () {
+        var sel = document.getElementById('role');
+        var block = document.getElementById('capBlock');
+        var note = document.getElementById('capAdminNote');
+        if (!sel || !block || !note) return;
+        sel.addEventListener('change', function () {
+          var isAdmin = sel.value === 'FIRM_ADMIN';
+          block.style.display = isAdmin ? 'none' : '';
+          note.style.display = isAdmin ? '' : 'none';
+        });
+      })();
+    </script>
 </div>
 </body>
 </html>

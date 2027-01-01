@@ -206,6 +206,8 @@ class FirmUserService {
 
     // Diff current grants against the posted set; write audit rows for each add/remove.
     private void saveCapabilities(User actor, Long firmId, User target, List<String> wanted) {
+        // FIRM_ADMIN holds every capability by role; writing rows or audit entries would misstate it.
+        if (target.role == Roles.FIRM_ADMIN) return
         Set<String> wantedSet = wanted.findAll { Capabilities.isValid(it) } as Set
         Set<String> current = userCapabilityRepository.findByUserId(target.id)
             *.capability as Set
