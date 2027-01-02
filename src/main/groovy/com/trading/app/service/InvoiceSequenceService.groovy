@@ -40,6 +40,20 @@ class InvoiceSequenceService {
         return counter.counter
     }
 
+    /**
+     * Take the per-year allocation lock WITHOUT consuming a number or writing a row, so a caller can run a
+     * uniqueness check serialised against {@link #nextForFinancialYear}. Locks the year's counter row if it
+     * exists, else the firm row (the same rows nextForFinancialYear locks). MANDATORY: the caller's
+     * transaction holds the lock until it commits or rolls back.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void lockForFinancialYear(String financialYear) {
+        if (!financialYear?.trim()) return
+        if (invoiceCounterRepository.findByFinancialYearForUpdate(financialYear).isEmpty()) {
+            firmRepository.findByIdForUpdate(TenantContext.getUserId())
+        }
+    }
+
     // There is no row to lock yet, so two first bills of a year would both add one: the firm's row is locked instead,
     // and the second bill then finds the counter of the first.
     private InvoiceCounter firstOfYear(String financialYear) {

@@ -177,7 +177,7 @@ class PartyReconciliationService {
             party: party,
             type: variance > 0 ? PaymentType.PAID : PaymentType.RECEIVED,
             amount: variance.abs(),
-            paymentMode: PaymentMode.CASH,
+            paymentMode: AccountService.defaultModeFor(account),
             description: "Reconciliation adjustment",
             paymentDate: LocalDate.now(),
             account: account,

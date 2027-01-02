@@ -156,7 +156,7 @@ class BillVoucherService {
                 tx.transactionDate.toLocalDate(),
                 tx.remarks ?: "${tx.type.name()} — ${tx.party.name}",
                 lines,
-                tx.invoiceNumber,
+                tx.billNumber,
                 "transaction:${tx.id}" as String,
                 tx.financialYear
             )

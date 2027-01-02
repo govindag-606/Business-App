@@ -97,7 +97,7 @@ class BillCommitService {
         // Always the lower product first, as on the edit page, so that two saves with the same two products do not block each other.
         taken.toSorted { products[it].id }.each { i ->
             naming(draft, i) {
-                def saved = transactionService.createTransaction(bills[i], 0.0G, bills[i].initialPayment > 0.0G ? account : null)
+                def saved = transactionService.createTransaction(bills[i], 0.0G, bills[i].initialPayment > 0.0G ? account : null, false)
                 if (i == taken[0]) main = saved      // carries the PDF
             }
         }

@@ -2,7 +2,9 @@ package com.trading.app.controller
 
 import com.trading.app.exception.DomainException
 import com.trading.app.exception.RestoreFailedException
+import org.apache.catalina.connector.ClientAbortException
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
@@ -14,7 +16,6 @@ import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
-import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.servlet.ModelAndView
@@ -100,10 +101,20 @@ class GlobalExceptionHandler {
         return recover(req, flash, "You do not have permission to do this. Ask the firm's owner to give you access.", HttpStatus.FORBIDDEN)
     }
 
-    // Missing route (/favicon.ico and the like) — noise, not an error.
+    // A request with no matching handler. Real mistyped addresses get a proper "Page not found" page;
+    // the usual probes (/favicon.ico and the like) get it too, harmlessly — their body is ignored.
     @ExceptionHandler(NoHandlerFoundException)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    void handleNotFound(NoHandlerFoundException ex) {}
+    ModelAndView handleNotFound(NoHandlerFoundException ex, HttpServletRequest req) {
+        return errorView(HttpStatus.NOT_FOUND, "That page was not found. Check the address, or use the menu.", req, null)
+    }
+
+    // The client (browser) went away while we were still sending the response — a download cancelled,
+    // a tab closed. The connection is gone, so nothing can be written back and no error page can be
+    // rendered; log it quietly instead of as a bug.
+    @ExceptionHandler(ClientAbortException)
+    void handleClientAbort(ClientAbortException ex, HttpServletRequest req) {
+        log.debug("Client disconnected on {}", req.requestURI)
+    }
 
     // Plain text: a redirect or a page with the layout would read the broken database and lose the message.
     @ExceptionHandler(RestoreFailedException)
@@ -114,7 +125,14 @@ class GlobalExceptionHandler {
     // Anything not matched above is treated as a bug: show the error page with a reference id and
     // log the full cause. Never redirect — the failing page may be a GET, which would loop.
     @ExceptionHandler(Exception)
-    ModelAndView handleUnexpected(Exception ex, HttpServletRequest req) {
+    ModelAndView handleUnexpected(Exception ex, HttpServletRequest req, HttpServletResponse res) {
+        // The response was already partly sent (e.g. a file stream that failed midway, or a client
+        // that dropped as we wrote). An error page cannot be rendered over it — trying would throw a
+        // second time. Log once and stop.
+        if (res.committed) {
+            log.warn("Error after the response had started on {}: {}", req.requestURI, ex.toString())
+            return null
+        }
         String ref = UUID.randomUUID().toString().substring(0, 8).toUpperCase()
         log.error("Unexpected error [ref=${ref}] on ${req.requestURI}:", ex)
         return errorView(HttpStatus.INTERNAL_SERVER_ERROR,

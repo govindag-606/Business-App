@@ -72,11 +72,6 @@ class TransactionQueryService {
         return dtos
     }
 
-    @Transactional(readOnly = true)
-    Long countTransactionsForUser() {
-        transactionRepository.count()
-    }
-
     /** One batch query marks dtos that have a stored primary bill (avoids N+1 on list pages). */
     private void decoratePrimaryBillFlag(List<TransactionDTO> dtos) {
         if (!dtos) return

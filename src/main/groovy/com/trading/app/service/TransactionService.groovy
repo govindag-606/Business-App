@@ -69,7 +69,8 @@ class TransactionService {
     @Transactional
     Transaction createTransaction(Transaction transaction,
                                   BigDecimal advanceAmount = 0.0,
-                                  Long initialPaymentAccountId = null) {
+                                  Long initialPaymentAccountId = null,
+                                  boolean enforceSaleNumber = true) {
         // Reload party + product as managed entities inside the tx. The controller loads
         // them with OSIV off, so they arrive detached — merging a detached Party at the
         // end of this method while findByPartyIdWithPayments has already pulled a
@@ -120,6 +121,14 @@ class TransactionService {
                 "Transaction date ${transaction.transactionDate.toLocalDate()} falls in closed financial year ${transaction.financialYear}.")
         }
 
+        // Manual entry only: take the per-year allocation lock (no write), check a typed sale number under
+        // it, and only then allocate — two sales saved at once cannot both pass, and a refused duplicate
+        // consumes no number and leaves every row unchanged. Bill import shares one number across its own
+        // lines by design (it warns instead), so it passes enforceSaleNumber = false.
+        if (enforceSaleNumber) {
+            invoiceSequenceService.lockForFinancialYear(transaction.financialYear)
+            transactionValidator.validateSaleNumber(transaction)
+        }
         // Allocate a monotonic per-FY sequence number. Only on first insert — edits never reassign.
         if (transaction.fySequence == null) {
             transaction.fySequence = invoiceSequenceService.nextForFinancialYear(transaction.financialYear)
@@ -136,7 +145,8 @@ class TransactionService {
                 throw new ValidationException("Initial payment requires an account selection.")
             initialPaymentAccount = moneyAccount(initialPaymentAccountId)
             // Paid at the time of the invoice, so it carries the invoice date (bill import can back-date).
-            paymentService.addPaymentRecord(transaction, initialPayment, transaction.transactionDate.toLocalDate(), "CASH", null, BillVoucherService.INITIAL_PAYMENT_REMARK, initialPaymentAccount)
+            // The instrument follows the account, so a bank receipt is not recorded as cash.
+            paymentService.addPaymentRecord(transaction, initialPayment, transaction.transactionDate.toLocalDate(), AccountService.defaultModeFor(initialPaymentAccount).name(), null, BillVoucherService.INITIAL_PAYMENT_REMARK, initialPaymentAccount)
             transaction.initialPayment = 0.0G  // materialized into PaymentHistory; drop the carrier
         }
 
@@ -357,7 +367,7 @@ class TransactionService {
             }
             if (finalInitial > 0) {
                 if (acct == null) throw new ValidationException("Initial payment requires an account selection.")
-                paymentService.addPaymentRecord(transaction, finalInitial, transaction.transactionDate.toLocalDate(), "CASH", null, BillVoucherService.INITIAL_PAYMENT_REMARK, acct)
+                paymentService.addPaymentRecord(transaction, finalInitial, transaction.transactionDate.toLocalDate(), AccountService.defaultModeFor(acct).name(), null, BillVoucherService.INITIAL_PAYMENT_REMARK, acct)
             }
         } else if (existing != null && initialPaymentAccountId != null && existing.account?.id != initialPaymentAccountId) {
             existing.account = moneyAccount(initialPaymentAccountId)   // account-only edit
@@ -476,8 +486,5 @@ class TransactionService {
             : inventoryService.availableForEditSale(transaction.product, editingTransactionId)
 
         transactionValidator.validateStock(transaction.product, allowed, transaction.quantity)
-    }
-    Long countTransactionsForUser() {
-        transactionQueryService.countTransactionsForUser()
     }
 }

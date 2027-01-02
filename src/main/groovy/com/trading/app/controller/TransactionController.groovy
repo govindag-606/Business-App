@@ -179,7 +179,7 @@ class TransactionController {
 
         inputValidator.validateTransaction(transaction)
         validateInvoiceTerms(transaction)
-        transactionValidator.validateSaleNumber(transaction)
+        // The authoritative, race-safe duplicate check runs inside createTransaction under the firm-row lock.
         transactionValidator.validateInitialPayment(paidAmount, 0.0)
         transaction.applyProductGst()
         transaction.calculateAmount()
@@ -437,7 +437,7 @@ class TransactionController {
         model.addAttribute("copyLabels", COPY_LABELS)
         model.addAttribute("invoice", [
             // Rows saved before sequences existed fall back to the current total count.
-            invoiceNumber: transaction.billNumber ?: "${transaction.financialYear ?: financialYearService.calculateFinancialYear(transaction.transactionDate.toLocalDate())}/${transactionService.countTransactionsForUser()}",
+            invoiceNumber: transaction.billNumber ?: "${transaction.financialYear ?: financialYearService.calculateFinancialYear(transaction.transactionDate.toLocalDate())}/${transaction.id}",
             placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,
             buyerType: isB2B ? 'B2B' : 'B2C',
             amountInWords: AmountInWords.amountInWords(grandRounded),

@@ -11,20 +11,20 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW20 | REVIEW by a person before use (two code reviews on 2027-01-02, by reading and tests, gave NEW31-NEW34, now fixed): GST posting, bill cancel, buttons by role, export right on every CSV, restore, sign-in check on every request (SignedInUserFilter), payment/advance rules | SecurityConfig, SignedInUserFilter, DataPortabilityService, CreditDebitNoteService, BillCancellationService, PaymentService, CashPaymentService |
 | NEW39 | Backups are built in memory: 300 MB of attached files tried, 1 GB and more not | FullBackupBundle.zipDirectory, DataPortabilityService |
 | NEW43 | Import: cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | BillTable, BillLineItems |
-| NEW47 | The HSN search does not know many trade names (poha, kurti, zip, kettle) or puts a wrong code first; the owner reads the text beside the code before picking | HsnList.ALSO |
 | NEW50 | Bank statement check, rare: a file without a balance column in which most rows have a comma in the text is read one column off; the page does not name the entries on days between two files, nor say that only the first 200 open lines get a choice | BankStatementParser.parse, reconciliation.html |
-| NEW57 | First payment typed with a bill is stored with mode CASH even for a bank account (account and journal are right); the bill finds it again by that mode, so it is more than one line | TransactionService.groovy:139, :360, Transaction.groovy:372, ReportService.groovy:45 |
-| NEW58 | A sale saved without fySequence and without a typed number prints the running count of all bills | TransactionController.viewInvoice |
-| NEW59 | Check for a typed sale number used twice is not locked; two saves at once can both pass | TransactionValidator.validateSaleNumber |
-| NEW60 | Overdue count on Home ignores an advance that covers the bill | PartyRankingService.groovy:76 |
-| NEW61 | Reconciliation adjustment has mode CASH on any account | PartyReconciliationService.groovy:180 |
-| NEW62 | The vouchers of a bill name it only when its number was typed: the reference is empty and the cost-of-goods text says #id for the app's own number | BillVoucherService.groovy:159, InventoryService.groovy:211 |
-| NEW65 | An unknown address answers 404 with an empty body, no "Page not found" page | GlobalExceptionHandler.handleNotFound |
-| NEW66 | Browser leaves while a file is sent: logged as "Unexpected error" plus a second error from writing the error page | GlobalExceptionHandler (ClientAbortException) |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW57 | First payment on a bill takes its mode from the account (bank = transfer, not cash); dead mode-keyed getters made mode-independent | after f367614 |
+| NEW58 | A sale with no number prints a stable {FY}/{id}, not the running count of all bills | after f367614 |
+| NEW59 | Typed sale-number check runs inside the firm-row lock, so two saves at once cannot both pass | after f367614 |
+| NEW60 | Home overdue count nets the party's advance before counting a bill overdue | after f367614 |
+| NEW61 | Reconciliation adjustment takes its payment mode from the chosen account | after f367614 |
+| NEW62 | Bill vouchers carry the bill number (typed or the app's own); COGS narration shows it, not #id | after f367614 |
+| NEW65 | An unknown address shows a "Page not found" page, not an empty 404 | after f367614 |
+| NEW66 | A client that disconnects mid-send is logged quietly; no error page is written over a started response | after f367614 |
+| NEW47 | HSN search knows poha, kurti/kurta, zip/zipper, kettle (ALSO) | after f367614 |
 | I-01 to I-06, I-14 | Menu of 8 places with the pages of the open one below it, "New" on every page, one name per thing, next step after saving (ideas of docs/improvements) | after 5886821 |
 | NEW64 | The menu did not open on a phone: `.sidebar { display: none }` also hid the drawer | after 5886821 |
 | NEW51 | UPI, transfer and cheque need a bank account, cash the cash account; the form preselects account and direction (CP-15) | 5886821 |

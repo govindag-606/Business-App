@@ -22,7 +22,8 @@ class HsnList {
         sarson: "mustard", mungfali: "groundnut", moongfali: "groundnut", peanut: "groundnut", tel: "oil", chini: "cane sugar", sugar: "cane sugar", gur: "jaggery", namak: "salt", chai: "tea", doodh: "milk", dahi: "curdled", makhan: "butter",
         paneer: "cheese", sabun: "soap", toothpaste: "dentifrice", notebook: "note book",
         shoe: "footwear", sandal: "footwear", chappal: "footwear", slipper: "footwear", purse: "hand bag", chair: "seat", table: "furniture", bulb: "lamp", tv: "television", laptop: "automatic data processing", computer: "automatic data processing",
-        battery: "accumulator", tyre: "pneumatic tyre", lock: "padlock", knife: "knives", lipstick: "lip make", detergent: "washing preparation", petrol: "motor spirit", tablet: "medicament", medicine: "medicament", pickle: "vegetable vinegar", achar: "vegetable vinegar", wooden: "wood"
+        battery: "accumulator", tyre: "pneumatic tyre", lock: "padlock", knife: "knives", lipstick: "lip make", detergent: "washing preparation", petrol: "motor spirit", tablet: "medicament", medicine: "medicament", pickle: "vegetable vinegar", achar: "vegetable vinegar", wooden: "wood",
+        poha: "paws mudi", pohe: "paws mudi", chira: "paws mudi", chuda: "paws mudi", kurti: "kurta", kurta: "kurta", zip: "slide fastener", zipper: "slide fastener", kettle: "electro thermic"
     ]
 
     /** Two words that are another thing than each of them. */

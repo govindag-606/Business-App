@@ -6,6 +6,7 @@ import com.trading.app.exception.ValidationException
 import com.trading.app.entity.account.Account
 import com.trading.app.entity.account.AccountCategory
 import com.trading.app.entity.account.AccountType
+import com.trading.app.entity.ledger.PaymentMode
 import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.CashPaymentRepository
 import com.trading.app.repository.PaymentHistoryRepository
@@ -76,6 +77,13 @@ class AccountService {
     static AccountCategory categoryFor(AccountType type) {
         if (type in [AccountType.CASH, AccountType.BANK]) return AccountCategory.ASSET
         return type == AccountType.LIABILITY ? AccountCategory.LIABILITY : null
+    }
+
+    /** The payment instrument that matches an account: a cash account is paid in CASH, anything else
+     *  (a bank account) moves by transfer. Used when a payment carries no instrument of its own, so
+     *  the stored mode never contradicts the account (CashPaymentController enforces the same pairing). */
+    static PaymentMode defaultModeFor(Account account) {
+        account?.type == AccountType.CASH ? PaymentMode.CASH : PaymentMode.BANK_TRANSFER
     }
 
     // Opening balance = pre-existing position when the firm started using the app.

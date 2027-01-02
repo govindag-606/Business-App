@@ -156,6 +156,14 @@ class InventoryService {
 
     private static BigDecimal money(BigDecimal amount) { amount.setScale(2, RoundingMode.HALF_UP) }
 
+    // The number shown to the owner: the typed bill number, else a sale's own {FY}/{sequence}.
+    // Mirrors Transaction.getBillNumber, but from the flat stock-move projection.
+    private static String billNumber(TransactionType type, String invoiceNumber, String year, java.time.LocalDateTime date, Long fySequence) {
+        if (invoiceNumber?.trim()) return invoiceNumber.trim()
+        if (type != TransactionType.SALE || fySequence == null) return null
+        return "${year ?: com.trading.app.util.FinancialYears.labelOf(date.toLocalDate())}/${fySequence}"
+    }
+
     // Every purchase, sale and return of the product, oldest first. ref = its cost voucher (no screen creates line items).
     private List<Map> movementsOf(Product product) {
         Closure move = { Long id, def date, TransactionType type, BigDecimal quantity, BigDecimal rate, BigDecimal discount, String number, String year, String ref, Date entered, Date closedAt ->
@@ -164,7 +172,7 @@ class InventoryService {
              number: number, year: year, ref: incoming ? null : ref, entered: entered, closedAt: closedAt]
         }
         List<Map> moves = transactionRepository.findStockMoves(product.id).collect { Object[] r ->
-            move(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], "cogs:${r[0]}" as String, r[8], r[9])
+            move(r[0], r[1], r[2], r[3], r[4], r[5], billNumber((TransactionType) r[2], (String) r[6], (String) r[7], (java.time.LocalDateTime) r[1], (Long) r[10]), r[7], "cogs:${r[0]}" as String, r[8], r[9])
         }
         if (invoiceLineItemRepository.count() > 0L) TransactionType.values().each { type ->
             invoiceLineItemRepository.findByProductIdAndTransactionType(product.id, type).findAll { it.transaction.cancelledAt == null }.each {

@@ -73,7 +73,10 @@ class PartyRankingService {
             .findAll { it.type == TransactionType.SALE && (it.dueAmount ?: 0.0G) > 0.0G && thresholdDate.isAfter(it.transactionDate.toLocalDate()) }
             .collect { it.party?.id }
             .findAll { it != null } as Set
-        return parties.count { (it.currentBalance ?: 0.0G) > 0.0G && it.id in overdueIds } as int
+        // An advance the party prepaid us covers their dues, so net it off before calling them overdue.
+        return parties.count {
+            it.id in overdueIds && ((it.currentBalance ?: 0.0G) - (it.advanceReceived ?: 0.0G)) > 0.0G
+        } as int
     }
 
     /**
