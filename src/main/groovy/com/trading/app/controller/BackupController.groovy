@@ -7,7 +7,7 @@ import com.trading.app.service.DataPortabilityService
 import com.trading.app.service.FirmSettingsService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.core.io.InputStreamResource
+import org.springframework.core.io.AbstractResource
 import org.springframework.core.io.Resource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
@@ -124,15 +124,22 @@ class BackupController {
     }
 
     // Streams the temp bundle straight from disk (never the whole ZIP in RAM) and deletes it once the
-    // response has been read. contentLength() is overridden so the converter does not drain the stream to size it.
+    // response has been read. The stream is opened lazily inside getInputStream() — only when the converter
+    // actually reads the body — so a request that never reads it (e.g. HEAD) leaves no open handle behind.
+    // contentLength() is overridden so the converter does not drain the stream to size it.
     static Resource streamingZip(File zip) {
-        return new InputStreamResource(new FileInputStream(zip) {
-            @Override void close() throws IOException {
-                try { super.close() } finally { zip.delete() }
-            }
-        }) {
+        return new AbstractResource() {
+            @Override String getDescription() { return "bank backup ${zip.name}" }
+            @Override boolean exists() { return zip.exists() }
             @Override long contentLength() { return zip.length() }
             @Override String getFilename() { return zip.name }
+            @Override InputStream getInputStream() throws IOException {
+                return new FileInputStream(zip) {
+                    @Override void close() throws IOException {
+                        try { super.close() } finally { zip.delete() }
+                    }
+                }
+            }
         }
     }
 
