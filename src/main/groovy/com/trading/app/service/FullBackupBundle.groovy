@@ -175,18 +175,21 @@ class FullBackupBundle {
         if (!files.contains("manifest.json")) throw new ValidationException("Missing manifest.json in bundle")
     }
 
-    static byte[] zipDirectory(File tmpDir) {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream()
-        new ZipOutputStream(baos).withCloseable { zip ->
+    // Writes the bundle to a temp ZIP file on disk, streaming each file through rather than holding it
+    // (or the whole ZIP) in memory — so a backup of many/large attached files does not exhaust the heap
+    // (NEW39). The caller owns the returned file and must delete it after use.
+    static File zipDirectoryToFile(File tmpDir) {
+        File zipFile = File.createTempFile("trading-backup-", ".zip")
+        new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(zipFile))).withCloseable { zip ->
             java.nio.file.Path root = tmpDir.toPath()
             tmpDir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
                 String name = root.relativize(f.toPath()).toString().replace(File.separatorChar, (char) '/')
                 zip.putNextEntry(new ZipEntry(name))
-                zip.write(f.bytes)
+                f.withInputStream { ins -> ins.transferTo(zip) }
                 zip.closeEntry()
             }
         }
-        return baos.toByteArray()
+        return zipFile
     }
 
     static void extractZipTo(byte[] zipData, File tmpDir) {

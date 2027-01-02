@@ -111,12 +111,16 @@ class ReconciliationService {
         LocalDate from = lines ? lines.first().bankDate : null, to = lines ? lines.last().bankDate : null
         Closure covered = { LocalDate day -> periods.any { !day.isBefore(it[0]) && !day.isAfter(it[1]) } }
         List<Map> alone = entries.findAll { !it.taken && from && !it.date.isBefore(from) && !it.date.isAfter(to) }
+        List<Map> bankOnly = open.findAll { !found[it] }.collect(withChoices)
+        List<Map> aside = lines.findAll { it.status == ReconciliationStatus.UNMATCHED }.collect(withChoices)
         return [periods: periods, to: to, lastFile: lines*.createdAt.findAll().max(),
                 balance: to ? journalLineRepository.sumSignedBalance(accountId, LocalDate.of(1900, 1, 1), to) : null,
                 both: lines.findAll { found[it] }.collect { [line: it, entries: found[it]] },
-                bankOnly: open.findAll { !found[it] }.collect(withChoices),
+                bankOnly: bankOnly,
                 booksOnly: alone.findAll { covered(it.date) }, between: alone.count { !covered(it.date) },
-                aside: lines.findAll { it.status == ReconciliationStatus.UNMATCHED }.collect(withChoices)] as Map<String, Object>
+                aside: aside,
+                // so the page can say only the first MOST_WITH_CHOICES open lines were given entries to pick from (NEW50)
+                choiceCap: MOST_WITH_CHOICES, choicesCapped: asked > MOST_WITH_CHOICES] as Map<String, Object>
     }
 
     /** The owner says which entry this line is, or which ones it is together. */

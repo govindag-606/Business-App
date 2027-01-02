@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import org.springframework.core.io.Resource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler
@@ -132,20 +133,21 @@ class AdminController {
 
     @GetMapping("/backup/csv")
     @ResponseBody
-    ResponseEntity<byte[]> downloadCsvBundle() {
+    ResponseEntity<Resource> downloadCsvBundle() {
+        File zip
         try {
-            byte[] zip = dataPortabilityService.exportCsvBundle()
-            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
-            HttpHeaders headers = new HttpHeaders()
-            headers.set("Content-Disposition", "attachment; filename=\"trading-portable-${ts}.zip\"")
-            headers.set("Content-Type", "application/zip")
-            return ResponseEntity.ok().headers(headers).body(zip)
+            zip = dataPortabilityService.exportCsvBundleFile()
         } catch (ValidationException | IllegalStateException e) {
             throw e     // its message is for the user
         } catch (Exception e) {
             log.error("Portable CSV export failed: ", e)
-            return ResponseEntity.internalServerError().body("Export failed. Please try again.".bytes)
+            return ResponseEntity.internalServerError().build()
         }
+        String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+        HttpHeaders headers = new HttpHeaders()
+        headers.set("Content-Disposition", "attachment; filename=\"trading-portable-${ts}.zip\"")
+        headers.set("Content-Type", "application/zip")
+        return ResponseEntity.ok().headers(headers).contentLength(zip.length()).body(BackupController.streamingZip(zip))
     }
 
     @GetMapping("/backup")

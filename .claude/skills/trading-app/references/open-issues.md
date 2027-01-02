@@ -7,15 +7,15 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 |---|---|---|
 | NEW25 | ACCOUNTANT: GST share on credit/debit notes; a note after 30 November (sec. 34) is saved with a warning, not refused (CN-21); the last note carries any GST-rate correction made between notes | CreditDebitNoteService |
 | NEW26 | ACCOUNTANT: GST Input under "Duties & Taxes", "Round Off" ledger, invoice copy labels | util/LedgerGroup, invoice template |
-| NEW41 | OWNER: scanned or photographed bills are not read, and the QR code of an e-invoice is not used; both need a new library | BillImportService |
-| NEW20 | REVIEW by a person before use (two code reviews on 2027-01-02, by reading and tests, gave NEW31-NEW34, now fixed): GST posting, bill cancel, buttons by role, export right on every CSV, restore, sign-in check on every request (SignedInUserFilter), payment/advance rules | SecurityConfig, SignedInUserFilter, DataPortabilityService, CreditDebitNoteService, BillCancellationService, PaymentService, CashPaymentService |
-| NEW39 | Backups are built in memory: 300 MB of attached files tried, 1 GB and more not | FullBackupBundle.zipDirectory, DataPortabilityService |
+| NEW41 | OWNER: scanned or photographed bills are not read, and the QR code of an e-invoice is not used; both need a new library (QR via ZXing approved 2027-01-02, needs a sample signed e-invoice PDF; OCR still open) | BillImportService |
 | NEW43 | Import: cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | BillTable, BillLineItems |
-| NEW50 | Bank statement check, rare: a file without a balance column in which most rows have a comma in the text is read one column off; the page does not name the entries on days between two files, nor say that only the first 200 open lines get a choice | BankStatementParser.parse, reconciliation.html |
+| NEW50 | PARTIAL: bank statement check, rare — a file without a balance column in which most rows have a comma in the text is read one column off (needs the failing sample CSV); the two page messages are now shown | BankStatementParser.parse |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW39 | Backups stream to a temp file on disk instead of being built whole in RAM; scheduler moves it, downloads stream it (zipDirectoryToFile) | after 7f808bc |
+| NEW50 (messages) | Reconciliation page names the between-files entries (4ab7b12) and now says only the first 200 open lines get entries to pick | after 7f808bc |
 | NEW57 | First payment on a bill takes its mode from the account (bank = transfer, not cash); dead mode-keyed getters made mode-independent | after f367614 |
 | NEW58 | A sale with no number prints a stable {FY}/{id}, not the running count of all bills | after f367614 |
 | NEW59 | Typed sale-number check runs inside the firm-row lock, so two saves at once cannot both pass | after f367614 |
@@ -130,6 +130,7 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | OI42 | `AtomicDualWriteAuditTest` + `testCreateTransactionWithInitialPaymentAtCreation` deleted (owner rule: keep tests minimum, drop broken/incomplete) — baseline 209/0/0/2 | pending |
 
 ## WONTFIX (owner)
+· NEW20 (2027-01-02: a human code review before production is accepted as-is — personal project, owner reviews himself; the two 2027-01-02 reviews already fixed NEW31-NEW34)
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, intra-state e-way bill; round-off was taken up as NEW14)
 · L46a / L46b / L46e (2026-12-30: current always-to-advance routing matches firm's intent)
 · A5 / NEW-G (2026-12-30: no GST tracked on expenses, no remittance flow)

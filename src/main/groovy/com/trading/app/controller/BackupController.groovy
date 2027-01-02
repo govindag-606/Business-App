@@ -7,7 +7,8 @@ import com.trading.app.service.DataPortabilityService
 import com.trading.app.service.FirmSettingsService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.core.io.ByteArrayResource
+import org.springframework.core.io.InputStreamResource
+import org.springframework.core.io.Resource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -52,10 +53,10 @@ class BackupController {
 
     @GetMapping("/backup/download")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
-    ResponseEntity<ByteArrayResource> firmDownload() {
+    ResponseEntity<Resource> firmDownload() {
         def me = currentFirmUser()
         if (me == null || me.firmId == null) return ResponseEntity.status(403).build()
-        byte[] zip = dataPortability.exportFirmCsvBundle(me.firmId)
+        File zip = dataPortability.exportFirmCsvBundleFile(me.firmId)
         return zipResponse(zip, "trading-backup-${sanitize(me.username)}-${LocalDate.now()}.zip")
     }
 
@@ -63,10 +64,10 @@ class BackupController {
     // Path id is a firm id now — admin picks a firm directly from the /admin/firms list.
 
     @GetMapping("/admin/firms/{firmId}/backup")
-    ResponseEntity<ByteArrayResource> adminFirmDownload(@PathVariable Long firmId) {
+    ResponseEntity<Resource> adminFirmDownload(@PathVariable Long firmId) {
         def firm = firmRepository.findById(firmId).orElse(null)
         if (firm == null) return ResponseEntity.notFound().build()
-        byte[] zip = dataPortability.exportFirmCsvBundle(firmId)
+        File zip = dataPortability.exportFirmCsvBundleFile(firmId)
         return zipResponse(zip, "trading-backup-${sanitize(firm.name)}-${LocalDate.now()}.zip")
     }
 
@@ -112,14 +113,27 @@ class BackupController {
     }
 
 
-    private ResponseEntity<ByteArrayResource> zipResponse(byte[] bytes, String filename) {
+    private ResponseEntity<Resource> zipResponse(File zip, String filename) {
         HttpHeaders headers = new HttpHeaders()
         headers.setContentDisposition(org.springframework.http.ContentDisposition.attachment().filename(filename).build())
         return ResponseEntity.ok()
             .headers(headers)
             .contentType(MediaType.parseMediaType("application/zip"))
-            .contentLength(bytes.length)
-            .body(new ByteArrayResource(bytes))
+            .contentLength(zip.length())
+            .body(streamingZip(zip))
+    }
+
+    // Streams the temp bundle straight from disk (never the whole ZIP in RAM) and deletes it once the
+    // response has been read. contentLength() is overridden so the converter does not drain the stream to size it.
+    static Resource streamingZip(File zip) {
+        return new InputStreamResource(new FileInputStream(zip) {
+            @Override void close() throws IOException {
+                try { super.close() } finally { zip.delete() }
+            }
+        }) {
+            @Override long contentLength() { return zip.length() }
+            @Override String getFilename() { return zip.name }
+        }
     }
 
     private static String sanitize(String s) {

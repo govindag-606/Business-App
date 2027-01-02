@@ -71,6 +71,7 @@
             Enter what is missing as an <a th:href="@{/expenses/new}">expense</a>, <a th:href="@{/income/new}">income</a>,
             <a th:href="@{/cash-payments/new}">receipt or payment</a>, <a th:href="@{/accounts}">transfer</a>, or as a payment on its <a th:href="@{/transactions}">bill</a>.
             The line then disappears from here by itself. Do not enter it again when it is in your books already in several entries: tick those together.
+            <p class="small text-muted mt-2 mb-0" th:if="${check.choicesCapped}">To stay quick, only the first <strong th:text="${check.choiceCap}"></strong> open lines are offered entries to pick from; clear some and the rest follow.</p>
         </div>
         <div class="table-responsive">
             <table class="table mb-0">

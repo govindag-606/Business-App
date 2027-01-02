@@ -145,6 +145,12 @@ class DataPortabilityService {
      * H2's CSVWRITE function writes RFC-4180 CSV (comma sep, double-quote quoting).
      */
     byte[] exportCsvBundle(List<Long> leftOut = null) {
+        File zip = exportCsvBundleFile(leftOut)
+        try { return zip.bytes } finally { zip.delete() }
+    }
+
+    /** Same bundle streamed to a temp file on disk (never held whole in RAM). Caller deletes it. */
+    File exportCsvBundleFile(List<Long> leftOut = null) {
         LOCK.lock()
         try {
             File tmpDir = File.createTempDir("trading-csv-")
@@ -158,7 +164,7 @@ class DataPortabilityService {
                 runOnFreshConnection { s -> FullBackupBundle.extractCreateStatements(tmpDir, s) }
                 String checksum = FullBackupBundle.computeChecksum(tables.collect { new File(tmpDir, "${it}.csv") } + new File(tmpDir, "schema.sql"))
                 FullBackupBundle.writeManifest(tmpDir, tables, checksum)
-                return FullBackupBundle.zipDirectory(tmpDir)
+                return FullBackupBundle.zipDirectoryToFile(tmpDir)
             } finally {
                 tmpDir.deleteDir()
             }
@@ -338,6 +344,12 @@ class DataPortabilityService {
      * source firm's owner id so admins can trace what came from where.
      */
     byte[] exportFirmCsvBundle(Long firmId, List<Long> leftOut = null) {
+        File zip = exportFirmCsvBundleFile(firmId, leftOut)
+        try { return zip.bytes } finally { zip.delete() }
+    }
+
+    /** Same firm bundle streamed to a temp file on disk (never held whole in RAM). Caller deletes it. */
+    File exportFirmCsvBundleFile(Long firmId, List<Long> leftOut = null) {
         if (firmId == null) throw new ValidationException("firmId is required")
         // Coerce to primitive so ${safeOwnerId} below is guaranteed numeric.
         // H2 CSVWRITE takes SQL as a string literal — no `?` binding available.
@@ -362,7 +374,7 @@ class DataPortabilityService {
                     BackupAttachments.copyInto(tmpDir, safeOwnerId, s, leftOut)
                 }
                 FirmBackupBundle.writeFirmManifest(tmpDir, tables, firmId, flyway?.info()?.current()?.version?.toString())
-                return FullBackupBundle.zipDirectory(tmpDir)
+                return FullBackupBundle.zipDirectoryToFile(tmpDir)
             } finally {
                 tmpDir.deleteDir()   // was listFiles()+delete() — needs recursion for attachments/
             }

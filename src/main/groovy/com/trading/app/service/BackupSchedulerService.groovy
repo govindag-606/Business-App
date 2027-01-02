@@ -118,19 +118,19 @@ class BackupSchedulerService {
         int keep = settings.backupRetentionCount ?: 0
         File out
         if (settings.firmId == CurrentTenantResolver.NO_TENANT_SENTINEL) {
-            out = writeBackup(new File(rootDir, ALL_FIRMS_FOLDER), dataPortabilityService.exportCsvBundle(leftOut), keep, leftOut)
+            out = writeBackup(new File(rootDir, ALL_FIRMS_FOLDER), dataPortabilityService.exportCsvBundleFile(leftOut), keep, leftOut)
             // One failing firm must not block the others or leave the schedule due: a rerun every hour would
             // prune the older all-firms backups, which are written (and pruned) before this loop.
             firmRepository.findAll().each { f ->
                 try {
                     List<Long> ofFirm = []
-                    writeBackup(firmDir(rootDir, f.id), dataPortabilityService.exportFirmCsvBundle(f.id, ofFirm), keep, ofFirm)
+                    writeBackup(firmDir(rootDir, f.id), dataPortabilityService.exportFirmCsvBundleFile(f.id, ofFirm), keep, ofFirm)
                 } catch (Exception e) {
                     log.error("Auto-backup for firm {} failed: {}", f.id, e.message, e)
                 }
             }
         } else {
-            out = writeBackup(firmDir(rootDir, settings.firmId), dataPortabilityService.exportFirmCsvBundle(settings.firmId, leftOut), keep, leftOut)
+            out = writeBackup(firmDir(rootDir, settings.firmId), dataPortabilityService.exportFirmCsvBundleFile(settings.firmId, leftOut), keep, leftOut)
         }
 
         settings.lastAutoBackupAt = new Date()
@@ -143,18 +143,21 @@ class BackupSchedulerService {
         return new File(rootDir, "firm-${firmId}")
     }
 
-    private File writeBackup(File dir, byte[] zip, int keep, List<Long> leftOut) {
+    private File writeBackup(File dir, File zip, int keep, List<Long> leftOut) {
         if (!dir.exists()) dir.mkdirs()
         String ts = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
         File out = new File(dir, "${AUTO_BACKUP_PREFIX}${ts}${AUTO_BACKUP_SUFFIX}")
         // Under another name until it is complete: one cut off by a full disk must not count as a backup, or good ones are pruned for it.
         File part = new File(dir, "${out.name}.part")
         try {
-            part.bytes = zip
+            // Move the streamed export into the backup dir, then atomically rename within that dir.
+            Files.move(zip.toPath(), part.toPath(), StandardCopyOption.REPLACE_EXISTING)
             Files.move(part.toPath(), out.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } catch (IOException e) {
             part.delete()
             throw e
+        } finally {
+            zip.delete()     // no-op once the move has consumed it; cleans up the temp file on failure
         }
         log.info("Auto-backup written (CSV bundle): {}", out.absolutePath)
         if (leftOut) log.error("This backup lacks the files of documents {}; older backups are kept", leftOut)     // one of them may still hold the files
