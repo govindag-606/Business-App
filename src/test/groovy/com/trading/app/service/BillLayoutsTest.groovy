@@ -212,9 +212,14 @@ class BillLayoutsTest {
         assert read([HEAD + [COLUMNS + [(-300): 'Qty + Scheme'], row(1, 'Soap', '2 PCS', '20.00', '200.00', [(-270): '10'])]]).with { lines(it) == ['10 PCS 20 0 200'] && it.warnings[0].startsWith('Free goods (2)') }
         ['1,000 / 20', '1,000+20', '1,000 (20)', '1,000   20'].each { both -> assert read([HEAD + [COLUMNS + [(-300): 'Qty / Free'], row(1, 'Soap', both, '20.00', '20,000.00')]]).with { lines(it) == ['1000 null 20 0 20000'] && it.warnings[0].startsWith('Free goods (20)') }: both }
         assert read([HEAD + [COLUMNS, row(1, 'Soap', '1,000 + 1,100', '20.00', '20,000.00')]]).with { lines(it) == ['1000 null 20 0 20000'] && it.warnings[0].startsWith('Free goods (1100)') }
-        [['Qty', '10 PCS + 2'], ['Qty', '10 + 2 PCS'], ['Qty', '10+2 PCS'], ['Qty / Free', '10 PCS / 2'], ['Qty / Free', '10 PCS   2 PCS']].each { title, both ->
+        [['Qty', '10 PCS + 2'], ['Qty', '10 + 2 PCS'], ['Qty', '10+2 PCS'], ['Qty', '10 PCS+2'], ['Qty', '10PCS+2PCS'], ['Qty', '10 PCS + 2 PCS Free'], ['Qty', '10 PCS + 2 PCS'], ['Qty / Free', '10 PCS+2'], ['Qty / Free', '10PCS + 2PCS'], ['Qty / Free', '10PCS/2'], ['Qty / Free', '10 PCS (2)'], ['Qty / Free', '10 PCS / 2'], ['Qty / Free', '10 PCS   2 PCS']].each { title, both ->
             assert read([HEAD + [COLUMNS + [(-300): title], row(1, 'Soap', both, '20.00', '200.00')]]).with { lines(it) == ['10 PCS 20 0 200'] && it.lines[0].rawName == 'Soap' && it.warnings[0].startsWith('Free goods (2)') }: both
         }
+        def left = [60: 'Description', 200: 'HSN', 280: 'Qty', (-380): 'Rate', (-520): 'Amount'] as Map<Integer, String>
+        ['1,000 PCS + 20 PCS', '1,000 + 20 PCS', '1,000 PCS+20'].each { both -> [[left, 280], [COLUMNS, -300]].each { heading, x ->
+            assert read([HEAD + [heading as Map<Integer, String>, [60: 'Soap', 200: '3401', (x): both, (-380): '20.00', (-520): '20,000.00']]]).with { lines(it) == ['1000 PCS 20 0 20000'] && it.lines[0].rawName == 'Soap' && it.warnings[0].startsWith('Free goods (20)') }: "${both} at ${x}"
+        } }
+        assert read([HEAD + [COLUMNS, [60: 'Maggi', 130: '1+1', 200: '1902', (-300): '10', (-380): '20.00', (-520): '200.00']]]).with { lines(it) == ['10 null 20 0 200'] && it.lines[0].rawName == 'Maggi 1+1' && !it.warnings }
         assert lines(read([HEAD + [COLUMNS, row(1, 'Soap', '10/2', '20.00', '200.00')]])) != ['10 null 20 0 200'], 'without the heading nobody knows what 10/2 is'
         [190, 210, 230].each { x -> ['500 GM', 'Tin'].each { size -> assert lines(read([HEAD + [wide, [60: 'Soap', (-330): '10', (-400): '20.00', (-520): '200.00'], [60: 'Batch A1', (x): size]]])) == ['10 null 20 0 200']: "${size} at ${x}" } }
         ['Cartons', 'Packets', 'Kilograms'].each { unit -> assert lines(read([HEAD + [wide, [60: 'Soap', (-330): '10', (-400): '20.00', (-520): '200.00'], [60: 'in paper', (-330): unit]]])) == ["10 ${com.trading.app.util.UnitOfMeasure.of(unit)} 20 0 200" as String]: unit }

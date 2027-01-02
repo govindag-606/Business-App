@@ -82,7 +82,7 @@ class BillLineItems {
             Word hsn = hsnOf(words, table)
             if (hsn == null && table == null) continue
 
-            List<Word> name = withoutFigures(table?.has(Role.NAME) ? words.findAll { !it.is(hsn) && table.inName(it) } : words.takeWhile { !it.is(hsn) })
+            List<Word> name = withoutFigures(table?.has(Role.NAME) ? words.findAll { !it.is(hsn) && table.inName(it) } : words.takeWhile { !it.is(hsn) }, table)
             List<Figure> figures = figuresOf(words.findAll { w -> !w.is(hsn) && !name.any { it.is(w) } }, table)
             String title = name ? name*.text.join(" ").trim() : ""
             boolean named = title.replaceAll(/[^\p{L}]/, "").length() >= (table != null && hsn != null ? 2 : 3)
@@ -128,23 +128,33 @@ class BillLineItems {
         return out
     }
 
-    /** "10 + 2" in the column of the quantity is one figure, like "10+2"; below "Qty / Free" also "10 / 2", "10 (2)" and "10   2". */
+    /** "10 + 2" in the column of the quantity is one figure, like "10+2"; below "Qty / Free" also "10 / 2", "10 (2)" and "10   2". The unit may stand behind each. */
     private static List<Word> withFree(List<Word> words, BillTable table) {
         if (table == null) return words
         List<Word> out = words
+        def counts = { Word w -> w.text.replaceAll(/[\d,.+\/()]+/, " ").trim().split(/\s+/).every { String s -> !s || s ==~ /(?i)f|free/ || UnitOfMeasure.of(s) } }
+        def close = { Word left, Word right -> right.x1 - left.x2 <= right.size * 0.7f }
         words.findAll { table.roleOf(it) == Role.QTY }.groupBy { table.columnOf(it) }.each { column, all ->
-            List<Word> figures = all.findAll { it.text ==~ /(?i)[\d,.+\/()]+(?:f|free)?/ }
-            def m = BOTH.matcher(figures*.text.join(" "))
-            if (!m.matches() || !(m.group(2).contains("+") || column.at.text =~ /(?i)\b(?:free|sch)/)) return
-            Word one = new Word(text: (m.group(1) + "+" + m.group(3)).replace(",", ""), x1: figures[0].x1, x2: figures[-1].x2, size: figures[0].size)
-            out = out.collect { it.is(figures[0]) ? one : it }.findAll { w -> !figures.any { it.is(w) } }
+            // "10 PCS + 2 PCS" is wider than a narrow column: what is only a space away on either side may belong to it.
+            int first = words.findIndexOf { it.is(all[0]) }, last = words.findIndexOf { it.is(all[-1]) }, from = first, to = last
+            while (from > 0 && close(words[from - 1], words[from]) && counts(words[from - 1])) from--
+            while (to < words.size() - 1 && close(words[to], words[to + 1]) && counts(words[to + 1])) to++
+            for (List<Word> part in (from..first).collectMany { int f -> (to..last).collect { int l -> words[f..l] } } + [all]) {
+                List<Word> figures = part.findAll(counts)
+                String text = figures*.text.join(" "), unit = (text =~ /\p{L}+/).collect { it as String }.find { UnitOfMeasure.of(it) }
+                def m = BOTH.matcher(text.replaceAll(/\p{L}+\.?/, " ").trim())
+                if (!m.matches() || !(m.group(2).contains("+") || part.is(all) && column.at.text =~ /(?i)\b(?:free|sch)/)) continue
+                List<Word> read = [(m.group(1) + "+" + m.group(3)).replace(",", ""), unit].findAll().collect { new Word(text: it, x1: all[0].x1, x2: all[-1].x2, size: all[0].size) }
+                out = out.collectMany { it.is(figures[0]) ? read : [it] }.findAll { w -> !figures.any { it.is(w) } }
+                break
+            }
         }
         return out
     }
 
     /** "10 KG" may stand left of its heading, where the name ends. A gap in front tells it from a pack size in the name. */
-    private static List<Word> withoutFigures(List<Word> name) {
-        def figure = { Word w -> FIGURE.matcher(w.text).matches() || WITH_FREE.matcher(w.text).matches() }
+    private static List<Word> withoutFigures(List<Word> name, BillTable table) {
+        def figure = { Word w -> FIGURE.matcher(w.text).matches() || table?.roleOf(w) == Role.QTY && WITH_FREE.matcher(w.text).matches() }
         for (int i = 1; i < name.size(); i++)
             if (name[i].x1 - name[i - 1].x2 > name[i].size && name.drop(i).every { figure(it) || UnitOfMeasure.of(it.text) } && figure(name[i])) return name.take(i)
         return name

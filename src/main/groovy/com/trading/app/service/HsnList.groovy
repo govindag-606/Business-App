@@ -19,7 +19,7 @@ class HsnList {
         jowar: "sorghum", bajra: "millet", dal: "dried leguminous", daal: "dried leguminous", gram: "dried leguminous", moong: "vigna dried leguminous", mung: "vigna dried leguminous", urad: "vigna dried leguminous", masoor: "lentil", masur: "lentil", chana: "chickpea",
         arhar: "pigeon", tur: "pigeon", toor: "pigeon", rajma: "kidney bean", haldi: "turmeric", jeera: "cumin", dhania: "coriander", mirch: "capsicum", mirchi: "capsicum", chilli: "capsicum", elaichi: "cardamom",
         laung: "clove", methi: "fenugreek", imli: "tamarind", adrak: "ginger", lahsun: "garlic", pyaz: "onion", aloo: "potato", kaju: "cashew", badam: "almond", kishmish: "raisin", til: "sesam", sesame: "sesam",
-        sarson: "mustard", mungfali: "groundnut", moongfali: "groundnut", peanut: "groundnut", tel: "oil", chini: "cane sugar", gur: "jaggery", namak: "salt", chai: "tea", doodh: "milk", dahi: "curdled", makhan: "butter",
+        sarson: "mustard", mungfali: "groundnut", moongfali: "groundnut", peanut: "groundnut", tel: "oil", chini: "cane sugar", sugar: "cane sugar", gur: "jaggery", namak: "salt", chai: "tea", doodh: "milk", dahi: "curdled", makhan: "butter",
         paneer: "cheese", sabun: "soap", toothpaste: "dentifrice", notebook: "note book",
         shoe: "footwear", sandal: "footwear", chappal: "footwear", slipper: "footwear", purse: "hand bag", chair: "seat", table: "furniture", bulb: "lamp", tv: "television", laptop: "automatic data processing", computer: "automatic data processing",
         battery: "accumulator", tyre: "pneumatic tyre", lock: "padlock", knife: "knives", lipstick: "lip make", detergent: "washing preparation", petrol: "motor spirit", tablet: "medicament", medicine: "medicament", pickle: "vegetable vinegar", achar: "vegetable vinegar", wooden: "wood"
@@ -30,18 +30,35 @@ class HsnList {
         (~/\b(?:green|black)\s+gram\b/): "moong", (~/\b(?:jowar|bajra|ragi)\s+(?:atta|flour)\b/): "cereal flour", (~/\b(makka|maize|corn|rice|chawal|chana|gram|soya)\s+atta\b/): '$1 flour', (~/\bchilli\s+sauce\b/): "sauce",
         (~/\b(?:cattle|poultry|animal)\s+feed\b/): "animal feeding", (~/\bdry\s+fruits?\b/): "fruit dried", (~/\bice\s+cream\b/): "icecream", (~/\bhair\s+oil\b/): "hair preparation", (~/\b(?:gold|silver)\s+(?:ring|chain|necklace|bangle|earring)s?\b/): "jewellery",
         (~/\b(?:washing|detergent)\s+powder\b/): "detergent", (~/\bhand\s*wash\b/): "soap", (~/\b(?:match\s*box|machis)\b/): "matches", (~/\bbed\s*sheets?\b/): "bed linen", (~/\b(?:engine|motor|gear)\s+oil\b/): "lubricating oil", (~/\belectric(?:al)?\s+wire\b/): "insulated wire",
-        (~/\bwall\s+paint\b/): "paint varnish", (~/\b(?:a4|copier)\s+paper\b/): "uncoated paper writing", (~/\b(?:mobile|phone|laptop)\s+charger\b/): "battery charger", (~/\b(?:dry|pencil)\s+(?:cell|battery)\b/): "primary cell"
+        (~/\bwall\s+paint\b/): "paint varnish", (~/\b(?:a4|copier)\s+paper\b/): "uncoated paper writing", (~/\b(?:(?:mobile|phone|laptop|battery)\s+)?charger\b/): "static converter", (~/\bbutter\s+milk\b/): "buttermilk", (~/\btable\s+(?=fan\b|lamp\b|salt\b)/): "", (~/\b(?:dry|pencil)\s+(?:cell|battery)\b/): "primary cell"
     ]
     /** Say nothing about the goods ("Red Chilli", "Black Salt"); they only put the finer code that has them first. */
     private static final List<String> COLOUR = " red green white black yellow golden royal special super premium pure fresh loose brand new".split("(?= )").toList()
-    /** The same when the list does not have them together with the rest: "Tata Tea Gold", but "Milk Powder". */
-    private static final List<String> EXTRA = [" gold", " silver", " dry", " powder"]
+    /** Left out when the list does not have them together with the rest: the pack first ("Wheat Bag", but "Paper Bag"), then these ("Tata Tea Gold", but "Milk Powder"). */
+    private static final List<String> PACK = UnitOfMeasure.SPELLINGS.keySet().collect { " " + it } + [" sack", " katta", " bori", " dabba"], EXTRA = [" gold", " silver", " dry", " powder"]
 
     private static class Code {
         String code, text, words, joined      // words: small letters, a space around each; joined: "groundnut" for "ground-nut"
         List<Code> above = []                 // 1507 and 150790 for 15079010
-        int placeOf(String word) { int at = words.indexOf(word); at >= 0 ? at : joined.indexOf(word) }
-        boolean whole(String word) { ["", "s", "es"].any { String end -> words.contains(word + end + " ") || joined.contains(word + end + " ") } }
+        int placeOf(Asked word) {
+            int at = words.indexOf(word.text)
+            if (at < 0) at = joined.indexOf(word.text)
+            return at >= 0 && word.pack && !whole(word) ? -1 : at          // "bag" is not "bagasse"
+        }
+        boolean has(Asked word) {             // in its heading
+            for (Code up : above) if (up.placeOf(word) >= 0) return true
+            return false
+        }
+        boolean whole(Asked word) {
+            for (String form : word.forms) if (words.contains(form) || joined.contains(form)) return true
+            return false
+        }
+    }
+    private static class Asked {          // one word, made ready once and not for each of the 22,000 rows
+        final String text
+        final String[] forms                  // the whole word: "bag ", "bags ", "bages "
+        final boolean pack
+        Asked(String word) { text = word; forms = [word + " ", word + "s ", word + "es "] as String[]; pack = PACK.contains(word) }
     }
     private static class Hit {
         Code of
@@ -60,20 +77,25 @@ class HsnList {
 
     private List<Code> byWords(List<String> said) {
         List<String> goods = said.findAll { String w -> !COLOUR.contains(w) }, asked = goods ?: said, colours = said - asked
+        List<Asked> wanted = asked.collect { String w -> new Asked(w) }, tints = colours.collect { String w -> new Asked(w) }
         List<Hit> hits = []
+        Set<Integer> known = []       // a brand is in no code: it must not count as a word that is missing
         int best = 1
         for (Code c : codes) {
             Hit hit = new Hit(of: c)
-            asked.eachWithIndex { String word, int i ->
+            for (int i = 0; i < wanted.size(); i++) {
+                Asked word = wanted[i]
                 int at = c.placeOf(word)
                 if (at >= 0) { hit.own++; hit.place = Math.max(hit.place, at); if (c.whole(word)) hit.whole++ }
-                if (at >= 0 || c.above.any { Code up -> up.placeOf(word) >= 0 }) { hit.all++; hit.last = i }
+                if (at >= 0 || c.has(word)) { hit.all++; hit.last = i; known << i }
             }
             if (hit.all > best) { best = hit.all; hits.clear() }
-            if (hit.all == best) { hits << hit; hit.colours = colours.count { String w -> c.placeOf(w) >= 0 } as int }
+            if (hit.all == best) { hits << hit; hit.colours = tints.count { Asked w -> c.placeOf(w) >= 0 } as int }
         }
-        List<String> plainer = asked.findAll { String w -> !EXTRA.contains(w) }
-        if (best < asked.size() && plainer && plainer.size() < asked.size()) return byWords(plainer)
+        for (List<String> idle in [PACK, EXTRA]) {
+            List<String> plainer = asked - idle
+            if (best < known.size() && plainer && plainer.size() < asked.size()) return byWords(plainer + colours)
+        }
         // When no code has all of it, the word that is named last says what it is: "Cattle Feed", "PVC Pipe".
         // 4 digits are enough for a small trader, the finer codes follow. What the code is about stands at the start: "Salt", not "Pig fat, salted".
         return hits.toSorted { Hit a, Hit b -> b.last <=> a.last ?: b.own <=> a.own ?: b.whole <=> a.whole ?: a.of.code.length() <=> b.of.code.length() ?: b.colours <=> a.colours ?: a.place <=> b.place ?: a.of.code <=> b.of.code }.collect { Hit h -> h.of }
