@@ -28,7 +28,7 @@
 <h2>Services</h2>
 <ul>
   <li><code>BillImportService.groovy</code> — PDF I/O + master matching + warnings</li>
-  <li><code>BillTextParser.groovy</code> — pure, testable regex extraction (GSTIN detection, invoice number, line items, grand total, firm-name walk-back)</li>
+  <li><code>BillTextParser.groovy</code> — pure, testable reading of GSTIN, direction, party, invoice number, date and total; the goods come from <code>BillRows</code> (words with their place), <code>BillTable</code> (heading) and <code>BillLineItems</code> (the arithmetic decides)</li>
   <li><code>BankStatementParser.groovy</code> — CSV parser for bank statements (used by <a href="reconciliation.html">reconciliation</a>)</li>
 </ul>
 
@@ -57,12 +57,12 @@ sequenceDiagram
   C->>S: parseBill(MultipartFile)
   S->>S: validateFile(ct=pdf, size≤5MB, name endsWith .pdf)
   S->>FS: getSettings()  (requires gstNumber)
-  S->>S: extractText(PDF) — page 1 only, PDFBox sortByPosition
-  S->>P: BillTextParser.parse(text, firmGstin)
+  S->>S: BillRows.pages(PDF) — words with their place, every page
+  S->>P: BillTextParser.parse(pages, firmGstin) → BillTable, BillLineItems
   P-->>S: BillDraftDTO (draftId, direction, invoice fields, lines, gstins)
   S->>S: validateFirmName(draft, settings, lines)
   S->>PR: findByGstNumber(partyGstin)  (or name fallback)
-  S->>PrR: findByHsnCode(line.hsn)  (or name fallback)
+  S->>PrR: findAll() — compared by name, HSN code adds to it
   S->>TR: findByInvoiceNumberAndPartyId / findByInvoiceNumber  (dup check)
   S->>S: addWarnings(draft) — missing fields, unmatched lines, sum vs total mismatch
   S->>S: stash raw PDF bytes on draft (filename + contentType) for commit-time persist
@@ -74,9 +74,9 @@ sequenceDiagram
 <ul>
   <li><a href="../glossary.html#inv-bill-firm-gst">INV-BILL-FIRM-GST-01</a> — firm GSTIN required</li>
   <li><a href="../glossary.html#inv-bill-pdf-only">INV-BILL-PDF-ONLY-01</a> — PDF type, ≤5MB, ≤10 pages</li>
-  <li><a href="../glossary.html#inv-bill-page1">INV-BILL-PAGE1-01</a> — only page 1 parsed</li>
+  <li><a href="../glossary.html#inv-bill-page1">INV-BILL-PAGE1-01</a> — page 2 counts only when it goes on</li>
   <li><a href="../glossary.html#inv-bill-party-match">INV-BILL-PARTY-MATCH-01</a> — GSTIN then name</li>
-  <li><a href="../glossary.html#inv-bill-product-match">INV-BILL-PRODUCT-MATCH-01</a> — HSN exact (single hit) → first-word narrow → name</li>
+  <li><a href="../glossary.html#inv-bill-product-match">INV-BILL-PRODUCT-MATCH-01</a> — by name, confirmed by the HSN code; the code alone only suggests</li>
   <li><a href="../glossary.html#inv-bill-dup-detect">INV-BILL-DUP-DETECT-01</a> — exact-dup flag + ambiguous warning</li>
 </ul>
 <p>No DB writes.</p>
@@ -123,7 +123,7 @@ sequenceDiagram
   end
   C->>PS: getEntityById(partyId)
   C->>C: type-vs-direction warning (SUPPLIER+SALE, BUYER+PURCHASE → warn only)
-  C->>TR: findByInvoiceNumberAndPartyId(invNo, partyId)  (duplicate warning)
+  C->>TR: findByInvoiceNumberAndPartyId(invNo, partyId)  in this financial year (duplicate → refused)
   C->>PrS: getById(productId)
   C->>C: gst-mismatch warning (bill vs product master)
   C->>C: build Transaction(party, product, qty, rate, type, invoiceNumber, initialPayment, remarks, transactionDate = bill date)
@@ -144,7 +144,9 @@ sequenceDiagram
   <li>Hard gate: <code>confirmNewParty=true</code> required when creating a new party</li>
   <li>Field sanity: productId, quantity &gt; 0, rate &gt; 0, paidAmount ≥ 0</li>
   <li>Hard gate per line: quantity × rate does not give the amount on the bill → correct it or tick “These figures are right”</li>
-  <li>Soft warnings surfaced in flash: party-type mismatch, invoice-number duplicate for party, product GST rate differs from bill GST rate</li>
+  <li>Hard gate per line: another unit than the product’s, or something the bill leaves open → correct it or tick “These figures are right”</li>
+  <li>Hard: same invoice number, party and direction already saved in this financial year; party of the wrong type</li>
+  <li>Soft warning in the message: product GST rate differs from bill GST rate</li>
   <li>Hard: <code>paidAmount ≤ txn.amount</code> (before <code>createTransaction</code>)</li>
 </ul>
 <h4>Side-effects</h4>
@@ -153,7 +155,7 @@ sequenceDiagram
   <li>Everything in <a href="transactions.html">createTransaction</a> side-effects</li>
   <li>INSERT 1 <a href="../data-model.html#document">Document</a> with <code>kind=PRIMARY_BILL</code> (the uploaded PDF). Stored last; a failure here undoes the whole save.</li>
 </ul>
-<p>Multi-line bills (<code>draft.lines.size() &gt; 1</code>): every ticked line is saved as its own transaction, all or none. The initial payment and the PDF go with the first ticked line. Lines left out are named in the message.</p>
+<p>Multi-line bills (<code>draft.lines.size() &gt; 1</code>): every ticked line is saved as its own transaction, all or none. The initial payment goes over the ticked lines from the top, each in full before the next. The PDF goes with the first ticked line. Lines left out are named in the message.</p>
 </div>
 </details>
 

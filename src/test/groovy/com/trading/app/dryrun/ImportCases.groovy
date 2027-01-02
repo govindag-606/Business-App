@@ -22,14 +22,14 @@ import java.util.concurrent.Executors
 /** Part P of docs/end-to-end-test-cases.txt: a bill read from a PDF, with one or more lines. */
 class ImportCases {
 
-    static List<Closure> parts() { [{ lines(it) }, { allOrNothing(it) }] }
+    static List<Closure> parts() { [{ lines(it) }, { allOrNothing(it) }, { ImportReading.cases(it) }] }
 
     static final String RICE = '1 Basmati Rice 1006 5% 10 KG 60.00 600.00'
     static final String SUGAR = '2 White Sugar 1701 5% 40 KG 50.00 2,000.00'
-    static final String SUGAR_MISREAD = '2 White Sugar 1701 5% 40 50.00 2,000.00'      // without a unit the 2 in front is taken as the quantity
+    static final String SUGAR_MISREAD = '2 White Sugar 1701 5% 4 KG 50.00 2,000.00'      // 4 x 50 is not 2,000
 
     /** The draft as the reader makes it from these lines; products in the order of the lines, null = not found. */
-    private static MockHttpSession bill(DryRun app, String type, Long party, List<String> text, List<Long> products, Map more = [:]) {
+    static MockHttpSession bill(DryRun app, String type, Long party, List<String> text, List<Long> products, Map more = [:]) {
         def lines = BillLineItems.extractLineItems(text)
         assert lines.size() == text.size()
         lines.eachWithIndex { line, i -> line.productId = products[i] }
@@ -38,22 +38,26 @@ class ImportCases {
         return session
     }
 
-    /** Sends the review page as shown, every line ticked; change = 'line.field': value, null leaves the field out. */
-    private static Map save(DryRun app, MockHttpSession session, Map change = [:], Map more = [:]) {
+    private static int number = 0
+
+    /** Sends the review page as shown, every line ticked, each time with a number of its own; change = 'line.field': value, null leaves the field out. */
+    static Map save(DryRun app, MockHttpSession session, Map change = [:], Map more = [:]) {
         def draft = session.getAttribute('billDraft_dry') ?: session.getAttribute('kept')
         session.setAttribute('kept', draft)
-        Map form = [direction: draft.direction, verified: true, invoiceNumber: 'KM-9', invoiceDate: app.today, paidAmount: 0]
+        Map form = [direction: draft.direction, verified: true, invoiceNumber: "KM-${++number}", invoiceDate: app.today, paidAmount: 0]
         draft.lines.eachWithIndex { line, i ->
-            [take: true, productId: line.productId, quantity: line.quantity, rate: line.rate].each { k, v -> form["lines[${i}].${k}" as String] = v }
+            [take: true, productId: line.productId, quantity: line.quantity, unit: line.unit, rate: line.rate, discount: line.discount].each { k, v -> form["lines[${i}].${k}" as String] = v }
         }
         change.each { k, v -> def (i, field) = k.tokenize('.'); form["lines[${i}].${field}" as String] = v }
         app.send('/transactions/import-bill/dry/commit', form + more, session)
     }
-    private static String review(DryRun app, MockHttpSession session, Map flash = [:]) {
+    static String review(DryRun app, MockHttpSession session, Map flash = [:]) {
         def request = MockMvcRequestBuilders.get('/transactions/import-bill/dry/review').session(session)
         flash.each { k, v -> request.flashAttr(k as String, v) }
-        app.mvc.perform(request).andReturn().response.contentAsString
+        raw(app, request).response.contentAsString
     }
+    /** The app forgets the firm when a request ends. */
+    private static def raw(DryRun app, def request) { try { app.mvc.perform(request).andReturn() } finally { TenantContext.setUserId(app.firm) } }
 
     private static byte[] pdf(List<String> lines) {
         def out = new ByteArrayOutputStream()
@@ -69,12 +73,23 @@ class ImportCases {
         return out.toByteArray()
     }
 
+    /** Uploads these lines as a PDF; the draft as the app read it, under the name the other helpers use. */
+    static MockHttpSession upload(DryRun app, List<String> lines) {
+        def session = new MockHttpSession(), paper = new MockHttpSession()
+        def file = new MockMultipartFile('file', 'bill.pdf', 'application/pdf', pdf(lines))
+        def url = raw(app, MockMvcRequestBuilders.multipart('/transactions/import-bill').file(file).session(session)).response.redirectedUrl
+        def name = session.attributeNames.find { it.startsWith('billDraft_') }; assert name != null: "not read: ${url}"
+        def draft = session.getAttribute(name as String); draft.draftId = 'dry'; draft.rawPdfBytes = null
+        paper.setAttribute('billDraft_dry', draft)
+        return paper
+    }
+
     private static void lines(DryRun app) { app.with {
         Long s = null, b = null, r = null, g = null
         def shop = { s = ok(party('Krishna Mills', 'SUPPLIER')); b = ok(party('Ramesh Kirana', 'BUYER')); r = ok(product('Rice', 5, 100, 50)); g = ok(product('Sugar', 5, 100, 40)) }
         def booked = { transactions.findAll().collect { tx(it.id) }.toSorted { it.product.id } }
         check('BI-01') {
-            shop(); ok save(app, bill(app, 'PURCHASE', s, [RICE, SUGAR], [r, g]))
+            shop(); ok save(app, bill(app, 'PURCHASE', s, [RICE, SUGAR], [r, g]), [:], [invoiceNumber: 'KM-9'])
             expect booked()*.product*.id == [r, g], "booked: ${booked()*.product*.name}"; eq 110, stock(r), 'rice'; eq 140, stock(g), 'sugar'
             booked().each { expect it.invoiceNumber == 'KM-9' && it.party.id == s && it.transactionDate.toLocalDate() == today, "${it.product.name}: number, party or date differs" }
             eq(-2730, net(s), 'we owe the supplier')
@@ -83,11 +98,11 @@ class ImportCases {
                       { shop(); ok buy(s, r, 10, 60, paid: 300); ok buy(s, g, 40, 50) })
         check('BI-03') {
             shop(); def paper = bill(app, 'PURCHASE', s, [RICE, SUGAR_MISREAD], [r, g]), told = null
-            no({ told = save(app, paper) }, 'sugar 2 x 50, the bill says 2000'); expect told.msg?.contains('Line 2 (White Sugar)') && told.msg.contains('2000.00'), "message: ${told.msg}"
+            no({ told = save(app, paper) }, 'sugar 4 x 50, the bill says 2000'); expect told.msg?.contains('Line 2 (White Sugar)') && told.msg.contains('2000.00'), "message: ${told.msg}"
             ok save(app, paper, ['1.quantity': 40]); eq 140, stock(g), 'sugar with the corrected quantity'
             no({ save(app, bill(app, 'PURCHASE', s, [SUGAR_MISREAD], [g])) }, 'the same on a bill with one line')
-            no({ save(app, bill(app, 'PURCHASE', s, [SUGAR_MISREAD], [g]), ['0.quantity': 4]) }, 'corrected to another wrong quantity'); no({ save(app, bill(app, 'PURCHASE', s, [RICE], [r]), ['0.quantity': 1]) }, 'a right quantity changed by accident')
-            ok save(app, bill(app, 'PURCHASE', s, [SUGAR_MISREAD], [g]), ['0.right': true]); eq 142, stock(g), 'ticked as right'
+            no({ save(app, bill(app, 'PURCHASE', s, [SUGAR_MISREAD], [g]), ['0.quantity': 5]) }, 'corrected to another wrong quantity'); no({ save(app, bill(app, 'PURCHASE', s, [RICE], [r]), ['0.quantity': 1]) }, 'a right quantity changed by accident')
+            ok save(app, bill(app, 'PURCHASE', s, [SUGAR_MISREAD], [g]), ['0.right': true]); eq 144, stock(g), 'ticked as right'
             ok save(app, bill(app, 'PURCHASE', s, [RICE.replace('600.00', '600.99')], [r])), 'less than a rupee apart'
             ok save(app, bill(app, 'PURCHASE', s, ['1 Basmati Rice 1006 5% 10 KG 60.00 600.00 15.00 15.00 630.00'], [r])), 'compared with the amount before GST'
         }
@@ -160,11 +175,9 @@ class ImportCases {
             eq 18, rateOf('1 Rice 1006 (18%) 10 KG 60.00 600.00 18%'), 'twice, without a total'; eq 12, rateOf('1 Rice 1006 10 KG 60.00 600.00 6% 36.00 6% 36.00'), 'CGST and SGST without a total'
             eq 5, rateOf('1 Rice 1006 5% 10 KG 60.00 600.00 5%'), 'a discount of 5 beside GST of 5'; eq 5, rateOf('1 Rice 1006 10 KG 60.00 600.00 2.5% 15.00 2.5% 15.00 630.00'), 'two times 2.5'
             shop(); ok send('/settings', [firmName: 'Dry Run Traders', ownerName: 'Ramesh', overdueThresholdDays: 30, gstNumber: '09AAAAA0000A1Z0']); jdbc.update('UPDATE PRODUCT SET HSN_CODE = ? WHERE ID = ?', '1006', r)
-            def session = new MockHttpSession(), lines = ['TAX INVOICE', 'Krishna Mills', 'GSTIN: 27AAPFU0939F1ZV', 'Invoice No: KM-77', 'Bill To', 'Dry Run Traders', 'GSTIN: 09AAAAA0000A1Z0', RICE.replace('5%', '12%')]
-            def url = app.mvc.perform(MockMvcRequestBuilders.multipart('/transactions/import-bill').file(new MockMultipartFile('file', 'bill.pdf', 'application/pdf', pdf(lines))).session(session)).andReturn().response.redirectedUrl
-            def name = session.attributeNames.find { it.startsWith('billDraft_') }; expect name != null, "not read: ${url}"
-            def draft = session.getAttribute(name as String), paper = new MockHttpSession(); expect draft.lines.size() == 1 && draft.lines[0].productId == r, "lines: ${draft.lines*.rawName}"
-            draft.draftId = 'dry'; draft.rawPdfBytes = null; paper.setAttribute('billDraft_dry', draft); eq 12, draft.lines[0].gstRate, 'GST as printed, the product has 5'
+            def paper = upload(app, ['TAX INVOICE', 'Krishna Mills', 'GSTIN: 27AAPFU0939F1ZV', 'Invoice No: KM-77', 'Bill To', 'Dry Run Traders', 'GSTIN: 09AAAAA0000A1Z0', RICE.replace('5%', '12%')])
+            def draft = paper.getAttribute('billDraft_dry'); expect draft.lines.size() == 1 && draft.lines[0].productId == r, "lines: ${draft.lines*.rawName}"
+            eq 12, draft.lines[0].gstRate, 'GST as printed, the product has 5'
             def saved = save(app, paper, ['0.gstRate': draft.lines[0].gstRate], [confirmNewParty: true, partyName: 'Krishna Mills', partyGstin: draft.partyGstin]); ok saved; expect saved.msg.contains('12') && saved.msg.contains('differs'), "no word about the GST: ${saved.msg}"
         }
         check('BI-12') {

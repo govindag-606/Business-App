@@ -38,12 +38,12 @@ sequenceDiagram
   Svc->>Svc: validateFile  (BillImportService.groovy:103)
   Svc->>FS: getSettings()
   Svc->>Svc: assert firm.gstNumber not blank  (INV-BILL-FIRM-GST-01)
-  Svc->>Svc: extractText(pdf, page 1 only)  (INV-BILL-PAGE1-01)
+  Svc->>Svc: BillRows.pages(pdf)  (INV-BILL-PAGE1-01)
   Svc->>Prs: parse(text, firmGstin)
   Prs-->>Svc: BillDraftDTO (direction, invoice fields, lines, gstins)
   Svc->>Svc: validateFirmName(draft, settings, lines)
   Svc->>PR: findByGstNumber / findAll (name fallback)  (INV-BILL-PARTY-MATCH-01)
-  Svc->>PrR: findByHsnCode / findAll (name fallback)  (INV-BILL-PRODUCT-MATCH-01)
+  Svc->>PrR: findAll, compared by name  (INV-BILL-PRODUCT-MATCH-01)
   Svc->>TR: findByInvoiceNumberAndPartyId + findByInvoiceNumber  (INV-BILL-DUP-DETECT-01)
   Svc->>Svc: addWarnings(draft) — missing fields, unmatched lines, sum≠total
   Svc->>Svc: stash raw PDF bytes on draft (for commit-time PRIMARY_BILL persist)
@@ -149,10 +149,7 @@ sequenceDiagram
 
 <h2>Soft warnings (non-blocking, surfaced in flash)</h2>
 <ul>
-  <li>Party type mismatch with direction (SUPPLIER + SALE, or BUYER + PURCHASE)</li>
-  <li>Invoice-number duplicate for this party</li>
   <li>GST rate on bill differs from product master</li>
-  <li>Multi-line bill — "N additional line(s) not imported — edit transaction to add"</li>
 </ul>
 
 <h2>Hard rejections (ValidationException → review page)</h2>
@@ -160,7 +157,8 @@ sequenceDiagram
   <li>Verification checkbox not ticked</li>
   <li>New party without confirmation checkbox</li>
   <li>Missing party name, product id, non-positive qty / rate, negative paid amount, negative opening balance</li>
-  <li>Initial payment &gt; transaction amount</li>
+  <li>Initial payment &gt; what the ticked lines come to</li>
+  <li>Same invoice number, party and direction already saved in this financial year; another unit than the product's, not ticked as right</li>
   <li>Any invariant failure from <a href="../modules/transactions.html">createTransaction</a> (stock, FY-closed, party-type, amount range)</li>
 </ul>
 

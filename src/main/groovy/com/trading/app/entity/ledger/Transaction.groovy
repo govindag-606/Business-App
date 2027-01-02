@@ -184,6 +184,14 @@ class Transaction extends MoneyMovement {
         }
     }
 
+    /** The GST of this bill in %, when the product has another rate today; null when the bill agrees with it. */
+    BigDecimal gstRateUnlikeProduct() {
+        if (this.product == null || this.cancelledAt != null) return null
+        BigDecimal taxable = ((this.quantity ?: 0.0G) * (this.rate ?: 0.0G) - (this.discountAmount ?: 0.0G)).max(0.0G), gst = this.gstAmount ?: 0.0G
+        if (taxable.signum() == 0 || (com.trading.app.service.GstCalculator.calculateGstAmount(taxable, this.product.gstRate) - gst).abs() <= 0.01G) return null
+        return new BigDecimal((gst * 100.0G).divide(taxable, 2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString())
+    }
+
     /** Only a cancelled bill is worth nothing. */
     @Override
     boolean isWorthSomething() { cancelledAt != null || super.isWorthSomething() }

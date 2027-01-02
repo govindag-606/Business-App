@@ -77,8 +77,9 @@ class CorrectionCases {
             def p = ok(buy(s, r, 10, 60)); ok sell(b, r, 95, 80); no({ cancel(p) }, 'purchase whose goods are sold'); no({ cancel(999999999L) }, 'a bill that does not exist')
         }
         check('CA-07') {
-            shop(); ok PathCases.importBill(app, s, r, 10, 60, today); def warned = { page('/transactions').text; PathCases.importBill(app, s, r, 10, 60, today).msg.contains('already exists') }
-            ok cancel(transactions.findAll()[0].id); expect !warned(), 'a cancelled bill must not count as a duplicate'; expect warned(), 'the second live one is a duplicate'
+            shop(); ok PathCases.importBill(app, s, r, 10, 60, today); ok cancel(transactions.findAll()[0].id)
+            ok PathCases.importBill(app, s, r, 10, 60, today), 'a cancelled bill must not count as a duplicate'; def told = null
+            no({ told = PathCases.importBill(app, s, r, 10, 60, today) }, 'the same bill a second time'); expect told.msg?.contains('already saved'), "message: ${told.msg}"
         }
         check('CA-08') {
             def i = PathCases.busyFirm(app); ok cancel(ok(sell(i.b, i.r, 1, 90))); ok cancel(ok(buy(i.s, i.r, 1, 90))); signIn('admin', ['ROLE_ADMIN'])

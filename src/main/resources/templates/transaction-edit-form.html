@@ -25,6 +25,13 @@
                 <span>This bill was cancelled on <span th:text="${#dates.format(transaction.cancelledAt, 'dd MMM yyyy')}"></span>.
                 It keeps its number for your records and counts for nothing. To bill again, enter a new transaction.</span>
             </div>
+            <th:block th:with="onBill=${transaction.gstRateUnlikeProduct()}">
+            <div class="alert alert-warning" id="gstDiffers" th:if="${onBill != null}">
+                <span>GST on this bill is <b th:text="${onBill + '%'}"></b> (<span th:text="${'₹' + @inr.fmt(transaction.gstAmount)}"></span>),
+                but <span th:text="${transaction.product.name}"></span> has <b th:text="${(transaction.product.gstRate == null ? '0' : transaction.product.gstRate.stripTrailingZeros().toPlainString()) + '%'}"></b> today.
+                The bill keeps its GST until you change the quantity, rate, discount or product; then it is worked out again with today's rate.</span>
+            </div>
+            </th:block>
             <fieldset th:disabled="${transaction.cancelledAt != null or !canEdit}">
             <!-- Amount Summary (Display Only) -->
             <div class="grid-stats mb-4">

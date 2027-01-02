@@ -256,23 +256,23 @@
 <section id="inv-bill-pdf-only"><h3>INV-BILL-PDF-ONLY-01 — PDF file constraints</h3>
 <p><strong>Rule:</strong> content-type <code>application/pdf</code> OR filename ends <code>.pdf</code>; size ≤ 5MB; pages ≤ 10.</p>
 <p><strong>Enforced-by:</strong> <code>BillImportService.validateFile</code> → <code>BillImportService.groovy</code>; <code>extractText</code> → <code>BillImportService.groovy</code>.</p></section>
-<section id="inv-bill-page1"><h3>INV-BILL-PAGE1-01 — only page 1 is parsed</h3>
-<p><strong>Rule:</strong> GST invoices repeat original/duplicate/triplicate copies; parser restricts to page 1.</p>
-<p><strong>Enforced-by:</strong> <code>BillImportService.extractText</code> → <code>BillImportService.groovy:114</code>.</p></section>
+<section id="inv-bill-page1"><h3>INV-BILL-PAGE1-01 — page 2 counts only when it goes on</h3>
+<p><strong>Rule:</strong> GST invoices repeat original/duplicate/triplicate copies. A later page is used when its serial numbers go on from the page before, or when that page has no total and this one no other invoice number; other goods on it are told as a warning.</p>
+<p><strong>Enforced-by:</strong> <code>BillTextParser.goods</code>.</p></section>
 <section id="inv-bill-party-match"><h3>INV-BILL-PARTY-MATCH-01 — party resolution priority</h3>
 <p><strong>Rule:</strong> GSTIN exact match wins (deterministic); otherwise case-insensitive, whitespace-normalised name match.</p>
 <p><strong>Enforced-by:</strong> <code>BillImportService.matchParty</code> → <code>BillImportService.groovy</code>.</p></section>
 <section id="inv-bill-product-match"><h3>INV-BILL-PRODUCT-MATCH-01 — product resolution priority</h3>
 <p><strong>Rule:</strong></p>
 <ol>
-  <li>HSN exact match, single hit → use it.</li>
-  <li>HSN match with multiple hits → first-word of raw name narrows; fallback to first.</li>
-  <li>No HSN → case-insensitive full-name equality.</li>
+  <li>One product with the same words → use it.</li>
+  <li>All words of one name are in the other (Soya Refined, Soya Refined Oil): used only when the HSN codes agree (1507 and 15079010 do, 1507 and 1514 do not); the page shows both names.</li>
+  <li>Only some words or only the HSN code in common → suggested at the top of the list, not chosen.</li>
 </ol>
 <p><strong>Enforced-by:</strong> <code>BillImportService.matchProducts</code> → <code>BillImportService.groovy</code>.</p></section>
 <section id="inv-bill-dup-detect"><h3>INV-BILL-DUP-DETECT-01 — duplicate detection</h3>
-<p><strong>Rule:</strong> parse-time: same <code>(invoiceNumber, partyId)</code> → <code>draft.duplicateOfTransactionId</code>; same <code>invoiceNumber</code> different party → warning. Commit-time: controller re-checks and emits non-blocking warning.</p>
-<p><strong>Enforced-by:</strong> <code>BillImportService.checkDuplicateTransaction</code> → <code>BillImportService.groovy</code>; commit re-check at <code>BillImportController.groovy</code>.</p></section>
+<p><strong>Rule:</strong> parse-time: same <code>(invoiceNumber, partyId)</code> → <code>draft.duplicateOfTransactionId</code>; same <code>invoiceNumber</code> different party → warning. Commit-time: the same typed number, party and direction in the same financial year is refused.</p>
+<p><strong>Enforced-by:</strong> <code>BillImportService.checkDuplicateTransaction</code> → <code>BillImportService.groovy</code>; commit check in <code>BillCommitService.refuseDuplicate</code>.</p></section>
 <hr>
 <h2>Invariants — GST</h2>
 <section id="inv-gst-source"><h3>INV-GST-SOURCE-01 — GST rate sourced from Product</h3>

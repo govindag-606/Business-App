@@ -21,14 +21,16 @@ class BillImportForm implements Serializable {
         boolean right                // "these figures are right", although they do not give the amount on the bill
         Long productId
         BigDecimal quantity
+        String unit                  // the unit these figures are in, null when the bill has none
         BigDecimal rate
+        BigDecimal discount          // in rupees, before GST
         BigDecimal gstRate
         String description
     }
 
     static BillImportForm of(BillDraftDTO draft) {
         def lines = draft.lines.collect {
-            new Line(take: true, productId: it.productId, quantity: it.quantity, rate: it.rate, gstRate: it.gstRate, description: it.description)
+            new Line(take: true, productId: it.productId, quantity: it.quantity, unit: it.unit, rate: it.rate, discount: it.discount, gstRate: it.gstRate, description: it.description)
         }
         return new BillImportForm(direction: draft.direction, partyName: draft.partyName, partyGstin: draft.partyGstin,
             invoiceNumber: draft.invoiceNumber, invoiceDate: draft.invoiceDate?.toString(), lines: lines ?: [new Line(take: true)])

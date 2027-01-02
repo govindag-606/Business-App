@@ -1,5 +1,6 @@
 package com.trading.app.service
 
+import com.trading.app.util.BillNameMatcher
 import org.junit.jupiter.api.Test
 import java.util.regex.Pattern
 
@@ -76,5 +77,13 @@ class BillImportServiceTest {
         assertTrue(!GSTIN.matcher("INVALIDNOTGSTIN").find())
         // 4 digits instead of 5 letters — should fail
         assertTrue(!GSTIN.matcher("09ABCD1234F1Z5").find())
+    }
+
+    @Test
+    void ourProductIsTakenOnlyWhenItIsSurelyTheSame() {
+        assert [['1507', '15079010'], ['150790', '15079010'], ['15071000', '15079010'], [null, '1507'], ['1507', '1514']].collect { BillNameMatcher.sameHsn(it[0], it[1]) } == [true, true, null, null, false]
+        [['Soya Refined', 'Soya Refined Oil', true], ['R.B.D. Palmolein', 'RBD Palmolein', null], ['Ref. Soya Oil', 'Soya Refined Oil', null], ['Soya Refined Oil', 'Soya Refined', true], ['Palm Oil', 'PALM OIL', false]].each { assert BillNameMatcher.sameProduct(it[0], it[1], it[2]): it }
+        [['Soya Refined Oil', 'Soya Refined', null], ['Rice Bran Oil', 'Rice', false], ['Mustard Oil Cake', 'Mustard Oil', false], ['Soya Refined', 'Soya Refined Oil', false], ['Mustard Oil', 'Mustard Oil Cake', null], ['Brown Rice', 'Crown Rice', true], ['Mustard Oil 5 Ltr', 'Mustard Oil 1 Ltr', true], ['Brown Rice', 'Basmati Rice', true]]
+            .each { assert !BillNameMatcher.sameProduct(it[0], it[1], it[2]): it }
     }
 }

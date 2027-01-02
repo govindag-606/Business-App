@@ -7,15 +7,18 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 |---|---|---|
 | NEW25 | ACCOUNTANT: GST share on credit/debit notes; a note after 30 November (sec. 34) is saved with a warning, not refused (CN-21); the last note carries any GST-rate correction made between notes | CreditDebitNoteService |
 | NEW26 | ACCOUNTANT: GST Input under "Duties & Taxes", "Round Off" ledger, invoice copy labels | util/LedgerGroup, invoice template |
-| NEW35 | OWNER: editing quantity, rate or discount of an old bill uses the product's GST rate of today; keep the bill's own rate? | TransactionService.updateCoreFields |
-| NEW38 | OWNER: a payment entered at import goes on the first line only, so a fully paid bill of several lines cannot be imported as paid; split it over the lines? No discount field there either | BillCommitService, bill-import-review |
+| NEW41 | OWNER: scanned or photographed bills are not read, and the QR code of an e-invoice is not used; both need a new library | BillImportService |
 | NEW20 | REVIEW by a person before use (two code reviews on 2027-01-02, by reading and tests, gave NEW31-NEW34, now fixed): GST posting, bill cancel, buttons by role, export right on every CSV, restore, sign-in check on every request (SignedInUserFilter), payment/advance rules | SecurityConfig, SignedInUserFilter, DataPortabilityService, CreditDebitNoteService, BillCancellationService, PaymentService, CashPaymentService |
 | NEW39 | Backups are built in memory: 300 MB of attached files tried, 1 GB and more not | FullBackupBundle.zipDirectory, DataPortabilityService |
 | NEW40 | A backup does not say how many attached files were already missing on the disk; only the log and the restore do | BackupAttachments.copyInto |
+| NEW43 | A goods line the reader missed cannot be added on the import page, cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | bill-import-review.html |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW42 | Bills of most layouts are read by the place of the words, all pages, with unit, discount and rate per 10 KG; the product is found by its name and can be searched (BillLayoutsTest, BI-15 to BI-17) | @@ |
+| NEW38 | The payment typed at import goes over the ticked lines from the top; rows about payments and totals are never goods (BI-13 to BI-15) | @@ |
+| NEW35 | The bill edit page warns when the GST of the bill is not the product's rate of today; owner's decision 2027-01-02: GST stays from the product (TE-25) | @@ |
 | NEW31 | Import of a bill saves all ticked lines or none, asks when quantity x rate does not match, takes the corrected figures and books the amount of a new customer on the right side; the page's script loads again (BI-01 to BI-12) | e82f648 |
 | NEW32 | Automatic backup can be switched on (V15); full and firm backups restore, are tried out before anything changes, and the full one holds the attached files (BackupFaultsTest) | e82f648 |
 | NEW33 | Switched-off staff are signed out at once, ticked rights work, no role comes in with a firm backup, a switched-off firm can be switched on (StaffAccessTest) | e82f648 |

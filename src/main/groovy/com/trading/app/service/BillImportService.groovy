@@ -3,14 +3,16 @@ package com.trading.app.service
 import com.trading.app.dto.BillDraftDTO
 import com.trading.app.dto.BillDraftDTO.LineDraft
 import com.trading.app.entity.Product
+import com.trading.app.entity.ledger.Transaction
 import com.trading.app.exception.ValidationException
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.ProductRepository
 import com.trading.app.repository.TransactionRepository
+import com.trading.app.util.BillNameMatcher
+import com.trading.app.util.FinancialYears
 import groovy.transform.PackageScope
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
-import org.apache.pdfbox.text.PDFTextStripper
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -50,20 +52,19 @@ class BillImportService {
         }
         // Read bytes ONCE — reused for both text extraction and later persistence as PRIMARY_BILL.
         byte[] pdfBytes = file.bytes
-        String text = extractText(pdfBytes)
-        if (!text?.trim()) {
+        List<List<BillRows.Row>> pages = readPages(pdfBytes)
+        if (!pages.any()) {
             throw new ValidationException("Could not extract text from PDF. Is it a scanned image? Only digital PDFs are supported.")
         }
 
         BillDraftDTO draft
         try {
-            draft = BillTextParser.parse(text, firmSettings.gstNumber.trim())
+            draft = BillTextParser.parse(pages, firmSettings.gstNumber.trim())
         } catch (IllegalArgumentException | IllegalStateException e) {
             throw new ValidationException(e.message)
         }
 
-        def lines = text.split(/\r?\n/) as List<String>
-        validateFirmName(draft, firmSettings, lines)
+        validateFirmName(draft, firmSettings, draft.rawText.split(/\n/) as List<String>)
         matchParty(draft)
         matchProducts(draft)
         checkDuplicateTransaction(draft)
@@ -80,18 +81,18 @@ class BillImportService {
     private void checkDuplicateTransaction(BillDraftDTO draft) {
         if (!draft.invoiceNumber?.trim()) return
         
+        // A number comes back every financial year, and a sale may have the number of a purchase.
+        def sameYear = { Transaction t -> !draft.invoiceDate || FinancialYears.startOf(t.transactionDate.toLocalDate()) == FinancialYears.startOf(draft.invoiceDate) }
         if (draft.partyId) {
-            // Party is matched: check for exact duplicate (same invoice + same party)
-            def dupes = transactionRepository.findByCancelledAtIsNullAndInvoiceNumberAndPartyId(
-                draft.invoiceNumber.trim(), draft.partyId)
-            if (!dupes.isEmpty()) {
-                draft.duplicateOfTransactionId = dupes[0].id
+            def dupe = transactionRepository.findByCancelledAtIsNullAndInvoiceNumberAndPartyId(draft.invoiceNumber.trim(), draft.partyId).find { it.type == draft.direction && sameYear(it) }
+            if (dupe) {
+                draft.duplicateOfTransactionId = dupe.id
                 return
             }
         }
         
         // Also warn if same invoice exists for ANY party (could be duplicate with wrong party match)
-        def allWithInvoice = transactionRepository.findByCancelledAtIsNullAndInvoiceNumber(draft.invoiceNumber.trim())
+        def allWithInvoice = transactionRepository.findByCancelledAtIsNullAndInvoiceNumber(draft.invoiceNumber.trim()).findAll { it.party?.id != draft.partyId && sameYear(it) }
         if (!allWithInvoice.isEmpty()) {
             def partyName = allWithInvoice[0].party?.name ?: "unknown"
             draft.warnings << "Invoice number '${draft.invoiceNumber}' already exists (for party: ${partyName}). Verify this is not a duplicate."
@@ -110,17 +111,12 @@ class BillImportService {
         }
     }
 
-    private String extractText(byte[] pdfBytes) {
+    private List<List<BillRows.Row>> readPages(byte[] pdfBytes) {
         PDDocument doc = null
         try {
             doc = Loader.loadPDF(pdfBytes)
             if (doc.numberOfPages > 10) throw new ValidationException("PDF exceeds 10 pages limit")
-            def stripper = new PDFTextStripper()
-            stripper.sortByPosition = true
-            // Page 1 only — GST invoices repeat original/duplicate/triplicate copies
-            stripper.startPage = 1
-            stripper.endPage = 1
-            return stripper.getText(doc)
+            return BillRows.pages(doc)
         } catch (ValidationException e) {
             throw e
         } catch (Exception e) {
@@ -206,19 +202,15 @@ class BillImportService {
 
     private void matchProducts(BillDraftDTO draft) {
         if (!draft.lines) return
+        List<Product> all = productRepository.findAll()
         draft.lines.each { LineDraft line ->
-            def byHsn = productRepository.findByHsnCode(line.hsn ?: "")
-            Product hit = null
-            if (byHsn.size() == 1) {
-                hit = byHsn[0]
-            } else if (byHsn.size() > 1 && line.rawName) {
-                def keyword = line.rawName.toLowerCase().tokenize(" ")[0]
-                hit = keyword ? byHsn.find { it.name?.toLowerCase()?.contains(keyword) } : byHsn[0]
-                if (!hit) hit = byHsn[0]
-            } else if (line.rawName) {
-                def all = productRepository.findAll()
-                hit = all.find { it.name?.equalsIgnoreCase(line.rawName) }
-            }
+            // Names differ from bill to bill, and several products can have one HSN code: the name decides, the code only adds to it.
+            List<Map> ranked = all.collect { p -> def hsn = BillNameMatcher.sameHsn(line.hsn, p.hsnCode), name = BillNameMatcher.productLikeness(line.rawName, p.name); [product: p, name: name, hsn: hsn, all: name + (hsn ? 0.15G : 0.0G)] }
+                .findAll { it.all >= 0.15G }.toSorted { a, b -> b.all <=> a.all ?: a.product.id <=> b.product.id }
+            line.suggestedIds = ranked.take(5)*.product*.id
+            // Chosen without asking only when a single one can be meant; the others are the first ones in the list.
+            List<Map> possible = ranked.findAll { BillNameMatcher.sameProduct(line.rawName, (it.product as Product).name, it.hsn as Boolean) }, equal = possible.findAll { it.name == 1.0G }
+            Product hit = (equal ?: possible).with { it.size() == 1 ? it[0].product as Product : null }
             if (hit) {
                 line.productId = hit.id
                 line.matchedProductName = hit.name
@@ -239,16 +231,16 @@ class BillImportService {
         if (draft.billTotal == null || draft.billTotal <= 0) draft.warnings << "Bill total not detected — verify manually."
         def unmatched = draft.lines.count { !it.productId }
         if (unmatched > 0) {
-            draft.warnings << "${unmatched} line item(s) not matched to product master. Map or add product before committing."
+            draft.warnings << "${unmatched} line item(s) not matched to product master. Pick the product from the list, or add it as new."
         }
-        // Sum vs total sanity: ±1% or ±₹5 tolerance
-        if (draft.billTotal && draft.billTotal > 0 && draft.lines) {
-            def sum = (draft.lines.sum { it.amount ?: 0.0G } ?: 0.0G) as BigDecimal
-            def diff = (sum - draft.billTotal).abs()
-            def tolerance = (draft.billTotal * 0.01G).max(5.0G)
-            if (diff > tolerance) {
-                draft.warnings << "Sum of line amounts (₹${sum}) differs from bill total (₹${draft.billTotal}). Common if bill has GST split across summary rows — verify the line you import matches the actual product line."
-            }
+        if (!draft.billTotal || draft.lines.any { it.taxable == null }) return
+        // What the ticked lines will come to, against what the bill says.
+        BigDecimal goods = draft.lines.sum { it.taxable } as BigDecimal
+        BigDecimal all = draft.lines.sum { it.taxable + GstCalculator.calculateGstAmount(it.taxable, it.gstRate) } as BigDecimal
+        if (draft.lines && (goods - draft.billTotal).abs() <= 1.0G && (all - draft.billTotal).abs() > 1.0G) {
+            draft.warnings << "The rates on this bill seem to have GST in them already. This app adds GST on top, so enter the rates without GST."
+        } else if (draft.lines && (all - draft.billTotal).abs() > 2.0G) {
+            draft.warnings << ("The lines come to ₹${all} with GST, the bill says ₹${draft.billTotal}. A line may be missing, or the bill has freight, a discount or an old balance of its own." as String)
         }
     }
 }

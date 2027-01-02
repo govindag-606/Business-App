@@ -17,7 +17,7 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | "Chart account 'X' not seeded" | `ChartOfAccountsSeeder` | `StartupSeed`, test setup |
 | Dashboard numbers / reports page | `DashboardController`, `ReportService`, `PartyRankingService`, `StockAlertService` | `dashboard.html`, `reports.html` |
 | Stock wrong / low-stock alert | `InventoryService`, `StockAlertService` | `Inventory`, `Product.openingStock`, `inventory.html` |
-| Bill PDF import | `BillTextParser` (`detectDirection`, `findFirmNameAboveGstin`), rows: `BillLineItems`; saving all ticked lines in one transaction: `BillCommitService` | `BillImportService`, `bill-import-review.html`; flow `docs/architecture/flows/bill-import-to-ledger.html` |
+| Bill PDF import | `BillTextParser` (`detectDirection`, `besideOrBelow`, `nameAbove`), words with place: `BillRows`, heading: `BillTable`, goods: `BillLineItems`; saving all ticked lines in one transaction: `BillCommitService` | `BillImportService`, `bill-import-review.html` + `js/bill-import-review.js`, `js/search-select.js`; flow `docs/architecture/flows/bill-import-to-ledger.html` |
 | GST amount | `GstCalculator` | `Product.gstRate`, `InvoiceLineItem` |
 | FY close / "cannot edit closed" | `FinancialYearService` | repositories' `closeFinancialYear` |
 | Accounts, transfers, loans | `AccountService`, `AccountTransferService`, `LoanService` | `account-form.html`, `accounts.html`, `loan-repay-form.html` |

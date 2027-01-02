@@ -56,6 +56,12 @@ class EditCases {
         same('TE-23', { shop(); def p = ok(product('Dal')), x = ok(buy(s, p, 10, 60)); ok sell(b, p, 8, 100); ok edit(x, rate: 70) },
                       { shop(); def p = ok(product('Dal')); ok buy(s, p, 10, 70); ok sell(b, p, 8, 100) })
         def typedLikeInitial = { def qty -> shop(); def x = ok(sell(b, r, qty, 80)); ok pay(x, 50, account: bank, remarks: 'Initial payment'); x }
+        check('TE-25') {
+            shop(); def p = ok(product('Ghee', 12, 50, 400)), x = ok(sell(b, p, 2, 500)), notice = { page("/transactions/${x}/edit").text =~ /id="gstDiffers"/ }
+            expect !notice(), 'told though bill and product agree'; ok editProduct(p, [gstRate: 5]); def html = page("/transactions/${x}/edit").text
+            expect((html =~ /(?s)id="gstDiffers".*12%.*120\.00.*Ghee.*5%/).find(), 'no word that the bill has 12% and the product 5%')
+            ok edit(x, remarks: 'seen'); eq 120, tx(x).gstAmount, 'GST after a save that changes no figure'; ok edit(x, quantity: 3); eq 75, tx(x).gstAmount, 'GST of 3 x 500 at the rate of today'; expect !notice(), 'still told after the change'
+        }
         same('TE-24', { ok edit(typedLikeInitial(10) as Long, quantity: 12) }, { typedLikeInitial(12) })
     } }
 

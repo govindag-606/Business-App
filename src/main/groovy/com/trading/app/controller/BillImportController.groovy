@@ -7,6 +7,7 @@ import com.trading.app.service.AccountService
 import com.trading.app.service.BillCommitService
 import com.trading.app.service.BillImportService
 import com.trading.app.service.ProductService
+import com.trading.app.util.UnitOfMeasure
 import jakarta.servlet.http.HttpSession
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -85,6 +86,7 @@ class BillImportController {
         if (!model.containsAttribute("form")) model.addAttribute("form", BillImportForm.of(draft))   // after a refusal: what was typed
         model.addAttribute("allProducts", productService.getAllProducts())
         model.addAttribute("accounts", accountService.getAssetAccounts())
+        model.addAttribute("units", [spellings: UnitOfMeasure.SPELLINGS, kinds: UnitOfMeasure.KINDS])
         return "bill-import-review"
     }
 

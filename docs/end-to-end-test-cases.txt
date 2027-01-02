@@ -109,6 +109,7 @@ TE-22  Raise a sale above available stock.  Success: refused.
 TE-23  Correct a purchase rate after part of it was sold.   Success: RIGHT-FIRST-TIME, so profit uses the corrected cost.
 TX-23  Change the rate of a rounded, paid bill.   Success: RIGHT-FIRST-TIME, round-off included.
 TE-24  Edit a bill whose later payment was typed with the remark "Initial payment".   Success: that payment stays.
+TE-25  Edit a bill after the GST rate of its product was changed.    Success: the page tells both rates; the GST of the bill changes only with its figures.
 CA-01  Cancel a sale of last month.         Success: NEVER-HAPPENED, month by month.
 CA-02  Cancel a purchase after other stock was sold.   Success: NEVER-HAPPENED, so later sales cost what they would have cost.
 CA-03  Cancel a bill that has a payment.    Success: refused; after its payment is deleted: NEVER-HAPPENED.
@@ -116,7 +117,7 @@ CA-04  Cancel a bill paid from an advance.  Success: refused; after that is take
 CA-05  Use a cancelled bill again: cancel, edit, pay, give a note.   Success: each refused; it keeps its number, the next bill gets the next one;
        it is marked as cancelled in the list, on its page, on the invoice and in the CSV.
 CA-06  Cancel a bill with a note; a purchase whose goods are sold; a bill that does not exist.   Success: each refused.
-CA-07  Import the same supplier bill again after cancelling it.     Success: no duplicate warning; a third time: warning.
+CA-07  Import the same supplier bill again after cancelling it.     Success: saved; once more while it is live: refused.
 CA-08  Admin check "records against vouchers" with cancelled bills.  Success: no gap shown.
 
 E. PAYMENTS ON A BILL
@@ -346,6 +347,14 @@ BI-10  Import a bill while someone changes a bill of the same two products.    S
 BI-11  Upload a PDF whose GST rate is not the rate of the product.    Success: the bill's own rate is kept for comparison and the message tells it.
 BI-12  New party with an amount from before; a party of the wrong type.       Success: a customer owes it, a supplier is owed it, dated with the
        bill; the wrong type is refused with the reason.
+BI-13  Import a bill with two lines, 1,000 paid / enter both by hand, the first one paid in full, the rest on the second.    Success: same books.
+BI-14  Pay more than the ticked lines come to; pay all of it; save a bill that is there already, also with its number corrected, and the same number a year before.
+       Success: refused with both amounts; all lines settled and the money counted once; refused; the other two are saved.
+BI-15  Upload a PDF with three products, totals, and rows about UPI, cheque, advance and old balance.   Success: only the three products are lines,
+       no payment is taken from the PDF, the total is the one of the bill.
+BI-16  The bill writes a product in another way, in another size, or not at all like ours.    Success: same product found; another size or name is
+       only suggested; every product can be searched and picked; 2 NOS are not saved as 2 KG without a tick.
+BI-17  A bill in MT for a product kept in KG, and a line with a discount / enter both by hand.   Success: same books; 1.5 MT is never saved as 1.5 KG.
 
 NOT IN THE DRY RUN (covered elsewhere or by hand)
   Reading real bill PDFs              BillTextParserTest, SampleInvoicesParseTest, BillImportServiceTest

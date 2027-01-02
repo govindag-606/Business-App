@@ -11,10 +11,15 @@
         .steps li { display: flex; align-items: center; gap: var(--s-2); }
         .steps .current { color: var(--accent); font-weight: 600; }
         .table tbody tr.table-warning td { background: var(--warning-soft); }
-        .line-hsn { min-width: 90px; }
+        .line-name { min-width: 110px; }
         .line-gst { min-width: 80px; }
-        .input-group > .form-select.line-product { min-width: 200px; }
-        .line-num { min-width: 100px; }
+        .search-select { position: relative; flex: 1 1 auto; min-width: 220px; }
+        .search-select select { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+        .search-list { position: fixed; z-index: 1080; max-height: 280px; overflow: auto; margin: 0; padding: var(--s-1) 0; list-style: none; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.15); font-size: 13px; }
+        .search-list li { padding: var(--s-2) var(--s-3); cursor: pointer; }
+        .search-list li[aria-selected=true] { background: var(--accent-soft); color: var(--accent); }
+        .search-list .note { cursor: default; color: var(--fg-subtle); }
+        .line-num { min-width: 84px; }
     </style>
 
     <div class="page-header">
@@ -29,8 +34,8 @@
     </ol>
 
     <div th:if="${draft.duplicateOfTransactionId != null}" class="alert alert-danger flex-column">
-        <strong><i data-lucide="x-octagon"></i> This bill is a duplicate</strong>
-        <p class="mb-2">Invoice number <strong th:text="${draft.invoiceNumber}"></strong> for <strong th:text="${draft.partyName}"></strong> already exists as:</p>
+        <strong><i data-lucide="x-octagon"></i> This bill seems to be saved already</strong>
+        <p class="mb-2">Invoice number <strong th:text="${draft.invoiceNumber}"></strong> for <strong th:text="${draft.partyName}"></strong> is already there in the same financial year:</p>
         <p class="mb-3">
             <a th:href="@{'/transactions/' + ${draft.duplicateOfTransactionId} + '/edit'}"
                class="btn btn-sm btn-primary"
@@ -38,7 +43,7 @@
                 <i data-lucide="pencil"></i> View transaction #<span th:text="${draft.duplicateOfTransactionId}"></span>
             </a>
         </p>
-        <p class="text-muted mb-0">To import this bill: delete the existing transaction first, then re-upload.</p>
+        <p class="text-muted mb-0">It cannot be saved a second time. If the number was read wrongly, correct it below and save.</p>
     </div>
 
     <div th:if="${draft.warnings != null && !draft.warnings.isEmpty()}" class="alert alert-warning flex-column">
@@ -48,8 +53,7 @@
         </ul>
     </div>
 
-    <!-- If duplicate: show error only, hide form -->
-    <div th:if="${draft.duplicateOfTransactionId == null}">
+    <div>
     <form th:action="@{'/transactions/import-bill/' + ${draft.draftId} + '/commit'}" method="post" id="commitForm">
         <!-- ── DIRECTION ── -->
         <div class="card mb-3">
@@ -208,15 +212,15 @@
                         <tr>
                             <th>Save</th><th>On the bill</th><th>Product *</th>
                             <th class="text-end">Quantity *</th><th class="text-end">Rate (₹) *<br><small class="text-muted">before GST</small></th>
-                            <th class="text-end">Quantity × rate</th><th class="text-end">Bill says<br><small class="text-muted">before GST</small></th>
-                            <th class="text-end">GST %</th><th>HSN</th>
+                            <th class="text-end">Discount (₹)</th><th class="text-end">Comes to</th><th class="text-end">Bill says<br><small class="text-muted">before GST</small></th>
+                            <th class="text-end">GST %</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr th:each="line, i : ${form.lines}" class="bill-line"
                             th:with="read=${i.index < draft.lines.size() ? draft.lines[i.index] : null}, field=${'lines[' + i.index + '].'}"
-                            th:attr="data-taxable=${read?.taxable}"
-                            th:classappend="${line.productId == null or (read != null and !read.fits(line.quantity, line.rate))} ? 'table-warning'">
+                            th:attr="data-taxable=${read?.taxable},data-unit=${read?.unit},data-name=${read?.rawName},data-qty=${read?.quantity},data-rate=${read?.rate},data-discount=${read?.discount},data-ask=${read?.ask}"
+                            th:classappend="${line.productId == null or (read != null and (read.ask != null or !read.fits(line.quantity, line.rate, line.discount)))} ? 'table-warning'">
                             <td>
                                 <input type="checkbox" th:name="${field + 'take'}" value="true" class="form-check-input line-take"
                                        th:checked="${line.take}" th:aria-label="${'Save line ' + i.count}">
@@ -224,45 +228,51 @@
                             </td>
                             <td>
                                 <div class="line-name" th:text="${read?.rawName}"></div>
+                                <div class="form-text mt-0" th:if="${read?.hsn != null}">HSN <span class="line-hsn" th:text="${read.hsn}"></span></div>
                                 <input type="text" th:name="${field + 'description'}" class="form-control form-control-sm" maxlength="500"
                                        th:value="${line.description}" placeholder="Remark" aria-label="Remark">
                             </td>
                             <td>
                                 <div class="input-group input-group-sm">
-                                    <select th:name="${field + 'productId'}" class="form-select line-product" aria-label="Product" required>
+                                    <select th:name="${field + 'productId'}" class="form-select line-product" aria-label="Product" required
+                                            data-search="Search your products" th:attr="data-suggested=${read == null ? '' : #strings.listJoin(read.suggestedIds, ',')}">
                                         <option value="" data-gst="">-- Select Product --</option>
                                         <option th:each="p : ${allProducts}"
                                                 th:value="${p.id}"
-                                                th:attr="data-gst=${p.gstRate}"
+                                                th:attr="data-gst=${p.gstRate},data-unit=${p.unit},data-name=${p.name}"
                                                 th:text="${p.name + ' (' + p.unit + (p.hsnCode == null ? '' : ', HSN ' + p.hsnCode) + (p.gstRate == null ? '' : ', ' + p.gstRate + '% GST') + ')'}"
                                                 th:selected="${line.productId == p.id}">
                                         </option>
                                     </select>
                                     <button type="button" class="btn btn-outline-primary line-add-product">+ New</button>
                                 </div>
+                                <div class="form-text line-name-differs" style="display:none;"></div>
                                 <div class="form-text text-danger line-gst-differs" style="display:none;"></div>
                             </td>
                             <td><input type="number" th:name="${field + 'quantity'}" step="0.01" min="0.01" class="form-control form-control-sm text-end line-num line-qty"
-                                       th:value="${line.quantity}" aria-label="Quantity" required></td>
+                                       th:value="${line.quantity}" aria-label="Quantity" required>
+                                <input type="hidden" th:name="${field + 'unit'}" class="line-in-unit" th:value="${line.unit}">
+                                <div class="form-text text-end line-unit" th:text="${read?.unit}"></div></td>
                             <td><input type="number" th:name="${field + 'rate'}" step="0.01" min="0.01" class="form-control form-control-sm text-end line-num line-rate"
                                        th:value="${line.rate}" aria-label="Rate" required></td>
+                            <td><input type="number" th:name="${field + 'discount'}" step="0.01" min="0" class="form-control form-control-sm text-end line-num line-discount"
+                                       th:value="${line.discount}" aria-label="Discount in rupees"></td>
                             <td class="text-end line-worth"></td>
                             <td class="text-end">
                                 <span th:text="${read?.taxable}"></span>
-                                <div th:if="${read?.taxable != null}" class="form-check text-start small line-right" th:classappend="${read.fits(line.quantity, line.rate)} ? 'd-none'">
+                                <div class="form-text text-start mt-0" th:if="${read?.ask != null}" th:text="${read.ask}"></div>
+                                <div class="form-check text-start small line-right" th:classappend="${read == null or (read.ask == null and read.fits(line.quantity, line.rate, line.discount))} ? 'd-none'">
                                     <input type="checkbox" th:name="${field + 'right'}" value="true" class="form-check-input" th:id="${'right' + i.index}" th:checked="${line.right}">
                                     <label class="form-check-label" th:for="${'right' + i.index}">These figures are right</label>
                                 </div>
                             </td>
                             <td><input type="number" th:name="${field + 'gstRate'}" class="form-control form-control-sm text-end line-gst" th:value="${line.gstRate}"
                                        step="0.01" min="0" max="100" aria-label="GST rate %"></td>
-                            <td><input type="text" class="form-control form-control-sm line-hsn" th:value="${read?.hsn}"
-                                       maxlength="8" aria-label="HSN"></td>
                         </tr>
                     </tbody>
                 </table>
                 </div>
-                <div class="form-text">A yellow line needs a look: no product yet, or quantity × rate is not the amount on the bill. GST is charged at the product's own rate.</div>
+                <div class="form-text">A yellow line needs a look: no product yet, another unit than your stock, or quantity × rate less discount is not the amount on the bill. Click the product to search your list; the closest ones stand first. GST is charged at the product's own rate.</div>
             </div>
         </div>
 
@@ -274,7 +284,7 @@
                     <div class="col-md-4 col-12 mb-3">
                         <label class="form-label">Initial Payment (₹)</label>
                         <input type="number" name="paidAmount" id="paidAmountInput" step="0.01" min="0" class="form-control" th:value="${form.paidAmount}">
-                        <div class="form-text">Paid now. Leave 0 if unpaid. It is put on the first ticked line, so it cannot be more than that line.</div>
+                        <div class="form-text">Paid now, for the whole bill. Leave 0 if unpaid; the app never takes it from the PDF. It goes on the ticked lines from the top, each in full before the next. At most the total below.</div>
                     </div>
                     <div class="col-md-4 col-12 mb-3">
                         <label class="form-label">Payment Account</label>
@@ -324,8 +334,7 @@
 
         <div class="d-flex gap-2 justify-content-end">
             <a th:href="@{/transactions/import-bill}" class="btn btn-outline-secondary">Cancel</a>
-            <button type="submit" th:if="${canEdit}" class="btn btn-primary"
-                    th:disabled="${draft.duplicateOfTransactionId != null}">
+            <button type="submit" th:if="${canEdit}" class="btn btn-primary">
                 <i data-lucide="check-circle"></i> Save Bill
             </button>
         </div>
@@ -370,6 +379,9 @@
         </div>
     </div>
 
+<noscript><style>.line-right.d-none { display: block !important; }</style></noscript>
+<script th:inline="javascript">window.billUnits = /*[[${units}]]*/ { spellings: {}, kinds: [] };</script>
+<script th:src="@{/static/js/search-select.js}"></script>
 <script th:src="@{/static/js/bill-import-review.js}"></script>
 </div>
 </body>
