@@ -16,9 +16,9 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
-| NEW42 | Bills of most layouts are read by the place of the words, all pages, with unit, discount and rate per 10 KG; the product is found by its name and can be searched (BillLayoutsTest, BI-15 to BI-17) | @@ |
-| NEW38 | The payment typed at import goes over the ticked lines from the top; rows about payments and totals are never goods (BI-13 to BI-15) | @@ |
-| NEW35 | The bill edit page warns when the GST of the bill is not the product's rate of today; owner's decision 2027-01-02: GST stays from the product (TE-25) | @@ |
+| NEW42 | Bills of most layouts are read by the place of the words, all pages, with unit, discount and rate per 10 KG; the product is found by its name and can be searched (BillLayoutsTest, BI-15 to BI-17) | ec3fd2a |
+| NEW38 | The payment typed at import goes over the ticked lines from the top; rows about payments and totals are never goods (BI-13 to BI-15) | ec3fd2a |
+| NEW35 | The bill edit page warns when the GST of the bill is not the product's rate of today; owner's decision 2027-01-02: GST stays from the product (TE-25) | ec3fd2a |
 | NEW31 | Import of a bill saves all ticked lines or none, asks when quantity x rate does not match, takes the corrected figures and books the amount of a new customer on the right side; the page's script loads again (BI-01 to BI-12) | e82f648 |
 | NEW32 | Automatic backup can be switched on (V15); full and firm backups restore, are tried out before anything changes, and the full one holds the attached files (BackupFaultsTest) | e82f648 |
 | NEW33 | Switched-off staff are signed out at once, ticked rights work, no role comes in with a firm backup, a switched-off firm can be switched on (StaffAccessTest) | e82f648 |
