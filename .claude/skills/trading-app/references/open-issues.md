@@ -16,12 +16,12 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
-| NEW31 | Import of a bill saves all ticked lines or none, asks when quantity x rate does not match, takes the corrected figures and books the amount of a new customer on the right side; the page's script loads again (BI-01 to BI-12) | 2027-01-02 |
-| NEW32 | Automatic backup can be switched on (V15); full and firm backups restore, are tried out before anything changes, and the full one holds the attached files (BackupFaultsTest) | 2027-01-02 |
-| NEW33 | Switched-off staff are signed out at once, ticked rights work, no role comes in with a firm backup, a switched-off firm can be switched on (StaffAccessTest) | 2027-01-02 |
-| NEW34 | An advance cannot be used on a bill dated before it came (CP-13, CP-14) | 2027-01-02 |
-| NEW36 | First credit/debit note of a second year was refused: number was unique per firm, not per year; V14 (CN-22) | 2027-01-02 |
-| NEW37 | A fully paid bill that got a note afterwards could not be edited (CN-23) | 2027-01-02 |
+| NEW31 | Import of a bill saves all ticked lines or none, asks when quantity x rate does not match, takes the corrected figures and books the amount of a new customer on the right side; the page's script loads again (BI-01 to BI-12) | e82f648 |
+| NEW32 | Automatic backup can be switched on (V15); full and firm backups restore, are tried out before anything changes, and the full one holds the attached files (BackupFaultsTest) | e82f648 |
+| NEW33 | Switched-off staff are signed out at once, ticked rights work, no role comes in with a firm backup, a switched-off firm can be switched on (StaffAccessTest) | e82f648 |
+| NEW34 | An advance cannot be used on a bill dated before it came (CP-13, CP-14) | e82f648 |
+| NEW36 | First credit/debit note of a second year was refused: number was unique per firm, not per year; V14 (CN-22) | dfb8dcd |
+| NEW37 | A fully paid bill that got a note afterwards could not be edited (CN-23) | dfb8dcd |
 | NEW30 | "Saved" message was shown twice on /admin/firms, its users page and /firm/users; layout.html alone shows messages (RP-01 counts them) | 5023717 |
 | NEW22 | Backups of schema version 9 or older restore: firms are made from the owners' logins; one firm's backup keeps the logins and rights that are there (SC-20) | d265db8 |
 | NEW24 | A bill entered after a year was closed never comes before a sale of that year, whatever its date (FY-11, FY-17) | d265db8 |
