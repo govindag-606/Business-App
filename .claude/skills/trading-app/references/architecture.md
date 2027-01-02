@@ -24,7 +24,7 @@ Old event/saga pattern was removed in 7d63511; everything is plain ACID service 
 - Raw SQL / H2 console ignore the tenant filter.
 
 ## Security
-- `config/SecurityConfig.groovy`: everything authenticated except static, `/login`, `/.well-known/**`; `/admin/**` and `/h2-console/**` need ROLE_ADMIN.
+- `config/SecurityConfig.groovy`: everything authenticated except static, `/login`, `/.well-known/**`; `/admin/**` and `/h2-console/**` need ROLE_ADMIN, `/backup/**` needs FIRM_ADMIN. `SignedInUserFilter` ends a session when the login is switched off or its role, rights or password change. A full restore signs the admin out: the logins come with the backup.
 - CSRF disabled and `/admin/restore` runs SQL scripts: acceptable only because `server.address=127.0.0.1`. Exposing on LAN needs CSRF tokens in forms + review first.
 - Bootstrap admin `admin`; password from `app.admin.password` or generated once and printed at first startup (never print or store it).
 - Any change to auth, tenancy, backup/restore or user handling: flag for human review.

@@ -99,7 +99,7 @@ sequenceDiagram
 <details>
 <summary>POST /transactions/import-bill/{draftId}/commit → redirect /transactions</summary>
 <div class="body">
-<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillImportController.groovy-248</code>.</p>
+<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillCommitService.commit</code>, one database transaction for the party, every ticked line, the payment and the PDF. The diagram shows one line.</p>
 <pre class="mermaid">
 sequenceDiagram
   participant C as BillImportController
@@ -143,6 +143,7 @@ sequenceDiagram
   <li>Hard gate: <code>verified=true</code> checkbox required</li>
   <li>Hard gate: <code>confirmNewParty=true</code> required when creating a new party</li>
   <li>Field sanity: productId, quantity &gt; 0, rate &gt; 0, paidAmount ≥ 0</li>
+  <li>Hard gate per line: quantity × rate does not give the amount on the bill → correct it or tick “These figures are right”</li>
   <li>Soft warnings surfaced in flash: party-type mismatch, invoice-number duplicate for party, product GST rate differs from bill GST rate</li>
   <li>Hard: <code>paidAmount ≤ txn.amount</code> (before <code>createTransaction</code>)</li>
 </ul>
@@ -150,9 +151,9 @@ sequenceDiagram
 <ul>
   <li>INSERT 0..1 <a href="../data-model.html#party">Party</a> + opening-balance <a href="../data-model.html#cashpayment">CashPayment</a> if new</li>
   <li>Everything in <a href="transactions.html">createTransaction</a> side-effects</li>
-  <li>INSERT 1 <a href="../data-model.html#document">Document</a> with <code>kind=PRIMARY_BILL</code> (the uploaded PDF). Failure here is non-fatal: logged, flash warning emitted, transaction stays saved.</li>
+  <li>INSERT 1 <a href="../data-model.html#document">Document</a> with <code>kind=PRIMARY_BILL</code> (the uploaded PDF). Stored last; a failure here undoes the whole save.</li>
 </ul>
-<p>Multi-line bills (<code>draft.lines.size() &gt; 1</code>): only the first line commits here. Rest surfaced in the success message for manual follow-up editing.</p>
+<p>Multi-line bills (<code>draft.lines.size() &gt; 1</code>): every ticked line is saved as its own transaction, all or none. The initial payment and the PDF go with the first ticked line. Lines left out are named in the message.</p>
 </div>
 </details>
 

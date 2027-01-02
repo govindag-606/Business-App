@@ -111,9 +111,9 @@ class BackupSchedulerTenantIsolationTest {
         def bad = firm("iso-e"), good = firm("iso-f")   // usernames sort bad first, so the loop must go on past it
         schedule(-1L)
         def exporter = Mockito.mock(DataPortabilityService)
-        Mockito.when(exporter.exportCsvBundle()).thenReturn("ALL".bytes)
-        Mockito.when(exporter.exportFirmCsvBundle(Mockito.anyLong())).thenAnswer { inv -> "FIRM-${inv.arguments[0]}".bytes }
-        Mockito.when(exporter.exportFirmCsvBundle(bad.id)).thenThrow(new IllegalStateException("simulated export failure"))
+        Mockito.when(exporter.exportCsvBundle(Mockito.anyList())).thenReturn("ALL".bytes)
+        Mockito.when(exporter.exportFirmCsvBundle(Mockito.anyLong(), Mockito.anyList())).thenAnswer { inv -> "FIRM-${inv.arguments[0]}".bytes }
+        Mockito.when(exporter.exportFirmCsvBundle(Mockito.eq(bad.id), Mockito.anyList())).thenThrow(new IllegalStateException("simulated export failure"))
         def scheduler = new BackupSchedulerService(firmSettingsRepository, exporter, userRepository, firmRepository)
 
         scheduler.runIfDue()

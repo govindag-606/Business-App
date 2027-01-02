@@ -1,11 +1,14 @@
 package com.trading.app.controller
 
 import com.trading.app.exception.DomainException
+import com.trading.app.exception.RestoreFailedException
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
@@ -64,7 +67,7 @@ class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException)
     Object handleUploadSize(MaxUploadSizeExceededException ex, HttpServletRequest req, RedirectAttributes flash) {
         log.warn("Upload too large on {}", req.requestURI)
-        return recover(req, flash, "The file is too large. Please upload a smaller file (200 MB maximum).")
+        return recover(req, flash, "The file is too large. Please upload a smaller file (2000 MB maximum).")
     }
 
     // Two edits to the same row collided; the @Version column caught it.
@@ -101,6 +104,12 @@ class GlobalExceptionHandler {
     @ExceptionHandler(NoHandlerFoundException)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     void handleNotFound(NoHandlerFoundException ex) {}
+
+    // Plain text: a redirect or a page with the layout would read the broken database and lose the message.
+    @ExceptionHandler(RestoreFailedException)
+    ResponseEntity<String> handleRestoreFailed(RestoreFailedException ex) {
+        return ResponseEntity.internalServerError().contentType(new MediaType("text", "plain", java.nio.charset.StandardCharsets.UTF_8)).body(ex.message)
+    }
 
     // Anything not matched above is treated as a bug: show the error page with a reference id and
     // log the full cause. Never redirect — the failing page may be a GET, which would loop.

@@ -24,6 +24,8 @@
             <h1>Trading Business App</h1>
         </div>
 
+        <div th:if="${success}" class="alert alert-success py-2" th:text="${success}"></div>
+        <div th:if="${warning}" class="alert alert-warning py-2" th:text="${warning}"></div>
         <div th:if="${loginMessage}" class="alert alert-info py-2" th:text="${loginMessage}"></div>
         <div th:if="${loginError}" class="alert alert-danger py-2" th:text="${loginError}"></div>
 

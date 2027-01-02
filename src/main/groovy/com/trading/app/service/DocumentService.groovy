@@ -30,7 +30,7 @@ class DocumentService {
         'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     ] as Set
-    private static final String DOCUMENT_BASE_DIR = "./documents"
+    static final String DOCUMENT_BASE_DIR = "./documents"
 
     @PackageScope final DocumentRepository documentRepository
     @PackageScope final PartyRepository partyRepository
@@ -81,7 +81,7 @@ class DocumentService {
             // index (Postgres) if we migrate off H2 and want DB-level guarantee.
             def existing = documentRepository.findByTransactionIdAndKind(transactionId, DocumentKind.PRIMARY_BILL)
             existing.each { old ->
-                try { Files.deleteIfExists(Paths.get(old.storagePath)) } catch (Exception ignored) { /* best effort */ }
+                try { Files.deleteIfExists(checkedPath(old.storagePath)) } catch (Exception ignored) { /* best effort */ }
                 documentRepository.deleteById(old.id)
             }
             if (existing) documentRepository.flush()
@@ -164,7 +164,7 @@ class DocumentService {
         // Replace any existing primary bill
         def existing = documentRepository.findByTransactionIdAndKind(transactionId, DocumentKind.PRIMARY_BILL)
         existing.each { old ->
-            try { Files.deleteIfExists(Paths.get(old.storagePath)) } catch (Exception ignored) { /* best effort */ }
+            try { Files.deleteIfExists(checkedPath(old.storagePath)) } catch (Exception ignored) { /* best effort */ }
             documentRepository.deleteById(old.id)
         }
         if (existing) documentRepository.flush()
@@ -232,7 +232,7 @@ class DocumentService {
             .orElseThrow { new InvalidTransactionException("Document not found: $documentId") }
 
         try {
-            return Files.readAllBytes(Paths.get(doc.storagePath))
+            return Files.readAllBytes(checkedPath(doc.storagePath))
         } catch (Exception e) {
             log.error("Failed to read document {}: {}", documentId, e.message)
             throw new ValidationException("Failed to download document: ${e.message}")
@@ -246,7 +246,7 @@ class DocumentService {
 
         // Delete file first, then DB record
         try {
-            Files.deleteIfExists(Paths.get(doc.storagePath))
+            Files.deleteIfExists(checkedPath(doc.storagePath))
         } catch (Exception e) {
             log.warn("Failed to delete file for document {}: {}", documentId, e.message)
             // Continue to delete DB record even if file deletion fails
@@ -281,10 +281,16 @@ class DocumentService {
         }
     }
 
-    private String sanitizeFileName(String fileName) {
+    static String sanitizeFileName(String fileName) {
         if (!fileName) return "document"
         // Replace any non-alphanumeric chars (except dash, underscore, dot) with underscore
         return fileName.replaceAll(/[^a-zA-Z0-9._-]/, "_")
+    }
+
+    // A stored path can come from a restored backup, so it is checked at each use.
+    private static java.nio.file.Path checkedPath(String storagePath) {
+        validateStoragePath(storagePath)
+        return Paths.get(storagePath)
     }
 
     /**
@@ -292,7 +298,7 @@ class DocumentService {
      * Prevents directory traversal attacks (e.g., ../../etc/passwd).
      * Uses canonical paths to resolve symlinks and relative paths.
      */
-    private void validateStoragePath(String storagePath) {
+    static void validateStoragePath(String storagePath) {
         try {
             File baseFile = new File(DOCUMENT_BASE_DIR).canonicalFile
             File requestedFile = new File(storagePath).canonicalFile

@@ -84,6 +84,7 @@ class BillTextParserTest {
         assertEquals(new BigDecimal("500"), line.quantity, "Qty from '500 TIN' unit token")
         assertEquals(new BigDecimal("30.00"), line.rate, "Rate per unit")
         assertEquals(new BigDecimal("17700.00"), line.amount, "Line total")
+        assertEquals(new BigDecimal("15000.00"), line.taxable, "Amount before GST")
         assertEquals(new BigDecimal("18"), line.gstRate, "GST rate from '(18%)' on the line")
         assertEquals("Old Tin Container", line.rawName, "Product name (row 1, before HSN) — NOT merged with description row")
         assertEquals("Old tin", line.description, "Description (row 2, continuation) kept separate")

@@ -247,6 +247,9 @@ class TransactionService {
             validateStock(details, transaction.id)
             validatePurchaseReduction(transaction, details, context)
         }
+        LocalDate oldDate = transaction.transactionDate.toLocalDate(), newDate = details.transactionDate?.toLocalDate()
+        def advance = transaction.paymentHistory.find { it.paymentMode == PaymentMode.ADVANCE && it.paymentDate == oldDate }      // moves with the bill
+        if (advance && newDate?.isBefore(oldDate)) advanceService.requireAdvanceOn(newDate, transaction, advance.amount, advance)
         def notes = balanceCalculator.noteRepository?.findByOriginalTransactionId(transaction.id)
         if (notes) {
             BigDecimal returned = notes.sum { it.quantity }
@@ -463,6 +466,7 @@ class TransactionService {
         inputValidator.validateRate(t.rate)
         BigDecimal discount = t.discountAmount ?: 0.0G
         if (discount.signum() < 0) throw new ValidationException("Discount cannot be negative.")
+        inputValidator.validateTwoDecimals(discount, "Discount")
         if (discount > t.quantity * t.rate) throw new ValidationException("Discount (₹${discount}) cannot be more than quantity × rate (₹${t.quantity * t.rate}).")
     }
 

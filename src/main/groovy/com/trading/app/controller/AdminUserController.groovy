@@ -55,7 +55,7 @@ class AdminUserController {
 
     @GetMapping("/admin/firms")
     String list(Model model) {
-        List<Firm> firms = firmRepository.findAllByOrderByNameAsc()
+        List<Firm> firms = firmRepository.findAllNotDeleted()
         Map<Long, List<User>> usersByFirm = [:].withDefault { [] }
         userRepository.findAllByOrderByUsernameAsc().each { u ->
             if (u.firmId != null) usersByFirm[u.firmId] << u
@@ -166,26 +166,22 @@ class AdminUserController {
     @PostMapping("/admin/firms/{id}/activate")
     @PreAuthorize("hasRole('ADMIN')")
     String activateFirm(@PathVariable Long id, RedirectAttributes flash) {
-        return setFirmActive(id, true, flash)
+        if (firmRepository.switchOn(id)) flash.addFlashAttribute("success", "Firm reactivated.")
+        else flash.addFlashAttribute("error", "Firm not found")
+        return "redirect:/admin/firms"
     }
 
     @PostMapping("/admin/firms/{id}/deactivate")
     @PreAuthorize("hasRole('ADMIN')")
     String deactivateFirm(@PathVariable Long id, RedirectAttributes flash) {
-        return setFirmActive(id, false, flash)
-    }
-
-    private String setFirmActive(Long id, boolean active, RedirectAttributes flash) {
-        def firm = active
-            ? firmRepository.findByIdIncludingDeleted(id).orElse(null)
-            : firmRepository.findById(id).orElse(null)
+        def firm = firmRepository.findById(id).orElse(null)
         if (firm == null) {
             flash.addFlashAttribute("error", "Firm not found")
             return "redirect:/admin/firms"
         }
-        firm.deletedAt = active ? null : new Date()
+        firm.deletedAt = new Date()
         firmRepository.save(firm)
-        flash.addFlashAttribute("success", active ? "Firm reactivated." : "Firm deactivated.")
+        flash.addFlashAttribute("success", "Firm deactivated.")
         return "redirect:/admin/firms"
     }
 
@@ -199,6 +195,7 @@ class AdminUserController {
             redirectAttributes.addFlashAttribute("error", "User not found")
             return "redirect:/admin/firms"
         }
+        if (userService.isCurrentUser(id)) return "redirect:/me/change-password"
         model.addAttribute("user", user)
         return "admin-change-password"
     }
@@ -209,6 +206,10 @@ class AdminUserController {
                          @RequestParam String newPassword,
                          @RequestParam String confirmPassword,
                          RedirectAttributes redirectAttributes) {
+        if (userService.isCurrentUser(id)) {
+            redirectAttributes.addFlashAttribute("error", "Change your own password here")
+            return "redirect:/me/change-password"
+        }
         if (!newPassword || newPassword.length() < 6) {
             redirectAttributes.addFlashAttribute("error", "Password must be at least 6 characters")
             return "redirect:/admin/users/${id}/change-password"

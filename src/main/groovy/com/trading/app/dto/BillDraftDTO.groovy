@@ -39,6 +39,15 @@ class BillDraftDTO implements Serializable {
     String rawPdfFilename
     String rawPdfContentType
 
+    private boolean saving
+
+    /** False when another click is already saving this bill. */
+    synchronized boolean claim() {
+        if (saving) return false
+        return saving = true
+    }
+    synchronized void release() { saving = false }
+
     static class LineDraft implements Serializable {
         String rawName               // product name as printed on the HSN row
         String description           // continuation text on the row below (nullable)
@@ -47,7 +56,14 @@ class BillDraftDTO implements Serializable {
         String matchedProductName    // resolved product name (from master)
         BigDecimal quantity
         BigDecimal rate
-        BigDecimal amount            // qty*rate net of discount
+        BigDecimal amount            // last amount on the line, usually with GST
+        BigDecimal taxable           // amount before GST, as printed
         BigDecimal gstRate           // as printed on bill (if extractable)
+
+        /** False when quantity x rate is not what the bill says: one of them was probably read or typed wrongly. */
+        boolean fits(BigDecimal quantity, BigDecimal rate) {
+            taxable == null || quantity == null || rate == null || (quantity * rate - taxable).abs() <= 1.0G
+        }
+        boolean isDoubtful() { !fits(quantity, rate) }
     }
 }

@@ -134,6 +134,9 @@ class FirmUserService {
     void resetPassword(User actor, Long firmId, Long targetId, String newPassword) {
         requireCanManage(actor, firmId)
         User target = requireInFirm(firmId, targetId)
+        if (target.id == actor.id) {
+            throw new IllegalArgumentException("Use Change Password for your own login")
+        }
         if (!newPassword || newPassword.length() < 6) {
             throw new IllegalArgumentException("Password must be at least 6 characters")
         }

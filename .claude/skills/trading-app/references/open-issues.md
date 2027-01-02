@@ -8,15 +8,18 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW25 | ACCOUNTANT: GST share on credit/debit notes; a note after 30 November (sec. 34) is saved with a warning, not refused (CN-21); the last note carries any GST-rate correction made between notes | CreditDebitNoteService |
 | NEW26 | ACCOUNTANT: GST Input under "Duties & Taxes", "Round Off" ledger, invoice copy labels | util/LedgerGroup, invoice template |
 | NEW35 | OWNER: editing quantity, rate or discount of an old bill uses the product's GST rate of today; keep the bill's own rate? | TransactionService.updateCoreFields |
-| NEW20 | REVIEW by a person before use (code review of 2027-01-02, by reading, gave NEW31-NEW34): GST posting, bill cancel, buttons by role, export right on every CSV, restore, payment/advance rules | SecurityConfig, DataPortabilityService, CreditDebitNoteService, BillCancellationService, PaymentService, CashPaymentService |
-| NEW31 | HIGH: import of a bill with 2+ lines can book one line twice, stop half-way, or take a wrong quantity; enter such bills by hand until fixed | BillImportController, BillLineItems, bill-import-review |
-| NEW32 | HIGH: automatic backup cannot be switched on; a full backup with "; create" in a text and a firm backup after the admin managed its staff do not restore; full backup has no attached files | FullBackupBundle, FirmBackupBundle, AdminController, DataPortabilityService |
-| NEW33 | Staff switched off or demoted work on until logout; ticked rights have no effect; an edited firm backup can carry an admin role; a switched-off firm cannot be switched on | TenantInterceptor, UserDetailsServiceImpl, FirmBackupBundle, AdminUserController |
-| NEW34 | An advance can be used on a bill dated before the advance came, so the year-end balance sheet is wrong | AdvanceService, PaymentService |
+| NEW38 | OWNER: a payment entered at import goes on the first line only, so a fully paid bill of several lines cannot be imported as paid; split it over the lines? No discount field there either | BillCommitService, bill-import-review |
+| NEW20 | REVIEW by a person before use (two code reviews on 2027-01-02, by reading and tests, gave NEW31-NEW34, now fixed): GST posting, bill cancel, buttons by role, export right on every CSV, restore, sign-in check on every request (SignedInUserFilter), payment/advance rules | SecurityConfig, SignedInUserFilter, DataPortabilityService, CreditDebitNoteService, BillCancellationService, PaymentService, CashPaymentService |
+| NEW39 | Backups are built in memory: 300 MB of attached files tried, 1 GB and more not | FullBackupBundle.zipDirectory, DataPortabilityService |
+| NEW40 | A backup does not say how many attached files were already missing on the disk; only the log and the restore do | BackupAttachments.copyInto |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW31 | Import of a bill saves all ticked lines or none, asks when quantity x rate does not match, takes the corrected figures and books the amount of a new customer on the right side; the page's script loads again (BI-01 to BI-12) | 2027-01-02 |
+| NEW32 | Automatic backup can be switched on (V15); full and firm backups restore, are tried out before anything changes, and the full one holds the attached files (BackupFaultsTest) | 2027-01-02 |
+| NEW33 | Switched-off staff are signed out at once, ticked rights work, no role comes in with a firm backup, a switched-off firm can be switched on (StaffAccessTest) | 2027-01-02 |
+| NEW34 | An advance cannot be used on a bill dated before it came (CP-13, CP-14) | 2027-01-02 |
 | NEW36 | First credit/debit note of a second year was refused: number was unique per firm, not per year; V14 (CN-22) | 2027-01-02 |
 | NEW37 | A fully paid bill that got a note afterwards could not be edited (CN-23) | 2027-01-02 |
 | NEW30 | "Saved" message was shown twice on /admin/firms, its users page and /firm/users; layout.html alone shows messages (RP-01 counts them) | 5023717 |

@@ -1,5 +1,8 @@
 package com.trading.app.config
 
+import com.trading.app.repository.UserRepository
+import com.trading.app.security.SignedInUserFilter
+import com.trading.app.service.UserDetailsServiceImpl
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
@@ -7,6 +10,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.access.intercept.AuthorizationFilter
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher
 
@@ -19,7 +23,7 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, UserRepository users, UserDetailsServiceImpl logins) throws Exception {
         http
             .authorizeHttpRequests { auth ->
                 auth
@@ -38,12 +42,13 @@ class SecurityConfig {
                     .requestMatchers("/firm/users/**").hasAuthority("CAP_MANAGE_USERS")
                     // Capability-gated firm features. @PreAuthorize on these same endpoints
                     // acts as defence-in-depth and is required because paths may evolve.
-                    .requestMatchers("/backup", "/backup/**").hasAuthority("CAP_BACKUP_RESTORE")
+                    .requestMatchers("/backup", "/backup/**").hasRole("FIRM_ADMIN")
                     // Every CSV download: /transactions, /daily-ledger, /balance-sheet, /account-ledger/{id}, ...
                     .requestMatchers("/*/export", "/*/*/export").hasAuthority("CAP_EXPORT")
                     .requestMatchers("/transactions/import-bill/**").hasAuthority("CAP_IMPORT_BILL")
                     .anyRequest().authenticated()
             }
+            .addFilterBefore(new SignedInUserFilter(users, logins), AuthorizationFilter)
             .formLogin { login ->
                 login.loginPage("/login")
                      .loginProcessingUrl("/login")

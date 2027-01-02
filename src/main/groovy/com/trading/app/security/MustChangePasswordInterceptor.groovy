@@ -1,5 +1,6 @@
 package com.trading.app.security
 
+import com.trading.app.entity.User
 import com.trading.app.repository.UserRepository
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -37,7 +38,7 @@ class MustChangePasswordInterceptor implements HandlerInterceptor {
         String path = req.requestURI
         if (ALLOWED_PREFIXES.any { path.startsWith(it) }) return true
 
-        def user = userRepository.findByUsername(auth.getName()).orElse(null)
+        def user = (req.getAttribute(SignedInUserFilter.USER) as User) ?: userRepository.findByUsername(auth.getName()).orElse(null)
         if (user == null || !user.mustChangePassword) return true
 
         // /me/change-password is open to every authenticated user, so sub-users (who cannot

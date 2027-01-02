@@ -44,7 +44,7 @@ class PathCases {
     } }
 
     static Map importBill(DryRun app, Long party, Long product, def qty, def rate, def date, def paid = 0, String type = 'PURCHASE') {
-        app.send('/transactions/import-bill/dry/commit', [direction: type, verified: true, productId: product, quantity: qty, rate: rate,
+        app.send('/transactions/import-bill/dry/commit', [direction: type, verified: true, 'lines[0].take': true, 'lines[0].productId': product, 'lines[0].quantity': qty, 'lines[0].rate': rate,
                                                           invoiceNumber: 'INV-7', invoiceDate: date, paidAmount: paid], billDraft(type, party))
     }
     private static MockHttpSession billDraft(String type, Long party) {
@@ -108,8 +108,10 @@ class PathCases {
     /** What was saved or refused is told by layout.html alone, so every page shows it, and shows it once. */
     private static void messageOnce(DryRun app, List<String> urls, MockHttpSession session = new MockHttpSession()) {
         urls.each { url -> ['success', 'error', 'warning'].each { kind ->
-            int shown = app.mvc.perform(MockMvcRequestBuilders.get(url).session(session).flashAttr(kind, 'ZQMSG')).andReturn().response.contentAsString.count('ZQMSG')
+            String text = app.mvc.perform(MockMvcRequestBuilders.get(url).session(session).flashAttr(kind, 'ZQMSG')).andReturn().response.contentAsString
+            int shown = text.count('ZQMSG')
             app.expect shown == 1, "${url} shows the ${kind} message ${shown} times"
+            if (kind == 'success') (text =~ /(?:src|href)="(\/[^"?]+\.(?:js|css))/).collect { it[1] }.unique().each { file -> app.expect app.page(file as String).status == 200, "${url} loads ${file}, which is not there" }
         } }
     }
 

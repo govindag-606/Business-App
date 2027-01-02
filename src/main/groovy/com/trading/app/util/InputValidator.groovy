@@ -226,6 +226,14 @@ class InputValidator {
         if (quantity == null || quantity <= 0) {
             throw new ValidationException("Quantity must be greater than zero")
         }
+        validateTwoDecimals(quantity, "Quantity")
+    }
+
+    /** The books keep 2 decimals: more would be posted exactly but stored rounded. */
+    void validateTwoDecimals(BigDecimal value, String fieldName) {
+        if (value != null && value.stripTrailingZeros().scale() > 2) {
+            throw new ValidationException("${fieldName} can have at most 2 decimals, like 12.34")
+        }
     }
 
     /**
@@ -237,6 +245,7 @@ class InputValidator {
         if (rate == null || rate <= 0) {
             throw new ValidationException("Rate must be greater than zero")
         }
+        validateTwoDecimals(rate, "Rate")
     }
 
     /**

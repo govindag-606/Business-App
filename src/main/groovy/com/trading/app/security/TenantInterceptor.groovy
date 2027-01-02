@@ -1,5 +1,6 @@
 package com.trading.app.security
 
+import com.trading.app.entity.User
 import com.trading.app.repository.UserRepository
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -27,7 +28,7 @@ class TenantInterceptor implements HandlerInterceptor {
     boolean preHandle(HttpServletRequest req, HttpServletResponse resp, Object handler) {
         def auth = SecurityContextHolder.getContext().getAuthentication()
         if (auth != null && auth.isAuthenticated() && auth.getPrincipal() != "anonymousUser") {
-            def user = userRepository.findByUsername(auth.getName()).orElse(null)
+            def user = (req.getAttribute(SignedInUserFilter.USER) as User) ?: userRepository.findByUsername(auth.getName()).orElse(null)
             if (user != null) {
                 // Every firm user (FIRM_ADMIN/FIRM_EDITOR/FIRM_VIEWER) now carries firmId
                 // directly on the user row; global ADMIN has firmId == null.

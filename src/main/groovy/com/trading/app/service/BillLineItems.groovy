@@ -88,14 +88,13 @@ class BillLineItems {
             }
 
             // GST rate from the line if present ("(18%)" or bare "18%")
-            BigDecimal gstRate = null
+            List<BigDecimal> rates = []
             def gm = GST_RATE_ON_LINE.matcher(line)
             while (gm.find()) {
-                try {
-                    def r = new BigDecimal(gm.group(1))
-                    if (r >= 0 && r <= 40) { gstRate = r; break }  // GST rates: 0/5/12/18/28
-                } catch (Exception ignored) {}
+                def r = new BigDecimal(gm.group(1))
+                if (r <= 40) rates << r  // GST rates: 0/5/12/18/28
             }
+            BigDecimal gstRate = gstRateOf(rates)
 
             def key = "${hsn}|${productName}|${qty}|${amount}".toString()
             if (seenKeys.add(key)) {
@@ -106,11 +105,33 @@ class BillLineItems {
                     quantity: qty,
                     rate: rate,
                     amount: amount,
+                    taxable: taxableOf(amounts, gstRate),
                     gstRate: gstRate
                 )
             }
         }
         return out
+    }
+
+    private static final List<BigDecimal> HALF_RATES = [1.5G, 2.5G, 6.0G, 9.0G, 14.0G, 20.0G]     // CGST or SGST alone; the full rates are 3, 5, 12, 18, 28, 40
+
+    /** The first rate on the line; CGST and SGST printed side by side count together. */
+    private static BigDecimal gstRateOf(List<BigDecimal> rates) {
+        List<BigDecimal> charged = rates.findAll { it > 0.0G } ?: rates
+        if (!charged) return null
+        boolean halves = charged.size() > 1 && charged[0].compareTo(charged[1]) == 0 && HALF_RATES.any { it.compareTo(charged[0]) == 0 }
+        return halves ? charged[0] * 2.0G : charged[0]
+    }
+
+    /** The amount that, with the GST after it or at this rate, gives the line total; the line total itself if there is none. */
+    private static BigDecimal taxableOf(List<BigDecimal> amounts, BigDecimal gstRate) {
+        BigDecimal total = amounts[-1]
+        for (int i = 1; i < amounts.size() - 1; i++) {
+            BigDecimal tax = (amounts.subList(i + 1, amounts.size() - 1).sum() ?: 0.0G) as BigDecimal
+            BigDecimal atRate = amounts[i] * (gstRate ?: 0.0G) / 100.0G
+            if ([tax, atRate].any { it > 0.0G && (amounts[i] + it - total).abs() <= 1.0G }) return amounts[i]
+        }
+        return total
     }
 
     private static String firstHsn(String line) {

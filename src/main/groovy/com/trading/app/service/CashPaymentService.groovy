@@ -139,7 +139,7 @@ class CashPaymentService {
         }
         def party = payment.party ? partyRepository.findByIdForUpdate(payment.party.id).orElse(null) : null
         if (party != null) {
-            assertAdvanceNotUsed(payment)
+            assertAdvanceNotUsed(payment, party)
             takeBackFromParty(payment, party)
         }
         LocalDate today = LocalDate.now()
@@ -154,14 +154,14 @@ class CashPaymentService {
     }
 
     // Money already set against a bill must come off the bill first, or the bill would stay paid by nothing.
-    private void assertAdvanceNotUsed(CashPayment payment) {
+    private void assertAdvanceNotUsed(CashPayment payment, Party party) {
         TransactionType usedOn = payment.type == PaymentType.RECEIVED ? TransactionType.SALE : TransactionType.PURCHASE
-        def bills = transactionRepository.findByPartyIdWithPayments(payment.party.id)
-            .findAll { it.type == usedOn && it.paymentHistory.any { p -> p.paymentMode == PaymentMode.ADVANCE } }
-        BigDecimal used = bills.sum { b -> b.paymentHistory.findAll { it.paymentMode == PaymentMode.ADVANCE }.sum { it.amount } } ?: 0.0G
-        BigDecimal left = cashPaymentRepository.findByPartyId(payment.party.id)
-            .findAll { it.id != payment.id && it.type == payment.type }.sum { it.amount } ?: 0.0G
-        if (used > left) {
+        def all = transactionRepository.findByPartyIdWithPayments(party.id), payments = cashPaymentRepository.findByPartyId(party.id)
+        def bills = all.findAll { it.type == usedOn && it.paymentHistory.any { p -> p.paymentMode == PaymentMode.ADVANCE } }
+        def uses = bills.collectMany { b -> b.paymentHistory.findAll { it.paymentMode == PaymentMode.ADVANCE } }
+        def others = payments.findAll { it.id != payment.id && it.type == payment.type }
+        boolean neededInAll = (uses.sum { it.amount } ?: 0.0G) > (others.sum { it.amount } ?: 0.0G)
+        if (neededInAll || advanceBalanceCalculator.usedOnABill(payment, party, payments, all)) {
             throw new ValidationException(
                 "This payment is already used as advance on ${bills.collect { it.invoiceNumber ?: '#' + it.id }.join(', ')}. " +
                 "Delete the advance from the bill first, then delete this payment.")

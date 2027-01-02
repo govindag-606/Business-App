@@ -38,7 +38,7 @@ class FirmUserController {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
         model.addAttribute("users", firmUserService.listFor(owner, owner.firmId))
-        model.addAttribute("allCapabilities", Capabilities.ALL)
+        model.addAttribute("allCapabilities", Capabilities.GRANTABLE)
         model.addAttribute("basePath", "/firm/users")
         model.addAttribute("backPath", "/")
         return "firm-users"
@@ -49,7 +49,7 @@ class FirmUserController {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
         model.addAttribute("form", new SubUserForm(role: Roles.FIRM_VIEWER))
-        model.addAttribute("allCapabilities", Capabilities.ALL)
+        model.addAttribute("allCapabilities", Capabilities.GRANTABLE)
         model.addAttribute("grantedCapabilities", [] as Set)
         model.addAttribute("mode", "new")
         model.addAttribute("basePath", "/firm/users")
@@ -62,7 +62,7 @@ class FirmUserController {
         def owner = currentOwner()
         if (owner == null) return denied(flash)
         if (result.hasErrors()) {
-            model.addAttribute("allCapabilities", Capabilities.ALL)
+            model.addAttribute("allCapabilities", Capabilities.GRANTABLE)
             model.addAttribute("grantedCapabilities", (form.capabilities ?: []) as Set)
             model.addAttribute("mode", "new")
             model.addAttribute("basePath", "/firm/users")
@@ -91,7 +91,7 @@ class FirmUserController {
         model.addAttribute("form", new SubUserForm(
             username: target.username, role: target.role, capabilities: granted as List))
         model.addAttribute("targetId", id)
-        model.addAttribute("allCapabilities", Capabilities.ALL)
+        model.addAttribute("allCapabilities", Capabilities.GRANTABLE)
         model.addAttribute("grantedCapabilities", granted)
         model.addAttribute("mode", "edit")
         model.addAttribute("basePath", "/firm/users")

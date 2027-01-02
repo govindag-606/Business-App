@@ -47,7 +47,7 @@ class AdminFirmUsersController {
         def ctx = context(firmId, flash)
         if (ctx == null) return "redirect:/admin/firms"
         model.addAttribute("users", firmUserService.listFor(ctx.actor, firmId))
-        model.addAttribute("allCapabilities", Capabilities.ALL)
+        model.addAttribute("allCapabilities", Capabilities.GRANTABLE)
         model.addAttribute("firm", ctx.firm)
         model.addAttribute("basePath", basePath(firmId))
         model.addAttribute("backPath", "/admin/firms")
@@ -59,7 +59,7 @@ class AdminFirmUsersController {
         def ctx = context(firmId, flash)
         if (ctx == null) return "redirect:/admin/firms"
         model.addAttribute("form", new SubUserForm(role: Roles.FIRM_VIEWER))
-        model.addAttribute("allCapabilities", Capabilities.ALL)
+        model.addAttribute("allCapabilities", Capabilities.GRANTABLE)
         model.addAttribute("grantedCapabilities", [] as Set)
         model.addAttribute("mode", "new")
         model.addAttribute("firm", ctx.firm)
@@ -74,7 +74,7 @@ class AdminFirmUsersController {
         def ctx = context(firmId, flash)
         if (ctx == null) return "redirect:/admin/firms"
         if (result.hasErrors()) {
-            model.addAttribute("allCapabilities", Capabilities.ALL)
+            model.addAttribute("allCapabilities", Capabilities.GRANTABLE)
             model.addAttribute("grantedCapabilities", (form.capabilities ?: []) as Set)
             model.addAttribute("mode", "new")
             model.addAttribute("firm", ctx.firm)
@@ -104,7 +104,7 @@ class AdminFirmUsersController {
         model.addAttribute("form", new SubUserForm(
             username: target.username, role: target.role, capabilities: granted as List))
         model.addAttribute("targetId", id)
-        model.addAttribute("allCapabilities", Capabilities.ALL)
+        model.addAttribute("allCapabilities", Capabilities.GRANTABLE)
         model.addAttribute("grantedCapabilities", granted)
         model.addAttribute("mode", "edit")
         model.addAttribute("firm", ctx.firm)

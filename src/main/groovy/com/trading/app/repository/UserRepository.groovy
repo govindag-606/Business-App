@@ -5,6 +5,12 @@ import org.springframework.data.jpa.repository.JpaRepository
 
 interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByUsername(String username)
+
+    /** Empty as well when the login or its firm is switched off or deleted. */
+    @org.springframework.data.jpa.repository.Query("""SELECT u FROM User u WHERE u.username = ?1 AND u.active = true AND u.deletedAt IS NULL
+        AND (u.firmId IS NULL OR EXISTS (SELECT f.id FROM Firm f WHERE f.id = u.firmId AND f.deletedAt IS NULL))""")
+    Optional<User> findAllowedToSignIn(String username)
+
     boolean existsByUsername(String username)
     List<User> findAllByOrderByUsernameAsc()
 

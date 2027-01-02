@@ -128,18 +128,18 @@ sequenceDiagram
   Ctl->>Sess: removeAttribute(billDraft_{draftId})
   Ctl-->>User: 302 → /transactions (flash success + any soft warnings)
 </pre>
-<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillImportController.groovy:109</code>. Core create: <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:77</code>.</p>
+<p class="src">Entry: <code>BillImportController.commitDraft</code> → <code>BillCommitService.commit</code> (one database transaction; the create step runs once per ticked line; drawn here as the controller). Core create: <code>TransactionService.createTransaction</code> → <code>TransactionService.groovy:77</code>.</p>
 
 <h2>Side-effects summary (per successful commit)</h2>
 <table>
 <tr><th>Table</th><th>Rows written</th><th>When</th></tr>
 <tr><td><a href="../data-model.html#party">party</a></td><td>0 or 1 INSERT</td><td>Only when new-party path taken</td></tr>
 <tr><td><a href="../data-model.html#cashpayment">cash_payment</a></td><td>0 or 1 INSERT (OPENING)</td><td>New party with non-zero opening balance</td></tr>
-<tr><td><a href="../data-model.html#transaction">transaction</a></td><td>1 INSERT</td><td>Always</td></tr>
+<tr><td><a href="../data-model.html#transaction">transaction</a></td><td>1 INSERT per ticked line</td><td>Always</td></tr>
 <tr><td><a href="../data-model.html#paymenthistory">payment_history</a></td><td>0 or 1 INSERT (initial)</td><td>initialPayment &gt; 0</td></tr>
 <tr><td><a href="../data-model.html#inventory">inventory</a></td><td>1 UPSERT</td><td>STOCK transactions only</td></tr>
 <tr><td><a href="../data-model.html#party">party</a> (UPDATE)</td><td>currentBalance (+ advance fields if opening)</td><td>Always</td></tr>
-<tr><td><a href="../data-model.html#document">document</a></td><td>1 INSERT (<code>kind=PRIMARY_BILL</code>)</td><td>Always; failure logs + flash warning but does not fail the commit</td></tr>
+<tr><td><a href="../data-model.html#document">document</a></td><td>1 INSERT (<code>kind=PRIMARY_BILL</code>)</td><td>Always, last; a failure undoes the whole save</td></tr>
 <tr><td><a href="../data-model.html#journalentry">journal_entry</a> / <a href="../data-model.html#journalline">journal_line</a></td><td><code>transaction:</code> voucher; plus <code>cogs:</code> (stock sale) or <code>inventoryIn:</code> (stock purchase)</td><td>Always (COGS skipped when no average price)</td></tr>
 <tr><td><a href="../data-model.html#journalentry">journal_entry</a> (party)</td><td><code>cashPayment:</code> voucher</td><td>New party with non-zero opening balance</td></tr>
 <tr><td><a href="../data-model.html#invoicecounter">invoice_counter</a></td><td>1 increment</td><td>Always</td></tr>

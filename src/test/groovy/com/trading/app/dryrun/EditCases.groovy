@@ -112,6 +112,24 @@ class EditCases {
             def b = ok(party('Buyer', 'BUYER')); no({ receive(b, 10, date: today.plusDays(1)) }, 'future date')
             no({ receive(b, 0) }, 'zero'); no({ receive(b, -5) }, 'negative'); no({ receive(b, 10000001) }, 'above 1 crore')
         }
+        check('CP-13') {      // the year before is still open, so its balance sheet must not show money that came later
+            def b = ok(party('Buyer', 'BUYER')), s = ok(party('Supplier', 'SUPPLIER')), r = ok(product('Rice', 0, 100, 50)), came = yearStart.plusDays(4), before = yearStart.minusDays(3)
+            ok receive(b, 1000, date: came); ok give(s, 1000, date: came)
+            no({ sell(b, r, 10, 100, date: before, from: 'ADVANCE', paid: 1000) }, 'sale dated before its advance came'); no({ buy(s, r, 10, 100, date: before, from: 'ADVANCE', paid: 1000) }, 'purchase dated before its advance was given')
+            def x = ok(sell(b, r, 10, 100, date: before)); no({ useAdvance(x, 1000, date: came.minusDays(1)) }, 'used the day before it came'); ok useAdvance(x, 1000, date: came)
+            def y = ok(buy(s, r, 10, 100, date: came.plusDays(2), from: 'ADVANCE', paid: 400)); no({ edit(y, transactionDate: came.minusDays(1)) }, 'bill moved to before its advance'); ok edit(y, transactionDate: came)
+            eq 0, partyOf(b).advanceReceived, 'advance left'; eq 600, partyOf(s).advanceGiven, 'advance given left'
+        }
+        check('CP-14') {
+            def b = ok(party('Buyer', 'BUYER')), r = ok(product('Rice', 0, 100, 50)), day = yearStart.plusDays(4)
+            ok receive(b, 300, date: day); ok give(b, 300, date: day.plusDays(5)); ok receive(b, 300, date: day.plusDays(9)); no({ sell(b, r, 1, 300, date: day.plusDays(1), from: 'ADVANCE', paid: 300) }, 'an advance that was paid back since')
+            def c = ok(party('Second Buyer', 'BUYER')), first = ok(receive(c, 500, date: day)); ok sell(c, r, 5, 100, date: day.plusDays(1), from: 'ADVANCE', paid: 500); def later = ok(receive(c, 500, date: day.plusDays(9)))
+            no({ send("/cash-payments/${first}/delete") }, 'the receipt the bill was paid from, though as much came later'); remove later
+            def d = ok(party('Third Buyer', 'BUYER')); ok receive(d, 300, date: day); ok give(d, 300, date: day.plusDays(4)); def second = ok(receive(d, 300, date: day.plusDays(8))); ok sell(d, r, 1, 300, date: day.plusDays(9), from: 'ADVANCE', paid: 300)
+            no({ send("/cash-payments/${second}/delete") }, 'the receipt the bill was paid from: the earlier one was paid back')
+            def e = ok(party('Fourth Buyer', 'BUYER')); ok receive(e, 300, date: day); ok sell(e, r, 1, 300, date: day.plusDays(1), from: 'ADVANCE', paid: 300); ok give(e, 200, date: day.plusDays(2)); remove ok(receive(e, 200, date: day.plusDays(3)))
+            def f = ok(party('Fifth Buyer', 'BUYER')); ok receive(f, 300, date: day); ok sell(f, r, 1, 300, date: day, from: 'ADVANCE', paid: 300); ok give(f, 200, date: day); remove ok(receive(f, 50, date: day))      // all on one day
+        }
         check('CP-12') {
             def o = ok(party('Both', 'BOTH')); ok receive(o, 1000); def x = ok(sell(o, ok(product('Rice', 0, 100, 50)), 20, 80)); ok useAdvance(x, 1000)
             ok give(o, 400); ok deletePayment(x, ADVANCE); eq 1000, net(o), 'net: 1,600 sold + 400 given - 1,000 received'

@@ -16,7 +16,7 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 | **Tests of the area of impact, before a commit** | the same with `--run` (1-2.5 min); `--also FY,CP-07` for what the callers tell you |
 | All tests | the same with `--all` (about 3 min; only when it prints ALL, see Test policy) |
 | One class | `./mvnw -q -o test -Dtest=GstCalculatorTest` |
-| End-to-end dry run (252 cases, 2-5 min) | `./mvnw -o test -Dtest=EndToEndDryRunTest`; some cases: `-Ddry.only=TE-01,PM-08`; result in `target/dry-run-report.txt` |
+| End-to-end dry run (269 cases, 2-5 min) | `./mvnw -o test -Dtest=EndToEndDryRunTest`; some cases: `-Ddry.only=TE-01,PM-08`; result in `target/dry-run-report.txt` |
 | Stale-class check | `./mvnw -o verify` runs `scripts/check-stale-classes.sh` (phantom `.class` after rename/move → ConflictingBeanDefinition); fix with `./mvnw clean` |
 | Run app | `./mvnw spring-boot:run` → http://127.0.0.1:8080 (stop it by its own PID when done) |
 | Results | `target/surefire-reports/*.txt` |
@@ -44,7 +44,7 @@ The 2 skipped are in `SampleInvoicesParseTest` (local-only, real bill values, gi
 | GST / invoice | `service/GstCalculatorTest`, `entity/TransactionGstRulesTest`, `entity/TransactionInvoiceEligibilityTest`, `InvoiceEligibilityIntegrationTest`, `entity/TransactionDiscountTest`, `AmountInWordsTest` |
 | Balances / advances | `service/AdvanceBalanceCalculatorTest`, `service/BalanceCalculatorTest` |
 | Bill import | `service/BillTextParserTest`, `service/BillImportServiceTest`, `service/SampleInvoicesParseTest` (needs `src/test/resources/bill-samples/`, real bills, git-ignored) |
-| Backup / export | `BackupSchedulerTest`, `DataPortabilityFKIntegrityTest`, `DataPortabilityRoundTripTest`, `CsvBundleExportTest` |
+| Backup / export | `BackupFaultsTest`, `BackupSchedulerTest`, `DataPortabilityFKIntegrityTest`, `DataPortabilityRoundTripTest`, `CsvBundleExportTest` |
 | Assets | `entity/AssetValueAtTest` |
 Tests use in-memory H2 with `create-drop` (`src/test/resources/application.properties`), never `./data/tradingdb`; the dry run uses its own in-memory DB built by Flyway (`validate`).
 After an `--all` run only: add a line under Runs in `docs/testing/index.html` with the commit and `git rev-parse HEAD:src/main`. A small fix does not touch that page.

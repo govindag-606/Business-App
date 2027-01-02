@@ -145,6 +145,9 @@ CP-08  Delete an earlier payment when a later one was set against it.  Success: 
 CP-09  Mode OPENING or ADVANCE (tampered).  Success: refused.
 CP-10  Loan account or internal ledger (tampered).      Success: refused.
 CP-11  Future date, zero, negative, above 1 crore.      Success: each refused.
+CP-13  Use an advance on a day before it came: on a new bill, later on the bill, by moving the bill.   Success: refused; accepted from the day it came.
+CP-14  Use an advance that was paid back since; delete the receipt a bill was paid from, when as much came later, or
+       came before and was paid back.   Success: refused.
 CP-12  Both-type party: advance used, then money paid to them, then the used advance is taken back.   Success: one balance, not two.
 
 G. ACCOUNTS, TRANSFERS, LOANS, BANK STATEMENT
@@ -325,6 +328,24 @@ O. THE FULL STORY
 ST-01  One firm, about 40 steps in a row across last year and this year: openings, buying, selling, part payments, advances, edits,
        deletes, notes, loans, transfers, assets, expenses, income, year close, then more trading.
        Success: all book checks B1-B9 hold after EVERY step, and the final figures equal the ones worked out by hand.
+
+P. IMPORTING A BILL
+BI-01  Import a bill with two lines.       Success: each line is saved once, with the same invoice number, party and date; stock and dues fit.
+BI-02  Import a bill with two lines, part of it paid / enter the two lines by hand.    Success: same books, the payment counted once.
+BI-03  A quantity was read wrongly, so quantity x rate is not the amount on the bill.  Success: refused, naming the line, also when it is changed to
+       another wrong figure; saved once it is corrected or ticked as right.
+BI-04  A line has no product, quantity or rate.     Success: refused, naming the line; left out only when unticked, and the message says so.
+BI-05  Quantity with more than 2 decimals: new bill, changed bill, returned goods, import; also rate and discount.   Success: refused on each;
+       12.340 is fine.
+BI-06  Open the review page; send it with a mistake.     Success: every line can be corrected; what was typed is still there.
+BI-07  The second line is refused (not enough stock), the party is new.    Success: nothing is saved, not even the party; the same page can be
+       corrected and saved.
+BI-08  Import with the PDF.                Success: the file is on the first line; if it cannot be stored, nothing is saved.
+BI-09  Click Save twice.                   Success: saved once, the second click is told so.
+BI-10  Import a bill while someone changes a bill of the same two products.    Success: both are saved.
+BI-11  Upload a PDF whose GST rate is not the rate of the product.    Success: the bill's own rate is kept for comparison and the message tells it.
+BI-12  New party with an amount from before; a party of the wrong type.       Success: a customer owes it, a supplier is owed it, dated with the
+       bill; the wrong type is refused with the reason.
 
 NOT IN THE DRY RUN (covered elsewhere or by hand)
   Reading real bill PDFs              BillTextParserTest, SampleInvoicesParseTest, BillImportServiceTest

@@ -118,6 +118,7 @@ class PaymentService {
                     "Reduce the advance applied, or record more advance for this party first."
                 )
             }
+            advanceService.requireAdvanceOn(date, lockedTransaction, amount)
         }
         if (mode != "ADVANCE" && accountId == null)
             throw new ValidationException("Cash/cheque/online payments require an account selection.")

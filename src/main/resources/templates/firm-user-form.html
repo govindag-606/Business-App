@@ -52,7 +52,7 @@
 
                     <div id="capBlock" th:style="*{role} == 'FIRM_ADMIN' ? 'display:none' : ''">
                         <label class="form-label mb-2">Extra capabilities</label>
-                        <div class="form-text mb-2">Any role can be granted these independently.</div>
+                        <div class="form-text mb-2">Importing bills also needs the Editor role.</div>
                         <div th:each="cap : ${allCapabilities}" class="form-check">
                             <input class="form-check-input" type="checkbox" name="capabilities"
                                    th:id="'cap_' + ${cap}" th:value="${cap}"

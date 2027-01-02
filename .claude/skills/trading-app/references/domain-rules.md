@@ -13,7 +13,7 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 ## Advances and opening balance
 - `Party.advanceReceived` (they paid us ahead, ≥0) and `Party.advanceGiven` (we paid them ahead, ≥0). `getAdvanceBalance()` = received − given (transient, for old readers). The old signed `advanceBalance` field is gone.
 - Cash payment (`CashPaymentService` ~L123): RECEIVED → `recordReceived`; PAID while `advanceReceived > 0` → `refundReceived` (repaying their advance); other PAID → `recordGiven`.
-- Usable advance (`AdvanceBalanceCalculator.calculateUsableAdvance`): SALE uses `advanceReceived`, PURCHASE uses `advanceGiven`.
+- Usable advance (`AdvanceBalanceCalculator.calculateUsableAdvance`): SALE uses `advanceReceived`, PURCHASE uses `advanceGiven`. On a given day only what was there from that day on counts (`usableOn`, lowest running balance; `AdvanceService.requireAdvanceOn`), also when the bill is moved to an earlier day.
 - Party ledger shows `advanceRemaining = |received − given|`, colour by sign (`PartyBalanceService.getPartyLedger`).
 - Advance can be applied at transaction create (`useAdvance`/`advanceAmount` → `TransactionService.createTransaction` → `AdvanceService.applyAdvanceToTransaction`) or later via POST `/transactions/{id}/add-payment` (`useAdvancePayment`/`advanceAmountPayment`).
 - Opening balance: `Party.openingBalance` is saved as 0; the amount and direction live in a `CashPayment` with `paymentMode=OPENING` (form: RECEIVED = "we owe them", PAID = "they owe us"). Contra is Opening Balance Equity both ways. Owner decision: not editable after creation.
@@ -45,6 +45,8 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 - Direction (`BillTextParser.detectDirection`): our GSTIN absent → reject; only our GSTIN → SALE (B2C); ours before the other GSTIN → SALE (we are seller, top of bill); after → PURCHASE; positions unclear → SALE.
 - Firm-name check (`BillImportService.validateFirmName`): name on the line above our GSTIN, fuzzy match to `FirmSettings.firmName` (`normalizeName`: Shree↔Shri, Pvt Ltd↔Private Limited; `levenshteinDistance` ≤ max(2, 5% of shorter)). Result MATCH / MISMATCH / NOT_FOUND is a warning only; save is allowed.
 - Party name side: the fuzzy check only confirms which side is ours; the other GSTIN's block is the party.
+- Commit (`BillCommitService`): all ticked lines or nothing; a line whose quantity × rate is more than ₹1 off the printed amount before GST is refused unless "These figures are right" is ticked, whatever was typed. GST is the product's rate; the printed rate is only compared. Payment and PDF go with the first ticked line. Amount from before of a new party: a customer owes it, a supplier is owed it, dated with the bill.
+- Quantity, rate and discount have at most 2 decimals everywhere (`InputValidator.validateTwoDecimals`).
 
 ## Validation
 - Backend `InputValidator` is the source of truth; forms mirror it with plain HTML5 attributes (required, min, max, pattern, minlength, maxlength, step) — no heavy JS. Plan: `docs/VALIDATION_MASTER_PLAN.md`.

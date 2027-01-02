@@ -47,7 +47,7 @@ class EndToEndDryRunTest {
         }
 
         // Every case has its own firm, so the parts can run side by side.
-        List<Closure> parts = StoryCase.parts() + EditCases.parts() + YearAccessCases.parts(routes) + PathCases.parts() + MoneyCases.parts() + TradeCases.parts() + CorrectionCases.parts(routes)
+        List<Closure> parts = StoryCase.parts() + EditCases.parts() + YearAccessCases.parts(routes) + PathCases.parts() + MoneyCases.parts() + TradeCases.parts() + CorrectionCases.parts(routes) + ImportCases.parts()
         def pool = Executors.newFixedThreadPool(6)
         Map<String, List<String>> results = [:], open = [:]
         try {

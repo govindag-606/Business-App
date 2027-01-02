@@ -36,7 +36,7 @@ class TemplateContextAdvice {
     boolean canExport()    { hasAuth(Capabilities.authority(Capabilities.CAN_EXPORT)) }
 
     @ModelAttribute("canBackupRestore")
-    boolean canBackupRestore() { hasAuth(Capabilities.authority(Capabilities.CAN_BACKUP_RESTORE)) }
+    boolean canBackupRestore() { hasAuth("ROLE_FIRM_ADMIN") }
 
     @ModelAttribute("canImportBill")
     boolean canImportBill()    { hasAuth(Capabilities.authority(Capabilities.CAN_IMPORT_BILL)) }

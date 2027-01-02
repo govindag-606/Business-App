@@ -13,7 +13,11 @@ class Capabilities {
         CAN_EXPORT, CAN_BACKUP_RESTORE, CAN_IMPORT_BILL, CAN_MANAGE_USERS
     ].asImmutable()
 
-    static boolean isValid(String cap) { cap in ALL }
+    // Rights that can be ticked for staff. The others come with the FIRM_ADMIN role only (a backup holds every login of
+    // the firm); rows stored for them by an older version give nothing.
+    static final List<String> GRANTABLE = [CAN_EXPORT, CAN_IMPORT_BILL].asImmutable()
+
+    static boolean isValid(String cap) { cap in GRANTABLE }
 
     // Spring Security authority form used in @PreAuthorize("hasAuthority('CAP_...')").
     // The DB-stored capability keeps the "CAN_" prefix for readability (CAN_EXPORT); the

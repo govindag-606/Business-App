@@ -1,5 +1,6 @@
 package com.trading.app.controller
 
+import com.trading.app.exception.RestoreFailedException
 import com.trading.app.repository.FirmRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.service.DataPortabilityService
@@ -41,14 +42,14 @@ class BackupController {
     // ---- Firm user: download own data ----
 
     @GetMapping("/backup")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('CAP_BACKUP_RESTORE')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String firmBackupPage(Model model) {
         model.addAttribute("firmSettings", firmSettingsService.getSettings())
         return "backup"
     }
 
     @GetMapping("/backup/download")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('CAP_BACKUP_RESTORE')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     ResponseEntity<ByteArrayResource> firmDownload() {
         def me = currentFirmUser()
         if (me == null || me.firmId == null) return ResponseEntity.status(403).build()
@@ -81,10 +82,14 @@ class BackupController {
             return "redirect:/admin/firms"
         }
         try {
-            dataPortability.importFirmCsvBundle(file.getBytes(), firmId)
+            def admin = userRepository.findByUsername(SecurityContextHolder.context.authentication?.name).orElse(null)
+            int missing = dataPortability.importFirmCsvBundle(file.getBytes(), firmId, admin?.id)
             startupSeed.fillEmptyStockValues()
             redirectAttributes.addFlashAttribute("success",
                 "Imported backup into firm '${firm.name}'. Existing rows for that firm were replaced.")
+            if (missing) redirectAttributes.addFlashAttribute("warning", DataPortabilityService.missingFilesMessage(missing))
+        } catch (RestoreFailedException e) {
+            throw e
         } catch (IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         } catch (Exception e) {

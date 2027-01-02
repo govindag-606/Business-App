@@ -6,8 +6,10 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
-/** The files of a full backup (schema.sql, one CSV per table, manifest.json): writing them, checking them, loading them. */
+/** The files of a full backup (schema.sql, one CSV per table, attached files, manifest.json): writing them, checking them, loading them. */
 class FullBackupBundle {
 
     private static final Logger log = LoggerFactory.getLogger(FullBackupBundle.class)
@@ -25,28 +27,40 @@ class FullBackupBundle {
     static void dumpTablesToCsv(List<String> tables, File tmpDir, java.sql.Statement s) {
         tables.each { t ->
             File csv = new File(tmpDir, "${t}.csv")
-            s.execute("CALL CSVWRITE('${DataPortabilityService.escape(csv.absolutePath)}', 'SELECT * FROM \"PUBLIC\".\"${t}\"')")
+            s.execute("CALL CSVWRITE('${DataPortabilityService.escape(csv.absolutePath)}', 'SELECT * FROM \"PUBLIC\".\"${t}\"', 'charset=UTF-8')")
         }
     }
 
-    /** Runs SCRIPT TO and filters to only CREATE statements, writing schema.sql into tmpDir. */
+    /** Writes schema.sql: CREATE and ALTER TABLE (primary/unique/foreign keys), no data. */
     static File extractCreateStatements(File tmpDir, java.sql.Statement s) {
-        // Export schema DDL via SCRIPT (H2 includes DROP statements which we'll remove)
-        File schemaTmp = File.createTempFile("trading-schema-", ".sql")
-        try {
-            s.execute("SCRIPT TO '${DataPortabilityService.escape(schemaTmp.absolutePath)}'")
-            // Keep CREATE and ALTER TABLE (primary/unique/foreign keys); drop the INSERTs and DROP statements
-            String fullScript = new String(schemaTmp.readBytes(), "UTF-8")
-            List<String> createStatements = fullScript.split(";").findAll { line ->
-                String stmt = line.trim().toUpperCase()
-                stmt.startsWith("CREATE") || stmt.startsWith("ALTER TABLE")
-            }.collect { it.trim() + ";" }
-            File schema = new File(tmpDir, "schema.sql")
-            schema.text = createStatements.join("\n")
-            return schema
-        } finally {
-            schemaTmp.delete()
+        List<String> statements = []
+        s.executeQuery("SCRIPT NODATA").withCloseable { rs ->      // one row per statement
+            while (rs.next()) {
+                String stmt = rs.getString(1).trim(), start = stmt.toUpperCase()
+                if (start.startsWith("CREATE") || start.startsWith("ALTER TABLE")) statements << stmt
+            }
         }
+        File schema = new File(tmpDir, "schema.sql")
+        schema.setText(statements.join("\n"), "UTF-8")
+        return schema
+    }
+
+    /** Splits at each ";" that is not inside quotes. */
+    static List<String> splitStatements(String script) {
+        List<String> out = []
+        StringBuilder now = new StringBuilder()
+        String quote = null
+        script.each { String c ->
+            if (quote == null && c == ';') {
+                out << now.toString()
+                now.setLength(0)
+                return
+            }
+            if (c == quote) quote = null
+            else if (quote == null && (c == "'" || c == '"')) quote = c
+            now << c
+        }
+        return (out << now.toString())*.trim().findAll { it }
     }
 
     static String computeChecksum(List<File> files) {
@@ -58,7 +72,7 @@ class FullBackupBundle {
 
     static File writeManifest(File tmpDir, List<String> tables, String checksum) {
         File manifest = new File(tmpDir, "manifest.json")
-        manifest.text = """{
+        manifest.setText("""{
   "app": "trading-app",
   "format": "csv-per-table-v1",
   "schemaVersion": "1.0",
@@ -72,7 +86,7 @@ class FullBackupBundle {
   },
   "tables": ${tables.collect { "\"${it}\"" }}
 }
-"""
+""", "UTF-8")
         return manifest
     }
 
@@ -87,10 +101,8 @@ class FullBackupBundle {
 
     static void recreateSchema(File schemaFile, java.sql.Statement s, boolean constraints = false) {
         // Execute schema DDL: the ALTER TABLE statements when constraints, everything else otherwise
-        String schema = schemaFile.text
-        schema.split(";").each { stmt ->
-            String sql = stmt.trim()
-            if (sql && sql.toUpperCase().startsWith("ALTER TABLE") == constraints) s.execute(sql)
+        splitStatements(schemaFile.getText("UTF-8")).each { String sql ->
+            if (sql.toUpperCase().startsWith("ALTER TABLE") == constraints) s.execute(sql)
         }
     }
 
@@ -102,9 +114,17 @@ class FullBackupBundle {
                 String table = f.name.replaceFirst(/\.csv$/, "")
                 // The file name is untrusted and goes into the SQL: it must be a real table.
                 if (!tables.contains(table)) throw new ValidationException("Unknown table in backup: ${f.name}")
-                s.execute("INSERT INTO \"PUBLIC\".\"${table}\" SELECT * FROM CSVREAD('${DataPortabilityService.escape(f.absolutePath)}')")
+                s.execute("INSERT INTO \"PUBLIC\".\"${table}\" SELECT * FROM CSVREAD('${DataPortabilityService.escape(f.absolutePath)}', NULL, 'charset=UTF-8')")
             }
         }
+    }
+
+    /** Empty database in, the backup's tables and rows out. */
+    static void load(File tmpDir, java.sql.Statement s) {
+        File schemaFile = new File(tmpDir, "schema.sql")
+        recreateSchema(schemaFile, s)
+        loadCsvsIntoTables(tmpDir, s)
+        recreateSchema(schemaFile, s, true)   // constraints last: CSVs load in no FK order
     }
 
     static void validateCsvBundleChecksum(File manifestFile, List<File> csvFiles) {
@@ -132,5 +152,59 @@ class FullBackupBundle {
                 "Expected: ${expectedChecksum}, got: ${computedChecksum}")
         }
         log.info("Backup checksum validated successfully")
+    }
+
+    /** Validate CSV bundle (.zip) before import. Checks for required files. */
+    static void validateCsvBundle(byte[] zipData) {
+        if (!zipData || zipData.length == 0) throw new ValidationException("Empty file — nothing to import.")
+
+        List<String> files = []
+        try {
+            new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipData)).withCloseable { zip ->
+                java.util.zip.ZipEntry entry
+                while ((entry = zip.nextEntry) != null) {
+                    files << entry.name
+                }
+            }
+        } catch (Exception e) {
+            throw new ValidationException("Invalid ZIP file: ${e.message}")
+        }
+
+        if (!files.contains("schema.sql")) throw new ValidationException("Missing schema.sql in bundle")
+        if (files.findAll { it.endsWith(".csv") }.size() == 0) throw new ValidationException("No CSV files found in bundle")
+        if (!files.contains("manifest.json")) throw new ValidationException("Missing manifest.json in bundle")
+    }
+
+    static byte[] zipDirectory(File tmpDir) {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream()
+        new ZipOutputStream(baos).withCloseable { zip ->
+            java.nio.file.Path root = tmpDir.toPath()
+            tmpDir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                String name = root.relativize(f.toPath()).toString().replace(File.separatorChar, (char) '/')
+                zip.putNextEntry(new ZipEntry(name))
+                zip.write(f.bytes)
+                zip.closeEntry()
+            }
+        }
+        return baos.toByteArray()
+    }
+
+    static void extractZipTo(byte[] zipData, File tmpDir) {
+        new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipData)).withCloseable { zip ->
+            java.util.zip.ZipEntry entry
+            while ((entry = zip.nextEntry) != null) {
+                File f = new File(tmpDir, entry.name).canonicalFile
+                // Zip-slip guard: the entry name is untrusted and must stay inside tmpDir.
+                if (!f.toPath().startsWith(tmpDir.canonicalFile.toPath()) || f == tmpDir.canonicalFile) {
+                    throw new ValidationException("Invalid entry in ZIP: ${entry.name}")
+                }
+                if (!entry.isDirectory()) {
+                    f.parentFile?.mkdirs()
+                    f.withOutputStream { out ->
+                        out.write(zip.readAllBytes())
+                    }
+                }
+            }
+        }
     }
 }

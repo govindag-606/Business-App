@@ -31,16 +31,16 @@ RULES = [
     (r'^Advance|^CashPayment|^cash-payment|^PartyLedgerAccount|^BalanceCalculator', 'CP PM CA EQ ST', 'AdvanceBalanceCalculatorTest AdvanceJournalTest BalanceCalculatorTest'),
     (r'^CreditDebitNote|^credit-debit', 'CN CA PR', ''),
     (r'^BillCancellation', 'CA CN', ''),
-    (r'^Bill(Import|Text|Line|Name|Draft)|^bill-import', 'EQ-14 EQ-15 CA-07 TX', 'BillImportServiceTest BillTextParserTest SampleInvoicesParseTest'),
+    (r'^Bill(Import|Commit|Text|Line|Name|Draft)|^bill-import', 'BI EQ-05 EQ-14 EQ-15 CA-07', 'BillImportServiceTest BillTextParserTest SampleInvoicesParseTest'),
     (r'^Account(Service|Controller|Transfer)|^account|^transfer|^Loan|^loan', 'AC TR LN', 'DuplicateAccountNumberTest'),
     (r'^(BankStatement|Reconciliation|TransactionReconciliation)|^reconciliation', 'BR', ''),
     (r'^(Expense|expense)', 'EX', ''), (r'^(Income|income)', 'IN', ''), (r'^(Asset|asset)', 'AS', 'AssetValueAtTest'),
     (r'^(Ledger(Report|Group|Csv)|Statement|Report|DailyLedger|Dashboard|Search|JournalReconciliation|Csv|Inr)|^(balance-sheet|pnl|trial|day-book|daily|dashboard|reports|search)', 'RP EQ', 'OwnerAndAccountantViewTest JournalServiceTest'),
     (r'^FinancialYear', 'FY ST', 'FinancialYearCloseTest FinancialYearsTest'),
     (r'^ChartOfAccounts', 'AC RP', 'ChartOfAccountsSeederTest'),
-    (r'^(Backup|DataPortability|FirmBackup|FullBackup|Document|backup|data-admin|V\d+__)', 'SC-05 SC-08 SC-09 SC-10 SC-11 SC-14 SC-15 SC-19 SC-20', 'OldBackupUpgradeTest DataPortabilityFKIntegrityTest DataPortabilityRoundTripTest CsvBundleExportTest BackupSchedulerTest BackupSchedulerTenantIsolationTest'),
-    (r'^(Security|Roles|Capabilities|MustChange|User|FirmUser|AdminFirm|AdminUser|SelfService|Permission|Firm\.|firm-user|admin-|TemplateContext|GlobalException)', 'SC', 'AdminFirmUserCapabilityTest'),
-    (r'^InputValidator', 'TX PA PR EX IN AC', ''),
+    (r'^(Backup|DataPortability|FirmBackup|FullBackup|FirmSettings|Document|backup|data-admin|V\d+__)', 'SC-05 SC-08 SC-09 SC-10 SC-11 SC-14 SC-15 SC-19 SC-20', 'BackupFaultsTest OldBackupUpgradeTest DataPortabilityFKIntegrityTest DataPortabilityRoundTripTest CsvBundleExportTest BackupSchedulerTest BackupSchedulerTenantIsolationTest'),
+    (r'^(Security|SignedIn|Login|Roles|Capabilities|MustChange|User|FirmUser|AdminFirm|AdminUser|SelfService|Permission|Firm\.|firm-user|admin-|TemplateContext|GlobalException)', 'SC', 'StaffAccessTest AdminFirmUserCapabilityTest'),
+    (r'^InputValidator', 'TX PA PR EX IN AC BI-05', ''),
 ]
 def sh(*a): return subprocess.run(a, cwd=REPO, capture_output=True, text=True).stdout
 def ids(): return re.findall(r'(?m)^([A-Z]{2}-\d\d)  ', (REPO / PLAN).read_text(encoding='utf-8'))

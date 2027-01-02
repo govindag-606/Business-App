@@ -6,9 +6,9 @@ import com.trading.app.repository.UserCapabilityRepository
 import com.trading.app.repository.UserRepository
 import com.trading.app.security.Capabilities
 import com.trading.app.security.Roles
+import com.trading.app.security.SignedInUser
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.authority.SimpleGrantedAuthority
-import org.springframework.security.core.userdetails.User as SpringUser
 import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
@@ -41,16 +41,11 @@ class UserDetailsServiceImpl implements UserDetailsService {
             firmInactive = (firm == null)
         }
         boolean enabled = user.active && !firmInactive
-        // Returning .disabled(true) lets AbstractUserDetailsAuthenticationProvider.preAuthenticationChecks
+        // A login that is not enabled lets AbstractUserDetailsAuthenticationProvider.preAuthenticationChecks
         // throw DisabledException unwrapped, so SecurityConfig's failure-handler mapping routes to
         // /login?disabled. Throwing DisabledException from here would be wrapped in
         // InternalAuthenticationServiceException by DaoAuthenticationProvider and miss the mapping.
-        return SpringUser.builder()
-            .username(user.username)
-            .password(user.passwordHash)
-            .disabled(!enabled)
-            .authorities(buildAuthorities(user))
-            .build()
+        return new SignedInUser(user.username, user.passwordHash, enabled, rightsOf(user))
     }
 
     // Grants:
@@ -59,7 +54,7 @@ class UserDetailsServiceImpl implements UserDetailsService {
     //   CAP_<capability> per granted row
     //   CAP_* all for FIRM_ADMIN (implicit — no rows needed)
     // Super ADMIN is orthogonal: it gets only ROLE_ADMIN (does not implicitly act as a firm user).
-    private List<GrantedAuthority> buildAuthorities(com.trading.app.entity.User user) {
+    List<GrantedAuthority> rightsOf(com.trading.app.entity.User user) {
         List<GrantedAuthority> auths = []
         auths << new SimpleGrantedAuthority("ROLE_${user.role}" as String)
 
@@ -84,9 +79,9 @@ class UserDetailsServiceImpl implements UserDetailsService {
     }
 
     private void addGrantedCapabilities(List<GrantedAuthority> auths, Long userId) {
-        userCapabilityRepository.findByUserId(userId).each { grant ->
-            if (Capabilities.isValid(grant.capability)) {
-                auths << new SimpleGrantedAuthority(Capabilities.authority(grant.capability))
+        userCapabilityRepository.findCapabilitiesOf(userId).each { capability ->
+            if (Capabilities.isValid(capability)) {
+                auths << new SimpleGrantedAuthority(Capabilities.authority(capability))
             }
         }
     }

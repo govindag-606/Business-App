@@ -35,6 +35,7 @@ build/
 # H2 data file — runtime state, not source
 data/
 backups/
+/documents/
 *.mv.db
 *.trace.db
 *.log

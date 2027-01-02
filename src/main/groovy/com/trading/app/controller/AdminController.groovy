@@ -8,10 +8,13 @@ import com.trading.app.service.BackupSchedulerService
 import com.trading.app.service.DataPortabilityService
 import com.trading.app.service.FirmSettingsService
 import com.trading.app.service.JournalReconciliationService
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
@@ -104,9 +107,11 @@ class AdminController {
 
     @PostMapping("/backup-now")
     String backupNow(RedirectAttributes ra) {
-        File out = backupSchedulerService.runNow()
+        List<Long> leftOut = []
+        File out = backupSchedulerService.runNow(leftOut)
         backupSchedulerService.invalidateBackupCache()
         ra.addFlashAttribute("success", "Backup written: ${out.absolutePath} (${out.length()} bytes).")
+        if (leftOut) ra.addFlashAttribute("warning", "Attached files that could not be read, so they are not in this backup: ${leftOut.size()} (document ${leftOut.take(5).join(', ')}). Older backups were kept. Close the program that uses the file and back up again.")
         return "redirect:/admin/data"
     }
 
@@ -134,6 +139,8 @@ class AdminController {
             headers.set("Content-Disposition", "attachment; filename=\"trading-portable-${ts}.zip\"")
             headers.set("Content-Type", "application/zip")
             return ResponseEntity.ok().headers(headers).body(zip)
+        } catch (ValidationException | IllegalStateException e) {
+            throw e     // its message is for the user
         } catch (Exception e) {
             log.error("Portable CSV export failed: ", e)
             return ResponseEntity.internalServerError().body("Export failed. Please try again.".bytes)
@@ -194,12 +201,15 @@ class AdminController {
     }
 
     @PostMapping("/restore/csv")
-    String restoreCsvBackup(@RequestParam("file") MultipartFile file, RedirectAttributes ra) {
+    String restoreCsvBackup(@RequestParam("file") MultipartFile file, RedirectAttributes ra, HttpServletRequest request, HttpServletResponse response) {
         if (file == null || file.empty) throw new ValidationException("No file selected.")
         if (!file.originalFilename?.endsWith(".zip")) throw new ValidationException("File must be a .zip bundle")
-        dataPortabilityService.importCsvBundle(file.bytes)
+        int missing = dataPortabilityService.importCsvBundle(file.bytes)
         startupSeed.fillEmptyStockValues()
-        ra.addFlashAttribute("success", "Database restored from ${file.originalFilename}.")
-        return "redirect:/admin/data"
+        // The logins came back with the data. On another computer the admin's password is now the one from the backup.
+        new SecurityContextLogoutHandler().logout(request, response, null)
+        ra.addFlashAttribute("success", "Database restored from ${file.originalFilename}. Sign in with the username and password from that backup.")
+        if (missing) ra.addFlashAttribute("warning", DataPortabilityService.missingFilesMessage(missing))
+        return "redirect:/login"
     }
 }

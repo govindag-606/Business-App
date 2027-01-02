@@ -17,7 +17,7 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | "Chart account 'X' not seeded" | `ChartOfAccountsSeeder` | `StartupSeed`, test setup |
 | Dashboard numbers / reports page | `DashboardController`, `ReportService`, `PartyRankingService`, `StockAlertService` | `dashboard.html`, `reports.html` |
 | Stock wrong / low-stock alert | `InventoryService`, `StockAlertService` | `Inventory`, `Product.openingStock`, `inventory.html` |
-| Bill PDF import | `BillTextParser` (`detectDirection`, `findFirmNameAboveGstin`), rows: `BillLineItems` | `BillImportService`, `bill-import-review.html`; flow `docs/architecture/flows/bill-import-to-ledger.html` |
+| Bill PDF import | `BillTextParser` (`detectDirection`, `findFirmNameAboveGstin`), rows: `BillLineItems`; saving all ticked lines in one transaction: `BillCommitService` | `BillImportService`, `bill-import-review.html`; flow `docs/architecture/flows/bill-import-to-ledger.html` |
 | GST amount | `GstCalculator` | `Product.gstRate`, `InvoiceLineItem` |
 | FY close / "cannot edit closed" | `FinancialYearService` | repositories' `closeFinancialYear` |
 | Accounts, transfers, loans | `AccountService`, `AccountTransferService`, `LoanService` | `account-form.html`, `accounts.html`, `loan-repay-form.html` |
@@ -25,8 +25,8 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | Credit / debit note, returned goods | `CreditDebitNoteService` | `InventoryService.recalculate`, `credit-debit-note-form.html` |
 | Expense / income / asset | `ExpenseService`, `IncomeService`, `AssetService` | their forms |
 | Bank statement reconciliation | `BankStatementParser`, `ReconciliationService` | `static/js/reconciliation.js`, `reconciliation*.html` |
-| Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService` (files: `FirmBackupBundle`, `FullBackupBundle`), `BackupVersionService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |
-| Login, users, wrong firm's data visible / missing | `config/SecurityConfig`, `security/TenantInterceptor`, `CurrentTenantResolver` | `UserService`, `AdminUserController` — security-sensitive, flag for review |
+| Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService` (files: `FirmBackupBundle`, `FullBackupBundle`, attached files: `BackupAttachments`), `BackupVersionService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |
+| Login, users, wrong firm's data visible / missing | `config/SecurityConfig`, `security/SignedInUserFilter` (login, role and rights read again on every request), `security/TenantInterceptor`, `CurrentTenantResolver` | `UserService`, `AdminUserController` — security-sensitive, flag for review |
 | Access control (roles / capabilities / audit) | `security/Roles`, `security/Capabilities`, `service/UserDetailsServiceImpl` (grants `ROLE_*` + `CAP_*`) | `controller/FirmUserController`, `service/FirmUserService`, `service/PermissionAuditService`, `entity/UserCapability`, `entity/PermissionAudit` |
 | Sub-user cannot log in though admin says active | `UserDetailsServiceImpl.loadUserByUsername` (owner-active check) | parent `app_user` row's `active` + `deleted_at` |
 | Form field ignored on save | the controller's POST handler (unbound `@RequestParam`) | DTO in `dto/` |

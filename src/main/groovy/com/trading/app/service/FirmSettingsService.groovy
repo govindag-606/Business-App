@@ -95,6 +95,7 @@ class FirmSettingsService {
      */
     private void ensureProprietorParty(FirmSettings settings) {
         Long tenantId = settings.firmId ?: TenantContext.getUserId()
+        if (tenantId == com.trading.app.security.CurrentTenantResolver.NO_TENANT_SENTINEL) return   // the admin's backup schedule, not a firm
         String lockKey = ("proprietor-party-" + tenantId).intern()
         synchronized (lockKey) {
             def existing = partyRepository.findAll().find { it.type == PartyType.PROPRIETOR }

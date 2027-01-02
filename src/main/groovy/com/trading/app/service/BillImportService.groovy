@@ -222,9 +222,8 @@ class BillImportService {
             if (hit) {
                 line.productId = hit.id
                 line.matchedProductName = hit.name
-                line.gstRate = hit.gstRate
-                // ISSUE #4 FIX: Warn if matched product has no GST rate
-                if (!line.gstRate) {
+                // line.gstRate stays as printed, so that the review page can show a difference
+                if (!hit.gstRate) {
                     draft.warnings << "Product '${hit.name}' has no GST rate configured. Set the rate before finalizing."
                 }
             }

@@ -9,6 +9,7 @@ import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.service.AdvanceBalanceCalculator
 import java.time.LocalDate
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -46,6 +47,8 @@ class AdvanceService {
     @PackageScope final PartyLedgerAccountService partyLedgerAccountService
     @PackageScope final AccountRepository accountRepository
     @PackageScope final com.trading.app.repository.JournalEntryRepository journalEntryRepository
+    @Autowired com.trading.app.repository.CashPaymentRepository cashPaymentRepository
+    @Autowired com.trading.app.repository.TransactionRepository transactionRepository
 
     AdvanceService(AdvanceBalanceCalculator advanceBalanceCalculator, PartyRepository partyRepository, PaymentService paymentService,
                    JournalService journalService, PartyLedgerAccountService partyLedgerAccountService,
@@ -87,6 +90,8 @@ class AdvanceService {
             )
         }
 
+        requireAdvanceOn(transaction.transactionDate.toLocalDate(), transaction, advanceAmount)
+
         // CRITICAL ORDER: Record payment FIRST (step 1), then debit advance (step 2)
         // If step 2 fails, at least step 1 is persisted; reversing step 1 is cleaner than orphaning advance
         paymentService.addPaymentRecord(transaction, advanceAmount, transaction.transactionDate.toLocalDate(), "ADVANCE", null, "Paid from advance balance")
@@ -95,6 +100,16 @@ class AdvanceService {
         partyRepository.save(party)
 
         postAdvanceApplicationJournal(transaction, advanceAmount)
+    }
+
+    /** Refuses to use an advance on a day before it was there. moving: the advance of this bill whose day is being changed. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void requireAdvanceOn(LocalDate day, Transaction bill, BigDecimal amount, PaymentHistory moving = null) {
+        BigDecimal usable = advanceBalanceCalculator.usableOn(day, bill.party, bill.type.name(), cashPaymentRepository.findByPartyId(bill.party.id),
+            transactionRepository.findByPartyIdWithPayments(bill.party.id), moving)
+        if (amount > usable) throw new ValidationException(
+            "On ${day} only ₹${usable} of ${bill.party.name}'s advance was there, so ₹${amount} cannot be used on that day. " +
+            "Save the bill without the advance, then use it on the bill with the day the money came, or later.")
     }
 
     /**

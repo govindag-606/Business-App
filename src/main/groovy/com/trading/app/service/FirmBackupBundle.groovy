@@ -2,6 +2,7 @@ package com.trading.app.service
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.trading.app.exception.ValidationException
+import com.trading.app.security.Roles
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -14,7 +15,7 @@ class FirmBackupBundle {
 
     static void writeFirmManifest(File tmpDir, List<String> tables, Long sourceFirmId, String schemaVersion) {
         File manifest = new File(tmpDir, "manifest.json")
-        manifest.text = """{
+        manifest.setText("""{
   "app": "trading-app",
   "format": "firm-csv-v1",
   "sourceFirmId": ${sourceFirmId},
@@ -22,63 +23,7 @@ class FirmBackupBundle {
   "exportedAt": "${Instant.now()}",
   "tables": ${tables.collect { "\"${it}\"" }}
 }
-"""
-    }
-
-    // SG67 (owner-approved 2026-12-30): include DOCUMENT attachments in firm backups.
-    // Lays files under attachments/<docId>/<basename> inside tmpDir so zipDirectory picks them up.
-    // The subdir carries the old document id; import reads it back and remaps to the new id.
-    static void copyAttachmentsForFirm(File tmpDir, long firmId, java.sql.Statement s) {
-        File attachRoot = new File(tmpDir, "attachments")
-        def rs = s.executeQuery("SELECT ID, STORAGE_PATH FROM \"PUBLIC\".\"DOCUMENT\" WHERE FIRM_ID = ${firmId}")
-        try {
-            while (rs.next()) {
-                long docId = rs.getLong("ID")
-                String path = rs.getString("STORAGE_PATH")
-                if (!path) continue
-                File src = new File(path)
-                if (!src.exists() || !src.isFile()) {
-                    log.warn("Attachment for document {} missing on disk at {}; skipping", docId, path)
-                    continue
-                }
-                File dstDir = new File(attachRoot, docId.toString())
-                dstDir.mkdirs()
-                java.nio.file.Files.copy(src.toPath(), new File(dstDir, src.name).toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-            }
-        } finally {
-            rs.close()
-        }
-    }
-
-    // SG67 restore side: after the CSV insert has committed (remap populated),
-    // copy each attachments/<oldDocId>/<basename> to ./documents/restored/<newDocId>/<basename>
-    // and UPDATE the inserted DOCUMENT row's STORAGE_PATH.
-    static void restoreAttachmentsForFirm(File tmpDir, long targetFirmId,
-                                          Map<String, Map<Long, Long>> remap, java.sql.Statement s) {
-        File attachRoot = new File(tmpDir, "attachments")
-        if (!attachRoot.exists() || !attachRoot.isDirectory()) return
-        Map<Long, Long> docRemap = remap['DOCUMENT'] ?: [:]
-        File localRoot = new File("./documents/restored")
-        attachRoot.listFiles({ File f -> f.isDirectory() } as java.io.FileFilter)?.each { File oldDir ->
-            Long oldId = oldDir.name.isLong() ? oldDir.name as Long : null
-            if (oldId == null) return
-            Long newId = docRemap[oldId]
-            if (newId == null) {
-                log.warn("Firm import: attachment for old document id {} has no remap entry; skipping", oldId)
-                return
-            }
-            File newDir = new File(localRoot, newId.toString())
-            newDir.mkdirs()
-            File[] files = oldDir.listFiles({ File f -> f.isFile() } as java.io.FileFilter)
-            if (files == null || files.length == 0) return
-            File srcFile = files[0]
-            File dstFile = new File(newDir, srcFile.name)
-            java.nio.file.Files.copy(srcFile.toPath(), dstFile.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-            s.execute("UPDATE \"PUBLIC\".\"DOCUMENT\" SET STORAGE_PATH = '${DataPortabilityService.escape(dstFile.absolutePath)}' " +
-                      "WHERE ID = ${newId} AND FIRM_ID = ${targetFirmId}")
-        }
+""", "UTF-8")
     }
 
     static void verifyFirmBundleTables(File tmpDir) {
@@ -199,6 +144,7 @@ class FirmBackupBundle {
             if (idIdx < 0 || firmIdx < 0) {
                 throw new ValidationException("APP_USER.csv missing ID or FIRM_ID column")
             }
+            int roleIdx = allCols.indexOf("ROLE")
 
             Set<String> tableCols = currentColumns(conn, "APP_USER")
             List<Integer> insertColIndices = (0..<allCols.size()).findAll {
@@ -214,6 +160,10 @@ class FirmBackupBundle {
                 int count = 0
                 for (org.apache.commons.csv.CSVRecord row : parser) {
                     Long sourceId = Long.valueOf(row.get(idIdx))
+                    // An edited backup must not bring in a login that stands above the firm.
+                    if (roleIdx < 0 || !Roles.isFirmRole(row.get(roleIdx))) {
+                        throw new IllegalStateException("A login in this backup has a role that a firm cannot have. Nothing was changed.")
+                    }
                     insertColIndices.eachWithIndex { srcIdx, dstIdx ->
                         String colName = allCols[srcIdx]
                         String rawVal  = row.get(srcIdx)
@@ -244,19 +194,6 @@ class FirmBackupBundle {
         }
     }
 
-    static Long readSourceFirmFromManifest(File tmpDir) {
-        File manifest = new File(tmpDir, "manifest.json")
-        if (!manifest.exists()) return null
-        try {
-            Map m = new ObjectMapper().readValue(manifest, Map.class)
-            def v = m.sourceFirmId
-            return v == null ? null : ((v instanceof Number) ? (v as Long) : Long.valueOf(v as String))
-        } catch (Exception e) {
-            log.warn("Could not read sourceFirmId from manifest: {}", e.message)
-            return null
-        }
-    }
-
     private static Set<String> currentColumns(java.sql.Connection conn, String table) {
         Set<String> cols = [] as Set
         conn.prepareStatement("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS " +
@@ -278,7 +215,7 @@ class FirmBackupBundle {
      */
     static void importTableFromCsv(java.sql.Connection conn, File tmpDir,
                                     Map<String, Object> tableSpec, Long targetFirmId,
-                                    Map<String, Map<Long, Long>> remap) {
+                                    Map<String, Map<Long, Long>> remap, Long adminId) {
         String table = tableSpec.name as String
         Map<String, String> fks = (Map<String, String>) tableSpec.fks
         Map<String, String> softFks = (Map<String, String>) (tableSpec.softFks ?: [:])
@@ -328,6 +265,8 @@ class FirmBackupBundle {
                                 String refTable = fks[colName]
                                 Long sourceFk = Long.valueOf(rawVal)
                                 Long newFk = remap[refTable]?.get(sourceFk)
+                                // The global admin who managed the firm's staff is not part of its backup.
+                                if (newFk == null && colName == 'CHANGED_BY_USER_ID') newFk = adminId
                                 if (newFk == null) {
                                     throw new ValidationException(
                                         "Broken FK in ${table}: ${colName}=${sourceFk} not found in imported ${refTable}")
@@ -339,6 +278,8 @@ class FirmBackupBundle {
                             bound = remap[softFks[colName]]?.get(Long.valueOf(rawVal)) ?: rawVal
                         } else if (table == 'JOURNAL_ENTRY' && colName == 'SOURCE_REF' && rawVal) {
                             bound = DataPortabilityTenantTables.remapSourceRef(rawVal, remap)
+                        } else if (table == 'DOCUMENT' && colName == 'STORAGE_PATH') {
+                            bound = BackupAttachments.safePath(rawVal)
                         } else {
                             // Everything else: pass string through, let JDBC coerce; empty → null.
                             bound = (rawVal == null || rawVal.isEmpty()) ? null : rawVal

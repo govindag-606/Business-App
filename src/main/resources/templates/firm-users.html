@@ -65,7 +65,7 @@
                                 <form th:unless="${u.active}" th:action="@{${basePath + '/' + u.id + '/activate'}}" method="post" class="d-inline">
                                     <button class="btn btn-ghost btn-sm btn-icon" title="Reactivate"><i data-lucide="user-check"></i></button>
                                 </form>
-                                <form th:action="@{${basePath + '/' + u.id + '/reset-password'}}" method="post" class="d-inline"
+                                <form th:if="${u.username != currentUsername}" th:action="@{${basePath + '/' + u.id + '/reset-password'}}" method="post" class="d-inline"
                                       onsubmit="var p=prompt('Enter a new temporary password (min 6 chars):'); if(!p){return false;} this.newPassword.value=p;">
                                     <input type="hidden" name="newPassword" value="">
                                     <button class="btn btn-ghost btn-sm btn-icon" title="Reset password"><i data-lucide="key-round"></i></button>

@@ -1,8 +1,8 @@
 package com.trading.app.service
 import groovy.transform.PackageScope
+import com.trading.app.exception.RestoreFailedException
 import com.trading.app.exception.ValidationException
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.zaxxer.hikari.HikariDataSource
 import org.flywaydb.core.Flyway
 import org.slf4j.Logger
@@ -11,8 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import javax.sql.DataSource
 import java.util.concurrent.locks.ReentrantLock
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import java.util.zip.GZIPOutputStream
 import java.util.zip.GZIPInputStream
 
@@ -107,25 +105,8 @@ class DataPortabilityService {
         }
     }
 
-    /** Validate CSV bundle (.zip) before import. Checks for required files. */
     void validateCsvBundle(byte[] zipData) {
-        if (!zipData || zipData.length == 0) throw new ValidationException("Empty file — nothing to import.")
-
-        List<String> files = []
-        try {
-            new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipData)).withCloseable { zip ->
-                java.util.zip.ZipEntry entry
-                while ((entry = zip.nextEntry) != null) {
-                    files << entry.name
-                }
-            }
-        } catch (Exception e) {
-            throw new ValidationException("Invalid ZIP file: ${e.message}")
-        }
-
-        if (!files.contains("schema.sql")) throw new ValidationException("Missing schema.sql in bundle")
-        if (files.findAll { it.endsWith(".csv") }.size() == 0) throw new ValidationException("No CSV files found in bundle")
-        if (!files.contains("manifest.json")) throw new ValidationException("Missing manifest.json in bundle")
+        FullBackupBundle.validateCsvBundle(zipData)
     }
 
     /** Replace the entire DB with the contents of the uploaded SQL script.
@@ -135,29 +116,13 @@ class DataPortabilityService {
         validateSqlScript(uncompressed)
         LOCK.lock()
         try {
-            File restore  = File.createTempFile("trading-restore-",  ".sql")
-            File recovery = File.createTempFile("trading-recovery-", ".sql")
+            File restore = File.createTempFile("trading-restore-", ".sql")
             try {
                 restore.bytes = uncompressed
-                String restorePath  = escape(restore.absolutePath)
-                String recoveryPath = escape(recovery.absolutePath)
-                runOnFreshConnection { s ->
-                    s.execute("SCRIPT TO '${recoveryPath}'")
-                    try {
-                        s.execute("DROP ALL OBJECTS")
-                        s.execute("RUNSCRIPT FROM '${restorePath}'")
-                        new BackupVersionService(flyway).upgradeRestored(s)
-                    } catch (Exception e) {
-                        try {
-                            s.execute("DROP ALL OBJECTS")
-                            s.execute("RUNSCRIPT FROM '${recoveryPath}'")
-                        } catch (Exception rollback) {
-                            throw new ValidationException(
-                                "Import failed AND rollback failed. DB may be in an inconsistent state. " +
-                                "Original error: ${e.message}. Rollback error: ${rollback.message}", e)
-                        }
-                        throw new ValidationException("Import failed; previous DB has been restored. Cause: ${e.message}", e)
-                    }
+                replaceDatabase { s ->
+                    s.execute("DROP ALL OBJECTS")
+                    s.execute("RUNSCRIPT FROM '${escape(restore.absolutePath)}'")
+                    new BackupVersionService(flyway).upgradeRestored(s)
                 }
                 // Recycle every other pooled connection so they re-handshake against the new schema.
                 // Without this, the next request that grabs a stale Hikari connection sees
@@ -165,7 +130,6 @@ class DataPortabilityService {
                 evictPooledConnections()
             } finally {
                 restore.delete()
-                recovery.delete()
             }
         } finally {
             LOCK.unlock()
@@ -180,81 +144,61 @@ class DataPortabilityService {
      * This is the ONLY truly portable backup format. Use this. NEVER use exportSql().
      * H2's CSVWRITE function writes RFC-4180 CSV (comma sep, double-quote quoting).
      */
-    byte[] exportCsvBundle() {
+    byte[] exportCsvBundle(List<Long> leftOut = null) {
         LOCK.lock()
         try {
             File tmpDir = File.createTempDir("trading-csv-")
             try {
                 List<String> tables = []
-                runOnFreshConnection { s ->
+                runAtOneMoment { s ->
                     tables.addAll(FullBackupBundle.listPublicTables(s))
                     FullBackupBundle.dumpTablesToCsv(tables, tmpDir, s)
+                    BackupAttachments.copyInto(tmpDir, null, s, leftOut)
                 }
                 runOnFreshConnection { s -> FullBackupBundle.extractCreateStatements(tmpDir, s) }
                 String checksum = FullBackupBundle.computeChecksum(tables.collect { new File(tmpDir, "${it}.csv") } + new File(tmpDir, "schema.sql"))
                 FullBackupBundle.writeManifest(tmpDir, tables, checksum)
-                return zipDirectory(tmpDir)
+                return FullBackupBundle.zipDirectory(tmpDir)
             } finally {
-                tmpDir.listFiles()?.each { it.delete() }
-                tmpDir.delete()
+                tmpDir.deleteDir()
             }
         } finally {
             LOCK.unlock()
         }
     }
 
-    private byte[] zipDirectory(File tmpDir) {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream()
-        new ZipOutputStream(baos).withCloseable { zip ->
-            java.nio.file.Path root = tmpDir.toPath()
-            tmpDir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
-                String name = root.relativize(f.toPath()).toString().replace(File.separatorChar, (char) '/')
-                zip.putNextEntry(new ZipEntry(name))
-                zip.write(f.bytes)
-                zip.closeEntry()
-            }
-        }
-        return baos.toByteArray()
-    }
-
-    /** Import CSV bundle (.zip): extract, recreate schema, load data. On failure, restore from snapshot. */
-    void importCsvBundle(byte[] zipData) {
-        if (!zipData || zipData.length == 0) throw new ValidationException("Empty file — nothing to import.")
+    /**
+     * Import CSV bundle (.zip): the file is checked completely before the database is touched, then replaces everything.
+     * @return how many attached files are missing afterwards
+     */
+    int importCsvBundle(byte[] zipData) {
+        FullBackupBundle.validateCsvBundle(zipData)
 
         LOCK.lock()
         try {
-            File restore = File.createTempFile("trading-restore-", ".sql")
+            File tmpDir = File.createTempDir("trading-csv-import-")
             try {
-                snapshotCurrentDb(restore)
-
-                File tmpDir = File.createTempDir("trading-csv-import-")
                 try {
-                    extractZipTo(zipData, tmpDir)
-
-                    File manifestFile = new File(tmpDir, "manifest.json")
-                    if (manifestFile.exists()) {
-                        FullBackupBundle.validateCsvBundleChecksum(manifestFile, tmpDir.listFiles()?.findAll { it.name.endsWith(".csv") } ?: [])
-                    }
-
-                    File schemaFile = new File(tmpDir, "schema.sql")
-                    if (!schemaFile.exists()) throw new ValidationException("Missing schema.sql in ZIP")
-
-                    runOnFreshConnection { s ->
-                        FullBackupBundle.dropAllPublicTables(s)
-                        FullBackupBundle.recreateSchema(schemaFile, s)
-                        FullBackupBundle.loadCsvsIntoTables(tmpDir, s)
-                        FullBackupBundle.recreateSchema(schemaFile, s, true)   // constraints last: CSVs load in no FK order
-                        new BackupVersionService(flyway).upgradeRestored(s)
+                    FullBackupBundle.extractZipTo(zipData, tmpDir)
+                    FullBackupBundle.validateCsvBundleChecksum(new File(tmpDir, "manifest.json"), tmpDir.listFiles().findAll { it.name.endsWith(".csv") })
+                    // A trial load in a throwaway in-memory DB finds everything else: bad SQL, unknown tables, a newer app's backup.
+                    java.sql.DriverManager.getConnection("jdbc:h2:mem:check-${UUID.randomUUID()}", "sa", "").withCloseable { c ->
+                        c.createStatement().withCloseable { s ->
+                            FullBackupBundle.load(tmpDir, s)
+                            new BackupVersionService(flyway).checkRestored(s)
+                        }
                     }
                 } catch (Exception e) {
-                    rollbackFromSnapshot(restore, e)
-                    throw new ValidationException("Import failed and rolled back: ${e.message}")
-                } finally {
-                    tmpDir.listFiles()?.each { it.delete() }
-                    tmpDir.delete()
+                    throw new ValidationException("This backup cannot be restored. Nothing was changed. ${reason(e)}")
                 }
+                replaceDatabase { s ->
+                    FullBackupBundle.dropAllPublicTables(s)
+                    FullBackupBundle.load(tmpDir, s)
+                    new BackupVersionService(flyway).upgradeRestored(s)
+                }
+                return dataSource.connection.withCloseable { c -> BackupAttachments.restore(tmpDir, null, null, c) }
             } finally {
-                restore.delete()
+                tmpDir.deleteDir()
             }
         } finally {
             LOCK.unlock()
@@ -262,43 +206,83 @@ class DataPortabilityService {
         }
     }
 
-    private void snapshotCurrentDb(File destination) {
-        // Snapshot current state before import
-        runOnFreshConnection { s -> s.execute("SCRIPT TO '${escape(destination.absolutePath)}'") }
+    static String missingFilesMessage(int missing) {
+        "${missing} attached ${missing == 1 ? 'file is' : 'files are'} missing. Attach ${missing == 1 ? 'it' : 'them'} again on the bill."
     }
 
-    private void extractZipTo(byte[] zipData, File tmpDir) {
-        new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipData)).withCloseable { zip ->
-            java.util.zip.ZipEntry entry
-            while ((entry = zip.nextEntry) != null) {
-                File f = new File(tmpDir, entry.name).canonicalFile
-                // Zip-slip guard: the entry name is untrusted and must stay inside tmpDir.
-                if (!f.toPath().startsWith(tmpDir.canonicalFile.toPath()) || f == tmpDir.canonicalFile) {
-                    throw new ValidationException("Invalid entry in ZIP: ${entry.name}")
-                }
-                if (!entry.isDirectory()) {
-                    f.parentFile?.mkdirs()
-                    f.withOutputStream { out ->
-                        out.write(zip.readAllBytes())
-                    }
-                }
+    /** Runs the change with a safety copy of the whole DB; on failure the copy is played back. */
+    private void replaceDatabase(Closure<?> change) {
+        File snapshot = snapshotCurrentDb()
+        try {
+            runOnFreshConnection(change)
+        } catch (Throwable e) {     // also when the memory runs out half-way
+            rollbackFromSnapshot(snapshot, e)
+            snapshot.delete()
+            throw new ValidationException("Import failed; the data from before is back. Cause: ${reason(e)}")
+        }
+        snapshot.delete()
+    }
+
+    /** H2 puts the statement with its values into the message, so a password hash could reach the screen or the log. */
+    private static String reason(Throwable e) {
+        e instanceof java.sql.SQLException ? "Database error ${e.errorCode}." : (e.message ?: e.class.simpleName)
+    }
+
+    /** Always beside the data and not in the folder the admin chose: after a restore that was cut off, that choice is lost. */
+    static final File SAFETY_FOLDER = new File("./backups")
+    File safetyFolder = SAFETY_FOLDER
+
+    /** What to say at start when a safety copy is still there: it is deleted at the end of a restore. Null when there is none. */
+    static String unfinishedRestore(File folder = SAFETY_FOLDER) {
+        def copies = (folder.listFiles() ?: []).findAll { it.name ==~ /before-restore-.*\.sql/ }*.absolutePath.sort()
+        return copies ? "WARNING: a restore did not finish. The data from before it is in ${copies.join(', ')}. " +
+            "If the app does not start or something is missing, put it back before entering anything; the steps are in known-patterns.md." : null
+    }
+
+    private File snapshotCurrentDb() {
+        File snapshot = null
+        runOnFreshConnection { s ->
+            File folder = safetyFolder.absoluteFile
+            folder.mkdirs()
+            snapshot = new File(folder, "before-restore-${new java.text.SimpleDateFormat('yyyyMMdd-HHmmss-SSS').format(new Date())}.sql")
+            try {
+                s.execute("SCRIPT TO '${escape(snapshot.path)}'")
+            } catch (Exception e) {
+                snapshot.delete()
+                throw new IllegalStateException("No safety copy could be written to ${folder.path}. Nothing was changed. Check that folder and the free disk space.", e)
             }
         }
+        return snapshot
     }
 
-    private void rollbackFromSnapshot(File snapshot, Exception cause) {
-        // Restore on failure
-        log.warn("CSV import failed, restoring snapshot: {}", cause.message)
+    private void rollbackFromSnapshot(File snapshot, Throwable cause) {
+        log.warn("Import failed, restoring snapshot: {}", reason(cause))
         try {
             runOnFreshConnection { s ->
                 s.execute("DROP ALL OBJECTS")   // the snapshot's CREATE statements fail on existing tables
                 s.execute("RUNSCRIPT FROM '${escape(snapshot.absolutePath)}'")
             }
-        } catch (Exception e2) {
-            log.error("Failed to restore from snapshot: {}", e2.message)
-            throw new ValidationException(
-                "Import failed AND rollback failed. DB may be in an inconsistent state. " +
-                "Original error: ${cause.message}. Rollback error: ${e2.message}", cause)
+        } catch (Throwable e2) {
+            log.error("Failed to restore from snapshot {}: {}", snapshot.absolutePath, reason(e2))
+            throw new RestoreFailedException(
+                "The restore failed and the old data could not be put back. Do not enter anything now. " +
+                "A copy of the old data is saved at ${snapshot.absolutePath}.")
+        }
+    }
+
+    /** Every table is read as it was at one moment, so a bill saved meanwhile is in the backup completely or not at all. */
+    private void runAtOneMoment(Closure<?> body) {
+        dataSource.connection.withCloseable { c ->
+            int usual = c.transactionIsolation
+            c.transactionIsolation = 6   // H2's SNAPSHOT; java.sql.Connection has no name for it
+            c.autoCommit = false
+            try {
+                c.createStatement().withCloseable { s -> body.call(s) }
+            } finally {
+                c.rollback()
+                c.autoCommit = true
+                c.transactionIsolation = usual
+            }
         }
     }
 
@@ -346,7 +330,7 @@ class DataPortabilityService {
      * Each CSV contains rows with FIRM_ID = firmId; the manifest records the
      * source firm's owner id so admins can trace what came from where.
      */
-    byte[] exportFirmCsvBundle(Long firmId) {
+    byte[] exportFirmCsvBundle(Long firmId, List<Long> leftOut = null) {
         if (firmId == null) throw new ValidationException("firmId is required")
         // Coerce to primitive so ${safeOwnerId} below is guaranteed numeric.
         // H2 CSVWRITE takes SQL as a string literal — no `?` binding available.
@@ -356,22 +340,22 @@ class DataPortabilityService {
             File tmpDir = File.createTempDir("trading-firm-csv-")
             try {
                 List<String> tables = TENANT_TABLES.collect { it.name as String }
-                runOnFreshConnection { s ->
+                runAtOneMoment { s ->
                     tables.each { t ->
                         File csv = new File(tmpDir, "${t}.csv")
                         // Filter each dump by owner. H2's CSVWRITE returns a numeric count; we ignore it.
                         s.execute("CALL CSVWRITE('${escape(csv.absolutePath)}', " +
-                                  "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE FIRM_ID = ${safeOwnerId} ORDER BY ID')")   // parents before the rows that point back at them
+                                  "'SELECT * FROM \"PUBLIC\".\"${t}\" WHERE FIRM_ID = ${safeOwnerId} ORDER BY ID', 'charset=UTF-8')")   // parents before the rows that point back at them
                     }
                     // AC-2 2026-12-31: every user attached to this firm is exported (filter by firm_id).
                     // Restore keeps a 1:N firm → users relationship intact.
                     File subUsersCsv = new File(tmpDir, "APP_USER.csv")
                     s.execute("CALL CSVWRITE('${escape(subUsersCsv.absolutePath)}', " +
-                              "'SELECT * FROM \"PUBLIC\".\"APP_USER\" WHERE FIRM_ID = ${safeOwnerId}')")
+                              "'SELECT * FROM \"PUBLIC\".\"APP_USER\" WHERE FIRM_ID = ${safeOwnerId}', 'charset=UTF-8')")
+                    BackupAttachments.copyInto(tmpDir, safeOwnerId, s, leftOut)
                 }
                 FirmBackupBundle.writeFirmManifest(tmpDir, tables, firmId, flyway?.info()?.current()?.version?.toString())
-                runOnFreshConnection { s -> FirmBackupBundle.copyAttachmentsForFirm(tmpDir, safeOwnerId, s) }   // SG67
-                return zipDirectory(tmpDir)
+                return FullBackupBundle.zipDirectory(tmpDir)
             } finally {
                 tmpDir.deleteDir()   // was listFiles()+delete() — needs recursion for attachments/
             }
@@ -386,28 +370,24 @@ class DataPortabilityService {
      * remapped to new IDs so they can coexist with other firms in a shared DB.
      *
      * A failure rolls the transaction back; the full-DB snapshot is replayed only if that rollback fails.
+     *
+     * @param adminId the admin who restores: stands in for a global admin named in the staff history
+     * @return how many attached files are missing afterwards
      */
-    void importFirmCsvBundle(byte[] zipData, Long targetFirmId) {
+    int importFirmCsvBundle(byte[] zipData, Long targetFirmId, Long adminId = null) {
         if (targetFirmId == null) throw new ValidationException("targetFirmId is required")
         if (!zipData || zipData.length == 0) throw new ValidationException("Empty file — nothing to import.")
 
         LOCK.lock()
         try {
-            File snapshot = File.createTempFile("trading-firm-restore-", ".sql")
-            File tmpDir   = File.createTempDir("trading-firm-import-")
+            File tmpDir = File.createTempDir("trading-firm-import-")
             try {
-                snapshotCurrentDb(snapshot)
-                extractZipTo(zipData, tmpDir)
+                FullBackupBundle.extractZipTo(zipData, tmpDir)
                 new BackupVersionService(flyway).upgradeFirmBundle(tmpDir, TENANT_TABLES.collect { it.name as String })
                 FirmBackupBundle.verifyFirmBundleTables(tmpDir)
 
                 Map<String, Map<Long, Long>> remap = [:]
-                // AC-2: seed APP_USER remap with the firm owner's own id so audit rows whose
-                // CHANGED_BY_USER_ID was the firm owner map to the new owner on restore.
-                Long sourceFirmId = FirmBackupBundle.readSourceFirmFromManifest(tmpDir)
-                if (sourceFirmId != null) {
-                    remap['APP_USER'] = [(sourceFirmId): targetFirmId] as HashMap
-                }
+                File snapshot = snapshotCurrentDb()
                 boolean txRollbackFailed = false
                 try {
                     dataSource.connection.withCloseable { conn ->
@@ -418,30 +398,25 @@ class DataPortabilityService {
                             if (new File(tmpDir, "APP_USER.csv").exists()) FirmBackupBundle.purgeSubUsers(conn, targetFirmId)
                             FirmBackupBundle.importSubUsersFromCsv(conn, tmpDir, targetFirmId, remap)
                             TENANT_TABLES.each { tableSpec ->
-                                FirmBackupBundle.importTableFromCsv(conn, tmpDir, tableSpec, targetFirmId, remap)
+                                FirmBackupBundle.importTableFromCsv(conn, tmpDir, tableSpec, targetFirmId, remap, adminId)
                             }
                             conn.commit()
-                        } catch (Exception e) {
+                        } catch (Throwable e) {
                             try { conn.rollback() } catch (ignored) { txRollbackFailed = true }
                             throw e
                         }
                     }
-                } catch (Exception e) {
+                } catch (Throwable e) {
                     if (txRollbackFailed) rollbackFromSnapshot(snapshot, e)
+                    snapshot.delete()
                     if (e instanceof IllegalStateException) throw e
-                    throw new ValidationException("Firm import failed and rolled back: ${e.message}", e)
+                    throw new ValidationException("Firm import failed and rolled back: ${reason(e)}")
                 }
-                // SG67: attachments are side data (files on disk), restored after the TX commits.
-                // A failure here does not roll the DB back; it is logged and the row keeps the
-                // original export-side path, which the user can fix by re-uploading the bill.
-                try {
-                    runOnFreshConnection { s -> FirmBackupBundle.restoreAttachmentsForFirm(tmpDir, targetFirmId, remap, s) }
-                } catch (Exception e) {
-                    log.warn("Firm import: attachment restore failed partially: {}", e.message)
-                }
-            } finally {
-                tmpDir.deleteDir()   // was listFiles()+delete() — needs recursion for attachments/
                 snapshot.delete()
+                // Files on disk come after the commit: one that cannot be copied does not undo the restore, it is counted.
+                return dataSource.connection.withCloseable { c -> BackupAttachments.restore(tmpDir, targetFirmId, remap['DOCUMENT'] ?: [:], c) }
+            } finally {
+                tmpDir.deleteDir()
             }
         } finally {
             LOCK.unlock()

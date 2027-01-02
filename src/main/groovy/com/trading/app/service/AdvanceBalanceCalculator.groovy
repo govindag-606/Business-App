@@ -1,6 +1,7 @@
 package com.trading.app.service
 
 import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.entity.ledger.PaymentHistory
 import com.trading.app.entity.ledger.PaymentMode
 import com.trading.app.entity.ledger.PaymentType
 import com.trading.app.entity.ledger.Transaction
@@ -8,6 +9,7 @@ import com.trading.app.entity.ledger.TransactionType
 import com.trading.app.exception.ValidationException
 import com.trading.app.entity.party.Party
 import org.springframework.stereotype.Component
+import java.time.LocalDate
 
 /**
  * Operates on two non-negative fields on Party: advanceReceived (party paid us)
@@ -153,21 +155,52 @@ class AdvanceBalanceCalculator {
      *   advanceReceived = max(0, net)     advanceGiven = max(0, -net)
      */
     void refreshFromEvents(Party party, List<CashPayment> cashPayments, List<Transaction> transactions) {
-        BigDecimal net = 0.0G
-        cashPayments?.each { CashPayment p ->
-            if (p.amount == null) return
-            if (p.type == PaymentType.RECEIVED) net += p.amount
-            else if (p.type == PaymentType.PAID) net -= p.amount
-        }
-        transactions?.each { Transaction t ->
-            def advance = t.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }
-            if (advance?.amount == null) return
-            if (t.type == TransactionType.SALE)          net -= advance.amount
-            else if (t.type == TransactionType.PURCHASE) net += advance.amount
-        }
+        BigDecimal net = events(cashPayments, transactions).sum { it.amount } ?: 0.0G
         party.advanceReceived = net.signum() > 0 ?  net          : 0.0G
         party.advanceGiven    = net.signum() < 0 ? net.negate()  : 0.0G
         party.lastUpdated = new Date()
+    }
+
+    /** What moved the party's net balance, and when: plus = they are ahead. */
+    private static List<Map> events(List<CashPayment> cashPayments, List<Transaction> transactions) {
+        List<Map> events = (cashPayments ?: []).findAll { it.amount != null && it.type in [PaymentType.RECEIVED, PaymentType.PAID] }
+            .collect { [source: it, day: it.paymentDate, amount: it.type == PaymentType.RECEIVED ? it.amount : -it.amount] }
+        transactions?.each { Transaction t ->
+            def advance = t.paymentHistory?.find { it.paymentMode == PaymentMode.ADVANCE }
+            if (advance?.amount != null) events << [source: advance, day: advance.paymentDate, amount: t.type == TransactionType.SALE ? -advance.amount : advance.amount]
+        }
+        return events
+    }
+
+    /**
+     * The part of the advance that was there on this day and was not needed since: the lowest balance from that day on.
+     * A bill paid with money that came later would make the balance sheet of its day wrong.
+     * @param moving an advance already used, whose day is being changed
+     */
+    BigDecimal usableOn(LocalDate day, Party party, String transactionType, List<CashPayment> cashPayments, List<Transaction> transactions, PaymentHistory moving = null) {
+        List<Map> all = events(cashPayments, transactions)
+        BigDecimal undated = party.advanceBalance - (all.sum { it.amount } ?: 0.0G)
+        all = all.findAll { !it.source.is(moving) }
+        BigDecimal running = undated + (all.findAll { it.day == null || !it.day.isAfter(day) }.sum { it.amount } ?: 0.0G)
+        List<BigDecimal> balances = [running]
+        all.findAll { it.day?.isAfter(day) }.groupBy { it.day }.sort().each { d, sameDay -> balances << (running += sameDay.sum { it.amount }) }
+        BigDecimal usable = transactionType == "SALE" ? balances.min() : -balances.max()
+        return usable.max(0.0G)
+    }
+
+    /** Without this payment, was there less than what bills had used of the advance, on a day one of them used it? */
+    boolean usedOnABill(CashPayment payment, Party party, List<CashPayment> cashPayments, List<Transaction> transactions) {
+        List<Map> all = events(cashPayments, transactions)
+        int side = payment.type == PaymentType.RECEIVED ? 1 : -1
+        BigDecimal rest = party.advanceBalance - (all.sum { it.amount } ?: 0.0G)      // from before the app kept events
+        all = all.findAll { !(it.source instanceof CashPayment && it.source.id == payment.id) }
+        return all.findAll { it.source instanceof PaymentHistory && it.amount.signum() == -side && !it.day.isBefore(payment.paymentDate) }.any { use ->
+            def then = all.findAll { it.day == null || !it.day.isAfter(use.day) }.findAll {
+                // paid out later on the same day: the bill had used the money before
+                !(it.day == use.day && it.source instanceof CashPayment && it.amount.signum() == -side && use.source.createdAt && it.source.createdAt?.isAfter(use.source.createdAt))
+            }
+            (rest + (then.sum { it.amount } ?: 0.0G)) * side < 0.0G
+        }
     }
 
     void validateAdvanceAmount(BigDecimal amount, BigDecimal usable, BigDecimal remaining, Party party = null) {
