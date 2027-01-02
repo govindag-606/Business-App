@@ -54,6 +54,12 @@ class PartyBalanceService {
         partyRepository.save(party)
     }
 
+    /** The party with its balance worked out from its bills as they are now. Writes nothing, so pages opened at once never wait for each other. */
+    @Transactional(readOnly = true)
+    PartyDTO withFreshBalance(Party party) {
+        return new PartyDTO(party).tap { currentBalance = balanceCalculator.balanceOf(party, transactionRepository.findByPartyId(party.id)) }
+    }
+
     Map calculateNetPosition(Long partyId, PartyDTO party) {
         def transactions = transactionRepository.findByPartyIdAndTransactionDateBetweenWithPayments(
             partyId, LocalDate.now().minusDays(30).atStartOfDay(), LocalDate.now().atTime(23, 59, 59)
@@ -148,7 +154,7 @@ class PartyBalanceService {
             entries: entries,
             summary: [
                 openingBalance: openingBalance,
-                billsDue      : party?.currentBalance ?: 0.0G,
+                billsDue      : party ? balanceCalculator.balanceOf(party, transactions) : 0.0G,
                 advance       : (party?.advanceGiven ?: 0.0G) - (party?.advanceReceived ?: 0.0G),
                 balance       : balance
             ]

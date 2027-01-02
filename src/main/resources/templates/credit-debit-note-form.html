@@ -24,7 +24,7 @@
                                 th:value="${t.id}"
                                 th:attr="data-amount=${t.amount},data-left=${t.amount - t.notedAmount},data-gst=${t.gstAmount},data-qty=${t.quantity},data-unit=${t.product?.unit},data-product=${t.product?.name}"
                                 th:selected="${originalTransactionId != null and t.id == originalTransactionId}"
-                                th:text="${'#' + t.id + ' · ' + (t.type.name() == 'SALE' ? 'Sale' : 'Purchase') + ' · ' + (t.party?.name ?: '') + ' · ₹' + @inr.fmt(t.amount)}"></option>
+                                th:text="${(t.billNumber ?: '#' + t.id) + ' · ' + (t.type.name() == 'SALE' ? 'Sale' : 'Purchase') + ' · ' + (t.party?.name ?: '') + ' · ₹' + @inr.fmt(t.amount)}"></option>
                     </select>
                     <div class="form-text" th:text="${noteType == 'CREDIT'} ? 'For goods a customer returned, or a price you lowered after the bill.' : 'For goods you returned to a supplier, or a price the supplier lowered after the bill.'"></div>
                 </div>

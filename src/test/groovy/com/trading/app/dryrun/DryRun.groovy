@@ -284,7 +284,7 @@ class DryRun {
         send("/transactions/${id}/delete-payment/${tx(id).paymentHistory.find(which).id}")
     }
     Map cashPayment(String type, Long party, def amt, Map opt = [:]) {
-        create('/cash-payments', [partyId: party, type: type, amount: amt, paymentMode: opt.mode ?: 'CASH', accountId: opt.account ?: cash,
+        create('/cash-payments', [partyId: party, type: type, amount: amt, paymentMode: opt.mode ?: (opt.account ? 'ONLINE' : 'CASH'), accountId: opt.account ?: cash,
                                   paymentDate: opt.date ?: today, description: 'Payment entry'], cashPayments)
     }
     Map receive(Map opt = [:], Long party, def amt) { cashPayment('RECEIVED', party, amt, opt) }

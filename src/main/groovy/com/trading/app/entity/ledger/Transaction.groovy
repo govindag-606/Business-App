@@ -192,6 +192,14 @@ class Transaction extends MoneyMovement {
         return new BigDecimal((gst * 100.0G).divide(taxable, 2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString())
     }
 
+    /** The number of this bill on every page and on the print: the typed one, else the app's own for a sale. A purchase has only the supplier's number. */
+    @Transient
+    String getBillNumber() {
+        if (this.invoiceNumber?.trim()) return this.invoiceNumber.trim()
+        if (this.type != TransactionType.SALE || this.fySequence == null) return null
+        return "${this.financialYear ?: com.trading.app.util.FinancialYears.labelOf(this.transactionDate.toLocalDate())}/${this.fySequence}"
+    }
+
     /** Only a cancelled bill is worth nothing. */
     @Override
     boolean isWorthSomething() { cancelledAt != null || super.isWorthSomething() }

@@ -32,8 +32,7 @@
                             <th>Type</th>
                             <th>GSTIN</th>
                             <th>Max Txn Amount</th>
-                            <th>Current Balance</th>
-                            <th>Advance / Old Balance</th>
+                            <th>Balance</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -58,23 +57,14 @@
                             </td>
                             <td class="text-muted" th:text="${party.gstNumber ?: '-'}"></td>
                             <td class="text-muted text-nowrap" th:text="${party.maxTransactionAmount != null ? '₹' + @inr.fmt(party.maxTransactionAmount) : 'No cap'}"></td>
-                            <td class="text-nowrap">
-                                <span th:if="${party.currentBalance > 0}" class="text-success fw-bold">
-                                    They owe: ₹<span th:text="${@inr.fmt(party.currentBalance)}"></span>
-                                </span>
-                                <span th:if="${party.currentBalance < 0}" class="text-danger fw-bold">
-                                    We owe: ₹<span th:text="${@inr.fmt(-party.currentBalance)}"></span>
-                                </span>
-                                <span th:if="${party.currentBalance == 0}" class="text-muted">Settled</span>
-                            </td>
-                            <td class="text-nowrap">
-                                <span th:if="${party.advanceBalance > 0}" class="text-danger fw-bold">
-                                    <th:block th:text="${party.type?.name() == 'SUPPLIER'} ? 'We owe' : 'They paid'"></th:block>: ₹<span th:text="${@inr.fmt(party.advanceBalance)}"></span>
-                                </span>
-                                <span th:if="${party.advanceBalance < 0}" class="text-success fw-bold">
-                                    <th:block th:text="${party.type?.name() == 'BUYER'} ? 'They owe' : 'We paid'"></th:block>: ₹<span th:text="${@inr.fmt(-party.advanceBalance)}"></span>
-                                </span>
-                                <span th:if="${party.advanceBalance == 0}" class="text-muted">No advance</span>
+                            <td>
+                                <span th:if="${party.netBalance > 0}" class="text-success fw-bold">They owe: ₹<span th:text="${@inr.fmt(party.netBalance)}"></span></span>
+                                <span th:if="${party.netBalance < 0}" class="text-danger fw-bold">We owe: ₹<span th:text="${@inr.fmt(-party.netBalance)}"></span></span>
+                                <span th:if="${party.netBalance == 0}" class="text-muted">Settled</span>
+                                <div th:if="${party.advanceBalance != 0 and party.currentBalance != 0}" class="small text-muted">
+                                    Bills <span th:text="${'₹' + @inr.fmt(party.currentBalance.abs()) + (party.currentBalance > 0 ? ' to get' : ' to pay')}"></span>,
+                                    advance or old balance <span th:text="${'₹' + @inr.fmt(party.advanceBalance.abs()) + (party.advanceBalance < 0 ? ' to get' : ' to pay')}"></span>
+                                </div>
                             </td>
                             <td>
                                 <div class="d-flex gap-1">
@@ -102,7 +92,7 @@
                             </td>
                         </tr>
                         <tr th:if="${parties.empty}">
-                            <td colspan="9">
+                            <td colspan="8">
                                 <div class="empty-state">
                                     <i data-lucide="users"></i>
                                     <div>No parties found. <a th:if="${canEdit}" th:href="@{/parties/new}">Add your first party</a></div>

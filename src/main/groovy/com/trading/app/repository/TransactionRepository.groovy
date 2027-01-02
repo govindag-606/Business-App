@@ -63,7 +63,8 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
     @Query("SELECT DISTINCT t FROM Transaction t LEFT JOIN FETCH t.paymentHistory WHERE t.id = :id")
     Optional<Transaction> findByIdWithPaymentsForUpdate(@Param("id") Long id)
 
-    @Query("SELECT DISTINCT t FROM Transaction t JOIN FETCH t.party LEFT JOIN FETCH t.product WHERE LOWER(t.party.name) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' OR LOWER(t.invoiceNumber) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' OR LOWER(t.remarks) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' OR LOWER(t.notes) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' ORDER BY t.transactionDate DESC")
+    @Query("SELECT DISTINCT t FROM Transaction t JOIN FETCH t.party LEFT JOIN FETCH t.product WHERE LOWER(t.party.name) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' OR LOWER(t.invoiceNumber) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' OR LOWER(t.remarks) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' OR LOWER(t.notes) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\' " +
+        "OR (t.type = com.trading.app.entity.ledger.TransactionType.SALE AND COALESCE(t.invoiceNumber, '') = '' AND CONCAT(t.financialYear, '/', CAST(t.fySequence AS string)) = :query) ORDER BY t.transactionDate DESC")
     List<Transaction> searchByQuery(@Param("query") String query)
 
     @Modifying

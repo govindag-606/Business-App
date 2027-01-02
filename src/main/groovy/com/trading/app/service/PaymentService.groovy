@@ -192,7 +192,7 @@ class PaymentService {
         journalService.post(
             VoucherType.PAYMENT,
             date,
-            "Payment on ${tx.invoiceNumber ?: ('#' + tx.id)} — ${tx.party.name}",
+            "Payment on ${tx.billNumber ?: ('#' + tx.id)} — ${tx.party.name}",
             lines,
             null,
             "payment:${paymentId}" as String,

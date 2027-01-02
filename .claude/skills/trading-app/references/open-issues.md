@@ -13,10 +13,23 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW43 | Import: cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | BillTable, BillLineItems |
 | NEW47 | The HSN search does not know many trade names (poha, kurti, zip, kettle) or puts a wrong code first; the owner reads the text beside the code before picking | HsnList.ALSO |
 | NEW50 | Bank statement check, rare: a file without a balance column in which most rows have a comma in the text is read one column off; the page does not name the entries on days between two files, nor say that only the first 200 open lines get a choice | BankStatementParser.parse, reconciliation.html |
+| NEW57 | First payment typed with a bill is stored with mode CASH even for a bank account (account and journal are right); the bill finds it again by that mode, so it is more than one line | TransactionService.groovy:139, :360, Transaction.groovy:372, ReportService.groovy:45 |
+| NEW58 | A sale saved without fySequence and without a typed number prints the running count of all bills | TransactionController.viewInvoice |
+| NEW59 | Check for a typed sale number used twice is not locked; two saves at once can both pass | TransactionValidator.validateSaleNumber |
+| NEW60 | Overdue count on Home ignores an advance that covers the bill | PartyRankingService.groovy:76 |
+| NEW61 | Reconciliation adjustment has mode CASH on any account | PartyReconciliationService.groovy:180 |
+| NEW62 | The vouchers of a bill name it only when its number was typed: the reference is empty and the cost-of-goods text says #id for the app's own number | BillVoucherService.groovy:159, InventoryService.groovy:211 |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW51 | UPI, transfer and cheque need a bank account, cash the cash account; the form preselects account and direction (CP-15) | after a1b798d |
+| NEW52 | One bill number on list, bill, print, search and CSV (Transaction.getBillNumber); the sale form refuses a number another sale of the year has, the import only warns when it is another customer (TX-25) | after a1b798d |
+| NEW53 | Every row of an imported bill opens its one PDF (BI-19) | after a1b798d |
+| NEW54 | One party total everywhere, worked out without writing when Home, Parties, search or ledger is opened (PA-15) | after a1b798d |
+| NEW55 | Font, icons and Bootstrap script are served from static/vendor; no page loads them from the internet (RP-15) | after a1b798d |
+| NEW56 | Bill list fits 1366 px, print button after saving, opening rows, expense date, party kind, type on Add Payment, walk-in switch without circles (RP-15) | after a1b798d |
+| NEW63 | The page of a bill with an attached file broke off in the middle and could not be saved: the file size used a class Thymeleaf refuses | after a1b798d |
 | NEW48 | Bank statement check: every line is compared with all entries of that bank account, and both sides show what the other lacks (BR-01 to BR-10) | 4ab7b12 |
 | NEW49 | Depreciation: a button on the Assets page posts this month and every missing one of an open year, never more than the cost (AS-05, AS-09) | 4ab7b12 |
 | NEW43 | Import: a goods line that was not read can be added on the page (BI-18) | 4ab7b12 |

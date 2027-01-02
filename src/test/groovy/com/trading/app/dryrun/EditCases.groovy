@@ -114,6 +114,12 @@ class EditCases {
             def b = ok(party('Buyer', 'BUYER')); no({ receive(b, 10, account: loan) }, 'into a loan')
             no({ receive(b, 10, account: accounts.findAll().find { it.accountHolderName == 'Sales' }.id) }, 'into the Sales ledger')
         }
+        check('CP-15') {
+            def b = ok(party('Buyer', 'BUYER')), s = ok(party('Supplier', 'SUPPLIER')); ['ONLINE', 'BANK_TRANSFER', 'CHEQUE'].each { how -> no({ receive(b, 10, mode: how, account: cash) }, "${how} into cash"); ok receive(b, 10, mode: how, account: bank) }
+            no({ give(s, 10, mode: 'CASH', account: bank) }, 'cash out of the bank'); eq 30, book(bank), 'bank'; eq 0, book(cash), 'cash'
+            def text = page("/cash-payments/new?partyId=${s}").text; expect text.contains('function guessType') && text.contains('data-type="BANK"') && text.contains('data-type="SUPPLIER"'), 'the page cannot pick the type and the account by itself'
+            expect page("/cash-payments/new").model.defaultAccountId == cash, 'usual cash account'; ok give(b, 5), 'money paid back to a buyer'
+        }
         check('CP-11') {
             def b = ok(party('Buyer', 'BUYER')); no({ receive(b, 10, date: today.plusDays(1)) }, 'future date')
             no({ receive(b, 0) }, 'zero'); no({ receive(b, -5) }, 'negative'); no({ receive(b, 10000001) }, 'above 1 crore')

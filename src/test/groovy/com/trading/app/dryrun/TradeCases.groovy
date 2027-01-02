@@ -16,6 +16,12 @@ class TradeCases {
             eq taken, d.advanceTaken, 'advance taken'; eq given, d.advanceGiven, 'advance given'
             eq receive + given - pay - taken, net(id), 'Parties page'
         }
+        check('PA-15') {
+            def b = ok(party('Buyer', 'BUYER', -7000)), r = ok(product('Rice', 0, 100, 50)); ok sell(b, r, 1, 10107); def stored = { jdbc.queryForList('SELECT ID, VERSION, CURRENT_BALANCE FROM PARTY WHERE FIRM_ID = ? ORDER BY ID', firm).toString() }
+            jdbc.update('UPDATE PARTY SET CURRENT_BALANCE = 1 WHERE ID = ?', b); def before = stored()
+            expect page('/search?q=Buyer').model.values().find { it instanceof List }.find { it.type == 'Party' }.description.contains('They owe ₹17,107'), 'search'; eq 17107, page('/parties').model.parties.find { it.id == b }.netBalance, 'Parties page'
+            expect page('/').text.contains('They owe: ₹<span>17,107'), 'Home'; expect stored() == before, 'opening a page changed the party'; jdbc.update('UPDATE PARTY SET CURRENT_BALANCE = 10107 WHERE ID = ?', b)
+        }
         check('PA-02') { sides ok(party('Buyer', 'BUYER', -1000)), 1000, 0, 0, 0 }
         check('PA-03') { sides ok(party('Supplier', 'SUPPLIER', 1000)), 0, 1000, 0, 0 }
         check('PA-04') {
@@ -136,6 +142,16 @@ class TradeCases {
         check('TX-19') {
             shop(); no({ sell(b, r, 1, 100, paid: 50, from: loan) }, 'paid into a loan'); def sales = accounts.findAll().find { it.accountHolderName == 'Sales' }.id
             no({ sell(b, r, 1, 100, paid: 50, from: sales) }, 'paid into the Sales ledger'); no({ buy(s, r, 1, 100, paid: 50, from: loan) }, 'paid from a loan')
+        }
+        check('TX-25') {
+            shop(); def own = ok(sell(b, r, 1, 80)), typed = ok(sell(b, r, 1, 80, invoice: ' DT-7 ')), bought = ok(buy(s, r, 1, 60)), year = com.trading.app.util.FinancialYears.labelOf(today)
+            def everywhere = { Long id, String number ->
+                expect page("/transactions/${id}/invoice").model.invoice.invoiceNumber == number, "printed: ${page("/transactions/${id}/invoice").model.invoice.invoiceNumber}"
+                expect page('/transactions').model.transactions.find { it.id == id }.billNumber == number && page("/transactions/${id}/edit").text.contains(number), "${number} on the list and the bill"
+                expect page('/transactions/export?format=csv').text.contains(number), "${number} in the CSV" }
+            everywhere own, "${year}/${tx(own).fySequence}".toString(); everywhere typed, 'DT-7'; expect page('/transactions').model.transactions.find { it.id == bought }.billNumber == null, 'a purchase without a number'
+            no({ sell(b, r, 1, 80, invoice: 'dt-7') }, 'the same number on another sale'); no({ sell(b, r, 1, 80, invoice: "${year}/99") }, "a number of the app's own kind"); no({ edit(own, invoiceNumber: 'DT-7') }, 'the same number by an edit')
+            ok edit(typed, remarks: 'seen'); ok buy(s, r, 1, 60, invoice: 'DT-7'), 'a supplier may use the same number'; ok cancel(typed); ok sell(b, r, 1, 80, invoice: 'DT-7'), 'after the first was cancelled'
         }
         check('TX-20') { shop(); def n = (1..3).collect { tx(ok(sell(b, r, 1, 80))).fySequence as Long }; expect n == [n[0], n[0] + 1, n[0] + 2], "numbers ${n}" }
         check('TX-21') {

@@ -125,7 +125,7 @@ class CreditDebitNoteService {
             BigDecimal left = original.amount - noted
             usesUpBill = amount == left
             if (amount > left) {
-                throw new ValidationException("Note of ₹${amount} is more than the ₹${left} of bill ${original.invoiceNumber ?: '#' + original.id} not yet covered by notes.")
+                throw new ValidationException("Note of ₹${amount} is more than the ₹${left} of bill ${original.billNumber ?: '#' + original.id} not yet covered by notes.")
             }
         }
 

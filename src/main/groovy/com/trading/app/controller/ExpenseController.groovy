@@ -39,7 +39,7 @@ class ExpenseController {
     @GetMapping("/expenses/new")
     String newExpenseForm(@org.springframework.web.bind.annotation.RequestParam(required=false) String category,
                           Model model) {
-        def form = new ExpenseForm()
+        def form = new ExpenseForm(expenseDate: java.time.LocalDate.now())
         if (category) form.category = category   // pre-fill from dashboard "Owner Took Money" link
         model.addAttribute("form", form)
         model.addAttribute("accounts", accountService.getAssetAccounts())

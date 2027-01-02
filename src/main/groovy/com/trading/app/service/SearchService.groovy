@@ -1,6 +1,7 @@
 package com.trading.app.service
 import groovy.transform.PackageScope
 
+import com.trading.app.dto.PartyDTO
 import com.trading.app.entity.*
 import com.trading.app.entity.account.*
 import com.trading.app.entity.party.*
@@ -23,12 +24,14 @@ class SearchService {
     @PackageScope final PartyRepository partyRepository
     @PackageScope final ProductRepository productRepository
     @PackageScope final ExpenseRepository expenseRepository
+    @PackageScope final PartyBalanceService partyBalanceService
 
-    SearchService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository, ExpenseRepository expenseRepository) {
+    SearchService(TransactionRepository transactionRepository, PartyRepository partyRepository, ProductRepository productRepository, ExpenseRepository expenseRepository, PartyBalanceService partyBalanceService) {
         this.transactionRepository = transactionRepository
         this.partyRepository = partyRepository
         this.productRepository = productRepository
         this.expenseRepository = expenseRepository
+        this.partyBalanceService = partyBalanceService
     }
 
     /**
@@ -55,7 +58,7 @@ class SearchService {
                     type: "Transaction",
                     id: t.id,
                     title: "${t.type} - ${t.party?.name ?: 'N/A'}",
-                    description: "${t.product?.name ?: 'N/A'} • ${t.cancelledAt != null ? 'Cancelled' : '₹' + t.amount}",
+                    description: "${t.billNumber ? "No. ${t.billNumber} • " : ''}${t.product?.name ?: 'N/A'} • ${t.cancelledAt != null ? 'Cancelled' : '₹' + t.amount}",
                     link: "/transactions/${t.id}/edit",
                     date: java.sql.Timestamp.valueOf(t.transactionDate)
                 )
@@ -66,7 +69,7 @@ class SearchService {
                     type: "Party",
                     id: p.id,
                     title: p.name,
-                    description: "${p.type.name().toLowerCase().capitalize()} • ${balanceText(p)}",
+                    description: "${p.type.name().toLowerCase().capitalize()} • ${balanceText(partyBalanceService.withFreshBalance(p))}",
                     link: "/parties/${p.id}/summary",
                     date: p.dateCreated
                 )
@@ -102,8 +105,8 @@ class SearchService {
         return results.sort { a, b -> b.date?.compareTo(a.date ?: new Date()) ?: 0 }.take(MAX_RESULTS)
     }
 
-    private static String balanceText(Party party) {
-        BigDecimal due = party.currentBalance ?: 0.0G      // + = they owe us
+    private static String balanceText(PartyDTO party) {
+        BigDecimal due = party.netBalance      // + = they owe us
         if (due.signum() == 0) return "Settled"
         return due.signum() > 0 ? "They owe ₹${new Inr().fmt(due)}" : "You owe ₹${new Inr().fmt(due.abs())}"
     }

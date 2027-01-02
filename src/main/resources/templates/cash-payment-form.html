@@ -5,40 +5,6 @@
 )}">
 <head>
     <title>Cash Payment - Trading App</title>
-    <script>
-        function updatePaymentType() {
-            const partySelect = document.getElementById('party');
-            const typeSelect = document.getElementById('type');
-            const selectedPartyId = partySelect.value;
-
-            if (!selectedPartyId) {
-                typeSelect.innerHTML = `
-                    <option value="">Select Type</option>
-                    <option value="RECEIVED">Received (Customer paid us)</option>
-                    <option value="PAID">Paid (We paid supplier)</option>
-                `;
-                return;
-            }
-
-            // Get party type from data attribute
-            const selectedOption = partySelect.options[partySelect.selectedIndex];
-            const partyType = selectedOption.getAttribute('data-type');
-
-            typeSelect.innerHTML = '';
-
-            if (partyType === 'SUPPLIER') {
-                typeSelect.innerHTML = '<option value="PAID">Paid to Supplier</option>';
-            } else if (partyType === 'BUYER') {
-                typeSelect.innerHTML = '<option value="RECEIVED">Received from Buyer</option>';
-            } else if (partyType === 'BOTH') {
-                typeSelect.innerHTML = `
-                    <option value="">Select Type</option>
-                    <option value="RECEIVED">We Received (payment or advance received)</option>
-                    <option value="PAID">We Paid (payment or advance given)</option>
-                `;
-            }
-        }
-    </script>
 </head>
 <body>
     <div class="content">
@@ -90,7 +56,7 @@
                             <div class="col-12 col-md-6">
                                 <div class="mb-3">
                                     <label for="party" class="form-label">Party *</label>
-                                    <select class="form-control" id="party" name="partyId" required onchange="updatePaymentType()">
+                                    <select class="form-control" id="party" name="partyId" required>
                                         <option value="">Select Party</option>
                                         <option th:each="party : ${parties}"
                                                 th:value="${party.id}"
@@ -106,8 +72,8 @@
                                     <label for="type" class="form-label">Payment Type *</label>
                                     <select class="form-control" id="type" name="type" required>
                                         <option value="">Select Type</option>
-                                        <option value="RECEIVED">Received (Customer paid us)</option>
-                                        <option value="PAID">Paid (We paid supplier)</option>
+                                        <option value="RECEIVED">Received (they paid us)</option>
+                                        <option value="PAID">Paid (we paid them)</option>
                                     </select>
                                 </div>
                             </div>
@@ -120,10 +86,12 @@
                                 <option th:each="acc : ${accounts}"
                                         th:value="${acc.id}"
                                         th:selected="${acc.id == defaultAccountId}"
+                                        th:attr="data-type=${acc.type},data-usual=${acc.id == defaultAccountId or acc.id == defaultBankId}"
                                         th:text="${acc.accountHolderName + ' (' + acc.type + ')'}">
                                 </option>
                             </select>
-                            <div class="form-text">Cash or Bank account this payment moves through. Use Reference Number for a cheque or transfer number.</div>
+                            <div class="form-text">Cash goes through a cash account, everything else through a bank account. Use Reference Number for a cheque or transfer number.</div>
+                            <div class="form-text text-danger" id="noAccount" hidden>You have no bank account here yet. <th:block th:if="${canEdit}"><a th:href="@{/accounts/new}">Add one</a> first.</th:block></div>
                         </div>
 
                         <div class="row">
@@ -164,6 +132,37 @@
                 </div>
             </div>
         </div>
+
+        <script th:inline="none">
+            (function () {
+                const party = document.getElementById('party'), type = document.getElementById('type'), account = document.getElementById('accountId');
+                const modes = document.querySelectorAll('input[name="paymentMode"]');
+
+                // Only a first guess: a refund goes the other way, so both stay open.
+                function guessType() {
+                    const kind = party.selectedOptions[0].dataset.type;
+                    type.value = kind === 'SUPPLIER' ? 'PAID' : kind === 'BUYER' ? 'RECEIVED' : '';
+                }
+
+                function fitAccount() {
+                    const mode = [...modes].find(m => m.checked);
+                    if (!mode) return;
+                    const kind = mode.value === 'CASH' ? 'CASH' : 'BANK';
+                    const all = [...account.options].filter(o => o.value);
+                    all.forEach(o => { o.hidden = o.disabled = o.dataset.type !== kind; });
+                    const fit = all.filter(o => !o.disabled);
+                    document.getElementById('noAccount').hidden = kind === 'CASH' || fit.length > 0;
+                    if (fit.includes(account.selectedOptions[0])) return;
+                    const pick = fit.find(o => o.dataset.usual === 'true') || (fit.length === 1 ? fit[0] : null);
+                    account.value = pick ? pick.value : '';
+                }
+
+                party.addEventListener('change', guessType);
+                modes.forEach(m => m.addEventListener('change', fitAccount));
+                if (party.value && !type.value) guessType();
+                fitAccount();
+            })();
+        </script>
     </div>
 </body>
 </html>

@@ -152,6 +152,12 @@ class PathCases {
                 def hits = page("/search?q=${URLEncoder.encode(q, 'UTF-8').replace('+', '%20')}").model.values().find { it instanceof List } ?: []
                 expect hits.any { it.type == type }, "${type} not found for '${q}'"; opens(app, hits*.link) }
         }
+        check('RP-15') {
+            def b = ok(party('Buyer', 'BUYER', -700)), x = ok(sell(b, ok(product('Rice', 0, 10, 5)), 1, 100, paid: 40)); expect page('/expenses/new').model.form.expenseDate == today, 'a new expense has the date of today'; expect page('/parties/new').model.party.category.name() == 'INDIVIDUAL', 'a new party needs no GSTIN'
+            expect page("/transactions/${x}/add-payment").text.contains('>Sale</span>'), 'the type on Add Payment'; expect page("/transactions/${x}/edit").text.contains("/transactions/${x}/invoice"), 'no way to print from the saved bill'
+            def rows = page('/cash-payments').text; expect rows.contains('They owed us') && !rows.contains('>Paid</span>'), 'an opening balance is shown as money paid'
+            ['/', '/login', '/transactions', "/transactions/${x}/invoice"].each { url -> def outside = (page(url).text =~ /(?:src|href)="(?:https?:)?\/\/[^"]+/).collect(); expect !outside, "${url} loads from the internet: ${outside}" }
+        }
         check('RP-09') {
             ["Peter D'Souza", "x');alert(1);//", '"><b>bold'].each { name ->
                 def b = ok(party(name, 'BUYER', -5)), r = ok(product("${name} rice", 0, 10, 5)); def x = ok(sell(b, r, 1, 9, paid: 1)); ok note('CREDIT', x, 2); ok receive(b, 1)

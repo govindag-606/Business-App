@@ -48,6 +48,11 @@ class PartyDTO implements Serializable {
         return (this.advanceReceived ?: 0.0G) - (this.advanceGiven ?: 0.0G)
     }
 
+    /** What is open between us in one figure, as on the party's ledger: unpaid bills less advances. +ve = they owe us. */
+    BigDecimal getNetBalance() {
+        return (this.currentBalance ?: 0.0G) - getAdvanceBalance()
+    }
+
     /** Is this party GST-registered? Determines which fields to show in UI. */
     boolean isRegistered() {
         return gstNumber != null && !gstNumber.trim().isEmpty()

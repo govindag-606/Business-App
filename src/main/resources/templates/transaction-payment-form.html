@@ -55,8 +55,8 @@
                     <div class="col-md-2">
                         <div class="small text-muted">Type</div>
                         <div>
-                            <span th:if="${transaction.type == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
-                            <span th:if="${transaction.type == 'SALE'}" class="badge bg-success">Sale</span>
+                            <span th:if="${transaction.type.name() == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
+                            <span th:if="${transaction.type.name() == 'SALE'}" class="badge bg-success">Sale</span>
                         </div>
                     </div>
                 </div>

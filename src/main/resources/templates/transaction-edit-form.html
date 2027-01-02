@@ -11,10 +11,12 @@
         <div class="page-header">
             <div>
                 <h1>Edit Transaction</h1>
-                <p class="page-subtitle">Party and type are fixed once a transaction is created.</p>
+                <p class="page-subtitle"><th:block th:if="${transaction.billNumber != null}">Bill <b th:text="${transaction.billNumber}"></b>. </th:block>Party and type are fixed once a transaction is created.</p>
             </div>
             <div class="page-actions">
                 <a th:href="@{/transactions}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+                <a th:if="${canPrint}" th:href="@{/transactions/{id}/invoice(id=${transaction.id})}" target="_blank" class="btn btn-primary">
+                    <i data-lucide="printer"></i> View and print bill</a>
             </div>
         </div>
 
@@ -227,7 +229,8 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="invoiceNumber" class="form-label">Invoice Number</label>
-                                <input type="text" class="form-control" id="invoiceNumber" th:field="*{invoiceNumber}">
+                                <input type="text" class="form-control" id="invoiceNumber" th:field="*{invoiceNumber}" maxlength="50"
+                                       th:placeholder="${transaction.type.name() == 'SALE' ? transaction.billNumber : 'Number on the bill of the supplier'}">
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -333,7 +336,7 @@
                             <i data-lucide="file-text"></i>
                             <strong th:text="${primaryBill.fileName}"></strong>
                             <small class="text-muted ms-2">
-                                <span th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(primaryBill.fileSize / 1024), ',', '')} + ' KB'"></span>
+                                <span th:text="${(primaryBill.fileSize + 1023) / 1024} + ' KB'"></span>
                                 &nbsp;•&nbsp;
                                 <span th:text="${#dates.format(primaryBill.uploadedAt, 'dd MMM yyyy')}"></span>
                             </small>
@@ -416,7 +419,7 @@
                                 <tr th:each="doc : ${supportingDocs}">
                                     <td><i data-lucide="file"></i> <span th:text="${doc.fileName}"></span></td>
                                     <td><small th:text="${doc.category ?: '-'}"></small></td>
-                                    <td><small th:text="${#strings.replace(T(java.text.DecimalFormat).getInstance().format(doc.fileSize / 1024), ',', '')} + ' KB'"></small></td>
+                                    <td><small th:text="${(doc.fileSize + 1023) / 1024} + ' KB'"></small></td>
                                     <td><small th:text="${#dates.format(doc.uploadedAt, 'dd MMM yyyy')}"></small></td>
                                     <td><small th:text="${doc.notes ?: '-'}" class="text-muted"></small></td>
                                     <td class="text-nowrap" style="text-align: right;">

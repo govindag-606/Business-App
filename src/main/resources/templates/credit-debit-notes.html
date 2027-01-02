@@ -58,7 +58,7 @@
                         <td>
                             <a th:if="${n.originalTransactionId != null}"
                                th:href="@{'/transactions/' + ${n.originalTransactionId} + '/edit'}"
-                               th:text="${'#' + n.originalTransactionId}"></a>
+                               th:text="${billNumbers[n.originalTransactionId]}"></a>
                             <span th:if="${n.originalTransactionId == null}" class="text-muted">—</span>
                         </td>
                         <td class="text-end text-nowrap" th:text="${n.quantity > 0} ? ${@inr.fmt(n.quantity)} : '—'"></td>

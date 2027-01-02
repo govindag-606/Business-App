@@ -49,11 +49,13 @@
                             <td class="fw-semibold" th:text="${payment.partyName}"></td>
                             <td class="text-muted" th:text="${payment.accountName}"></td>
                             <td>
-                                <span th:if="${payment.type.name() == 'RECEIVED'}" class="badge bg-success">Received</span>
-                                <span th:if="${payment.type.name() == 'PAID'}" class="badge bg-danger">Paid</span>
+                                <span th:if="${payment.paymentMode.name() == 'OPENING'}" class="badge bg-secondary text-nowrap"
+                                      th:text="${payment.type.name() == 'RECEIVED' ? 'We owed them' : 'They owed us'}"></span>
+                                <span th:if="${payment.paymentMode.name() != 'OPENING' and payment.type.name() == 'RECEIVED'}" class="badge bg-success">Received</span>
+                                <span th:if="${payment.paymentMode.name() != 'OPENING' and payment.type.name() == 'PAID'}" class="badge bg-danger">Paid</span>
                             </td>
                             <td class="cp-amount text-end text-nowrap" th:text="${'₹' + @inr.fmt(payment.amount)}"
-                                th:classappend="${payment.type.name() == 'RECEIVED'} ? 'text-success' : 'text-danger'"></td>
+                                th:classappend="${payment.paymentMode.name() == 'OPENING' ? 'text-muted' : payment.type.name() == 'RECEIVED' ? 'text-success' : 'text-danger'}"></td>
                             <td><span class="badge text-nowrap" th:text="${payment.paymentMode}"></span></td>
                             <td th:text="${payment.description}"></td>
                             <td class="text-muted" th:text="${payment.referenceNumber}"></td>

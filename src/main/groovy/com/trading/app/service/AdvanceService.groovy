@@ -138,7 +138,7 @@ class AdvanceService {
         journalService.post(
             VoucherType.JOURNAL,
             entryDate,
-            "Advance applied to ${transaction.invoiceNumber ?: ('#' + transaction.id)} — ${transaction.party.name}",
+            "Advance applied to ${transaction.billNumber ?: ('#' + transaction.id)} — ${transaction.party.name}",
             lines,
             null,
             ref,

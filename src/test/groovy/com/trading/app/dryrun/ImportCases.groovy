@@ -121,6 +121,14 @@ class ImportCases {
             expect review(app, paper).contains('id="addLine"'), 'the page has no button for it'
             def saved = save(app, paper, more([:])); ok saved; expect !saved.msg.contains('Left out'), "message: ${saved.msg}"; eq 3, booked().size(), 'bills'; eq riceBefore + 10 + 3, stock(r), 'rice of the read and of the added line'
         }
+        check('BI-19') {
+            ['PURCHASE', 'SALE'].each { type ->
+                newFirm(); shop(); def who = type == 'SALE' ? b : s, before = transactions.findAll()*.id, pdf = [rawPdfBytes: new byte[9], rawPdfFilename: 'bill.pdf', rawPdfContentType: 'application/pdf']
+                ok save(app, bill(app, type, who, [RICE, SUGAR], [r, g], pdf)); def rows = transactions.findAll()*.id - before, links = rows.collect { app.mvc.perform(MockMvcRequestBuilders.get("/transactions/${it}/invoice")).andReturn().response.getHeader('Location').tap { TenantContext.setUserId(app.firm) } }
+                expect rows.size() == 2 && links[0] && links.toSet().size() == 1, "${type}: both products open the same paper: ${links}"; expect page('/transactions').model.transactions.findAll { it.id in rows }.every { it.hasPrimaryBill }, "${type}: the list knows it"
+                ok save(app, bill(app, type, who, [RICE], [r])); def other = transactions.findAll()*.id.max(); expect !page('/transactions').model.transactions.find { it.id == other }.hasPrimaryBill, "${type}: another bill has no paper"
+            }
+        }
         check('BI-05') {
             shop(); def x = ok(sell(b, r, 10, 80)), paper = { bill(app, 'PURCHASE', s, [RICE], [r]) }
             no({ sell(b, r, 1.005, 80) }, 'new bill'); no({ edit(x, quantity: 9.999) }, 'changed bill'); no({ note('CREDIT', x, 1, qty: 0.001) }, 'returned goods')

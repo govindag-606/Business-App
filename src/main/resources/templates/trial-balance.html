@@ -15,7 +15,7 @@
     </div>
 
     <div class="alert" th:classappend="${tb.balanced} ? 'alert-success' : 'alert-danger'">
-        <i class="bi" th:classappend="${tb.balanced} ? 'bi-check-circle' : 'bi-exclamation-triangle'"></i>
+        <i th:attr="data-lucide=${tb.balanced ? 'check-circle' : 'alert-triangle'}"></i>
         <span th:if="${tb.balanced}">Books balance — every Dr has a matching Cr.</span>
         <span th:unless="${tb.balanced}">
             Books are off by

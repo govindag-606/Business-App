@@ -2,12 +2,14 @@ package com.trading.app.controller
 
 import com.trading.app.dto.CashPaymentForm
 import com.trading.app.entity.account.Account
+import com.trading.app.entity.account.AccountType
 import com.trading.app.entity.ledger.CashPayment
 import com.trading.app.entity.party.Party
 import com.trading.app.exception.ValidationException
 import com.trading.app.service.AccountService
 import com.trading.app.service.CashPaymentFactory
 import com.trading.app.service.CashPaymentService
+import com.trading.app.service.FirmSettingsService
 import com.trading.app.service.PartyService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -31,17 +33,20 @@ class CashPaymentController {
     private final PartyService partyService
     private final InputValidator inputValidator
     private final CashPaymentFactory cashPaymentFactory
+    private final FirmSettingsService firmSettingsService
 
     CashPaymentController(AccountService accountService,
                           CashPaymentService cashPaymentService,
                           PartyService partyService,
                           InputValidator inputValidator,
-                          CashPaymentFactory cashPaymentFactory) {
+                          CashPaymentFactory cashPaymentFactory,
+                          FirmSettingsService firmSettingsService) {
         this.accountService = accountService
         this.cashPaymentService = cashPaymentService
         this.partyService = partyService
         this.inputValidator = inputValidator
         this.cashPaymentFactory = cashPaymentFactory
+        this.firmSettingsService = firmSettingsService
     }
 
     @GetMapping("/cash-payments")
@@ -58,6 +63,7 @@ class CashPaymentController {
         model.addAttribute("accounts",        accountService.getAssetAccounts())
         model.addAttribute("selectedPartyId", partyId)
         accountService.findDefaultCashAccount().ifPresent { model.addAttribute("defaultAccountId", it.id) }
+        model.addAttribute("defaultBankId", firmSettingsService.getSettings().defaultBankAccountId)
         return "cash-payment-form"
     }
 
@@ -70,6 +76,11 @@ class CashPaymentController {
         LocalDate date = validate(form)
         Party party = partyService.getEntityById(form.partyId)
         Account account = accountService.getById(form.accountId)
+        AccountType needed = form.paymentMode == 'CASH' ? AccountType.CASH : AccountType.BANK
+        if (account.type in [AccountType.CASH, AccountType.BANK] && account.type != needed) {
+            throw new ValidationException(needed == AccountType.CASH ? "Cash goes into or out of a cash account. Pick one, or change how it was paid."
+                : "UPI, bank transfer and cheque go through a bank account. Pick one, or change how it was paid.")
+        }
         cashPaymentService.createCashPaymentWithAdvanceUpdate(
             cashPaymentFactory.build(form, party, account, date), party)
         flash.addFlashAttribute("success", "Cash payment created successfully.")

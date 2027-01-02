@@ -53,7 +53,7 @@ class PartyController {
     @GetMapping("/new")
     String newPartyForm(Model model) {
         def party = new Party()
-        party.category = com.trading.app.entity.party.PartyCategory.BUSINESS
+        party.category = com.trading.app.entity.party.PartyCategory.INDIVIDUAL
         party.type = com.trading.app.entity.party.PartyType.BUYER
         // maxTransactionAmount intentionally left NULL — user opts in to a cap explicitly.
         party.openingBalanceDate = LocalDate.now()

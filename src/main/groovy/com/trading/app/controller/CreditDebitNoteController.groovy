@@ -40,6 +40,8 @@ class CreditDebitNoteController {
             ? noteService.listAll()
             : noteService.listByType(NoteType.valueOf(type.toUpperCase()))
         model.addAttribute("notes", notes)
+        model.addAttribute("billNumbers", transactionRepository.findAllById(notes*.originalTransactionId.findAll().unique())
+            .collectEntries { [(it.id): it.billNumber ?: "#${it.id}".toString()] })
         model.addAttribute("filterType", type ?: "ALL")
         return "credit-debit-notes"
     }

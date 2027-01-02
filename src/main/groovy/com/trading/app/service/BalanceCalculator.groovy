@@ -31,6 +31,12 @@ class BalanceCalculator {
      * For BOTH: balance = saleDue - purchaseDue
      */
     void recalculatePartyBalance(Party party, List<Transaction> transactions) {
+        party.currentBalance = balanceOf(party, transactions)
+        party.lastUpdated = new Date()
+    }
+
+    /** The same figure without touching the party, for pages that only show it. */
+    BigDecimal balanceOf(Party party, List<Transaction> transactions) {
         // Defensive: derive paidAmount + dueAmount from each transaction's actual
         // paymentHistory before summing. The persisted dueAmount column can drift
         // (e.g. a transaction was inserted before its child payments were cascaded,
@@ -44,16 +50,8 @@ class BalanceCalculator {
         BigDecimal purchaseDue = unpaid(transactions, TransactionType.PURCHASE)
         BigDecimal saleDue = unpaid(transactions, TransactionType.SALE)
 
-        if (party.type == PartyType.SUPPLIER) {
-            party.currentBalance = -purchaseDue
-        } else if (party.type == PartyType.BUYER) {
-            party.currentBalance = saleDue
-        } else { // BOTH
-            party.currentBalance = saleDue - purchaseDue
-        }
-        party.currentBalance -= netCreditNotes(party.id)
-
-        party.lastUpdated = new Date()
+        BigDecimal due = party.type == PartyType.SUPPLIER ? -purchaseDue : party.type == PartyType.BUYER ? saleDue : saleDue - purchaseDue
+        return due - netCreditNotes(party.id)
     }
 
     /**

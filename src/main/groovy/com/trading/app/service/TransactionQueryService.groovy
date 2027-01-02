@@ -57,7 +57,7 @@ class TransactionQueryService {
         t.paymentHistory?.each { p -> p.account?.accountHolderName }
         t.updatePaymentState()
         def dto = new TransactionDTO(t, t.paymentHistory?.size() ?: 0)
-        dto.hasPrimaryBill = documentService.getPrimaryBill(id) != null
+        dto.hasPrimaryBill = documentService.getBillToShow(id) != null
         return dto
     }
 

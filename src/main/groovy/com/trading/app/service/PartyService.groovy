@@ -108,20 +108,14 @@ class PartyService {
     }
 
     /**
-     * Like getAllParties() but recomputes each party's currentBalance from its current
-     * transactions before returning. Use this for listing pages (/parties, dashboard)
-     * where the displayed balance must match what /transactions shows. The cached
-     * party.currentBalance field can drift if any prior write path didn't recalc
-     * (or wrote in a buggy state); this method makes that drift invisible to readers.
+     * Like getAllParties() but with each party's balance worked out from its current
+     * transactions. Use this for listing pages (/parties, dashboard) where the displayed
+     * balance must match what /transactions shows, even if the stored one drifted.
      * Cheap form-dropdown callers should keep using getAllParties().
      */
-    @Transactional
+    @Transactional(readOnly = true)
     List<PartyDTO> getAllPartiesWithRefreshedBalances() {
-        def parties = partyRepository.findAll().findAll { !it.isWalkIn }
-        parties.each { party ->
-            balanceService.recalculatePartyBalance(party.id)
-        }
-        return parties.collect { new PartyDTO(it) }
+        return partyRepository.findAll().findAll { !it.isWalkIn }.collect { balanceService.withFreshBalance(it) }
     }
 
     /**

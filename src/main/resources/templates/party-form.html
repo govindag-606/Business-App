@@ -35,11 +35,11 @@
                         </div>
                         <div class="col-md-6" th:unless="${party?.type != null and party.type.name() == 'PROPRIETOR'}">
                             <div class="mb-3">
-                                <label for="category" class="form-label">Party Category *</label>
-                                <select class="form-control" id="category" th:field="*{category}" required>
-                                    <option value="" th:selected="${party.category == null}">Select Category</option>
-                                    <option value="INDIVIDUAL" th:selected="${party.category?.toString() == 'INDIVIDUAL'}">Individual Customer (B2C)</option>
-                                    <option value="BUSINESS" th:selected="${party.category?.toString() == 'BUSINESS'}">Business Partner (B2B)</option>
+                                <label for="category" class="form-label">Does this party have a GST number? *</label>
+                                <select class="form-control" id="category" name="category" required
+                                        th:with="registered=${party.category?.toString() == 'BUSINESS' or !#strings.isEmpty(party.gstNumber)}">
+                                    <option value="INDIVIDUAL" th:selected="${!registered}">No</option>
+                                    <option value="BUSINESS" th:selected="${registered}">Yes, it is registered (B2B)</option>
                                 </select>
                             </div>
                         </div>
@@ -210,7 +210,6 @@
 
                 const isBusiness = categoryEl.value === 'BUSINESS';
                 const gstField = document.getElementById('gstNumber');
-                const contactPersonField = document.getElementById('contactPerson');
 
                 // Toggle conditional blocks (businessDetails only - address always shown)
                 const businessDetailsBlock = document.getElementById('businessDetailsBlock');
@@ -222,9 +221,6 @@
                 // Set required attributes for B2B fields
                 if (gstField) {
                     gstField.required = isBusiness;
-                }
-                if (contactPersonField) {
-                    contactPersonField.required = isBusiness;
                 }
 
                 // Clear GST field when switching to B2C (consistency: no GST for individuals)

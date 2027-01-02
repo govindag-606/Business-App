@@ -196,10 +196,10 @@
                                 <label for="invoiceNumber" class="form-label">Invoice Number</label>
                                 <input type="text" class="form-control" id="invoiceNumber" name="invoiceNumber" maxlength="50"
                                        th:placeholder="${invoiceSequencePreview != null ? 'Leave blank — will be ' + invoiceSequencePreview : 'Invoice number'}">
-                                <div class="form-text" th:if="${invoiceSequencePreview != null}">
+                                <div class="form-text" id="nextNumberHint" th:if="${invoiceSequencePreview != null}">
                                     <i data-lucide="receipt" class="icon-sm"></i>
                                     Next invoice number will be <strong th:text="${invoiceSequencePreview}">2026-27/1</strong>
-                                    (a cancelled bill keeps its number).
+                                    (a cancelled bill keeps its number). A number you type here is the one that is printed.
                                 </div>
                             </div>
                         </div>
@@ -480,6 +480,11 @@ function loadProductStock() {
                     const msg = document.getElementById('quantityMessage');
                     if (msg) msg.remove();
                 }
+                // Only a sale gets a number from the app; a purchase carries the supplier's.
+                const number = document.getElementById('invoiceNumber'), hint = document.getElementById('nextNumberHint');
+                number.dataset.sale = number.dataset.sale || number.placeholder;
+                number.placeholder = type === 'PURCHASE' ? 'Number on the bill of the supplier' : number.dataset.sale;
+                if (hint) hint.hidden = type === 'PURCHASE';
                 updateAmounts();
             }
 

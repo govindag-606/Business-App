@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Improvements · Trading App</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<div class="cover">
+  <nav class="in"><b>Trading App</b><a href="../index.html">The app explained</a><a href="../testing/index.html">What was tested</a><a href="../issues/index.html">Open issues</a><a href="index.html" aria-current="page">Improvements</a></nav>
+  <header class="in">
+    <h1>21 menu links could be 8</h1>
+    <p class="lede">Ideas to make the app easier for an owner, a shop assistant and an accountant. Nothing here is a fault and nothing here is built yet. Faults are on <a href="../issues/index.html">Open issues</a>.</p>
+  </header>
+</div>
+<main>
+<section class="in">
+  <h2>In short</h2>
+  <p>The app already holds everything a small trading firm needs, and no link is broken. What costs time is finding the way: many doors, several names for the same thing, and long forms of which four fields matter. Every idea has a number, so you can say “do I-07”.</p>
+  <div class="rules">
+    <div><h3>Fewer doors</h3><p>8 places in the menu, one “New” button on every page, and <a href="#fewer">seven screens less</a>. No figure and no report is lost.</p></div>
+    <div><h3>One name</h3><p>The menu, the title of the page and the button say the same word.</p></div>
+    <div><h3>First what is needed</h3><p>Four fields to write a bill. Everything else waits behind “More details”.</p></div>
+  </div>
+</section>
+
+<section class="in" id="fewer">
+  <h2>Fewer pages, fewer clicks</h2>
+  <p>About 51 screens become about 44. Nine pages go into another one, two are split because that saves a question on every bill. What each page shows today is still there.</p>
+  <div class="scroll"><table><thead><tr><th>Pages today</th><th>Become</th><th class="num">Today</th><th class="num">Then</th><th>Idea</th></tr></thead><tbody>
+  <tr><td>Party Ledger, Party Summary, Reconcile</td><td>One page for a party</td><td class="num">3</td><td class="num">1</td><td>I-10</td></tr>
+  <tr><td>Users, Settings, Backup</td><td>Settings, with tabs</td><td class="num">3</td><td class="num">1</td><td>I-17</td></tr>
+  <tr><td>Products, Stock</td><td>Stock</td><td class="num">2</td><td class="num">1</td><td>I-12</td></tr>
+  <tr><td>Income, Expenses</td><td>One list in Money</td><td class="num">2</td><td class="num">1</td><td>I-13</td></tr>
+  <tr><td>Add Payment</td><td>Part of the page of the bill</td><td class="num">1</td><td class="num">0</td><td>I-09</td></tr>
+  <tr><td>Daily Ledger</td><td>“Today” of Business Summary; the cash book goes to the accountant’s part</td><td class="num">1</td><td class="num">0</td><td>I-15</td></tr>
+  <tr><td>Credit / Debit Notes</td><td>“Returns” under Sales and Purchases</td><td class="num">1</td><td class="num">0</td><td>I-16</td></tr>
+  <tr><td>Transactions</td><td>Sales, Purchases</td><td class="num">1</td><td class="num">2</td><td>I-01</td></tr>
+  <tr><td>New Transaction</td><td>New sale, New purchase</td><td class="num">1</td><td class="num">2</td><td>I-08</td></tr>
+  <tr><td><b>These pages together</b></td><td></td><td class="num"><b>15</b></td><td class="num"><b>8</b></td><td></td></tr>
+  </tbody></table></div>
+  <p style="margin-top:1.8rem">And what a daily job costs, starting on Home. “Today” was counted in a browser. “Then” is counted on the drawings below and has to be measured again once built.</p>
+  <div class="scroll"><table><thead><tr><th>Job</th><th>Today</th><th>Then</th><th>What saves it</th></tr></thead><tbody>
+  <tr><td>Write a sale on credit and print it</td><td>3 clicks, 4 fields</td><td>2 clicks, 4 fields</td><td>“Save and print” (I-08)</td></tr>
+  <tr><td>Take a UPI payment from a customer</td><td>3 clicks, 3 fields</td><td>3 clicks, 2 fields</td><td>No description needed (I-13)</td></tr>
+  <tr><td>Money for one bill, paid in cash</td><td>3 clicks, 2 fields</td><td>3 clicks, 1 field</td><td>The open amount is filled in (I-09)</td></tr>
+  <tr><td>A new customer in the middle of a bill</td><td>Leave the form, save the party, begin the bill again</td><td>Type name and phone on the bill</td><td>I-08</td></tr>
+  <tr><td>A bill with five products</td><td>Five bills</td><td>One bill</td><td>Only if you need it (I-18)</td></tr>
+  <tr><td>Start the next job from any page</td><td>Back to Home or to the right list first</td><td>1 click</td><td>The “New” button (I-02)</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="in" id="menu">
+  <h2>Finding your way</h2>
+  <div class="issue"><div class="id">I-01</div><div><h3>A menu of 8 places</h3><p>Every page of today has its place in the new menu. Of eight open-source accounting and shop apps, those with the shortest menus (Akaunting, Odoo, Frappe Books) show about 7 names at the top; this app shows 21.</p>
+  <div class="scroll"><table><thead><tr><th>In the menu</th><th>What is inside</th></tr></thead><tbody>
+  <tr><td><b>Home</b></td><td>How things stand today, and buttons for the five daily jobs</td></tr>
+  <tr><td><b>Sales</b></td><td>Bills you wrote, printing them, money from customers, goods that came back</td></tr>
+  <tr><td><b>Purchases</b></td><td>Bills you got, reading them from a PDF, money to suppliers, goods you sent back</td></tr>
+  <tr><td><b>Parties</b></td><td>Who will pay you, whom you have to pay, the full account of each</td></tr>
+  <tr><td><b>Money</b></td><td>Cash and bank, expenses, other income, transfers, loans, machines, the bank statement check</td></tr>
+  <tr><td><b>Stock</b></td><td>Product, rate, GST and what is left, in one list</td></tr>
+  <tr><td><b>Reports</b></td><td>For the owner: earned, received, still open. Below, for the accountant: profit and loss, balance sheet, trial balance, day book, cash book, CSV files</td></tr>
+  <tr><td><b>Settings</b></td><td>Firm, staff, backup, closing a year, your password</td></tr>
+  </tbody></table></div>
+  <p>An owner needs Home, the counter needs Sales, Parties and Money, the accountant goes straight to Reports. “Accountant view” and the Tally names stay as they are.</p></div></div>
+  <div class="issue"><div class="id">I-02</div><div><h3>A “New” button on every page</h3><p>New sale, new purchase, receive money, pay money, add expense, add party. Today most jobs start from Home or from the right list, so each one begins with a walk back.</p></div></div>
+  <div class="issue"><div class="id">I-03</div><div><h3>The menu always shows where you are</h3><p>On 19 of 40 pages nothing in the menu is marked, mostly on forms and detail pages. Mark the place they belong to.</p></div></div>
+  <div class="issue"><div class="id">I-04</div><div><h3>Show only what the firm uses</h3><p>Loans and machines appear in Money once there is one, or when they are switched on in Settings.</p></div></div>
+</section>
+
+<section class="in" id="names">
+  <h2>One thing, one name</h2>
+  <div class="issue"><div class="id">I-05</div><div><h3>The same word everywhere</h3><p>10 of the 21 menu names differ from the title of the page they open. “Receipts / Payments” opens “Cash Payments”, whose button says “New Payment”, whose form says “Cash Payment”, and it takes UPI and cheques too.</p>
+  <div class="scroll"><table><thead><tr><th>Today</th><th>One name</th></tr></thead><tbody>
+  <tr><td>They owe, They Owe Us, Due Amount, You Will Receive</td><td><b>You will receive</b></td></tr>
+  <tr><td>We owe, I Owe, We Owe Them, You Need To Pay</td><td><b>You have to pay</b></td></tr>
+  <tr><td>Transaction, New Sale / Purchase</td><td><b>Sale</b>, <b>Purchase</b>, <b>Bill</b></td></tr>
+  <tr><td>Cash Payment, Record Payment, New Payment, Add Payment</td><td><b>Receive money</b>, <b>Pay money</b></td></tr>
+  <tr><td>Create, Update, Record, Add, Adjust</td><td><b>Save</b></td></tr>
+  <tr><td>Fixed Assets, Business Assets, New Asset</td><td><b>Machines and vehicles</b></td></tr>
+  <tr><td>Deficit 55.00, Severity WARNING</td><td><b>45 kg left, you wanted 100 kg</b></td></tr>
+  </tbody></table></div></div></div>
+  <div class="issue"><div class="id">I-06</div><div><h3>Four habits for every page</h3><p>One filled button only, for the thing most people came to do. A word beside every icon: a row on Parties has five icons without a name. One line under the title that says what happens here. The next step offered after saving.</p></div></div>
+</section>
+
+<section class="in" id="screens">
+  <h2>Screens</h2>
+  <p>The pictures are drawings in the colours of the app, with invented figures.</p>
+  <div class="issue"><div class="id">I-07</div><div><h3>Home answers four questions</h3><p>How much money is there, who will pay, whom to pay, what was earned. Below that, only what needs you today. The page of today is 2.3 screens long with 35 links; cash and stock are there twice and the dues of parties three times. What goes from Home stays on Parties, Stock and Reports.</p><img class="shot" src="../assets/idea-home.png" width="1116" height="743" loading="lazy" alt="Drawing of Home: five buttons, four figures, a short list of what needs attention, the latest bills"></div></div>
+  <div class="issue"><div class="id">I-08</div><div><h3>Sale and purchase, each with its own short form</h3><p>The form shows 19 fields; 4 of them have to be filled. Show those four, the payment and the total on one screen. Date, discount, due date, transport and files go under “More details”. Two forms also mean nobody has to pick a type. A new customer is typed right there, without leaving the bill.</p><img class="shot" src="../assets/idea-new-sale.png" width="1116" height="696" loading="lazy" alt="Drawing of the new sale form: customer, one line with product, quantity and rate, money received now, Save and Save and print"></div></div>
+  <div class="issue"><div class="id">I-09</div><div><h3>A saved bill opens to be read</h3><p>A click on a bill should show the bill, with Print, Receive money and Goods returned. Changing it is a button of its own. Today the click opens the edit form, which looks as if something had to be done. Adding a payment happens on this page, with the open amount filled in.</p></div></div>
+  <div class="issue"><div class="id">I-10</div><div><h3>One page for a party</h3><p>Ledger, Summary and Reconcile are three pages today, and no link leads to the third. Together they make one page: the figure on top, where it comes from, and the whole account below, with “Receive money” at hand.</p><img class="shot" src="../assets/idea-party.png" width="1608" height="840" loading="lazy" alt="Drawing of a party page: what you will receive, tabs for the full account and unpaid bills, and the list of events"></div></div>
+  <div class="issue"><div class="id">I-11</div><div><h3>A short list of parties, a short form for a new one</h3><p>List: name, phone, kind, balance, and a filter “You will receive / You have to pay”; the name opens the party. Form: name, phone, customer or supplier. An old balance is entered with two buttons, “You will receive” and “You have to pay”, in place of plus and minus.</p></div></div>
+  <div class="issue"><div class="id">I-12</div><div><h3>Products and stock in one list</h3><p>Both pages list the same products. One list can show the name, what is left, its average cost and value, and a mark when it runs low.</p></div></div>
+  <div class="issue"><div class="id">I-13</div><div><h3>One door for money</h3><p>There are seven forms for writing down money, and you have to know which one is right before you begin. Ask one question instead, “Did money come in or go out?”, and open the right form. The seven forms stay. One list then shows cash and bank with everything that moved, filtered as you like.</p><img class="shot" src="../assets/idea-money.png" width="1608" height="927" loading="lazy" alt="Drawing of the Money page: money came in or went out, where it came from, balances of cash and bank, latest movements"></div></div>
+  <div class="issue"><div class="id">I-14</div><div><h3>Money from customers under Sales, money to suppliers under Purchases</h3><p>Six of the apps looked at keep it there, so a new user looks there first. It stays in Money as well.</p></div></div>
+  <div class="issue"><div class="id">I-15</div><div><h3>All reports behind one door</h3><p>Business Summary is the clearest page of the app and should open first. Its “Today” already has the profit and stock of the Daily Ledger. Profit and loss, balance sheet, trial balance, day book and cash book follow under “For your accountant”.</p></div></div>
+  <div class="issue"><div class="id">I-16</div><div><h3>Goods returned, from the bill itself</h3><p>A credit or debit note always belongs to a bill. Start it there with one button and list the notes as “Returns” under Sales and Purchases.</p></div></div>
+  <div class="issue"><div class="id">I-17</div><div><h3>Settings in one place</h3><p>Firm, staff and backup as tabs of one page, with a link to change your own password.</p></div></div>
+</section>
+
+<section class="in" id="order">
+  <h2>In which order</h2>
+  <div class="scroll"><table><thead><tr><th>Step</th><th>Ideas</th><th>What it touches</th></tr></thead><tbody>
+  <tr><td><b>1. Menu and names</b></td><td>I-01 to I-06</td><td>Mostly page templates. Little risk, and the largest gain</td></tr>
+  <tr><td><b>2. Bills</b></td><td>I-08, I-09, I-14, I-16</td><td>Forms and lists; the books stay as they are</td></tr>
+  <tr><td><b>3. Parties and money</b></td><td>I-10, I-11, I-13</td><td>More work; the payment tests have to run</td></tr>
+  <tr><td><b>4. The rest</b></td><td>I-07, I-12, I-15, I-17</td><td>Pages put together, no new logic</td></tr>
+  </tbody></table></div>
+  <p style="margin-top:1.4rem">Before step 2, let two or three people who do not know the app do four jobs on it: a sale, a payment, an expense, and “how much does this customer owe?”. That shows more than any review.</p>
+</section>
+
+<section class="in" id="later">
+  <h2>For the owner to decide</h2>
+  <div class="issue"><div class="id">I-18</div><div><h3>Several products on one bill</h3><p>The PDF import takes them and keeps one row per product. The bill form takes one. Joining the rows would give one line in the list, one print and one payment for the whole bill. It touches numbering, rounding and payments.</p><p class="ask">Advice: wait until you really get or write such bills. The four sample bills of the firm have one product each.</p></div></div>
+  <div class="issue"><div class="id">I-19</div><div><h3>“Is this for a bill?” on the payment form</h3><p>An optional line to pick a bill. Left empty, the money clears old dues first and the rest becomes an advance, as you decided.</p><p class="ask">Advice: yes.</p></div></div>
+  <div class="issue"><div class="id">I-20</div><div><h3>Hindi labels</h3><p class="ask">Advice: after I-05. One name for one thing makes the translation easy.</p></div></div>
+  <h3>Left out on purpose</h3>
+  <p>A separate till screen, quotations, sales orders, several warehouses, loyalty points, plugins. They are how such apps become heavy.</p>
+</section>
+
+<section class="in" id="how">
+  <h2>How this was found</h2>
+  <p>On 2 January 2027, on a demo firm: a crawler followed 1,307 links over 47 pages, 40 pages were looked at on a laptop screen of 1366 pixels and 8 on a phone, and the daily jobs were done in a browser. The same day the structure of eight open-source apps was compared: Akaunting, Bigcapital, ERPNext, Frappe Books, InvoiceShelf, NexoPOS, Odoo and Open Source POS, and the help pages of Vyapar, myBillBook and Tally were read.</p>
+  <p>Not looked at: the pages of the admin, the app as a viewer or editor sees it, and the page that checks an imported bill. No real user has tried the drawings.</p>
+</section>
+</main>
+<footer class="in"><p>An idea that is built moves from this page to “Fixed lately” on <a href="../issues/index.html">Open issues</a>.</p></footer>
+</body>
+</html>

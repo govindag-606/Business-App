@@ -163,7 +163,7 @@ class CashPaymentService {
         boolean neededInAll = (uses.sum { it.amount } ?: 0.0G) > (others.sum { it.amount } ?: 0.0G)
         if (neededInAll || advanceBalanceCalculator.usedOnABill(payment, party, payments, all)) {
             throw new ValidationException(
-                "This payment is already used as advance on ${bills.collect { it.invoiceNumber ?: '#' + it.id }.join(', ')}. " +
+                "This payment is already used as advance on ${bills.collect { it.billNumber ?: '#' + it.id }.join(', ')}. " +
                 "Delete the advance from the bill first, then delete this payment.")
         }
     }

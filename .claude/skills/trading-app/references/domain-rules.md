@@ -29,6 +29,7 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 - Before changing a party's balance, lock it: `PartyRepository.findByIdForUpdate` (PESSIMISTIC_WRITE). Used in AdvanceService, PaymentService, TransactionService, PartyReconciliationService, PartyBalanceService, PartyService. `CashPaymentService` gets the party from its caller.
 - Transaction type (SALE/PURCHASE) and party cannot change on edit (owner: expected).
 - Only one CASH account is allowed (owner: intentional). Payments, expenses etc. cannot be booked against a LIABILITY (loan) account; money to/from a loan goes through Loan Received / Loan Repaid (`LoanService`).
+- How it was paid decides the account, on party payments and on payments added to a saved bill (money typed while entering a bill goes to the picked account but is labelled CASH, NEW57): CASH → the cash account, ONLINE / BANK_TRANSFER / CHEQUE → a bank account; the form preselects the default bank of Firm Settings.
 
 ## Financial year
 - FY is fixed 1 April – 31 March (`util/FinancialYears`; settings field is read-only text). `FirmSettings.financialYearStart` is informational only.
@@ -40,6 +41,8 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 
 ## Invoice numbers
 - `InvoiceSequenceService.nextForFinancialYear` uses a persistent `InvoiceCounter` per firm + FY. Owner decision: never reuse a number after delete; gaps are fine.
+- The number shown and printed is `Transaction.getBillNumber()`: the typed one, else FY/sequence for a sale, none for a purchase without the supplier's number. A sale number typed on the form is refused (import: same party refused, other party only a warning) when a live sale of that year has it or when it looks like FY/sequence (`TransactionValidator.validateSaleNumber`, not for imports).
+- An imported bill with several products is one row per product; only the first row holds the PDF, the others find it by party, type, number, year and customer (`DocumentService.getBillToShow`).
 
 ## Bill import (PDF → draft → review → commit)
 - Needs the firm's GSTIN in Firm Settings (else `IllegalStateException`).

@@ -215,6 +215,12 @@ class DocumentService {
         return hits ? hits[0] : null
     }
 
+    /** What "View invoice" opens: the bill attached to this row, else the one on another row of the same imported bill. */
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    Document getBillToShow(Long transactionId) {
+        return getPrimaryBill(transactionId) ?: documentRepository.findBillsOfSameNumber(transactionId).find()
+    }
+
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     List<Document> getSupportingDocs(Long transactionId) {
         return documentRepository.findByTransactionId(transactionId)
@@ -224,7 +230,7 @@ class DocumentService {
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     Set<Long> findTxnIdsWithPrimaryBill(Collection<Long> ids) {
         if (!ids) return Collections.emptySet()
-        return documentRepository.findTxnIdsWithPrimaryBill(ids as List) as Set
+        return (documentRepository.findTxnIdsWithPrimaryBill(ids as List) + documentRepository.findTxnIdsSharingABill()) as Set
     }
 
     byte[] downloadDocument(Long documentId) {

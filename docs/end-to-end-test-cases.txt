@@ -44,6 +44,8 @@ PA-11  Blank name, bad phone, bad GSTIN.    Success: each refused.
 PA-12  Party limit 1,000.                   Success: bill, bill edit and cash payment above it refused; exactly 1,000 accepted.
 PA-13  Create a PROPRIETOR by hand.         Success: refused.
 PA-14  Sell to a supplier / buy from a buyer.   Success: refused.
+PA-15  A buyer with an old due and an unpaid bill.   Success: one and the same total in the search, on Parties and on Home; opening these
+       pages changes nothing.
 
 B. PRODUCTS AND STOCK
 PR-01  Create without opening stock.        Success: quantity 0, no voucher.
@@ -83,6 +85,8 @@ TX-20  Bill numbering.                      Success: 1, 2, 3 without reuse.
 TX-22  Pay the amount printed on a rounded bill.   Success: nothing is left due; round-off has its own ledger; a 40-paise bill and the
        supplier's figure on a purchase are not rounded.
 TX-24  Import a sale with paise.            Success: keeps the amount of the real bill until quantity, rate or discount is changed.
+TX-25  Number of a bill: given by the app, typed, none on a purchase.   Success: the same on list, bill, print and CSV; a typed number is
+       refused when another sale of the year has it or when it looks like the app's own.
 TX-21  Buy at 10, sell, buy at 20, sell.    Success: cost of each sale uses the average cost at that time.
 
 D. CHANGING A BILL
@@ -151,6 +155,7 @@ CP-11  Future date, zero, negative, above 1 crore.      Success: each refused.
 CP-13  Use an advance on a day before it came: on a new bill, later on the bill, by moving the bill.   Success: refused; accepted from the day it came.
 CP-14  Use an advance that was paid back since; delete the receipt a bill was paid from, when as much came later, or
        came before and was paid back.   Success: refused.
+CP-15  UPI, bank transfer or cheque with the cash account; cash with a bank account.   Success: refused; the page picks the fitting account.
 CP-12  Both-type party: advance used, then money paid to them, then the used advance is taken back.   Success: one balance, not two.
 
 G. ACCOUNTS, TRANSFERS, LOANS, BANK STATEMENT
@@ -286,6 +291,8 @@ RP-13  Print an imported sale with paise, and a sale saved before the rounding w
        second prints rounded, like the paper the customer already has.
 RP-14  Business Summary after a bill with odd paise, paid at once.   Success: the whole amount is money received; the rounding is a gain or a
        cost, with the right sign.
+RP-15  Small things on the pages: date of a new expense, kind of a new party, type on Add Payment, print button of a saved bill, opening
+       balance in the receipts list.   Success: filled in or shown right; no page loads a file from the internet.
 RP-09  Names like Peter D'Souza or with script in them, on every page.      Success: shown as plain text, never run.
 RP-10  Export the bill list with a To-date at the end of the year.          Success: downloads the bills shown.
 RP-08  Admin check "records against vouchers" after edits and deletes.     Success: no gap shown, since there is none.
@@ -367,6 +374,7 @@ BI-16  The bill writes a product in another way, in another size, or not at all 
        only suggested; every product can be searched and picked; 2 NOS are not saved as 2 KG without a tick.
 BI-17  A bill in MT for a product kept in KG, and a line with a discount / enter both by hand.   Success: same books; 1.5 MT is never saved as 1.5 KG.
 BI-18  Add a line that was not read.       Success: saved with the others; without product or quantity it is refused and called “Line 3 (added by you)”.
+BI-19  View the paper of a bill with two products.   Success: either row opens the one PDF; another bill does not.
 
 NOT IN THE DRY RUN (covered elsewhere or by hand)
   Reading real bill PDFs              BillTextParserTest, SampleInvoicesParseTest, BillImportServiceTest

@@ -24,7 +24,7 @@ class TransactionExportService {
                 money(t.quantity), t.productUnit, money(t.rate), money(t.discountAmount),
                 money((t.amount ?: 0.0G) - (t.gstAmount ?: 0.0G) - (t.roundOff ?: 0.0G)), money(t.gstAmount), money(t.roundOff),
                 money(t.amount), money(t.paidAmount), money(t.dueAmount), t.paymentHistory?.size() ?: 0,
-                t.invoiceNumber, t.vehicleNumber, t.remarks, t.cancelled ? "Yes" : "")
+                t.billNumber, t.vehicleNumber, t.remarks, t.cancelled ? "Yes" : "")
         }
         return sb.toString()
     }

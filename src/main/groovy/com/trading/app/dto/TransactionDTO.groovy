@@ -32,6 +32,7 @@ class TransactionDTO implements Serializable {
     BigDecimal paidAmount
     BigDecimal dueAmount
     String invoiceNumber
+    String billNumber          // what every page and the print show, see Transaction.getBillNumber
     String vehicleNumber
     String shippingAddress
     String dispatchFrom
@@ -48,7 +49,7 @@ class TransactionDTO implements Serializable {
     Long fySequence
     List<PaymentHistoryDTO> paymentHistory = []
 
-    /** True when a PRIMARY_BILL document is attached — View Invoice will serve that PDF. */
+    /** True when this row, or another row of the same bill, has a PRIMARY_BILL document — View Invoice will serve that PDF. */
     boolean hasPrimaryBill = false
 
     TransactionDTO(Transaction txn, Integer paymentCount = 0) {
@@ -74,6 +75,7 @@ class TransactionDTO implements Serializable {
         this.paidAmount = txn.paidAmount
         this.dueAmount = txn.dueAmount
         this.invoiceNumber = txn.invoiceNumber
+        this.billNumber = txn.billNumber
         this.vehicleNumber = txn.vehicleNumber
         this.shippingAddress = txn.shippingAddress
         this.dispatchFrom = txn.dispatchFrom

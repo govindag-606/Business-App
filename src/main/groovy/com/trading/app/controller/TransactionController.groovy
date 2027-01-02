@@ -170,7 +170,7 @@ class TransactionController {
             ewayBillNumber  : ewayBillNumber?.trim() ?: null,
             initialPayment  : paidAmount ?: 0.0,
             type            : transactionType,
-            invoiceNumber   : invoiceNumber,
+            invoiceNumber   : invoiceNumber?.trim() ?: null,
             vehicleNumber   : vehicleNumber,
             remarks         : remarks,
             shippingAddress : shippingAddress?.trim() ?: null,
@@ -181,6 +181,7 @@ class TransactionController {
 
         inputValidator.validateTransaction(transaction)
         validateInvoiceTerms(transaction)
+        transactionValidator.validateSaleNumber(transaction)
         transactionValidator.validateInitialPayment(paidAmount, 0.0)
         transaction.applyProductGst()
         transaction.calculateAmount()
@@ -271,6 +272,7 @@ class TransactionController {
         model.addAttribute("initialAccountId",  initialAccountId)
         model.addAttribute("initialPaymentId",  initialPayment?.id)
         model.addAttribute("primaryBill",       primaryBill)
+        model.addAttribute("canPrint",          transactionService.getById(id).isInvoiceViewable())
         model.addAttribute("supportingDocs",    supportingDocs)
         model.addAttribute("savedAddresses",    savedAddressRepository.findAllByOrderByLabelAsc())
         return "transaction-edit-form"
@@ -326,7 +328,7 @@ class TransactionController {
         transactionDetails.ewayBillNumber = form.ewayBillNumber?.trim() ?: null
         transactionDetails.party = newParty
         transactionDetails.product = productService.getById(form.productId)
-        transactionDetails.invoiceNumber = form.invoiceNumber
+        transactionDetails.invoiceNumber = form.invoiceNumber?.trim() ?: null
         transactionDetails.vehicleNumber = form.vehicleNumber
         transactionDetails.remarks = form.remarks
         transactionDetails.shippingAddress = form.shippingAddress?.trim() ?: null
@@ -335,6 +337,7 @@ class TransactionController {
         transactionDetails.customerPhone = resolvedCustomerPhone
         inputValidator.validateTransaction(transactionDetails)
         validateInvoiceTerms(transactionDetails)
+        transactionValidator.validateSaleNumber(transactionDetails, existing)
         if (form.initialAmount != null) {
             inputValidator.validateAmount(form.initialAmount, true)
         }
@@ -365,7 +368,7 @@ class TransactionController {
 
         // If a bill PDF/image was uploaded (via import or manual attach), THAT is the invoice.
         // Serve it directly; the app-generated template is only a fallback for SALE B2C with no bill.
-        def primaryBill = documentService.getPrimaryBill(id)
+        def primaryBill = documentService.getBillToShow(id)
         if (primaryBill) {
             return org.springframework.http.ResponseEntity
                 .status(org.springframework.http.HttpStatus.FOUND)
@@ -434,13 +437,9 @@ class TransactionController {
         model.addAttribute("firm", firm)
         model.addAttribute("bankAccount", bankAccount)
         model.addAttribute("copyLabels", COPY_LABELS)
-        // Sequential invoice number — stamped at create via InvoiceSequenceService.
-        // Legacy rows (pre-fySequence) fall back to the current total count.
-        def invoiceSequence = transaction.fySequence ?: transactionService.countTransactionsForUser()
         model.addAttribute("invoice", [
-            // Sequential invoice number: FY-label/sequence (e.g. 2026-27/1)
-            // FY stored at creation (1 April – 31 March); computed only for rows saved before that field existed.
-            invoiceNumber: "${transaction.financialYear ?: financialYearService.calculateFinancialYear(transaction.transactionDate.toLocalDate())}/${invoiceSequence}",
+            // Rows saved before sequences existed fall back to the current total count.
+            invoiceNumber: transaction.billNumber ?: "${transaction.financialYear ?: financialYearService.calculateFinancialYear(transaction.transactionDate.toLocalDate())}/${transactionService.countTransactionsForUser()}",
             placeOfSupply: (firm.stateCode && firm.state) ? "${firm.stateCode}-${firm.state}" : null,
             buyerType: isB2B ? 'B2B' : 'B2C',
             amountInWords: AmountInWords.amountInWords(grandRounded),
