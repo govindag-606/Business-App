@@ -16,8 +16,8 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
-| NEW45 | The official HSN/SAC list is in the app: the HSN field of a product searches it by code or words, and a code has 4, 6 or 8 digits (PR-11, HsnListTest) | @@ |
-| NEW44 | Bill import: long units below the quantity, "Qty. + Free" headings and "10 + 2" are read, KM-77 and km-77 are one bill (BillLayoutsTest, BI-14) | @@ |
+| NEW45 | The official HSN/SAC list is in the app: the HSN field of a product searches it by code or words, and a code has 4, 6 or 8 digits (PR-11, HsnListTest) | a1becea |
+| NEW44 | Bill import: long units below the quantity, "Qty. + Free" headings and "10 + 2" are read, KM-77 and km-77 are one bill (BillLayoutsTest, BI-14) | a1becea |
 | NEW42 | Bills of most layouts are read by the place of the words, all pages, with unit, discount and rate per 10 KG; the product is found by its name and can be searched (BillLayoutsTest, BI-15 to BI-17) | ec3fd2a |
 | NEW38 | The payment typed at import goes over the ticked lines from the top; rows about payments and totals are never goods (BI-13 to BI-15) | ec3fd2a |
 | NEW35 | The bill edit page warns when the GST of the bill is not the product's rate of today; owner's decision 2027-01-02: GST stays from the product (TE-25) | ec3fd2a |
