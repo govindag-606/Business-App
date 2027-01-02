@@ -8,12 +8,13 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW25 | ACCOUNTANT: GST share on credit/debit notes; a note after 30 November (sec. 34) is saved with a warning, not refused (CN-21); the last note carries any GST-rate correction made between notes | CreditDebitNoteService |
 | NEW26 | ACCOUNTANT: GST Input under "Duties & Taxes", "Round Off" ledger, invoice copy labels | util/LedgerGroup, invoice template |
 | NEW41 | OWNER: scanned or photographed bills are not read, and the QR code of an e-invoice is not used; both need a new library (QR via ZXing approved 2027-01-02, needs a sample signed e-invoice PDF; OCR still open) | BillImportService |
-| NEW43 | Import: a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken (both need a sample bill; owner has none) | BillTable, BillLineItems |
+| NEW43 | Import: of a product name over two rows only the row with the figures is taken (needs a sample bill; owner has none) | BillLineItems |
 | NEW50 | PARTIAL: bank statement check, rare — a file without a balance column in which most rows have a comma in the text is read one column off (needs the failing sample CSV); the two page messages are now shown | BankStatementParser.parse |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW43 (Hindi heading) | A goods table headed in Hindi (क्रम/विवरण/एचएसएन/मात्रा/दर/राशि...) is recognised and read; ROLES + headingWords + HINDI word set in BillTable, additive so English is unchanged (BillTableHindiTest) | after b9e1b68 |
 | NEW39 | Backups stream to a temp file on disk instead of being built whole in RAM; scheduler moves it, downloads stream it (zipDirectoryToFile) | after 7f808bc |
 | NEW50 (messages) | Reconciliation page names the between-files entries (4ab7b12) and now says only the first 200 open lines get entries to pick | after 7f808bc |
 | NEW57 | First payment on a bill takes its mode from the account (bank = transfer, not cash); dead mode-keyed getters made mode-independent | after f367614 |

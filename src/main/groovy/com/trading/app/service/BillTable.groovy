@@ -11,33 +11,37 @@ class BillTable {
 
     enum Role { SERIAL, CODE, NAME, HSN, QTY, OTHER_QTY, FREE, UNIT, RATE, RATE_WITH_GST, MRP, PER, DISCOUNT, GST, GST_AMOUNT, TAXABLE, AMOUNT, TOTAL, OTHER }
 
-    // First match wins, so the closer wording stands first.
+    // First match wins, so the closer wording stands first. Hindi (Devanagari) headings are added as extra
+    // alternatives so an all-Hindi goods table is read too; they never alter how an English heading matches.
     private static final Map<Pattern, Role> ROLES = [
-        (~/(?i)\bhsn|\bsac\b/)                                                                          : Role.HSN,
-        (~/(?i)\b(?:description|particulars?)\b/)                                                          : Role.NAME,
-        (~/(?i)\bmrp\b|m\.r\.p/)                                                                        : Role.MRP,
+        (~/(?i)\bhsn|\bsac\b|एचएसएन|एच\W*एस\W*एन|एसएसी/)                                                 : Role.HSN,
+        (~/(?i)\b(?:description|particulars?)\b|विवरण|वस्तु|सामान|सेवा/)                                       : Role.NAME,
+        (~/(?i)\bmrp\b|m\.r\.p|एमआरपी/)                                                                 : Role.MRP,
         (~/(?i)\b(?:item|material|product|part|batch|lot|sku|bar)\W*(?:code|no|number)\b|\b(?:batch|lot|exp|mfg|expiry)\b/): Role.CODE,
-        (~/(?i)^\W*(?:s|sr|sl|si|serial)\b\W*(?:no|n|number)?\W*$|^\W*(?:no\W*|#|s\W?no\W*)$/)             : Role.SERIAL,
-        (~/(?i)\btaxable|assessable/)                                                                   : Role.TAXABLE,
+        (~/(?i)^\W*(?:s|sr|sl|si|serial)\b\W*(?:no|n|number)?\W*$|^\W*(?:no\W*|#|s\W?no\W*)$|क्रम|क्रमांक/)      : Role.SERIAL,
+        (~/(?i)\btaxable|assessable|करयोग्य|कर\s*योग्य/)                                                   : Role.TAXABLE,
         (~/(?i)\b(?:qty|quantity|billed)\b\W*(?:[+&\/(]|incl\w*)\W*(?:incl\w*\W*)?(?:free|sch(?:eme)?)\b(?!\W*dis)/) : Role.QTY,
-        (~/(?i)\bdis(?:c(?:ount)?)?\b|\bsch(?:eme)?\b|\bless\b|\bc\.?d\b/)                                 : Role.DISCOUNT,
+        (~/(?i)\bdis(?:c(?:ount)?)?\b|\bsch(?:eme)?\b|\bless\b|\bc\.?d\b|छूट|बट्टा/)                           : Role.DISCOUNT,
         (~/(?i)\b(?:rate|price)\b.*\b(?:incl|with\s+(?:tax|gst))/)                                       : Role.RATE_WITH_GST,
         (~/(?i)\b(?:[csiu]t?gst|gst|tax|cess|central|state|integrated)\b.*\b(?:amt|amount|rs|value)\b/)     : Role.GST_AMOUNT,
-        (~/(?i)\b(?:[csiu]t?gst|gst|tax|cess)\b/)                                                        : Role.GST,
+        (~/(?i)\b(?:[csiu]t?gst|gst|tax|cess)\b|जीएसटी|सीजीएसटी|एसजीएसटी|आईजीएसटी|कर/)                      : Role.GST,
         (~/(?i)^\W*free\b|\bfree\W*$/)                                                                 : Role.FREE,
         (~/(?i)\b(?:bags?|pack(?:s|ing|ages?)?|pkgs?|box(?:es)?|alt|gross|shipped|actual|cases?|tare)\b.*\b(?:qty|quantity|wt|weight|nos?)\b|^\W*(?:nos?\W*(?:of\W*)?)?(?:bags?|pkgs?|packages|boxes|cases|cartons?|drums?|tins?)\W*$/): Role.OTHER_QTY,
-        (~/(?i)\b(?:rate|price)\b/)                                                                      : Role.RATE,
-        (~/(?i)\b(?:qty|quantity|weight|wt|wgt|qnty)\b/)                                                     : Role.QTY,
+        (~/(?i)\b(?:rate|price)\b|दर|भाव/)                                                               : Role.RATE,
+        (~/(?i)\b(?:qty|quantity|weight|wt|wgt|qnty)\b|मात्रा/)                                               : Role.QTY,
         (~/(?i)^\W*per\W*$/)                                                                            : Role.PER,
-        (~/(?i)^\W*(?:units?|uom|uqc)\W*$/)                                                              : Role.UNIT,
-        (~/(?i)\btotal\b|\bnet\s*(?:amt|amount|value)\b/)                                                 : Role.TOTAL,
-        (~/(?i)\b(?:amt|amount|value)\b/)                                                                : Role.AMOUNT,
-        (~/(?i)\b(?:desc|goods|items?|products?|commodity|material|name|details)\b/): Role.NAME
+        (~/(?i)^\W*(?:units?|uom|uqc)\W*$|इकाई|यूनिट/)                                                    : Role.UNIT,
+        (~/(?i)\btotal\b|\bnet\s*(?:amt|amount|value)\b|कुल/)                                              : Role.TOTAL,
+        (~/(?i)\b(?:amt|amount|value)\b|राशि|रकम|मूल्य|कीमत/)                                                : Role.AMOUNT,
+        (~/(?i)\b(?:desc|goods|items?|products?|commodity|material|name|details)\b|माल|नाम/): Role.NAME
     ]
     private static final Set<String> WORDS = ("s sr sl si serial no nos number item items description desc particular particulars product products goods service services commodity material " +
         "code hsn sac batch lot qty qnty quantity weight wt wgt net nett gross billed shipped actual free bag bags pcs pkg pkgs packages pack packing box boxes case cases alt unit units uom uqc rate price " +
         "per mrp disc discount dis cd sch scheme less taxable assessable value amount amt total tax gst cgst sgst igst utgst cess central state integrated rs inr in of and the incl inclusive excl " +
         "exclusive before after with without kg kgs mt qtl ltr name details exp mfg expiry basic tare size grade brand type m r p c d").split(" ") as Set
+    // Hindi (Devanagari) heading words, so a goods table headed in Hindi is recognised as a heading.
+    private static final Set<String> HINDI = ("क्रम क्रमांक क्र संख्या सं विवरण माल वस्तु वस्तुओं सामान नाम सेवा सेवाओं मात्रा इकाई यूनिट दर भाव मूल्य राशि रकम कीमत कुल योग योग्य करयोग्य कर " +
+        "छूट बट्टा एचएसएन एसएसी एच एस एन जीएसटी सीजीएसटी एसजीएसटी आईजीएसटी एमआरपी मद का के की व एवं और").split(" ") as Set
     private static final Pattern JOINED = ~/(?i)^(?:taxable|assessable|total|net|tax|[csiu]?gst|disc\w*|unit|basic|bag|item|material|hsn|product|sl|sr|s|bill(?:ed)?|description|name|of)\W* (?:value|amount|amt|rate|price|no|code|name|qty|of|goods|services?)\W*$|^\S+ (?:[(%&\/]\S*|of|goods)$/
 
     static class Column { Role role; Word at }
@@ -78,8 +82,8 @@ class BillTable {
 
     private static boolean headingWords(Row row) {
         if (row.words.any { it.text =~ /\d{3}|\d\.\d/ }) return false
-        def parts = row.words.collect { it.text.toLowerCase().split(/[^a-z]+/).findAll() }.findAll()
-        return parts && parts.count { all -> all.every { it in WORDS } } * 2 >= parts.size()
+        def parts = row.words.collect { it.text.toLowerCase().split(/[^a-z\p{InDevanagari}]+/).findAll() }.findAll()
+        return parts && parts.count { all -> all.every { it in WORDS || it in HINDI } } * 2 >= parts.size()
     }
 
     private static List<Column> columnsOf(List<Row> heading) {
