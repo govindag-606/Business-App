@@ -198,5 +198,16 @@
         inOurUnit(row);
         row.addEventListener('input', recon); row.addEventListener('change', recon);
     });
+    // spare lines wait hidden at the end, for goods that were not read
+    const addLine = document.getElementById('addLine'), spare = () => rows.find(function (row) { return row.hidden; });
+    addLine.addEventListener('click', function () {
+        const row = spare();
+        row.hidden = false;
+        part(row, 'take').checked = true;
+        addLine.hidden = !spare();
+        recon();
+        part(row, 'qty').focus();
+    });
+    addLine.hidden = !spare();
     recon();
 })();

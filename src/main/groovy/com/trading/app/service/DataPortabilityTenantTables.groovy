@@ -24,7 +24,7 @@ class DataPortabilityTenantTables {
         [name: 'CASH_PAYMENT',                fks: ['PARTY_ID': 'PARTY', 'ACCOUNT_ID': 'ACCOUNT']],
         [name: 'PAYMENT_HISTORY',             fks: ['TRANSACTION_ID': 'TRANSACTION', 'ACCOUNT_ID': 'ACCOUNT']],
         [name: 'EXPENSE',                     fks: ['ACCOUNT_ID': 'ACCOUNT']],
-        [name: 'TRANSACTION_RECONCILIATION',  fks: ['TRANSACTION_ID': 'TRANSACTION', 'MATCHED_PAYMENT_ID': 'PAYMENT_HISTORY']],
+        [name: 'TRANSACTION_RECONCILIATION',  fks: ['ACCOUNT_ID': 'ACCOUNT']],
         [name: 'CREDIT_DEBIT_NOTE',           fks: ['PARTY_ID': 'PARTY'], softFks: ['ORIGINAL_TRANSACTION_ID': 'TRANSACTION'], optional: true],
         [name: 'DOCUMENT',                    fks: ['PARTY_ID': 'PARTY', 'TRANSACTION_ID': 'TRANSACTION']],
         [name: 'JOURNAL_ENTRY',               fks: [:], optional: true],
@@ -37,7 +37,7 @@ class DataPortabilityTenantTables {
         [name: 'PERMISSION_AUDIT',            fks: ['TARGET_USER_ID': 'APP_USER', 'CHANGED_BY_USER_ID': 'APP_USER'], optional: true]
     ]
 
-    /** JOURNAL_ENTRY.SOURCE_REF is "<kind>:<id>[:suffix]"; which table each kind's id belongs to. */
+    /** JOURNAL_ENTRY.SOURCE_REF and TRANSACTION_RECONCILIATION.MATCHED_REF are "<kind>:<id>[:suffix]"; which table each kind's id belongs to. */
     static final Map<String, String> SOURCE_REF_TABLES = [
         accountOpening: 'ACCOUNT', loanRepay: 'ACCOUNT', loanReceive: 'ACCOUNT', accountTransfer: 'ACCOUNT_TRANSFER',
         transaction: 'TRANSACTION', advance: 'TRANSACTION', cogs: 'TRANSACTION', inventoryIn: 'TRANSACTION',

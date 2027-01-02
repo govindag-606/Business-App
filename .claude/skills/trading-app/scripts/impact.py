@@ -34,7 +34,7 @@ RULES = [
     (r'^BillCancellation', 'CA CN', ''),
     (r'^Bill(Import|Commit|Text|Line|Name|Draft)|^bill-import', 'BI EQ-05 EQ-14 EQ-15 CA-07', 'BillImportServiceTest BillTextParserTest SampleInvoicesParseTest'),
     (r'^Account(Service|Controller|Transfer)|^account|^transfer|^Loan|^loan', 'AC TR LN', 'DuplicateAccountNumberTest'),
-    (r'^(BankStatement|Reconciliation|TransactionReconciliation)|^reconciliation', 'BR', ''),
+    (r'^(BankStatement|Reconciliation)|^reconciliation', 'BR', 'BankStatementParserTest'),
     (r'^(Expense|expense)', 'EX', ''), (r'^(Income|income)', 'IN', ''), (r'^(Asset|asset)', 'AS', 'AssetValueAtTest'),
     (r'^(Ledger(Report|Group|Csv)|Statement|Report|DailyLedger|Dashboard|Search|JournalReconciliation|Csv|Inr)|^(balance-sheet|pnl|trial|day-book|daily|dashboard|reports|search)', 'RP EQ', 'OwnerAndAccountantViewTest JournalServiceTest'),
     (r'^FinancialYear', 'FY ST', 'FinancialYearCloseTest FinancialYearsTest'),

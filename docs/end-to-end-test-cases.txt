@@ -184,11 +184,19 @@ LN-12  Lower, delete or move a loan that is already repaid; raise a repayment ab
        Success: each refused.
 LN-13  Correct an entry there and back; delete it and enter it again.   Success: accepted, shown once.
 LN-14  Two people at the same moment swap the loans of two entries.   Success: both are saved.
-BR-01  Import a bank statement; mark its line matched, unmatched, ambiguous, overridden.   Success: the paid bill is found by itself; the books never move.
-BR-02  Match a line of one bill to a payment of another bill (tampered).   Success: refused.
-BR-03  Delete a payment that is matched to a statement line.   Success: NEVER-HAPPENED; the line is open again.
-BR-04  Remove that payment by editing the bill instead.        Success: RIGHT-FIRST-TIME; the line is open again.
-BR-05  Import a file that is no bank statement.                Success: refused.
+BR-01  Read a bank statement; set its line aside, pick its entry by hand, have it looked for again.   Success: the paid bill is found by itself; the books never move.
+BR-02  Pick an entry with another amount or direction, or one that another line has; do it as another firm.   Success: refused.
+BR-03  Delete a payment that the bank shows.           Success: NEVER-HAPPENED; the line is only in the bank.
+BR-04  Remove that payment by editing the bill instead.        Success: RIGHT-FIRST-TIME; the line is only in the bank.
+BR-05  A file that is no bank statement; no account picked; the cash account.   Success: refused, nothing kept.
+BR-06  A statement with part payment, loan, instalment, asset, expense, income, transfer, receipt and payment without a bill.
+       Success: each is found; a bank charge nobody entered and an expense the bank does not show are told, each on its side.
+BR-07  Correct the amount of an expense of ten days ago.       Success: the line of that day is found, though the new voucher carries today's date.
+BR-08  Read the same file twice, then a longer one; take out the last file.   Success: no line twice; only the last file goes.
+BR-09  Three equal entries, two equal lines.    Success: two found, the third is only in the books.
+BR-10  A cheque that clears after 30 days; back up and restore.   Success: not guessed, offered to pick; the choice is still there after the restore.
+BR-11  One bank line for payments of three bills of one party; for entries of two parties.   Success: the first is found by itself; the second is ticked by hand, and only when the sum is right.
+BR-12  Statements of some months, with a gap between them.    Success: entries in the gap are not called missing at the bank, but the page tells how many there are.
 
 H. EXPENSES AND OTHER INCOME
 EX-01  One expense of each kind.            Success: each in its own ledger; owner's drawing is not an expense.
@@ -216,10 +224,11 @@ AS-01  Buy from bank.                       Success: bank down, Fixed Assets up,
 AS-02  Record one with no account.          Success: owner's capital up.
 AS-03  Correct the cost.                    Success: RIGHT-FIRST-TIME.
 AS-04  Delete.                              Success: NEVER-HAPPENED.
-AS-05  Record depreciation twice in a month.            Success: posted once.
+AS-05  Post depreciation of an asset bought six months ago, twice.   Success: this month and the six before it, each once.
 AS-06  Sell at a gain, at a loss, and scrap for nothing.  Success: nothing of that asset is left in Fixed Assets; gain or loss in profit.
-AS-07  Sell twice; change the cost after selling.       Success: refused.
+AS-07  Sell twice, or on a day to come; change the cost after selling.       Success: refused.
 AS-08  Bought from, or sold into, a loan or internal ledger (tampered).   Success: refused.
+AS-09  Post depreciation when the year of purchase is closed; of an asset that is used up.   Success: only months of open years; never more than it cost.
 
 J. CREDIT AND DEBIT NOTES
 CN-01  Credit note for a customer.          Success: what they owe falls by the same amount on Parties, Party Summary, Dashboard and Balance Sheet.
@@ -357,6 +366,7 @@ BI-15  Upload a PDF with three products, totals, and rows about UPI, cheque, adv
 BI-16  The bill writes a product in another way, in another size, or not at all like ours.    Success: same product found; another size or name is
        only suggested; every product can be searched and picked; 2 NOS are not saved as 2 KG without a tick.
 BI-17  A bill in MT for a product kept in KG, and a line with a discount / enter both by hand.   Success: same books; 1.5 MT is never saved as 1.5 KG.
+BI-18  Add a line that was not read.       Success: saved with the others; without product or quantity it is refused and called “Line 3 (added by you)”.
 
 NOT IN THE DRY RUN (covered elsewhere or by hand)
   Reading real bill PDFs              BillTextParserTest, SampleInvoicesParseTest, BillImportServiceTest

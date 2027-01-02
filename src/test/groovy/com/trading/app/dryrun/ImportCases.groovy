@@ -111,9 +111,15 @@ class ImportCases {
             no({ told = save(app, paper) }, 'sugar without a product'); expect told.msg?.contains('Line 2 (White Sugar)'), "message: ${told.msg}"
             no({ save(app, bill(app, 'PURCHASE', s, [RICE, SUGAR], [r, g]), ['1.quantity': null]) }, 'no quantity'); no({ save(app, bill(app, 'PURCHASE', s, [RICE, SUGAR], [r, g]), ['1.rate': 0]) }, 'no rate')
             no({ save(app, paper, ['0.take': null, '1.take': null]) }, 'every line unticked'); no({ save(app, paper, ['1.productId': 999999999L]) }, 'a product that does not exist')
-            no({ save(app, paper, ['1.productId': g, '2.take': true, '2.productId': r, '2.quantity': 1, '2.rate': 1]) }, 'a line the bill does not have')
+            no({ save(app, paper, ['1.productId': g, '7.take': true, '7.productId': r, '7.quantity': 1, '7.rate': 1]) }, 'more lines than the page has')
             def saved = save(app, paper, ['1.take': null]); ok saved; expect saved.msg.contains('Line 2 (White Sugar)'), "left out without a word: ${saved.msg}"; eq 1, booked().size(), 'bills'
             ok save(app, bill(app, 'PURCHASE', s, [RICE, SUGAR], [r, null]), ['0.take': null, '1.productId': g]); eq 140, stock(g), 'only the second line, product picked by hand'
+        }
+        check('BI-18') {
+            shop(); def paper = bill(app, 'PURCHASE', s, [RICE, SUGAR], [r, g]), told = null, riceBefore = stock(r), more = { Map change -> [take: true, productId: r, quantity: 3, rate: 20].plus(change).collectEntries { k, v -> ["2.${k}".toString(), v] } }
+            no({ told = save(app, paper, more(productId: null)) }, 'an added line without a product'); expect told.msg?.contains('Line 3 (added by you)'), "message: ${told.msg}"; no({ save(app, paper, more(quantity: null)) }, 'without a quantity')
+            expect review(app, paper).contains('id="addLine"'), 'the page has no button for it'
+            def saved = save(app, paper, more([:])); ok saved; expect !saved.msg.contains('Left out'), "message: ${saved.msg}"; eq 3, booked().size(), 'bills'; eq riceBefore + 10 + 3, stock(r), 'rice of the read and of the added line'
         }
         check('BI-05') {
             shop(); def x = ok(sell(b, r, 10, 80)), paper = { bill(app, 'PURCHASE', s, [RICE], [r]) }
@@ -125,7 +131,7 @@ class ImportCases {
         check('BI-06') {
             shop(); def paper = bill(app, 'PURCHASE', s, [RICE, SUGAR_MISREAD], [r, g]), text = review(app, paper)
             expect([0, 1].every { i -> ['take', 'productId', 'quantity', 'rate'].every { text.contains("name=\"lines[${i}].${it}\"") } }, 'a line cannot be corrected on the page')
-            expect !text.contains('one line'), 'the page still says one line'; eq 1, text.count('line-right"'), 'asked to confirm only the doubtful line'; eq 1, text.count('line-right d-none"'), 'the other line, until it is changed'
+            expect !text.contains('one line'), 'the page still says one line'; eq 1, text.count('line-right"'), 'asked to confirm only the doubtful line'; eq 1 + 5, text.count('line-right d-none"'), 'the other line, until it is changed, and the spare ones'
             def flash = app.mvc.perform(MockMvcRequestBuilders.post('/transactions/import-bill/dry/commit').session(paper).param('direction', 'PURCHASE').param('verified', 'true').param('invoiceNumber', 'TYPED-1')
                 .param('lines[0].take', 'true').param('lines[0].productId', "$r").param('lines[0].quantity', '7').param('lines[0].rate', '61.25')
                 .param('lines[1].take', 'true').param('lines[1].productId', "$g").param('lines[1].quantity', 'abc')).andReturn().flashMap

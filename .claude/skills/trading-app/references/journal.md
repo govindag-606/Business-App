@@ -42,7 +42,7 @@ User-made accounts: `AccountType` CASH/BANK/LIABILITY(loan)/LEDGER.
 | Account transfer (CONTRA) | `AccountTransferService.postJournalForTransfer` (CASH/BANK only; LIABILITY rejected) | to-account | from-account |
 | Loan EMI / repayment | `LoanService.repay` (journal only, no business row) | loan (principal) + Interest Paid | bank |
 | Loan received / drawdown (RECEIPT) | `LoanService.receive` (journal only, no business row) | bank | loan |
-| Asset buy / depreciation / disposal | `AssetService.postJournalForAssetCreate` / `recordDepreciationForCurrentMonth` (POST `/assets/record-depreciation`, manual) / `dispose` | Fixed Assets / Depreciation / bank + Loss | paid-from (else Capital) / Fixed Assets / Fixed Assets + Gain |
+| Asset buy / depreciation / disposal | `AssetService.postJournalForAssetCreate` / `recordDepreciation` (POST `/assets/record-depreciation`, button on the Assets page; also every earlier month that is missing, dated at its end, the present one today; not in closed years) / `dispose` | Fixed Assets / Depreciation / bank + Loss | paid-from (else Capital) / Fixed Assets / Fixed Assets + Gain |
 | Year-end close | `FinancialYearService.postClosingJournals` | Income accounts (+Capital if loss); Capital for drawings | Expense accounts (+Capital if profit); Drawings |
 
 Received-side / given-side account = `PartyLedgerAccountService.advanceBalanceAccount(party, receivedSide)`: SUPPLIER received → own ledger, BUYER given → own ledger, else Customer / Supplier Advances.

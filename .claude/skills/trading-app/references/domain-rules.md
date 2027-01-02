@@ -51,6 +51,13 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 - Commit (`BillCommitService`): all ticked lines or nothing; a line whose quantity × rate is more than ₹1 off the printed amount before GST is refused unless "These figures are right" is ticked, whatever was typed. GST is the product's rate; the printed rate is only compared. The payment goes over the ticked lines from the top, each in full before the next, never more than they come to; it is only what the user types, the PDF's own payment rows are ignored. The PDF goes with the first ticked line. A quantity in another unit than the product's is refused unless ticked as right (the form says which unit its figures are in; the page turns MT into KG by itself). A rate with more than 2 decimals is rounded up and the difference goes off as discount. The same number, party and direction in the same financial year is refused, whatever was read. Amount from before of a new party: a customer owes it, a supplier is owed it, dated with the bill.
 - Quantity, rate and discount have at most 2 decimals everywhere (`InputValidator.validateTwoDecimals`).
 
+## Bank statement check
+- One line of the bank is one entry of that bank account in the journal: same amount, same direction, at most 3 days apart; the same day goes first. Then all entries of one party on one day together (one payment for several bills). Later than that (a cheque), or several entries of other days or parties, is only offered, up to 90 days. Found pairs are worked out at every look, never stored; a corrected voucher counts on the day of its record.
+- A file without signs or Dr/Cr leaves the direction open; then the amount alone decides. Days stand before months (30/04/2026); a file with the month first is refused, a row with more cells than the heading (or than most rows) is left out and told. Entries on days between two files more than a week apart are only counted.
+
+## Depreciation
+- Cost × rate / 12 a month, full month for the month of purchase, posted by hand with one button: every missing month of an open year, dated at its end; the present month is dated today. If the accountant books it elsewhere, the button must not be used as well.
+
 ## Validation
 - Backend `InputValidator` is the source of truth; forms mirror it with plain HTML5 attributes (required, min, max, pattern, minlength, maxlength, step) — no heavy JS. Plan: `docs/VALIDATION_MASTER_PLAN.md`.
 - Phone: exactly 10 digits starting 6-9, optional `+91` with space/dash: `^(\+91[\s\-]?)?[6-9]\d{9}$` (InputValidator, party-form, firm-settings-form).

@@ -26,7 +26,7 @@ Template name usually equals the route noun (`/parties/new` → `party-form.html
 | CreditDebitNoteController | `/credit-debit-notes` | GET list, `/new`; POST create |
 | ReportController | `/reports` | GET |
 | DailyLedgerController | | GET `/daily-ledger`, `/daily-ledger/export` |
-| ReconciliationController | `/reconciliation` | GET, `/import`; POST `/import`, `/{id}/match`, `/{id}/unmatched`, `/{id}/ambiguous`, `/{id}/override` |
+| ReconciliationController | `/reconciliation` | GET `?account=`; POST `/import`, `/remove-last`, `/{id}/match`, `/{id}/aside`, `/{id}/reopen` |
 | SearchController | `/search` | GET |
 | DocumentController | `/documents` | POST `/upload`, `/{id}/delete`; GET `/{id}/view`, `/{id}/download` |
 | SettingsController | `/settings` | GET; POST (firm settings); POST `/close-fy` (close a financial year) |

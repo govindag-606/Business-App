@@ -127,7 +127,7 @@ class BillCommitService {
     }
 
     private List<Integer> linesToSave(BillDraftDTO draft, BillImportForm form) {
-        if (form.lines.size() > Math.max(draft.lines.size(), 1)) throw new ValidationException("This page does not fit the bill. Upload the bill again.")
+        if (form.lines.size() > BillImportForm.mostLines(draft)) throw new ValidationException("This page does not fit the bill. Upload the bill again.")
         List<Integer> taken = form.lines.findIndexValues { it.take }*.intValue()
         if (!taken) throw new ValidationException("Tick at least one line to save.")
         taken.each { i -> naming(draft, i) { checkLine(form.lines[i], draft.lines[i]) } }
@@ -154,14 +154,14 @@ class BillCommitService {
             ". Enter quantity and rate in ${product.unit}, and tick 'These figures are right'.")
     }
 
-    private static String nameOf(BillDraftDTO draft, int i) { "Line ${i + 1} (${draft.lines[i].rawName ?: 'no name'})" }
+    private static String nameOf(BillDraftDTO draft, int i) { "Line ${i + 1} (${i < draft.lines.size() ? draft.lines[i].rawName ?: 'no name' : 'added by you'})" }
 
     /** Puts the name of the line in front of a refusal. */
     private static <T> T naming(BillDraftDTO draft, int i, Closure<T> work) {
         try {
             return work.call()
         } catch (ValidationException e) {
-            throw draft.lines[i] ? new ValidationException("${nameOf(draft, i)}: ${e.message}", e) : e
+            throw draft.lines ? new ValidationException("${nameOf(draft, i)}: ${e.message}", e) : e
         }
     }
 

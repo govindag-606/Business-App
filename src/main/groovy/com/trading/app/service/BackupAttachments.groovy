@@ -77,6 +77,9 @@ class BackupAttachments {
         return paths.values().count { existingFile(it) == null }
     }
 
+    /** How many documents have no file on the disk, so that no backup can hold it. */
+    static int missing(Long firmId, Statement s) { documentPaths(s, firmId).values().count { existingFile(it) == null } as int }
+
     /** A path from a backup as it may be stored: one outside the documents folder only keeps its file name. */
     static String safePath(String path) {
         return !path || isSafe(path) ? path : missingPath(path)

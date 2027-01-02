@@ -86,8 +86,8 @@ class AssetController {
     @PostMapping("/assets/record-depreciation")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String recordDepreciation(RedirectAttributes redirect) {
-        int posted = assetService.recordDepreciationForCurrentMonth()
-        redirect.addFlashAttribute("success", "Depreciation posted for ${posted} asset(s) this month.")
+        int posted = assetService.recordDepreciation()
+        redirect.addFlashAttribute("success", posted ? "Depreciation posted: ${posted} month${posted == 1 ? '' : 's'}, over all assets." as String : "All depreciation up to this month is posted already.")
         return "redirect:/assets"
     }
 

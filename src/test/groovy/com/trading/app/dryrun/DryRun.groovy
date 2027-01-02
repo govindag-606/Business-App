@@ -46,7 +46,7 @@ class DryRun {
     @Autowired AssetRepository assets
     @Autowired CreditDebitNoteRepository notes
     @Autowired JournalEntryRepository journal
-    @Autowired TransactionReconciliationRepository statementLines
+    @Autowired BankStatementLineRepository statementLines
     @Autowired AccountService accountService
     @Autowired LedgerReportService ledger
     @Autowired StatementService statements
@@ -181,7 +181,11 @@ class DryRun {
 
     // ── sending forms ────────────────────────────────────────────────────────
 
-    Map upload(String url, byte[] file) { answer(multipart(url).file(new MockMultipartFile('file', 'upload.bin', 'application/octet-stream', file))) }
+    Map upload(String url, byte[] file, Map params = [:]) {
+        def request = multipart(url).file(new MockMultipartFile('file', 'upload.bin', 'application/octet-stream', file))
+        params.each { k, v -> if (v != null) request.param(k as String, v.toString()) }
+        return answer(request)
+    }
     /** Sends JSON; the reply carries either the saved data or an error text. */
     Map sendJson(String url, Map body) {
         def r = perform(httpPost(url).contentType('application/json').accept('application/json').content(new ObjectMapper().writeValueAsString(body))).response

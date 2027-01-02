@@ -11,6 +11,9 @@
             <h1>Business Assets</h1>
         </div>
         <div class="page-actions">
+            <form th:if="${canEdit and !rows.?[asset.depreciationRatePercent != null and asset.disposedOn == null].isEmpty()}" method="post" th:action="@{/assets/record-depreciation}">
+                <button type="submit" class="btn btn-outline-secondary" title="Posts this month and every earlier month that is missing">Post depreciation</button>
+            </form>
             <a th:if="${canEdit}" th:href="@{/assets/new}" class="btn btn-primary">
                 <i data-lucide="plus"></i> Record Asset
             </a>

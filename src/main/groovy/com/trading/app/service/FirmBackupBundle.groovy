@@ -276,8 +276,8 @@ class FirmBackupBundle {
                         } else if (softFks.containsKey(colName) && rawVal) {
                             // Plain id column, no DB FK: remap when the row is in the bundle, else keep.
                             bound = remap[softFks[colName]]?.get(Long.valueOf(rawVal)) ?: rawVal
-                        } else if (table == 'JOURNAL_ENTRY' && colName == 'SOURCE_REF' && rawVal) {
-                            bound = DataPortabilityTenantTables.remapSourceRef(rawVal, remap)
+                        } else if (rawVal && (table == 'JOURNAL_ENTRY' && colName == 'SOURCE_REF' || colName == 'MATCHED_REF')) {
+                            bound = rawVal.split(',').collect { String ref -> DataPortabilityTenantTables.remapSourceRef(ref, remap) }.join(',')
                         } else if (table == 'DOCUMENT' && colName == 'STORAGE_PATH') {
                             bound = BackupAttachments.safePath(rawVal)
                         } else {

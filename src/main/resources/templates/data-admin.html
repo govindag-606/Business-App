@@ -16,6 +16,10 @@
         </div>
     </div>
 
+    <div class="alert alert-warning" th:if="${missingFiles != null and missingFiles > 0}">
+        <span>Attached files that are no longer on this computer: <strong th:text="${missingFiles}"></strong>. A backup made now cannot hold them. An older backup may still have them, so keep it.</span>
+    </div>
+
     <div class="row g-4">
         <div class="col-md-6">
             <div class="card h-100">

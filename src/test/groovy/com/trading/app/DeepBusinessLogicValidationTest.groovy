@@ -40,7 +40,7 @@ class DeepBusinessLogicValidationTest {
     @Autowired AccountRepository accountRepository
     @Autowired ProductRepository productRepository
     @Autowired FirmSettingsRepository firmSettingsRepository
-    @Autowired TransactionReconciliationRepository transactionReconciliationRepository
+    @Autowired BankStatementLineRepository bankStatementLineRepository
     @Autowired DocumentRepository documentRepository
     @Autowired ExpenseRepository expenseRepository
     @Autowired InventoryRepository inventoryRepository

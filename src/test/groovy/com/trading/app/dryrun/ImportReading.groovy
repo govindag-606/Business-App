@@ -51,7 +51,7 @@ class ImportReading {
                 row(3, 'Mustard Oil 5 Ltr', '1514', '5%', 2, 'NOS', '700.00', '', '1,400.00'), row(4, 'Vanaspati', '1511', '5%', 1, 'KG', '100.00', '', '100.00'), row('', 'Grand Total', '', '', '', '', '', '', '3,675.00')])
             def draft = page.getAttribute('billDraft_dry'); expect draft.lines*.productId == [soya, soya, null, null], "products: ${draft.lines*.matchedProductName}"
             expect draft.lines[2].suggestedIds[0] == small && draft.lines[3].suggestedIds == [crude], "suggested: ${draft.lines*.suggestedIds}"
-            def text = review(app, page); eq 4, text.count('data-search='), 'searchable lists'; eq 12, text.count('data-name="') - 4, 'every product in every list'
+            def text = review(app, page); eq 4 + 5, text.count('data-search='), 'searchable lists, with those of the spare lines'; eq 3 * (4 + 5), text.count('data-name="') - 4, 'every product in every list'
             no({ save(app, page) }, 'two lines without a product'); no({ save(app, page, ['2.productId': small, '3.productId': crude]) }, '2 NOS as 2 KG'); ok save(app, page, ['2.productId': small, '2.right': true, '3.productId': crude]); eq 20, stock(soya), 'soya from both names'; eq 2, stock(small), 'picked by hand'
         }
         def metal = { s = ok(party('Krishna Mills', 'SUPPLIER', 0, [gstNumber: '27AAPFU0939F1ZV'])); ours(); r = ok(product('Palm Oil', 5, 0, 0, [hsnCode: '1511'])); g = ok(product('Sugar', 5, 0, 0, [hsnCode: '1701'])) }

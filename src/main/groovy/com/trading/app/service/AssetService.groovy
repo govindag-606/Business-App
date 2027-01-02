@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
+import java.time.YearMonth
 
 @Service
 @Transactional
@@ -101,38 +102,44 @@ class AssetService {
         )
     }
 
-    // Phase 4b: post this-month's straight-line depreciation for every held asset
-    // with a depreciation rate. Idempotent per asset+month via sourceRef "assetDep:ID:YYYY-MM".
+    // Posts straight-line depreciation for every held asset with a rate: this month and each earlier one nobody
+    // recorded, on the last day of that month, so the books are those of an owner who pressed the button every month.
+    // A month of a closed year stays as it is. Once per asset and month via sourceRef "assetDep:ID:YYYY-MM".
     //
-    //   monthly amount = cost × rate% / 12
+    //   monthly amount = cost × rate% / 12, never more than what is left of the cost
     //   Dr Depreciation (EXPENSE) / Cr Fixed Assets (ASSET)
-    //
-    // ponytail: single on-demand button. Add a @Scheduled job once users forget to click.
-    int recordDepreciationForCurrentMonth() {
+    /** @return the number of months posted, over all assets */
+    int recordDepreciation() {
         LocalDate today = LocalDate.now()
-        String tag = String.format("%04d-%02d", today.year, today.monthValue)
         Account fixedAssets = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Fixed Assets")
         Account depExpense  = accountRepository.findFirstByIsSystemTrueAndAccountHolderName("Depreciation")
         if (fixedAssets == null || depExpense == null) return 0
 
+        accountRepository.findByIdForUpdate(fixedAssets.id)      // the button pressed twice at once
         int posted = 0
         getAll().each { Asset a ->
             if (a.depreciationRatePercent == null || a.depreciationRatePercent <= 0.0G) return
-            if (a.disposedOn != null && !today.isBefore(a.disposedOn)) return
+            if (a.disposedOn != null) return
             if (a.acquiredOn != null && today.isBefore(a.acquiredOn)) return
-            String ref = "assetDep:${a.id}:${tag}" as String
-            if (!journalEntryRepositorySafeFindBySourceRef(ref).isEmpty()) return
             BigDecimal monthly = a.cost.multiply(a.depreciationRatePercent)
                                         .divide(new BigDecimal("1200"), 2, java.math.RoundingMode.HALF_UP)
-            if (monthly.signum() <= 0) return
-            journalService.post(
-                VoucherType.JOURNAL, today,
-                "Depreciation ${tag}: ${a.name}",
-                [ journalService.debit (depExpense,  monthly),
-                  journalService.credit(fixedAssets, monthly) ],
-                null, ref, null
-            )
-            posted++
+            BigDecimal left = journalLineRepository.sumForAsset(fixedAssets.id, "asset:${a.id}" as String, "assetDep:${a.id}:" as String)
+            Set<String> done = journalService.journalEntryRepository.findBySourceRefStartingWith("assetDep:${a.id}:" as String)*.sourceRef as Set
+            for (YearMonth month = YearMonth.from(a.acquiredOn ?: today); !month.isAfter(YearMonth.from(today)); month = month.plusMonths(1)) {
+                LocalDate date = [month.atEndOfMonth(), today].min()
+                String ref = "assetDep:${a.id}:${month}" as String
+                BigDecimal amount = [monthly, left].min()
+                if (ref in done || amount.signum() <= 0 || financialYearService.isClosed(financialYearService.calculateFinancialYear(date))) continue
+                journalService.post(
+                    VoucherType.JOURNAL, date,
+                    "Depreciation ${month}: ${a.name}",
+                    [ journalService.debit (depExpense,  amount),
+                      journalService.credit(fixedAssets, amount) ],
+                    null, ref, null
+                )
+                left -= amount
+                posted++
+            }
         }
         return posted
     }
@@ -223,6 +230,7 @@ class AssetService {
     Asset dispose(Long id, LocalDate disposedOn, BigDecimal proceeds, Long bankAccountId) {
         def asset = getById(id)
         if (disposedOn == null) throw new ValidationException("Disposal date is required.")
+        if (disposedOn.isAfter(LocalDate.now())) throw new ValidationException("Disposal date cannot be in the future.")
         if (asset.disposedOn != null) {
             throw new ValidationException("Asset '${asset.name}' is already marked disposed on ${asset.disposedOn}.")
         }

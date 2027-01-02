@@ -83,7 +83,8 @@ class BillImportController {
             return "redirect:/transactions/import-bill"
         }
         model.addAttribute("draft", draft)
-        if (!model.containsAttribute("form")) model.addAttribute("form", BillImportForm.of(draft))   // after a refusal: what was typed
+        def form = (model.getAttribute("form") ?: BillImportForm.of(draft)) as BillImportForm        // after a refusal: what was typed
+        model.addAttribute("form", form.withSpares(draft))
         model.addAttribute("allProducts", productService.getAllProducts())
         model.addAttribute("accounts", accountService.getAssetAccounts())
         model.addAttribute("units", [spellings: UnitOfMeasure.SPELLINGS, kinds: UnitOfMeasure.KINDS])

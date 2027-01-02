@@ -25,7 +25,7 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | Bill cancelled / cannot be cancelled | `BillCancellationService` | `transaction-edit-form.html` |
 | Credit / debit note, returned goods | `CreditDebitNoteService` | `InventoryService.recalculate`, `credit-debit-note-form.html` |
 | Expense / income / asset | `ExpenseService`, `IncomeService`, `AssetService` | their forms |
-| Bank statement reconciliation | `BankStatementParser`, `ReconciliationService` | `static/js/reconciliation.js`, `reconciliation*.html` |
+| Bank statement check: a line not found, or found wrongly | `ReconciliationService.overview` (pairs lines with `JournalLineRepository.findLiveMoves`), `BankStatementParser` (headings, dates, direction) | `reconciliation.html` |
 | Backup / restore / CSV export-import | `BackupSchedulerService` (hourly `runIfDue`), `DataPortabilityService` (files: `FirmBackupBundle`, `FullBackupBundle`, attached files: `BackupAttachments`), `BackupVersionService` | `AdminController`, `BackupController`, `backup.html`, `data-admin.html` |
 | Login, users, wrong firm's data visible / missing | `config/SecurityConfig`, `security/SignedInUserFilter` (login, role and rights read again on every request), `security/TenantInterceptor`, `CurrentTenantResolver` | `UserService`, `AdminUserController` — security-sensitive, flag for review |
 | Access control (roles / capabilities / audit) | `security/Roles`, `security/Capabilities`, `service/UserDetailsServiceImpl` (grants `ROLE_*` + `CAP_*`) | `controller/FirmUserController`, `service/FirmUserService`, `service/PermissionAuditService`, `entity/UserCapability`, `entity/PermissionAudit` |

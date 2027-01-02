@@ -51,7 +51,7 @@ Backups carry their schema version (full: `flyway_schema_history` table; firm: `
 | Money | `PaymentHistory` (payments against a transaction; `PaymentMode` CASH/CHEQUE/ONLINE/BANK_TRANSFER/OPENING/ADVANCE), `CashPayment` (party-level RECEIVED/PAID, advances, opening), `Account` (`AccountType` CASH/BANK/LIABILITY/LEDGER, `AccountCategory`), `AccountTransfer` |
 | Ledger | `JournalEntry` (`VoucherType` SALE/PURCHASE/RECEIPT/PAYMENT/CONTRA/JOURNAL), `JournalLine` (Dr/Cr per account) |
 | Other books | `Expense` (`ExpenseCategory`), `Income` (`IncomeCategory`), `Asset`; expense and income have reference_number, remarks |
-| Bank recon | `TransactionReconciliation` (`ReconciliationStatus` PENDING/MATCHED/UNMATCHED/AMBIGUOUS/MANUAL_OVERRIDE) |
+| Bank statement | `BankStatementLine` (table `transaction_reconciliation`, V16): account, date, amount, `moneyIn`, text; `status` holds only what a person decided: MATCHED with `matchedRef` = `source_ref` of the vouchers (comma between them), UNMATCHED = set aside, else PENDING |
 | Files | `Document` (`DocumentKind` PRIMARY_BILL/SUPPORTING) |
 `MoneyMovement` is a shared non-entity helper type.
 

@@ -45,6 +45,8 @@ class BackupController {
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String firmBackupPage(Model model) {
         model.addAttribute("firmSettings", firmSettingsService.getSettings())
+        def me = currentFirmUser()
+        if (me?.firmId) model.addAttribute("missingFiles", dataPortability.missingFiles(me.firmId))
         return "backup"
     }
 

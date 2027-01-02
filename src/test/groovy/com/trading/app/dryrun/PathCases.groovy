@@ -123,7 +123,7 @@ class PathCases {
                 "/transactions/${i.sale}/edit", "/transactions/${i.sale}/add-payment", "/transactions/${i.sale}/invoice", "/expenses/${i.expense}/edit", "/income/${i.income}/edit",
                 "/assets/${i.asset}/edit", "/accounts/${bank}/edit", "/account-ledger/${bank}"]*.toString()
             opens(app, urls); messageOnce(app, urls.findAll { !it.endsWith('/invoice') } + ['/firm/users', '/firm/users/new', "/firm/users/${owner}/edit".toString(), '/me/change-password',
-                '/backup', '/reconciliation', '/reconciliation/import', '/transactions/import-bill'])      // the invoice is a print page
+                '/backup', '/reconciliation', '/transactions/import-bill'])      // the invoice is a print page
             messageOnce(app, ['/transactions/import-bill/dry/review'], billDraft('SALE', i.b))
             com.trading.app.security.TenantContext.clear(); signIn('admin', ['ROLE_ADMIN'])
             messageOnce(app, ['/admin/firms', '/admin/firms/new', "/admin/firms/${firm}/users", "/admin/firms/${firm}/users/new", "/admin/firms/${firm}/users/${owner}/edit", "/admin/users/${owner}/change-password",

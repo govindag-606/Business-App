@@ -58,6 +58,7 @@ class AdminController {
         // copies: the listed maps are cached by the scheduler service
         model.addAttribute("autoBackups", backupSchedulerService.listAutoBackups()
             .collect { it + [size: formatSize(it.sizeBytes as long)] })
+        model.addAttribute("missingFiles", dataPortabilityService.missingFiles(null))
         return "data-admin"
     }
 

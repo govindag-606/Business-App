@@ -11,6 +11,18 @@ import java.time.LocalDate
 @Repository
 interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
 
+    // [source ref, text, signed amount, day] of everything that moved this account, without what was cancelled since.
+    // The day is that of the record: the voucher of a corrected one carries the day of the correction.
+    @Query("""
+        SELECT je.sourceRef, je.narration, jl.debit - jl.credit, COALESCE((SELECT MIN(f.entryDate) FROM JournalEntry f WHERE f.sourceRef = je.sourceRef), je.entryDate)
+          FROM JournalLine jl JOIN jl.journalEntry je
+         WHERE jl.account.id = :accountId
+           AND (je.sourceRef IS NULL OR (je.sourceRef NOT LIKE 'reverse:%' AND je.sourceRef NOT LIKE 'accountOpening:%'))
+           AND NOT EXISTS (SELECT 1 FROM JournalEntry r WHERE r.sourceRef = CONCAT('reverse:entry:', CAST(je.id AS string)))
+         ORDER BY je.entryDate, je.id
+    """)
+    List<Object[]> findLiveMoves(@Param("accountId") Long accountId)
+
     // Running balance for one account between dates: sum(debit - credit).
     // Caller interprets sign by Account.category (asset/expense natural Dr, others natural Cr).
     @Query("""

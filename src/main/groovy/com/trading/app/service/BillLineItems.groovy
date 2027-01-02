@@ -77,7 +77,8 @@ class BillLineItems {
             List<Word> words = withFree(row.words, table)
             String serial = words.size() > 1 && SERIAL.matcher(words[0].text).matches() && (table == null || table.roleOf(words[0]) == Role.SERIAL || !table.has(Role.SERIAL) && !(table.roleOf(words[0]) in [Role.QTY, Role.OTHER_QTY])) ? words[0].text.replaceAll(/\D/, "") : null
             // "7 Up": without a column for it, a number that does not go on belongs to the name.
-            if (serial && table && !table.has(Role.SERIAL) && words[1].x1 - words[0].x2 <= words[0].size && (serial as int) != ((out && out[-1].serial ? out[-1].serial : '0') as int) + 1) serial = null
+            boolean numbered = serial && table && !table.has(Role.SERIAL) && words[1].x1 - words[0].x2 <= words[0].size && (serial as int) != ((out && out[-1].serial ? out[-1].serial : '0') as int) + 1
+            if (numbered) serial = null
             if (serial) words = words.drop(1)
             Word hsn = hsnOf(words, table)
             if (hsn == null && table == null) continue
@@ -85,7 +86,7 @@ class BillLineItems {
             List<Word> name = withoutFigures(table?.has(Role.NAME) ? words.findAll { !it.is(hsn) && table.inName(it) } : words.takeWhile { !it.is(hsn) }, table)
             List<Figure> figures = figuresOf(words.findAll { w -> !w.is(hsn) && !name.any { it.is(w) } }, table)
             String title = name ? name*.text.join(" ").trim() : ""
-            boolean named = title.replaceAll(/[^\p{L}]/, "").length() >= (table != null && hsn != null ? 2 : 3)
+            boolean named = title.replaceAll(/[^\p{L}]/, "").length() >= (table != null && (hsn != null || numbered) ? 2 : 3)
             if (!figures.any { !it.percent && (it.money || table != null) } || (!named && (serial == null || table == null))) continue
 
             unitsByHeading(figures, words, table)

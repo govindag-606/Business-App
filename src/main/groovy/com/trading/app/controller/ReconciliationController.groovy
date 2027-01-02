@@ -1,128 +1,81 @@
 package com.trading.app.controller
 
 import com.trading.app.exception.ValidationException
-import com.trading.app.entity.*
-import com.trading.app.entity.account.*
-import com.trading.app.entity.party.*
-import com.trading.app.entity.ledger.*
-import com.trading.app.service.BankStatementParser
-import com.trading.app.service.BankStatementRecord
 import com.trading.app.service.ReconciliationService
-import com.trading.app.service.TransactionService
 import com.trading.app.util.InputValidator
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
-import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import org.springframework.web.multipart.MultipartFile
-import java.time.LocalDate
+import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
+/** Bank statement check: reads the statement of one bank account and shows what only the bank or only the books have. */
 @Controller
 @RequestMapping("/reconciliation")
 class ReconciliationController {
 
-    private static final Logger log = LoggerFactory.getLogger(ReconciliationController.class)
-
     private final ReconciliationService reconciliationService
-    private final TransactionService transactionService
     private final InputValidator inputValidator
-    private final BankStatementParser bankStatementParser
 
-    ReconciliationController(ReconciliationService reconciliationService, TransactionService transactionService, InputValidator inputValidator, BankStatementParser bankStatementParser) {
+    ReconciliationController(ReconciliationService reconciliationService, InputValidator inputValidator) {
         this.reconciliationService = reconciliationService
-        this.transactionService = transactionService
         this.inputValidator = inputValidator
-        this.bankStatementParser = bankStatementParser
     }
 
     @GetMapping
-    String reconciliation(Model model, @RequestParam(name = "status", required = false) String status) {
-        List<TransactionReconciliation> recs
-        if ("matched".equals(status)) {
-            recs = reconciliationService.getMatchedReconciliations()
-        } else if ("unmatched".equals(status)) {
-            recs = reconciliationService.getUnmatchedReconciliations()
-        } else if ("ambiguous".equals(status)) {
-            recs = reconciliationService.getAmbiguousReconciliations()
-        } else {
-            recs = reconciliationService.getPendingReconciliations()
-        }
-
-        model.addAttribute("reconciliations", recs)
-        model.addAttribute("stats", reconciliationService.getReconciliationStats())
-        model.addAttribute("filterStatus", status)
+    String page(Model model, @RequestParam(name = "account", required = false) Long accountId) {
+        def banks = reconciliationService.bankAccounts()
+        def account = banks.find { it.id == accountId } ?: banks.find()
+        model.addAttribute("banks", banks)
+        model.addAttribute("account", account)
+        if (account) model.addAttribute("check", reconciliationService.overview(account.id))
         return "reconciliation"
     }
 
-    @GetMapping("/import")
-    String importForm(Model model) {
-        return "reconciliation-import"
+    @PostMapping("/import")
+    @PreAuthorize("hasRole('FIRM_EDITOR')")
+    String read(@RequestParam("file") MultipartFile file, @RequestParam(name = "accountId", required = false) Long accountId, RedirectAttributes redirect) {
+        if (file.isEmpty()) throw new ValidationException("The file is empty.")
+        def result = reconciliationService.read(accountId, new String(file.bytes, "UTF-8"))
+        redirect.addFlashAttribute("success", "${result.added} new line${result.added == 1 ? '' : 's'} read from the statement." + (result.known ? " ${result.known} were here already." : "") as String)
+        if (result.leftOut) redirect.addFlashAttribute("warning", "Left out, without a date or an amount: ${result.leftOut.size()} row${result.leftOut.size() == 1 ? '' : 's'}, first “${result.leftOut[0]}”." as String)
+        return back(accountId)
     }
 
-    @PostMapping("/import")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
-    String importBankStatement(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttributes) {
-        if (file.isEmpty()) throw new ValidationException("File is empty")
-
-        List<BankStatementRecord> records = bankStatementParser.parse(new String(file.bytes))
-        int created = 0
-
-        records.each { record ->
-            try {
-                def txns = reconciliationService.findCandidateTransactions(record.amount, record.date)
-
-                txns.each { txn ->
-                    reconciliationService.createPendingReconciliation(txn, record.amount, record.date)
-                    created++
-                }
-            } catch (Exception e) {
-                log.warn("Skipping record {} due to error: {}", record, e.message)
-            }
-        }
-
-        redirectAttributes.addFlashAttribute("success", "Imported $created transactions for reconciliation")
-        reconciliationService.autoMatchReconciliations()
-        return "redirect:/reconciliation"
+    @PostMapping("/remove-last")
+    @PreAuthorize("hasRole('FIRM_EDITOR')")
+    String removeLast(@RequestParam("accountId") Long accountId, RedirectAttributes redirect) {
+        redirect.addFlashAttribute("success", "${reconciliationService.removeLastFile(accountId)} lines of the last file taken out. The books are as they were." as String)
+        return back(accountId)
     }
 
     @PostMapping("/{id}/match")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
-    String matchReconciliation(@PathVariable("id") Long id, @RequestParam("paymentId") Long paymentId, RedirectAttributes redirectAttributes) {
-        inputValidator.validateId(id, "reconciliation")
-        inputValidator.validateId(paymentId, "payment")
-        reconciliationService.manualMatch(id, paymentId)
-        redirectAttributes.addFlashAttribute("success", "Reconciliation matched successfully")
-        return "redirect:/reconciliation"
+    @PreAuthorize("hasRole('FIRM_EDITOR')")
+    String match(@PathVariable("id") Long id, @RequestParam(name = "ref", required = false) List<String> refs, @RequestParam(name = "accountId", required = false) Long accountId, RedirectAttributes redirect) {
+        inputValidator.validateId(id, "statement line")
+        reconciliationService.match(id, refs ?: [])
+        redirect.addFlashAttribute("success", "Matched: this line of the bank and the entry belong together.")
+        return back(accountId)
     }
 
-    @PostMapping("/{id}/unmatched")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
-    String markUnmatched(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
-        inputValidator.validateId(id, "reconciliation")
-        reconciliationService.markUnmatched(id, reason)
-        redirectAttributes.addFlashAttribute("success", "Marked as unmatched")
-        return "redirect:/reconciliation"
+    @PostMapping("/{id}/aside")
+    @PreAuthorize("hasRole('FIRM_EDITOR')")
+    String setAside(@PathVariable("id") Long id, @RequestParam(name = "reason", required = false) String reason, @RequestParam(name = "accountId", required = false) Long accountId, RedirectAttributes redirect) {
+        inputValidator.validateId(id, "statement line")
+        reconciliationService.setAside(id, reason)
+        redirect.addFlashAttribute("success", "Set aside. It stands at the end of the page.")
+        return back(accountId)
     }
 
-    @PostMapping("/{id}/override")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
-    String overrideReconciliation(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
-        inputValidator.validateId(id, "reconciliation")
-        reconciliationService.manualOverride(id, reason)
-        redirectAttributes.addFlashAttribute("success", "Reconciliation overridden")
-        return "redirect:/reconciliation"
+    @PostMapping("/{id}/reopen")
+    @PreAuthorize("hasRole('FIRM_EDITOR')")
+    String reopen(@PathVariable("id") Long id, @RequestParam(name = "accountId", required = false) Long accountId, RedirectAttributes redirect) {
+        inputValidator.validateId(id, "statement line")
+        reconciliationService.reopen(id)
+        redirect.addFlashAttribute("success", "The line is looked for again.")
+        return back(accountId)
     }
 
-    @PostMapping("/{id}/ambiguous")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
-    String markAmbiguous(@PathVariable("id") Long id, @RequestParam("reason") String reason, RedirectAttributes redirectAttributes) {
-        inputValidator.validateId(id, "reconciliation")
-        reconciliationService.markAmbiguous(id, reason)
-        redirectAttributes.addFlashAttribute("success", "Marked as ambiguous - requires manual selection")
-        return "redirect:/reconciliation"
-    }
-
+    private static String back(Long accountId) { accountId == null ? "redirect:/reconciliation" : "redirect:/reconciliation?account=${accountId}" }
 }

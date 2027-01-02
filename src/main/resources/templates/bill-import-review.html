@@ -214,7 +214,8 @@
                         <tr th:each="line, i : ${form.lines}" class="bill-line"
                             th:with="read=${i.index < draft.lines.size() ? draft.lines[i.index] : null}, field=${'lines[' + i.index + '].'}"
                             th:attr="data-taxable=${read?.taxable},data-unit=${read?.unit},data-name=${read?.rawName},data-qty=${read?.quantity},data-rate=${read?.rate},data-discount=${read?.discount},data-ask=${read?.ask}"
-                            th:classappend="${line.productId == null or (read != null and (read.ask != null or !read.fits(line.quantity, line.rate, line.discount)))} ? 'table-warning'">
+                            th:classappend="${line.productId == null or (read != null and (read.ask != null or !read.fits(line.quantity, line.rate, line.discount)))} ? 'table-warning'"
+                            th:hidden="${read == null and i.index > 0 and !line.take and line.productId == null}">
                             <td>
                                 <input type="checkbox" th:name="${field + 'take'}" value="true" class="form-check-input line-take"
                                        th:checked="${line.take}" th:aria-label="${'Save line ' + i.count}">
@@ -266,6 +267,7 @@
                     </tbody>
                 </table>
                 </div>
+                <button type="button" class="btn btn-sm btn-outline-primary mb-2" id="addLine">Add a line that is missing here</button>
                 <div class="form-text">A yellow line needs a look: no product yet, another unit than your stock, or quantity × rate less discount is not the amount on the bill. Click the product to search your list; the closest ones stand first. GST is charged at the product's own rate.</div>
             </div>
         </div>

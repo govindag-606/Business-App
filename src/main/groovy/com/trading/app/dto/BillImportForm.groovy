@@ -14,7 +14,17 @@ class BillImportForm implements Serializable {
     String invoiceDate
     BigDecimal paidAmount = 0.0G
     Long initialAccountId
-    List<Line> lines = []            // same order as the lines of the draft; one line when nothing could be read
+    List<Line> lines = []            // same order as the lines of the draft; one line when nothing could be read; then the spare ones
+
+    /** Empty lines at the end, hidden until the owner adds one that the app missed on the bill. */
+    private static final int SPARE = 5
+
+    static int mostLines(BillDraftDTO draft) { Math.max(draft.lines.size(), 1) + SPARE }
+
+    BillImportForm withSpares(BillDraftDTO draft) {
+        while (lines.size() < mostLines(draft)) lines << new Line()
+        return this
+    }
 
     static class Line implements Serializable {
         boolean take                 // unticked = left out

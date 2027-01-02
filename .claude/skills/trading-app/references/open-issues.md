@@ -10,16 +10,17 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW41 | OWNER: scanned or photographed bills are not read, and the QR code of an e-invoice is not used; both need a new library | BillImportService |
 | NEW20 | REVIEW by a person before use (two code reviews on 2027-01-02, by reading and tests, gave NEW31-NEW34, now fixed): GST posting, bill cancel, buttons by role, export right on every CSV, restore, sign-in check on every request (SignedInUserFilter), payment/advance rules | SecurityConfig, SignedInUserFilter, DataPortabilityService, CreditDebitNoteService, BillCancellationService, PaymentService, CashPaymentService |
 | NEW39 | Backups are built in memory: 300 MB of attached files tried, 1 GB and more not | FullBackupBundle.zipDirectory, DataPortabilityService |
-| NEW40 | A backup does not say how many attached files were already missing on the disk; only the log and the restore do | BackupAttachments.copyInto |
-| NEW43 | A goods line the reader missed cannot be added on the import page, cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | bill-import-review.html |
-| NEW46 | A bill without a serial column whose first product begins with a number ("7 Up") loses that line without a word | BillLineItems.linesOf |
+| NEW43 | Import: cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | BillTable, BillLineItems |
 | NEW47 | The HSN search does not know many trade names (poha, kurti, zip, kettle) or puts a wrong code first; the owner reads the text beside the code before picking | HsnList.ALSO |
-| NEW48 | The bank statement check finds a line only when a bill has the same total and the same date; part payments, expenses, transfers and bills paid later are dropped without a word | ReconciliationController.importBankStatement, TransactionRepository.findByAmountAndDate |
-| NEW49 | The depreciation button posts only the present month; a month in which nobody pressed it is not made up before the sale of the asset | AssetService.recordDepreciationForCurrentMonth |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
+| NEW48 | Bank statement check: every line is compared with all entries of that bank account, and both sides show what the other lacks (BR-01 to BR-10) | HASH |
+| NEW49 | Depreciation: a button on the Assets page posts this month and every missing one of an open year, never more than the cost (AS-05, AS-09) | HASH |
+| NEW43 | Import: a goods line that was not read can be added on the page (BI-18) | HASH |
+| NEW46 | "7 Up" as the first product of a bill without a serial column is read (BillLayoutsTest) | HASH |
+| NEW40 | The backup pages tell how many attached files are gone from the disk (BackupFaultsTest) | HASH |
 | NEW45 | The official HSN/SAC list is in the app: the HSN field of a product searches it by code or words, and a code has 4, 6 or 8 digits (PR-11, HsnListTest) | a1becea, 56ed7a1 |
 | NEW44 | Bill import: long units below the quantity, "Qty. + Free" headings and "10 + 2" are read, KM-77 and km-77 are one bill (BillLayoutsTest, BI-14) | a1becea, 56ed7a1 |
 | NEW42 | Bills of most layouts are read by the place of the words, all pages, with unit, discount and rate per 10 KG; the product is found by its name and can be searched (BillLayoutsTest, BI-15 to BI-17) | ec3fd2a |
@@ -114,7 +115,7 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, intra-state e-way bill; round-off was taken up as NEW14)
 · L46a / L46b / L46e (2026-12-30: current always-to-advance routing matches firm's intent)
 · A5 / NEW-G (2026-12-30: no GST tracked on expenses, no remittance flow)
-· OI45 (2026-12-30: no monthly depreciation screen; CA lump-sums at FY close)
+· OI45 (2026-12-30: no monthly depreciation screen; CA lump-sums at FY close; 2027-01-02: one button on the Assets page posts all missing months, NEW49)
 · NEW-N (2026-12-30: backup.html vs data-admin.html are different audiences, not a dup)
 · G40 / G40-JS (previously stamped stale/re-scoped — 0e2b5bd)
 

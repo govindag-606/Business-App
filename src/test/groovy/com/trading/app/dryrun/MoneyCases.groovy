@@ -1,5 +1,7 @@
 package com.trading.app.dryrun
 
+import com.trading.app.util.FinancialYears
+
 /** Parts G to J of docs/end-to-end-test-cases.txt: accounts, transfers, loans, expenses, income, assets, notes. */
 class MoneyCases {
 
@@ -59,23 +61,89 @@ class MoneyCases {
     private static void bankStatement(DryRun app) { app.with {
         Long b = null, r = null
         def paidBill = { b = ok(party('Buyer', 'BUYER')); r = ok(product('Rice', 0, 100, 50)); ok(sell(b, r, 10, 80, paid: 800, from: bank)) }
-        // a statement with one line of 800 today; returns the id of the line it created
-        def readStatement = { ok upload('/reconciliation/import', "date,description,amount\n${today},UPI,800.00\n".bytes); statementLines.findAll().max { it.id }?.id }
-        def status = { Long line -> statementLines.findById(line).get().status.name() }
+        def read = { String text, Long into = bank -> upload('/reconciliation/import', text.bytes, [accountId: into]) }
+        def paid800 = { ok read("date,description,amount\n${today},UPI,800.00\n") }
+        def shown = { Long of = bank -> page("/reconciliation?account=${of}").model.check }
+        def counts = { Long of = bank -> def s = shown(of); [s.both, s.bankOnly, s.booksOnly, s.aside]*.size() }
+        def shows = { List<Integer> expected, String what -> def c = counts(); expect c == expected, "${what}: in both, only bank, only books, aside = ${c}, not ${expected}" }
+        def lineId = { statementLines.findAll().max { it.id }.id }
         same('BR-01', {
-            paidBill(); def line = readStatement(); eq 1, statementLines.count(), 'lines read'; expect status(line) == 'MATCHED', "line of a paid bill is ${status(line)}"
-            ok send("/reconciliation/${line}/unmatched", [reason: 'not ours']); ok send("/reconciliation/${line}/ambiguous", [reason: 'two']); ok send("/reconciliation/${line}/override", [reason: 'seen'])
-            ok send("/reconciliation/${line}/match", [paymentId: tx(transactions.findAll().first().id).paymentHistory.first().id])
+            paidBill(); paid800(); shows([1, 0, 0, 0], 'found by itself'); def line = lineId()
+            ok send("/reconciliation/${line}/aside", [reason: 'not ours']); shows([0, 0, 1, 1], 'set aside')
+            ok send("/reconciliation/${line}/match", [ref: shown().aside[0].choices[0].ref]); shows([1, 0, 0, 0], 'picked by hand')
+            ok send("/reconciliation/${line}/aside"); ok send("/reconciliation/${line}/reopen"); shows([1, 0, 0, 0], 'looked for again')
         }, { paidBill() })
         check('BR-02') {
-            paidBill(); def line = readStatement(), other = ok(sell(b, r, 1, 80, paid: 80)), payment = tx(other).paymentHistory.first().id
-            no({ send("/reconciliation/${line}/match", [paymentId: payment]) }, "line matched to another bill's payment")
+            paidBill(); ok sell(b, r, 1, 80, paid: 80, from: bank); ok expense('RENT', 800, account: bank)
+            ok read("date,description,withdrawal,deposit\n${today},UPI,,800\n${today},NEFT,,800\n"); shows([1, 1, 2, 0], 'one of two'); def open = shown().bankOnly[0].line.id
+            def refs = { String of -> journal.findAll().collect { it.sourceRef }.findAll { it?.startsWith(of) } }
+            (refs('transaction:') + refs('expense:') + ['', 'payment:1']).each { ref -> no({ send("/reconciliation/${open}/match", [ref: ref]) }, "matched to ${ref}") }
+            def firmA = firm, line = open; newFirm(); ['match', 'aside', 'reopen'].each { no({ send("/reconciliation/${line}/${it}", [ref: 'transaction:1']) }, "${it} by another firm") }
+            eq 0, statementLines.count(), "lines of firm ${firmA} seen by another firm"
         }
-        same('BR-03', { def x = paidBill(); def line = readStatement(); ok deletePayment(x) { true }; expect status(line) == 'PENDING', "line is ${status(line)} after its payment was deleted" },
+        same('BR-03', { def x = paidBill(); paid800(); ok deletePayment(x) { true }; shows([0, 1, 0, 0], 'after its payment was deleted') },
                       { paidBill(); ok deletePayment(transactions.findAll().first().id) { true } })
-        same('BR-04', { def x = paidBill(); def line = readStatement(); ok edit(x, initialAmount: 0); expect status(line) == 'PENDING', "line is ${status(line)} after its payment was removed" },
+        same('BR-04', { def x = paidBill(); paid800(); ok edit(x, initialAmount: 0); shows([0, 1, 0, 0], 'after its payment was removed') },
                       { b = ok(party('Buyer', 'BUYER')); r = ok(product('Rice', 0, 100, 50)); ok sell(b, r, 10, 80) })
-        check('BR-05') { paidBill(); no({ upload('/reconciliation/import', "hello\nworld\n".bytes) }, 'a file that is no statement'); no({ upload('/reconciliation/import', "date,description,amount\nsoon,UPI,abc\n".bytes) }, 'nonsense date and amount') }
+        check('BR-05') {
+            paidBill(); no({ read('hello\nworld\n') }, 'a file that is no statement'); no({ read('date,description,amount\nsoon,UPI,abc\n') }, 'nonsense date and amount')
+            no({ read("date,description,amount\n${today},UPI,800\n", null) }, 'no account'); no({ read("date,description,amount\n${today},UPI,800\n", cash) }, 'the cash account'); eq 0, statementLines.count(), 'lines kept'
+        }
+        check('BR-06') {
+            def day = { int ago -> today.minusDays(ago) }, at = { int ago -> day(ago).format(java.time.format.DateTimeFormatter.ofPattern('dd/MM/yy')) }
+            b = ok(party('Buyer', 'BUYER')); def s = ok(party('Mill', 'SUPPLIER')); r = ok(product('Rice', 0, 100, 50)); def second = ok(account('Second Bank', 'BANK'))
+            def sale = ok(sell(b, r, 10, 80, date: day(20))); ok pay(sale, 300, account: bank, date: day(12)); ok takeLoan(5000, date: day(19)); ok repayLoan(1000, 50, date: day(18)); ok asset('Scale', 700, account: bank, date: day(17))
+            ok expense('RENT', 900, account: bank, date: day(16)); ok income('MISC', 40, account: bank, date: day(15)); ok transfer(bank, second, 200, date: day(14)); ok receive(b, 60, account: bank, date: day(13)); ok give(s, 70, account: bank, date: day(13))
+            ok expense('RENT', 11, account: bank, date: day(11))
+            ok read("""Statement of account,,,,,
+Name,DEMO,,,,
+Date,Narration,Chq./Ref.No.,Withdrawal Amt.,Deposit Amt.,Closing Balance
+${at(19)},LOAN,1,,"5,000.00","5,000.00"
+${at(17)},"EMI, LOAN",2,"1,050.00",,"3,950.00"
+${at(17)},SCALE,3,700.00,,x
+${at(15)},RENT,4,900.00,,x
+${at(15)},COMMISSION,5,,40.00,x
+${at(14)},TO SECOND,6,200.00,,x
+${at(12)},UPI BUYER,7,,60.00,x
+${at(12)},UPI MILL,8,70.00,,x
+${at(9)},CHEQUE BUYER,9,,300.00,x
+${at(9)},SMS CHARGES,10,17.70,,x
+,Closing balance,,,,"2,462.30"
+""")
+            def s1 = shown(); shows([9, 1, 1, 0], 'of ten lines'); expect s1.bankOnly[0].line.description == 'SMS CHARGES', 'only in the bank'; eq(-11, s1.booksOnly[0].amount, 'only in the books'); eq 2462.30 + 17.70 - 11, book(bank), 'the books, as the page says'; eq book(bank), s1.balance, 'on the page'
+            ok expense('MISC', 17.70, account: bank, date: day(9)); shows([10, 0, 1, 0], 'after the charge was entered'); expect counts(second) == [0, 0, 0, 0], 'the other bank has lines'
+        }
+        check('BR-07') {
+            def e = ok(expense('RENT', 900, account: bank, date: today.minusDays(10))); ok read("date,description,amount\n${today.minusDays(10)},RENT,-9000\n${today},SALARY,-5\n"); shows([0, 2, 1, 0], 'typed wrong')
+            ok editExpense(e, amount: 9000); shows([1, 1, 0, 0], 'corrected today, found on its own day'); ok send("/expenses/${e}/delete"); shows([0, 2, 0, 0], 'deleted')
+        }
+        check('BR-08') {
+            def file = "date,description,amount\n${today.minusDays(1)},UPI,5\n${today.minusDays(1)},UPI,5\n"; ok read(file); ok read(file); eq 2, statementLines.count(), 'the same file twice'
+            ok read(file + "${today},UPI,5\n"); eq 3, statementLines.count(), 'a longer file'; ok send('/reconciliation/remove-last', [accountId: bank]); eq 2, statementLines.count(), 'the last file taken out'
+        }
+        check('BR-09') {
+            3.times { ok expense('RENT', 500, account: bank, date: today.minusDays(it)) }; ok read("date,description,amount\n${today.minusDays(2)},A,-500\n${today},B,-500\n")
+            shows([2, 0, 1, 0], 'three equal entries, two lines'); expect shown().booksOnly[0].date == today.minusDays(1), 'the wrong one is left'
+        }
+        check('BR-11') {
+            b = ok(party('Buyer', 'BUYER')); r = ok(product('Rice', 0, 100, 50)); def other = ok(party('Other', 'BUYER')), ids = [10, 5, 2].collect { ok sell(b, r, it, 100) }
+            [1000, 500].eachWithIndex { paid, i -> ok pay(ids[i], paid, account: bank) }; ok receive(other, 200, account: bank); ok pay(ids[2], 200, account: bank, date: today)
+            ok read("date,description,amount\n${today},ONE FOR TWO,1700\n"); shows([1, 0, 1, 0], 'one payment for three bills of a party'); expect shown().both[0].entries.size() == 3, 'entries of the payment'
+            ok send("/reconciliation/${lineId()}/aside"); ok receive(other, 1500, account: bank); ok read("date,description,amount\n${today},TWO PARTIES,1900\n"); shows([0, 1, 5, 1], 'two parties are not guessed')
+            def line = lineId(), parts = shown().bankOnly[0].parts; eq 5, parts.size(), 'offered to tick'; def refs = { List sums -> sums.collect { want -> parts.find { it.amount == want }.ref }.join(',') }
+            no({ send("/reconciliation/${line}/match", [ref: refs([1000, 500])]) }, 'parts that come to another amount'); no({ send("/reconciliation/${line}/match") }, 'nothing ticked')
+            ok send("/reconciliation/${line}/match", [ref: refs([1500, 200, 200].take(2)) + ',' + parts.findAll { it.amount == 200 }[1].ref]); shows([1, 0, 2, 1], 'ticked together'); byte[] zip = backup.exportFirmCsvBundle(firm)
+            ok YearAccessCases.restore(app, zip, firm, ownerLogin); bank = accounts.findAll().find { it.accountHolderName == 'Main Bank' }.id; shows([1, 0, 2, 1], 'the ticked ones after a restore')
+        }
+        check('BR-12') {
+            ok expense('RENT', 5, account: bank, date: today.minusDays(40)); ok expense('RENT', 6, account: bank, date: today.minusDays(20))
+            [60, 41, 39, 2].each { ok read("date,description,amount\n${today.minusDays(it)},x,-1\n") }; expect shown().periods.size() == 3, "periods: ${shown().periods}"; expect shown().booksOnly*.amount == [-5.0G], 'a time nobody read is not complained about'; eq 1, shown().between, 'but told'; expect page("/reconciliation?account=${bank}").text.contains('which no statement covers'), 'on the page'
+        }
+        check('BR-10') {
+            ok expense('RENT', 500, account: bank, date: today.minusDays(30)); ok read("date,description,amount\n${today.minusDays(30)},OPENING FEE,-1\n${today},CHEQUE,-500\n"); shows([0, 2, 1, 0], 'a late cheque is not guessed')
+            def late = shown().bankOnly.find { it.line.description == 'CHEQUE' }; ok send("/reconciliation/${late.line.id}/match", [ref: late.choices[0].ref]); shows([1, 1, 0, 0], 'picked'); byte[] zip = backup.exportFirmCsvBundle(firm)
+            ok YearAccessCases.restore(app, zip, firm, ownerLogin); bank = accounts.findAll().find { it.accountHolderName == 'Main Bank' }.id; shows([1, 1, 0, 0], 'the same after a restore')
+        }
     } }
 
     private static void expensesAndIncome(DryRun app) { app.with {
@@ -137,8 +205,14 @@ class MoneyCases {
         same('AS-03', { def a = ok(asset('Scale', 1200, account: bank)); ok send("/assets/${a}", [name: 'Scale', cost: 900, acquiredOn: today, depreciationRatePercent: 0, description: 'x']) }, { ok asset('Scale', 900, account: bank) })
         same('AS-04', { ok send("/assets/${ok(asset('Scale', 1200, account: bank))}/delete") }, {})
         check('AS-05') {
-            ok asset('Van', 12000, account: bank, rate: 10, date: halfYearAgo); ok send('/assets/record-depreciation'); eq 100, book('Depreciation'), 'one month'
-            ok send('/assets/record-depreciation'); eq 100, book('Depreciation'), 'second click'
+            ok asset('Van', 12000, account: bank, rate: 10, date: halfYearAgo); ok send('/assets/record-depreciation'); eq 700, book('Depreciation'), 'this month and the six before it'
+            ok send('/assets/record-depreciation'); eq 700, book('Depreciation'), 'second click'; eq 100, profit(today.withDayOfMonth(1), today) * -1, 'this month'
+            expect page('/assets').text.contains('/assets/record-depreciation'), 'the page has no button for it'
+        }
+        check('AS-09') {
+            ok asset('Van', 12000, account: bank, rate: 10, date: yearStart.minusMonths(2)); ok send('/settings/close-fy', [financialYear: FinancialYears.labelOf(yearStart.minusDays(1))])
+            ok send('/assets/record-depreciation'); eq 100 * (java.time.temporal.ChronoUnit.MONTHS.between(yearStart, today) + 1), book('Depreciation'), 'the closed year stays as it is'
+            newFirm(); ok asset('Phone', 1200, account: bank, rate: 100, date: today.minusMonths(14)); ok send('/assets/record-depreciation'); eq 0, book('Fixed Assets'), 'not more than it cost'; eq 1200, book('Depreciation'), 'depreciation'
         }
         check('AS-06') {
             [gain: 12500, loss: 9000, scrap: 0].each { how, proceeds ->
@@ -146,7 +220,7 @@ class MoneyCases {
             eq 12500 + 9000 - 36000, profit(), 'total effect on profit'
         }
         check('AS-07') {
-            def a = ok(asset('Van', 12000, account: bank)); ok sellAsset(a, 12000); no({ sellAsset(a, 5) }, 'sold twice')
+            def a = ok(asset('Van', 12000, account: bank)); no({ send("/assets/${a}/dispose", [disposedOn: today.plusDays(9), proceeds: 12000, bankAccountId: bank]) }, 'sold on a day to come'); ok sellAsset(a, 12000); no({ sellAsset(a, 5) }, 'sold twice')
             no({ send("/assets/${a}", [name: 'Van', cost: 5000, acquiredOn: today, depreciationRatePercent: 0, disposedOn: today, description: 'x']) }, 'cost changed after selling')
         }
         check('AS-08') {

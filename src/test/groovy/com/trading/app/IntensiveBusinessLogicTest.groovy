@@ -43,7 +43,7 @@ class IntensiveBusinessLogicTest {
     @Autowired PaymentHistoryRepository paymentHistoryRepository
     @Autowired AccountRepository accountRepository
     @Autowired ProductRepository productRepository
-    @Autowired TransactionReconciliationRepository transactionReconciliationRepository
+    @Autowired BankStatementLineRepository bankStatementLineRepository
     @Autowired DocumentRepository documentRepository
     @Autowired ExpenseRepository expenseRepository
     @Autowired InventoryRepository inventoryRepository

@@ -182,12 +182,23 @@ class BackupFaultsTest {
         // made at version 14, before the files were part of it
         assertTrue(new File(pathOf()).delete())
         r = restoreAll(rewrite(zip) { name, raw ->
-            name.startsWith('attachments/') ? null : name == 'manifest.json' ? text(raw).replaceFirst(/sha256:\w+/, '').bytes :
-            name == 'flyway_schema_history.csv' ? text(raw).readLines().findAll { !(it ==~ /"\d+","15",.*/) }.join('\n').getBytes('UTF-8') : raw
+            name.startsWith('attachments/') ? null : asVersion14(name, raw)
         })
         sameBooks(r, before)
         assertEquals(1L, jdbc.queryForObject("SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"version\" = '15'", Long))
         assertTrue((r.warning ?: '').contains('1 attached file'), "warning: ${r.warning}")
+    }
+
+    /** Statement lines of before version 16 named a bill and a payment; restored, they belong to the bank account and name the voucher. */
+    @Test
+    void anOlderFullBackupBringsItsStatementLines() {
+        app.ok app.sell(app.ok(app.party('Buyer', 'BUYER')), app.ok(app.product('Rice', 0, 100, 50)), 1, 80, paid: 5, from: app.bank)
+        def paid = jdbc.queryForMap('SELECT ID, TRANSACTION_ID, ACCOUNT_ID, FIRM_ID FROM PAYMENT_HISTORY WHERE ACCOUNT_ID = ?', app.bank)
+        Map r = restoreAll(rewrite(backup.exportCsvBundle()) { name, raw -> asVersion14(name, raw, "\"5.00\",\"2026-12-01\",,\"1\",\"${paid.FIRM_ID}\",,,\"SYSTEM\",\"MATCHED\",\"${paid.TRANSACTION_ID}\",\"${paid.ID}\"") })
+        assertTrue(r.ok, r.msg)
+        def line = jdbc.queryForMap('SELECT ACCOUNT_ID, MATCHED_REF, STATUS FROM TRANSACTION_RECONCILIATION')
+        assertEquals([paid.ACCOUNT_ID, 'MATCHED'], [line.ACCOUNT_ID, line.STATUS])
+        assertTrue(line.MATCHED_REF in ["transaction:${paid.TRANSACTION_ID}", "payment:${paid.ID}"]*.toString(), line.MATCHED_REF)
     }
 
     @Test
@@ -248,9 +259,11 @@ class BackupFaultsTest {
         assertTrue(r.ok, r.msg)
         assertNull(r.warning)
         assertEquals('THE BILL', text(documents.downloadDocument(docOf())))
+        assertFalse(app.page('/backup').text.contains('no longer on this computer'), 'told although the file is there')
         r = restoreFirm(rewrite(zip) { name, raw -> name.startsWith('attachments/') ? null : name == 'DOCUMENT.csv' ? text(raw).replace('/transactions/', '/gone/').getBytes('UTF-8') : raw })
         assertTrue(r.ok, r.msg)
         assertTrue((r.warning ?: '').contains('1 attached file'), "warning: ${r.warning}")
+        assertTrue(app.page('/backup').text.contains('no longer on this computer: <strong>1</strong>'), 'the backup page does not tell it')
     }
 
     @Test
@@ -416,6 +429,18 @@ class BackupFaultsTest {
         return all
     }
     /** The backup with files changed; null leaves one out. */
+    /** A file of a full backup as version 14 wrote it: without the two last steps in its history, and with the statement lines of then. */
+    private static byte[] asVersion14(String name, byte[] raw, String statementLine = null) {
+        if (name == 'manifest.json') return text(raw).replaceFirst(/sha256:\w+/, '').getBytes('UTF-8')
+        if (name == 'flyway_schema_history.csv') return text(raw).readLines().findAll { !(it ==~ /"\d+","1[56]",.*/) }.join('\n').getBytes('UTF-8')
+        if (name == 'TRANSACTION_RECONCILIATION.csv')
+            return ('"BANK_STATEMENT_AMOUNT","BANK_STATEMENT_DATE","CREATED_AT","ID","FIRM_ID","RECONCILIATION_DATE","NOTES","CREATED_BY","STATUS","TRANSACTION_ID","MATCHED_PAYMENT_ID"\n' + (statementLine ?: '')).getBytes('UTF-8')
+        if (name != 'schema.sql') return raw
+        String old = text(raw).replaceFirst(/(?s)("STATUS" CHARACTER VARYING\(255\) NOT NULL),\s*"ACCOUNT_ID" BIGINT,\s*"DESCRIPTION" CHARACTER VARYING\(500\),\s*"MONEY_IN" BOOLEAN,\s*"MATCHED_REF" CHARACTER VARYING\(1300\)/, '$1, "TRANSACTION_ID" BIGINT NOT NULL, "MATCHED_PAYMENT_ID" BIGINT')
+        assertTrue(old.contains('"MATCHED_PAYMENT_ID"'), 'the table of statement lines looks different now')
+        return old.readLines().findAll { !it.contains('FK_STATEMENT_LINE_ACCOUNT') }.join('\n').getBytes('UTF-8')
+    }
+
     static byte[] rewrite(byte[] zip, Closure<byte[]> change) {
         def out = new ByteArrayOutputStream()
         new ZipOutputStream(out).withCloseable { z ->

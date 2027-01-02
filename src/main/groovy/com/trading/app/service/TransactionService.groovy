@@ -353,7 +353,6 @@ class TransactionService {
         if (finalInitial != oldInitial) {
             def acct = initialPaymentAccountId ? moneyAccount(initialPaymentAccountId) : existing?.account
             if (existing != null) {
-                paymentService.statementLines.reopenLinesMatchedTo(existing.id)
                 transaction.paymentHistory.removeIf { it.is(existing) }
             }
             if (finalInitial > 0) {
@@ -361,7 +360,6 @@ class TransactionService {
                 paymentService.addPaymentRecord(transaction, finalInitial, transaction.transactionDate.toLocalDate(), "CASH", null, BillVoucherService.INITIAL_PAYMENT_REMARK, acct)
             }
         } else if (existing != null && initialPaymentAccountId != null && existing.account?.id != initialPaymentAccountId) {
-            paymentService.statementLines.reopenLinesMatchedTo(existing.id)
             existing.account = moneyAccount(initialPaymentAccountId)   // account-only edit
         }
     }

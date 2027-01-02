@@ -199,11 +199,7 @@ class YearAccessCases {
                 if (file != null) { to.putNextEntry(new ZipEntry(e.name)); to << file; to.closeEntry() } } }
             out.toByteArray()
         }
-        // Restore through the admin screen; the restored rows get new ids, so cash is looked up again.
-        def restore = { byte[] zip, Long into, String login ->
-            TenantContext.clear(); signIn('admin', ['ROLE_ADMIN']); def r = upload("/admin/firms/${into}/import", zip)
-            useFirm(into, login); cash = accounts.findAll().find { it.type.name() == 'CASH' }?.id; r
-        }
+        def restore = { byte[] zip, Long into, String login -> YearAccessCases.restore(app, zip, into, login) }
         check('SC-05') {
             def i = everything(); def before = picture(true); byte[] zip = backup.exportFirmCsvBundle(firm)
             ok send("/expenses/${i.expense}/delete"); ok sell(i.b, i.r, 7, 91); ok party('After the backup', 'BUYER', -50)
@@ -291,5 +287,11 @@ class YearAccessCases {
                 together { def t = turn.poll(); edit(t[0], productId: t[1]) }.each { ok it }
             }
         }
+    } }
+
+    /** Restore through the admin screen; the restored rows get new ids, so cash is looked up again. */
+    static Map restore(DryRun app, byte[] zip, Long into, String login) { app.with {
+        TenantContext.clear(); signIn('admin', ['ROLE_ADMIN']); def r = upload("/admin/firms/${into}/import", zip)
+        useFirm(into, login); cash = accounts.findAll().find { it.type.name() == 'CASH' }?.id; r
     } }
 }

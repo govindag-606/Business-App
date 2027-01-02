@@ -219,6 +219,8 @@ class BillLayoutsTest {
         ['1,000 PCS + 20 PCS', '1,000 + 20 PCS', '1,000 PCS+20'].each { both -> [[left, 280], [COLUMNS, -300]].each { heading, x ->
             assert read([HEAD + [heading as Map<Integer, String>, [60: 'Soap', 200: '3401', (x): both, (-380): '20.00', (-520): '20,000.00']]]).with { lines(it) == ['1000 PCS 20 0 20000'] && it.lines[0].rawName == 'Soap' && it.warnings[0].startsWith('Free goods (20)') }: "${both} at ${x}"
         } }
+        // A number that begins the name of the first product is no serial number.
+        assert read([HEAD + [[60: 'Description', (-300): 'Qty', (-380): 'Rate', (-520): 'Amount'] as Map<Integer, String>, [60: '7 Up', (-300): '10 PCS', (-380): '20.00', (-520): '200.00'], [60: 'Maaza', (-300): '5 PCS', (-380): '20.00', (-520): '100.00']]]).with { lines(it) == ['10 PCS 20 0 200', '5 PCS 20 0 100'] && it.lines*.rawName == ['7 Up', 'Maaza'] }
         // A pack a space in front of the quantity does not give it its unit, and stays where it is.
         ['10 PCS + 2', '10 PCS+2', '10PCS + 2PCS'].each { both -> ['1 KG', '500 GM', 'TIN'].each { pack ->
             assert read([HEAD + [[60: 'Description', (-226): 'Pack', 230: 'Qty', (-380): 'Rate', (-520): 'Amount'] as Map<Integer, String>, [60: 'Soap', (-226): pack, 230: both, (-380): '20.00', (-520): '200.00']]]).with { lines(it) == ['10 PCS 20 0 200'] && it.lines[0].rawName == 'Soap' && it.warnings[0].startsWith('Free goods (2)') }: "${pack} ${both}"

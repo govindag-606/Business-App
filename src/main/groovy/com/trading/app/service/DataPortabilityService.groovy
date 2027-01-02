@@ -286,6 +286,13 @@ class DataPortabilityService {
         }
     }
 
+    /** Attached files that are gone from the disk; of every firm when firmId is null. */
+    int missingFiles(Long firmId) {
+        int missing = 0
+        runOnFreshConnection { s -> missing = BackupAttachments.missing(firmId, s) }
+        return missing
+    }
+
     private void runOnFreshConnection(Closure<?> body) {
         dataSource.connection.withCloseable { c ->
             c.createStatement().withCloseable { s ->
