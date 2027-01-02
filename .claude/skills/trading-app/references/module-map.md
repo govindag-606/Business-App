@@ -17,7 +17,7 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | "Chart account 'X' not seeded" | `ChartOfAccountsSeeder` | `StartupSeed`, test setup |
 | Dashboard numbers / reports page | `DashboardController`, `ReportService`, `PartyRankingService`, `StockAlertService` | `dashboard.html`, `reports.html` |
 | Stock wrong / low-stock alert | `InventoryService`, `StockAlertService` | `Inventory`, `Product.openingStock`, `inventory.html` |
-| Bill PDF import | `BillTextParser` (`detectDirection`, `besideOrBelow`, `nameAbove`), words with place: `BillRows`, heading: `BillTable`, goods: `BillLineItems`; saving all ticked lines in one transaction: `BillCommitService` | `BillImportService`, `bill-import-review.html` + `js/bill-import-review.js`, `js/search-select.js`; flow `docs/architecture/flows/bill-import-to-ledger.html` |
+| Bill PDF import | `BillTextParser` (`detectDirection`, `besideOrBelow`, `nameAbove`), words with place: `BillRows`, heading: `BillTable`, goods: `BillLineItems`; saving all ticked lines in one transaction: `BillCommitService` | `BillImportService`, `bill-import-review.html` + `js/bill-import-review.js`, `js/search-select.js`; flow `docs/archive/2026-architecture/flows/bill-import-to-ledger.html` |
 | HSN code, its search on the product form | `HsnList` (`hsn-sac.tsv`, made by `scripts/hsn-list.py`), `InputValidator.validateProduct` | `product-form.html`, `search-select.js` |
 | GST amount | `GstCalculator` | `Product.gstRate`, `InvoiceLineItem` |
 | FY close / "cannot edit closed" | `FinancialYearService` | repositories' `closeFinancialYear` |
@@ -37,4 +37,4 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | Search | `SearchService`, `SearchController` | `search.html` |
 | Documents attached to bills | `DocumentService`, `DocumentController` | `Document` |
 
-Per-module docs (may lag): `docs/architecture/modules/<module>.html`.
+What each part does and its rules: `docs/index.html`. Older per-module notes (not kept up): `docs/archive/2026-architecture/modules/`.

@@ -12,9 +12,17 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 ```
 
 ## Pages to open in a browser
-- `docs/index.html` — what the app is, for an owner, an interviewer or a new developer
+- `docs/index.html` — the whole app on one page: what it does and how it is built
 - `docs/testing/index.html` — what was tested, on which commit, and how to run it again
 - `docs/issues/index.html` — open decisions and jobs
+
+## Where the HSN list comes from
+- Official source: GST portal, <https://tutorial.gst.gov.in/downloads/HSN_SAC.xlsx> (HSN codes for goods, SAC codes for services; no GST rates)
+- In the app: `src/main/resources/hsn-sac.tsv`, made from the file of 1 Jan 2027; the search works without internet
+- The list does not update itself. When the portal has a newer file, download it, run this, run `HsnListTest` and start the app again:
+```bash
+python3 -I scripts/hsn-list.py HSN_SAC.xlsx "1 Jan 2027"   # the date the portal last changed the file
+```
 
 ## Where the knowledge lives
 - `.claude/skills/trading-app/SKILL.md` — entry point; project rules and map
@@ -24,6 +32,6 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 - `.claude/skills/trading-app/references/module-map.md` — where to look for a problem
 - `.claude/skills/trading-app/references/routes.md` — URL → controller
 - `.claude/skills/trading-app/references/open-issues.md` — one-liner tracker
-- `docs/architecture/` — longer-form design notes
+- `docs/archive/2026-architecture/` — older design notes, no longer kept up to date
 
 Private repo; data under `./data/` and `./backups/` is git-ignored.

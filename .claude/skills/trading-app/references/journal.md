@@ -1,5 +1,5 @@
 # Double-entry journal ("dual-write") — code map, checked 2027-01-01 (d265db8)
-Design intent: `docs/architecture/accounting-refactor.md` (may lag). Paths under `src/main/groovy/com/trading/app/`.
+Design intent: `docs/archive/2026-architecture/accounting-refactor.md` (may lag). Paths under `src/main/groovy/com/trading/app/`.
 Every money event saves its business row AND a balanced `JournalEntry` (+ `JournalLine`s) in the same DB transaction.
 
 ## JournalService

@@ -56,7 +56,7 @@ Backups carry their schema version (full: `flyway_schema_history` table; firm: `
 `MoneyMovement` is a shared non-entity helper type.
 
 ## Repo documents (reference, may lag the code)
-- `docs/architecture/index.html` (+ `modules/*.html`, `flows/bill-import-to-ledger.html`, `data-model.html`, `glossary.html`), `docs/architecture/accounting-refactor.md`
+- `docs/index.html`: the one document for everybody, what the app does and how it is built (written from the code 2027-01-02; change it with the code). The older pages (`modules/*.html`, `data-model.html`, `glossary.html`, `accounting-refactor.md`) are in `docs/archive/2026-architecture/` and no longer true everywhere
 - `docs/archive/2026-issue-inputs/read.txt` (owner's decisions), `docs/archive/2026-issue-inputs/suggest.txt` (outside review), `docs/issues/index.html`
 - `docs/archive/2026-07-audits/` (`AUDIT_PARTY_CATEGORY.md`, `BUSINESS_QA_AUDIT.md`, 2026-07-08 audits, historical), `docs/VALIDATION_MASTER_PLAN.md` (form validation plan)
 - `.github/appmod/appcat/` is a one-off Azure migration scan (Feb 2026), not CI.

@@ -14,12 +14,14 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW43 | A goods line the reader missed cannot be added on the import page, cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | bill-import-review.html |
 | NEW46 | A bill without a serial column whose first product begins with a number ("7 Up") loses that line without a word | BillLineItems.linesOf |
 | NEW47 | The HSN search does not know many trade names (poha, kurti, zip, kettle) or puts a wrong code first; the owner reads the text beside the code before picking | HsnList.ALSO |
+| NEW48 | The bank statement check finds a line only when a bill has the same total and the same date; part payments, expenses, transfers and bills paid later are dropped without a word | ReconciliationController.importBankStatement, TransactionRepository.findByAmountAndDate |
+| NEW49 | The depreciation button posts only the present month; a month in which nobody pressed it is not made up before the sale of the asset | AssetService.recordDepreciationForCurrentMonth |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
-| NEW45 | The official HSN/SAC list is in the app: the HSN field of a product searches it by code or words, and a code has 4, 6 or 8 digits (PR-11, HsnListTest) | a1becea |
-| NEW44 | Bill import: long units below the quantity, "Qty. + Free" headings and "10 + 2" are read, KM-77 and km-77 are one bill (BillLayoutsTest, BI-14) | a1becea |
+| NEW45 | The official HSN/SAC list is in the app: the HSN field of a product searches it by code or words, and a code has 4, 6 or 8 digits (PR-11, HsnListTest) | a1becea, 56ed7a1 |
+| NEW44 | Bill import: long units below the quantity, "Qty. + Free" headings and "10 + 2" are read, KM-77 and km-77 are one bill (BillLayoutsTest, BI-14) | a1becea, 56ed7a1 |
 | NEW42 | Bills of most layouts are read by the place of the words, all pages, with unit, discount and rate per 10 KG; the product is found by its name and can be searched (BillLayoutsTest, BI-15 to BI-17) | ec3fd2a |
 | NEW38 | The payment typed at import goes over the ticked lines from the top; rows about payments and totals are never goods (BI-13 to BI-15) | ec3fd2a |
 | NEW35 | The bill edit page warns when the GST of the bill is not the product's rate of today; owner's decision 2027-01-02: GST stays from the product (TE-25) | ec3fd2a |
