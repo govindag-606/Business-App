@@ -24,6 +24,10 @@ class HsnListTest {
         ['Groundnut Oil 15 Ltr': '1508', groundnut: '1202', peanuts: '1202', gram: '0713', almond: '080211', 'Cashew nuts': '0801', soyabean: '1507', 'Atta 5 Kg': '1101', 'Moong Dal': '0713', besan: '1106', haldi: '0910',
          'Sarson ka Tel': '1514', 'til oil': '1515', 'Til ka Tel': '1515', 'sesame oil': '1515', 'Jowar Atta': '1102', 'Bajra Atta': '1102', 'Tata Tea Gold': '0902', 'Dhania Powder': '0909', 'Salt KG': '2501', 'Sugar Ton': '17', chini: '1701', namak: '2501', toothpaste: '330610', notebook: '4820'].each { asked, code -> assert codes(asked)[0].startsWith(code): "${asked}: ${codes(asked).take(4)}" }
         ['Red Chilli': '0904', 'Dhania Powder 100 g': '0909', 'Silver': '7106', 'Chilli Sauce': '2103', 'Surf Excel Washing Powder': '34', 'Green Gram': '0713'].each { asked, code -> assert codes(asked)[0].startsWith(code): "${asked}: ${codes(asked).take(4)}" }
+        // What is named last is the thing, a colour is not; "bar" is not the start of "barley".
+        ['Cattle Feed': '2309', 'PVC Pipe': '3917', 'Cow Ghee': '0405', 'Bath Soap': '3401', 'Hair Oil': '3305', 'Black Salt': '2501', 'Dry Fruits': '0813', 'TMT Bar': '721', 'LED Bulb': '853', 'Leather Shoes': '6403', 'Office Chair': '9401', 'Car Battery': '8507',
+         'Mobile Charger': '8', 'Green Tea': '0902', 'White Cement': '2523', 'Ice Cream': '2105', 'Bed Sheet': '6302', 'Detergent Powder': '3402', Potato: '0701', 'Tata Salt': '2501'].each { asked, code -> assert codes(asked)[0].startsWith(code): "${asked}: ${codes(asked).take(4)}" }
+        assert codes('Mobile Charger').take(2).contains('85044030') && codes('Gold Ring').take(2).contains('7113') && codes('Green Tea').find { it.length() > 4 }.startsWith('0902')
         assert codes('Makka Atta').take(2).contains('110220')
         assert codes('Bengal Gram')[0] == '07132020' && codes('Green Gram') == codes('moong')
         assert codes('basmati').every { it.startsWith('1006') }

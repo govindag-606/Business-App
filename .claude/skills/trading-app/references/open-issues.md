@@ -12,6 +12,8 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW39 | Backups are built in memory: 300 MB of attached files tried, 1 GB and more not | FullBackupBundle.zipDirectory, DataPortabilityService |
 | NEW40 | A backup does not say how many attached files were already missing on the disk; only the log and the restore do | BackupAttachments.copyInto |
 | NEW43 | A goods line the reader missed cannot be added on the import page, cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | bill-import-review.html |
+| NEW46 | A bill without a serial column whose first product begins with a number ("7 Up") loses that line without a word | BillLineItems.linesOf |
+| NEW47 | The HSN search does not know many trade names (poha, kurti, zip, kettle) or puts a wrong code first; the owner reads the text beside the code before picking | HsnList.ALSO |
 
 ## Fixed (recent)
 | ID | What | Commit |

@@ -16,7 +16,7 @@ class BillLineItems {
         ~/(?:₹|Rs\.?)?\s*([\d]{1,3}(?:,\d{2,3})*\.\d{2}|\d+\.\d{2})/
     private static final Pattern FIGURE = ~/(?i)^[^\p{Alnum}\-]{0,3}(?:rs\.?)?[^\p{Alnum}\-]?(\d{1,3}(?:,\d{2,3})+|\d+)(\.\d+)?(?:(%)|[^\p{Alnum}%]?(%?))[^\p{Alnum}]?([A-Za-z]{0,10})\.?\)?$/
     private static final Pattern WITH_FREE = ~/(?i)^(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)(?:f|free)?$/        // "10+2": 2 are free
-    private static final Pattern BOTH = ~/(?i)^(\d+(?:\.\d+)?)\s*([+\/(]|\s)\s*(\d+(?:\.\d+)?)\s*\)?\s*(?:f|free)?$/
+    private static final Pattern BOTH = ~/(?i)^(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*([+\/(]|\s)\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*\)?\s*(?:f|free)?$/
     private static final Pattern HSN = ~/^(\d{4}|\d{6}|\d{8})$/
     private static final Pattern HSN_BELOW = ~/(?i)\b(?:hsn|sac)\b[^\d]{0,12}(\d{4}|\d{6}|\d{8})\b/
 
@@ -133,10 +133,10 @@ class BillLineItems {
         if (table == null) return words
         List<Word> out = words
         words.findAll { table.roleOf(it) == Role.QTY }.groupBy { table.columnOf(it) }.each { column, all ->
-            List<Word> figures = all.findAll { it.text ==~ /(?i)[\d.+\/()]+(?:f|free)?/ }
+            List<Word> figures = all.findAll { it.text ==~ /(?i)[\d,.+\/()]+(?:f|free)?/ }
             def m = BOTH.matcher(figures*.text.join(" "))
             if (!m.matches() || !(m.group(2).contains("+") || column.at.text =~ /(?i)\b(?:free|sch)/)) return
-            Word one = new Word(text: m.group(1) + "+" + m.group(3), x1: figures[0].x1, x2: figures[-1].x2, size: figures[0].size)
+            Word one = new Word(text: (m.group(1) + "+" + m.group(3)).replace(",", ""), x1: figures[0].x1, x2: figures[-1].x2, size: figures[0].size)
             out = out.collect { it.is(figures[0]) ? one : it }.findAll { w -> !figures.any { it.is(w) } }
         }
         return out
@@ -144,8 +144,9 @@ class BillLineItems {
 
     /** "10 KG" may stand left of its heading, where the name ends. A gap in front tells it from a pack size in the name. */
     private static List<Word> withoutFigures(List<Word> name) {
+        def figure = { Word w -> FIGURE.matcher(w.text).matches() || WITH_FREE.matcher(w.text).matches() }
         for (int i = 1; i < name.size(); i++)
-            if (name[i].x1 - name[i - 1].x2 > name[i].size && name.drop(i).every { FIGURE.matcher(it.text).matches() || UnitOfMeasure.of(it.text) } && FIGURE.matcher(name[i].text).matches()) return name.take(i)
+            if (name[i].x1 - name[i - 1].x2 > name[i].size && name.drop(i).every { figure(it) || UnitOfMeasure.of(it.text) } && figure(name[i])) return name.take(i)
         return name
     }
 
