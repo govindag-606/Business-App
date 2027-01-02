@@ -8,7 +8,7 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW25 | ACCOUNTANT: GST share on credit/debit notes; a note after 30 November (sec. 34) is saved with a warning, not refused (CN-21); the last note carries any GST-rate correction made between notes | CreditDebitNoteService |
 | NEW26 | ACCOUNTANT: GST Input under "Duties & Taxes", "Round Off" ledger, invoice copy labels | util/LedgerGroup, invoice template |
 | NEW41 | OWNER: scanned or photographed bills are not read, and the QR code of an e-invoice is not used; both need a new library (QR via ZXing approved 2027-01-02, needs a sample signed e-invoice PDF; OCR still open) | BillImportService |
-| NEW43 | Import: cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | BillTable, BillLineItems |
+| NEW43 | Import: a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken (both need a sample bill; owner has none) | BillTable, BillLineItems |
 | NEW50 | PARTIAL: bank statement check, rare — a file without a balance column in which most rows have a comma in the text is read one column off (needs the failing sample CSV); the two page messages are now shown | BankStatementParser.parse |
 
 ## Fixed (recent)
@@ -134,6 +134,8 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, intra-state e-way bill; round-off was taken up as NEW14)
 · L46a / L46b / L46e (2026-12-30: current always-to-advance routing matches firm's intent)
 · A5 / NEW-G (2026-12-30: no GST tracked on expenses, no remittance flow)
+· NEW43 cess (2027-01-02: firm trades no cess-notified goods — pan masala, tobacco, aerated drinks, coal, motor vehicles; compensation cess not tracked, like GST-on-expenses)
+· CGST/SGST/IGST ledgers = L46f WONTFIX, but note: the tax invoice DOES show the split (derived at view time in TransactionController.viewInvoice — intra: GST/2 each; inter: all IGST); only the journal keeps one combined GST Output/Input ledger
 · OI45 (2026-12-30: no monthly depreciation screen; CA lump-sums at FY close; 2027-01-02: one button on `/assets` posts all missing months, NEW49)
 · NEW-N (2026-12-30: backup.html vs data-admin.html are different audiences, not a dup)
 · G40 / G40-JS (previously stamped stale/re-scoped — 0e2b5bd)
