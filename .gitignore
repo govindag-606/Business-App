@@ -56,3 +56,4 @@ src/test/groovy/com/trading/app/service/SampleInvoicesParseTest.groovy
 !.claude/skills/gst-compliance/
 !.claude/skills/invoicing-einvoice-eway/
 .claude/skills/trading-app/**/*.local.md
+__pycache__/

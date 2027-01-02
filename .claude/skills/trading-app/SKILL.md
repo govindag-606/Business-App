@@ -35,8 +35,10 @@ any profile under `~/.claude/profiles/` or auto-memory for it, and do not load o
 | Before any commit or push: identity, SSH host, push command | `references/git-identity.local.md` (local only) |
 
 ## Must-follow
-1. Project `CLAUDE.md` rules apply (JDK 17, tests after every change, build before commit, no `Co-Authored-By`, files < 500 lines).
+1. Project `CLAUDE.md` rules apply (JDK 17, build before commit, no `Co-Authored-By`, files < 500 lines).
    A change is clean when it adds no new failure or error to the baseline in `build-test.md`. No new dependency without approval.
+   Impact first: run `scripts/impact.py` of this skill before the first edit, write down callers and picked tests, then test only those (Test policy in `build-test.md`).
+   Faults found on the way become rows in `open-issues.md`; they do not join the running job unless they block it.
 2. Never stage `data/`, `backups/`, `src/test/resources/bill-samples/` (real customer bills), `.idea`, `.vscode`, `*.local.md`.
 3. Money is BigDecimal with `setScale(2, HALF_UP)`; validate inputs with `InputValidator`; lock party with `findByIdForUpdate` before balance changes;
    every new money flow must post a journal voucher in the same transaction.

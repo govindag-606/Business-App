@@ -19,7 +19,7 @@
 ## Build & Test
 
 - Use JDK 17: `export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` (default java is 1.8)
-- ALWAYS run tests after code changes (`./mvnw -q -o test`)
+- ALWAYS run the tests of the area of impact after code changes (`python3 -I .claude/skills/trading-app/scripts/impact.py --run`); all tests only when it says ALL
 - ALWAYS verify build succeeds before committing (`./mvnw -q -o verify -DskipTests`)
 
 ## Attribution

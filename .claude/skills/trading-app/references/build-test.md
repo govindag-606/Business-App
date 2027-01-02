@@ -11,13 +11,23 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 | Need | Command |
 |---|---|
 | Compile | `./mvnw -q -o compile` |
-| All tests | `./mvnw -q -o test` (offline works; about 1-2 min) |
+| **Area of impact: callers and the tests that cover them** | `python3 -I .claude/skills/trading-app/scripts/impact.py` (1 s, run it before the first edit, with the file names) |
+| **Tests of this fault, while you work** | the same with `--run --only CN-22,CN-20` (30-60 s) |
+| **Tests of the area of impact, before a commit** | the same with `--run` (1-2.5 min); `--also FY,CP-07` for what the callers tell you |
+| All tests | the same with `--all` (about 3 min; only when it prints ALL, see Test policy) |
 | One class | `./mvnw -q -o test -Dtest=GstCalculatorTest` |
 | End-to-end dry run (252 cases, 2-5 min) | `./mvnw -o test -Dtest=EndToEndDryRunTest`; some cases: `-Ddry.only=TE-01,PM-08`; result in `target/dry-run-report.txt` |
 | Stale-class check | `./mvnw -o verify` runs `scripts/check-stale-classes.sh` (phantom `.class` after rename/move → ConflictingBeanDefinition); fix with `./mvnw clean` |
 | Run app | `./mvnw spring-boot:run` → http://127.0.0.1:8080 (stop it by its own PID when done) |
 | Results | `target/surefire-reports/*.txt` |
-Project rules: run tests after every code change; build must pass before a commit; keep files under 500 lines.
+The script works in a copy under `/tmp`, so the owner's running app and `target/` are not touched.
+
+## Test policy (owner, 2027-01-02: 185 of 316 minutes had gone into tests, 28 of them full runs)
+- Time: about half for impact analysis and plan, 30 % for the change, 20 % for tests.
+- Only the area of impact is tested. Everything (`--all`) runs once, in the background, only when the pick says ALL (journal, tenancy, start-up) or the job touched more than three areas.
+- After an edit in a test, a text or the docs: only that case again.
+- A new file or screen without a rule: add one line to `RULES` in the script.
+- Build must pass before a commit; keep files under 500 lines.
 
 ## Baseline (2027-01-01, 5023717)
 212 run · 0 failures · 0 errors · 2 skipped, plus the dry run: 252 cases, 0 failed, none waiting for the owner. A change is clean when it adds no new failure/error.
@@ -37,7 +47,7 @@ The 2 skipped are in `SampleInvoicesParseTest` (local-only, real bill values, gi
 | Backup / export | `BackupSchedulerTest`, `DataPortabilityFKIntegrityTest`, `DataPortabilityRoundTripTest`, `CsvBundleExportTest` |
 | Assets | `entity/AssetValueAtTest` |
 Tests use in-memory H2 with `create-drop` (`src/test/resources/application.properties`), never `./data/tradingdb`; the dry run uses its own in-memory DB built by Flyway (`validate`).
-After a full run: add a line under Runs in `docs/testing/index.html` with the commit and `git rev-parse HEAD:src/main`.
+After an `--all` run only: add a line under Runs in `docs/testing/index.html` with the commit and `git rev-parse HEAD:src/main`. A small fix does not touch that page.
 
 ## Test-writing rules learned here
 - `@Formula` fields (computed paid amounts) are stale in a `@Transactional` test after saving a related row: `flush()` then `entityManager.evict(entity)` before re-reading.
