@@ -32,6 +32,7 @@ Most-changed files (last 200 commits): PartyBalanceService 36, TransactionContro
 | Sub-user cannot log in though admin says active | `UserDetailsServiceImpl.loadUserByUsername` (owner-active check) | parent `app_user` row's `active` + `deleted_at` |
 | Form field ignored on save | the controller's POST handler (unbound `@RequestParam`) | DTO in `dto/` |
 | Form won't submit, no message | template HTML5 attrs + JS bounds initial values | `layout.html` (page `<head>` dropped) |
+| Menu: which place a page belongs to, what is listed below it | `util/Menu` (`@menu`), `layout.html` | `TemplateContextAdvice` gives path and `?type=` |
 | Page asset (CSS/JS) not loading | `layout.html` | known-patterns.md |
 | Boot fails: ConflictingBeanDefinition | stale `target/classes` | `scripts/check-stale-classes.sh`, `./mvnw clean` |
 | Search | `SearchService`, `SearchController` | `search.html` |

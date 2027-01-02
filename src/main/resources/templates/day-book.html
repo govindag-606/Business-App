@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='Day Book', content=~{::.content})}">
+      th:replace="~{layout :: html(title='Day book', content=~{::.content})}">
 <body>
 <div class="content">
     <style>
@@ -11,7 +11,10 @@
     </style>
 
     <div class="page-header">
-        <h1>Day Book</h1>
+        <div>
+            <h1>Day book</h1>
+            <p class="page-subtitle">Every entry of the books, day by day.</p>
+        </div>
         <form method="get" class="d-flex gap-2">
             <input type="date" name="from" class="form-control" th:value="${from}">
             <input type="date" name="to"   class="form-control" th:value="${to}">

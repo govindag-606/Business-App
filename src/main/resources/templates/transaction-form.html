@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='New Transaction',
+    title=${billType == 'SALE' ? 'New sale' : billType == 'PURCHASE' ? 'New purchase' : 'New bill'},
     content=~{::.content}
 )}">
 <head>
-    <title>New Transaction - Trading App</title>
+    <title>New bill</title>
     <style>
         .stock-info {
             font-size: 0.875em;
@@ -22,11 +22,11 @@
     <div class="content mx-auto" style="max-width: 960px;">
         <div class="page-header">
             <div>
-                <h1>New Transaction</h1>
-                <p class="page-subtitle">Record a purchase or sale, with any amount settled now.</p>
+                <h1 th:text="${billType == 'SALE' ? 'New sale' : billType == 'PURCHASE' ? 'New purchase' : 'New bill'}">New bill</h1>
+                <p class="page-subtitle" th:text="${billType == 'SALE' ? 'Write a bill for a customer, with what was paid right away.' : billType == 'PURCHASE' ? 'Write down a bill you got from a supplier, with what you paid right away.' : 'Write down a sale or a purchase, with what was paid right away.'}"></p>
             </div>
             <div class="page-actions">
-                <a th:href="@{/transactions}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+                <a th:href="@{/transactions(type=${billType})}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
             </div>
         </div>
 
@@ -39,12 +39,12 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label">Customer *</label>
-                                <div class="btn-group d-flex mb-2" role="group" aria-label="Customer source">
+                                <label class="form-label" th:text="${billType == 'SALE' ? 'Customer *' : billType == 'PURCHASE' ? 'Supplier *' : 'Customer or supplier *'}">Customer *</label>
+                                <div class="btn-group mb-2" th:classappend="${billType == 'PURCHASE' ? 'd-none' : 'd-flex'}" role="group" aria-label="Customer source">
                                     <input type="radio" class="btn-check" name="customerMode" id="customerModeExisting" value="existing" checked onchange="onCustomerModeChange()">
                                     <label class="btn btn-outline-primary" for="customerModeExisting">Existing party</label>
                                     <input type="radio" class="btn-check" name="customerMode" id="customerModeWalkIn" value="walkin" onchange="onCustomerModeChange()">
-                                    <label class="btn btn-outline-primary" for="customerModeWalkIn">Walk-in (POS)</label>
+                                    <label class="btn btn-outline-primary" for="customerModeWalkIn">Walk-in</label>
                                 </div>
                                 <div id="existingPartyBlock">
                                     <select class="form-control" id="party" name="partyId" onchange="updateTransactionType()">
@@ -88,9 +88,10 @@
                         </div>
 
                         <!-- Transaction Type Selection -->
-                        <div class="col-md-6">
+                        <input th:if="${billType != null}" type="hidden" id="type" name="type" th:value="${billType}">
+                        <div class="col-md-6" th:if="${billType == null}">
                             <div class="mb-3">
-                                <label for="type" class="form-label">Transaction Type *</label>
+                                <label for="type" class="form-label">Sale or purchase? *</label>
                                 <select class="form-control" id="type" name="type" required onchange="onTypeChange()">
                                     <option value="">Select Type</option>
                                     <option value="PURCHASE">Purchase</option>
@@ -100,7 +101,7 @@
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="transactionDate" class="form-label">Transaction Date *</label>
+                                <label for="transactionDate" class="form-label">Date *</label>
                                 <input type="date" class="form-control" id="transactionDate" name="transactionDate" required
                                        th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}"
                                        th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
@@ -158,7 +159,7 @@
                             <div class="stat-value text-success" id="paidAmount">₹0.00</div>
                         </div>
                         <div class="stat-card rounded-lg bg-light">
-                            <div class="stat-label">Due Amount</div>
+                            <div class="stat-label">Still open</div>
                             <div class="stat-value text-warning" id="dueAmount">₹0.00</div>
                         </div>
                     </div>
@@ -324,8 +325,8 @@
             </div>
 
             <div class="d-flex justify-content-end gap-2 mt-4">
-                <a th:href="@{/transactions}" class="btn btn-ghost">Cancel</a>
-                <button type="submit" th:if="${canEdit}" class="btn btn-primary btn-lg" id="submitBtn"><i data-lucide="check"></i> Create Transaction</button>
+                <a th:href="@{/transactions(type=${billType})}" class="btn btn-ghost">Cancel</a>
+                <button type="submit" th:if="${canEdit}" class="btn btn-primary btn-lg" id="submitBtn"><i data-lucide="check"></i> Save</button>
             </div>
         </form>
 
@@ -361,7 +362,7 @@
                 customerPhone.disabled = !isWalkIn;
 
                 if (isWalkIn) {
-                    typeSelect.innerHTML = '<option value="SALE" selected>Sale (Walk-in)</option>';
+                    if (typeSelect.tagName === 'SELECT') typeSelect.innerHTML = '<option value="SALE" selected>Sale (Walk-in)</option>';
                     onTypeChange();
                 } else {
                     updateTransactionType();
@@ -374,6 +375,7 @@
                 const typeSelect = document.getElementById('type');
                 const selectedOption = partySelect.options[partySelect.selectedIndex];
 
+                if (typeSelect.tagName !== 'SELECT') return onTypeChange();      // came as "New sale" or "New purchase"
                 if (!selectedOption || !selectedOption.value) {
                     typeSelect.innerHTML = `
                         <option value="">Select Type</option>
@@ -582,7 +584,7 @@ function loadProductStock() {
                 }
 
                 // If party pre-selected via URL param, trigger type update
-                if (document.getElementById('party').value) {
+                if (document.getElementById('party').value || document.getElementById('type').value) {
                     updateTransactionType();
                 }
 

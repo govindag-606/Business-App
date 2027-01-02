@@ -21,6 +21,7 @@ import java.time.LocalDate
 class PartyController {
 
     private static final Logger log = LoggerFactory.getLogger(PartyController.class)
+    private static final Map<PartyType, String> BILL_OF = [(PartyType.BUYER): 'SALE', (PartyType.SUPPLIER): 'PURCHASE']
 
     private final PartyService partyService
     private final InputValidator inputValidator
@@ -84,8 +85,10 @@ class PartyController {
         // Signed: positive = we owe them, negative = they owe us (PartyService.createOpeningAdvance).
         party.openingBalance = (openingBalance ?: 0.0G).setScale(2, java.math.RoundingMode.HALF_UP)
         inputValidator.validateParty(party)
-        partyService.createParty(party)
-        redirectAttributes.addFlashAttribute("success", "Party created successfully.")
+        def saved = partyService.createParty(party)
+        redirectAttributes.addFlashAttribute("success", "${saved.name} saved.".toString())
+        redirectAttributes.addFlashAttribute("nextUrl", "/transactions/new?partyId=${saved.id}&type=${BILL_OF[saved.type] ?: ''}".toString())
+        redirectAttributes.addFlashAttribute("nextText", "Write a bill")
         return "redirect:/parties"
     }
 
@@ -123,7 +126,7 @@ class PartyController {
         inputValidator.validateParty(partyDetails)
         partyDetails.openingBalance = openingBalance   // not on the edit form; PartyService refuses it with a clear message
         partyService.updateParty(id, partyDetails)
-        redirectAttributes.addFlashAttribute("success", "Party updated successfully.")
+        redirectAttributes.addFlashAttribute("success", "Party saved.")
         return "redirect:/parties"
     }
 

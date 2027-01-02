@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: html(
-          title='Daily Ledger',
+          title='Cash book of a day',
           content=~{::.content}
 )}">
 <head>
-    <title>Daily Ledger - Trading App</title>
+    <title>Cash book of a day</title>
 </head>
 <body>
 
@@ -32,7 +32,7 @@
 
     <div class="page-header">
         <div>
-            <h1>Daily Ledger</h1>
+            <h1>Cash book of a day</h1>
             <div class="page-subtitle"
                  th:text="|${#temporals.format(ledger.fromDate, 'dd MMM yyyy')} to ${#temporals.format(ledger.toDate, 'dd MMM yyyy')}|"></div>
         </div>
@@ -177,7 +177,7 @@
 
             <div class="card">
                 <div class="card-header">
-                    Transactions
+                    Bills
                 </div>
                 <div class="card-body">
 

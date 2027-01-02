@@ -28,8 +28,8 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 - Later payment on an invoice carries a user-chosen date (`PaymentService.validatePaymentDate`): not future, not before the invoice, not in a closed FY. A closed-year invoice can be paid in an open year. Delete locks by the payment's own date FY. Initial payment is dated with the invoice.
 - Before changing a party's balance, lock it: `PartyRepository.findByIdForUpdate` (PESSIMISTIC_WRITE). Used in AdvanceService, PaymentService, TransactionService, PartyReconciliationService, PartyBalanceService, PartyService. `CashPaymentService` gets the party from its caller.
 - Transaction type (SALE/PURCHASE) and party cannot change on edit (owner: expected).
-- Only one CASH account is allowed (owner: intentional). Payments, expenses etc. cannot be booked against a LIABILITY (loan) account; money to/from a loan goes through Loan Received / Loan Repaid (`LoanService`).
-- How it was paid decides the account, on party payments and on payments added to a saved bill (money typed while entering a bill goes to the picked account but is labelled CASH, NEW57): CASH → the cash account, ONLINE / BANK_TRANSFER / CHEQUE → a bank account; the form preselects the default bank of Firm Settings.
+- Only one CASH account is allowed (owner: intentional). Payments, expenses etc. cannot be booked against a LIABILITY (loan) account; money to/from a loan goes through Loan received / Loan paid back (`LoanService`).
+- How it was paid decides the account, on party payments and on payments added to a saved bill (money typed while entering a bill goes to the picked account but is labelled CASH, NEW57): CASH → the cash account, ONLINE / BANK_TRANSFER / CHEQUE → a bank account; the form preselects the default bank of Settings, Your firm.
 
 ## Financial year
 - FY is fixed 1 April – 31 March (`util/FinancialYears`; settings field is read-only text). `FirmSettings.financialYearStart` is informational only.
@@ -45,7 +45,7 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 - An imported bill with several products is one row per product; only the first row holds the PDF, the others find it by party, type, number, year and customer (`DocumentService.getBillToShow`).
 
 ## Bill import (PDF → draft → review → commit)
-- Needs the firm's GSTIN in Firm Settings (else `IllegalStateException`).
+- Needs the firm's GSTIN under Settings, Your firm (else `IllegalStateException`).
 - Direction (`BillTextParser.detectDirection`): our GSTIN absent → reject; only our GSTIN → SALE (B2C); ours before the other GSTIN → SALE (we are seller, top of bill); after → PURCHASE; positions unclear → SALE.
 - Firm-name check (`BillImportService.validateFirmName`): name on the line above our GSTIN, fuzzy match to `FirmSettings.firmName` (`normalizeName`: Shree↔Shri, Pvt Ltd↔Private Limited; `levenshteinDistance` ≤ max(2, 5% of shorter)). Result MATCH / MISMATCH / NOT_FOUND is a warning only; save is allowed.
 - Party name side: the fuzzy check only confirms which side is ours; the other GSTIN's block is the party.
@@ -71,6 +71,7 @@ When unsure about Indian GST / commerce meaning, ask the owner instead of guessi
 - Bank fields (`bankName`, `accountNumber`, `ifscCode`, `bankBranch`) are nulled for CASH accounts, blanks → null (`AccountService.normalizeBankFields`).
 
 ## UI conventions
+- One name per thing on screens: Sale, Purchase, Bill (not transaction); Receive money, Pay money; You will receive, You have to pay; Full account (not ledger); Machines and vehicles (not assets); Returns (credit and debit notes); Save on every form. The books and CSV keep the Tally names.
 - Pages use `th:replace="~{layout :: html(title=..., content=~{::.content})}"`: a page's own `<head>` is discarded. Put assets in `layout.html` or inside `.content`; prefer native inputs (`<input type="date">`). `invoice.html`, `login.html` don't use the layout.
 - Pincode autocomplete is inline in `layout.html` (loads `/static/pincodes.json`, falls back to api.postalpincode.in for unknown 6-digit pins); bind with `[data-pincode]` inside `[data-address-block]`.
 - Owner prefers root-cause fixes over hiding symptoms (e.g. real `/.well-known/**` mapping, not log suppression).

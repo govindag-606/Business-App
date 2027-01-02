@@ -1,20 +1,21 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Accounts',
+    title='Cash and bank',
     content=~{::.content}
 )}">
-<head><title>Accounts</title></head>
+<head><title>Cash and bank</title></head>
 <body>
 <div class="content">
     <div class="page-header">
         <div>
-            <h1>Cash &amp; Bank Accounts</h1>
+            <h1>Cash and bank</h1>
             <div class="page-subtitle">Balances, loans and transfers between your accounts</div>
         </div>
         <div class="page-actions">
+            <a th:unless="${@menu.hasMachines()}" th:href="@{/assets}" class="btn btn-ghost">Machines and vehicles</a>
             <a th:href="@{/reconciliation}" class="btn btn-outline-secondary"><i data-lucide="file-check"></i> Bank statement check</a>
             <a th:if="${canEdit}" th:href="@{/accounts/new}" class="btn btn-primary">
-                <i data-lucide="plus"></i> Add Account
+                <i data-lucide="plus"></i> Add account
             </a>
         </div>
     </div>
@@ -216,12 +217,10 @@
                             <td class="text-end text-nowrap" th:text="${e.interest > 0} ? ${'₹' + @inr.fmt(e.interest)} : '—'"></td>
                             <td class="text-muted" th:text="${e.remarks ?: '—'}"></td>
                             <td class="text-end text-nowrap">
-                                <a th:if="${canEdit}" th:href="@{${e.received ? '/loan-receive' : '/loan-repay'}(entry=${e.id})}" class="btn btn-sm btn-ghost" title="Correct">
-                                    <i data-lucide="pencil"></i>
-                                </a>
+                                <a th:if="${canEdit}" th:href="@{${e.received ? '/loan-receive' : '/loan-repay'}(entry=${e.id})}" class="btn btn-sm btn-ghost" title="Correct">Change</a>
                                 <form method="post" th:if="${canDelete}" th:action="@{/loans/{id}/delete(id=${e.id})}" style="display:inline"
                                       onsubmit="return confirm('Delete this loan entry? The bank balance and the amount still owed change back.');">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger ms-1" title="Delete"><i data-lucide="trash-2"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger ms-1" title="Delete">Delete</button>
                                 </form>
                             </td>
                         </tr>
@@ -229,8 +228,8 @@
                 </table>
             </div>
             <div class="card-footer small text-muted">
-                <span th:if="${canEdit}">To repay a loan (with interest): use <a th:href="@{/loan-repay}">Loan Repaid</a>.
-                To record new borrowing: use <a th:href="@{/loan-receive}">Loan Received</a>.</span>
+                <span th:if="${canEdit}">To repay a loan (with interest): use <a th:href="@{/loan-repay}">Loan paid back</a>.
+                To record new borrowing: use <a th:href="@{/loan-receive}">Loan received</a>.</span>
                 Transfers below move money only between your Cash and Bank accounts.
             </div>
         </div>
@@ -298,9 +297,7 @@
                                       class="badge bg-success" th:text="${t.reconciliationStatus?.label}"></span>
                                 <form th:if="${canDelete}" method="post" th:action="@{/transfers/{id}/delete(id=${t.id})}" style="display:inline"
                                       onsubmit="return confirm('Delete this transfer? The money will go back to the account it came from.');">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger ms-1">
-                                        <i data-lucide="trash-2"></i>
-                                    </button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger ms-1">Delete</button>
                                 </form>
                             </td>
                         </tr>

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='Profit and Loss', content=~{::.content})}">
+      th:replace="~{layout :: html(title='Profit and loss', content=~{::.content})}">
 <body>
 <div class="content">
     <style>tr.sum-row td { background: var(--surface-2); font-weight: 600; }</style>
     <div class="page-header">
         <div>
-            <h1>Profit &amp; Loss</h1>
+            <h1>Profit and loss</h1>
             <div class="page-subtitle" th:text="|${#temporals.format(pnl.from, 'dd MMM yyyy')} to ${#temporals.format(pnl.to, 'dd MMM yyyy')}|"></div>
         </div>
         <div class="page-actions">

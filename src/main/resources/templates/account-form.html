@@ -9,7 +9,10 @@
 <body>
 <div class="content mx-auto" style="max-width: 760px;">
     <div class="page-header">
-        <h1 th:text="${account?.id != null} ? 'Edit Account' : 'New Account'">Account</h1>
+        <div>
+            <h1 th:text="${account?.id != null} ? 'Change account' : 'Add account'">Account</h1>
+            <p class="page-subtitle">A bank account, UPI, a loan or the cash of the shop. Bills and payments pick one of them.</p>
+        </div>
         <div class="page-actions">
             <a th:href="@{/accounts}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
         </div>

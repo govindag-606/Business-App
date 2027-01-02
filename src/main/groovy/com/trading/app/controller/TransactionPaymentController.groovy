@@ -39,7 +39,7 @@ class TransactionPaymentController {
             model.addAttribute("accounts",    accountService.getAssetAccounts())
             return "transaction-payment-form"
         }
-        return "redirect:/transactions"
+        return "redirect:/transactions?type=${transaction.type}"
     }
 
     @PostMapping("/{id}/add-payment")
@@ -82,8 +82,8 @@ class TransactionPaymentController {
         inputValidator.validateStringLength(finalRemarks, "Remarks", 500)
 
         transactionService.addPaymentToTransaction(id, finalAmount, finalMode, referenceNumber ?: "", finalRemarks, finalAccountId, date)
-        redirectAttributes.addFlashAttribute("success", "Payment added successfully.")
-        return "redirect:/transactions"
+        redirectAttributes.addFlashAttribute("success", "Payment saved.")
+        return "redirect:/transactions?type=${transactionService.getById(id).type}"
     }
 
     @PostMapping("/{transactionId}/delete-payment/{paymentId}")

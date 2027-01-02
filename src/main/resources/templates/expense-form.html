@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Record Expense',
+    title=(${editingId != null} ? 'Change expense' : 'Add expense'),
     content=~{::.content}
 )}">
-<head><title>Record Expense</title></head>
+<head><title>Add expense</title></head>
 <body>
 <div class="content" style="max-width: 760px;">
     <div class="page-header">
-        <h1>Record Expense / Drawing</h1>
+        <div>
+            <h1 th:text="${editingId != null} ? 'Change expense' : 'Add expense'">Add expense</h1>
+            <p class="page-subtitle">Rent, wages, electricity, transport: what the firm pays besides goods. Money the owner takes home goes here too.</p>
+        </div>
         <div class="page-actions">
             <a th:href="@{/expenses}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
         </div>
@@ -128,7 +131,7 @@
                 <div class="d-flex justify-content-end gap-2 border-top pt-3">
                     <a th:href="@{/expenses}" class="btn btn-outline-secondary">Cancel</a>
                     <button type="submit" th:if="${canEdit}" class="btn btn-primary">
-                        <i data-lucide="check"></i> Record Expense
+                        <i data-lucide="check"></i> Save
                     </button>
                 </div>
             </form>

@@ -167,15 +167,15 @@
                         <td class="text-end text-muted text-nowrap" th:text="${b.size}"></td>
                         <td th:text="${#dates.format(b.modified, 'dd MMM yyyy HH:mm:ss')}"></td>
                         <td class="text-end text-nowrap">
-                            <a th:href="@{/admin/backup-file(name=${b.name},folder=${b.folder})}" class="btn btn-ghost btn-sm btn-icon" title="Download">
-                                <i data-lucide="download"></i>
+                            <a th:href="@{/admin/backup-file(name=${b.name},folder=${b.folder})}" class="btn btn-ghost btn-sm" title="Download">
+                                <i data-lucide="download"></i> Download
                             </a>
                             <form th:action="@{/admin/backup-file/delete}" method="post" class="d-inline"
                                   onsubmit="return confirm('Delete this backup file? This cannot be undone.');">
                                 <input type="hidden" name="name" th:value="${b.name}">
                                 <input type="hidden" name="folder" th:value="${b.folder}">
-                                <button type="submit" class="btn btn-outline-danger btn-sm btn-icon" title="Delete">
-                                    <i data-lucide="trash-2"></i>
+                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete">
+                                    <i data-lucide="trash-2"></i> Delete
                                 </button>
                             </form>
                         </td>

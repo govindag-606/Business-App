@@ -252,7 +252,7 @@ class AccountService {
 
     Account getDefaultCashAccount() {
         findDefaultCashAccount().orElseThrow {
-            new ValidationException("No CASH account configured. Create one on the Accounts page.")
+            new ValidationException("There is no cash account yet. Add one under Money, Cash and bank.")
         }
     }
 
@@ -285,7 +285,7 @@ class AccountService {
         if (!(account.type in [AccountType.CASH, AccountType.BANK])) {
             throw new ValidationException(
                 "${flow}: '${account.accountHolderName}' is not a Cash or Bank account. " +
-                "For a loan use 'Loan Received' or 'Loan Repaid'.")
+                "For a loan use 'Loan received' or 'Loan paid back'.")
         }
         if (account.active == false) throw new ValidationException("${flow}: account '${account.accountHolderName}' is deactivated.")
         return account

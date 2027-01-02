@@ -54,7 +54,7 @@ class AssetController {
                   @RequestParam(name = "paidFromAccountId", required = false) Long paidFromAccountId,
                   RedirectAttributes redirect) {
         assetService.create(asset, paidFromAccountId)
-        redirect.addFlashAttribute("success", "Asset recorded.")
+        redirect.addFlashAttribute("success", "Saved.")
         return "redirect:/assets"
     }
 
@@ -69,7 +69,7 @@ class AssetController {
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_EDITOR')")
     String update(@PathVariable("id") Long id, @ModelAttribute("asset") Asset asset, RedirectAttributes redirect) {
         assetService.update(id, asset)
-        redirect.addFlashAttribute("success", "Asset updated.")
+        redirect.addFlashAttribute("success", "Saved.")
         return "redirect:/assets"
     }
 
@@ -77,7 +77,7 @@ class AssetController {
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String delete(@PathVariable("id") Long id, RedirectAttributes redirect) {
         assetService.delete(id)
-        redirect.addFlashAttribute("success", "Asset removed.")
+        redirect.addFlashAttribute("success", "Deleted.")
         return "redirect:/assets"
     }
 
@@ -101,7 +101,7 @@ class AssetController {
         try {
             LocalDate disposedOn = LocalDate.parse(disposedOnStr)
             assetService.dispose(id, disposedOn, proceeds, bankAccountId)
-            redirect.addFlashAttribute("success", "Asset disposed and journal posted.")
+            redirect.addFlashAttribute("success", "Sold or scrapped: saved, also in the books.")
         } catch (java.time.format.DateTimeParseException e) {
             redirect.addFlashAttribute("error", "Enter a valid disposal date.")
         }

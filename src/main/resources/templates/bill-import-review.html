@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Review Extracted Bill',
+    title='Check the bill',
     content=~{::.content}
 )}">
-<head><title>Review Bill</title></head>
+<head><title>Check the bill</title></head>
 <body>
 <div class="content">
     <style>
@@ -17,7 +17,10 @@
     </style>
 
     <div class="page-header">
-        <h1>Review Extracted Bill</h1>
+        <div>
+            <h1>Check the bill</h1>
+            <p class="page-subtitle">Compare with the paper, correct what is wrong, then save. Nothing is saved before that.</p>
+        </div>
         <a th:href="@{/transactions/import-bill}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Re-upload</a>
     </div>
 
@@ -34,7 +37,7 @@
             <a th:href="@{'/transactions/' + ${draft.duplicateOfTransactionId} + '/edit'}"
                class="btn btn-sm btn-primary"
                target="_blank">
-                <i data-lucide="pencil"></i> View transaction #<span th:text="${draft.duplicateOfTransactionId}"></span>
+                <i data-lucide="pencil"></i> Open bill #<span th:text="${draft.duplicateOfTransactionId}"></span>
             </a>
         </p>
         <p class="text-muted mb-0">It cannot be saved a second time. If the number was read wrongly, correct it below and save.</p>
@@ -102,7 +105,7 @@
             <div class="card-header">
                 <div><b>Party</b>
                 <span th:if="${draft.partyId != null}" class="badge bg-success ms-2">matched to master</span>
-                <span th:if="${draft.partyId == null}" class="badge bg-warning text-dark ms-2">NEW — will create</span></div>
+                <span th:if="${draft.partyId == null}" class="badge bg-warning text-dark ms-2">NEW — will be added</span></div>
             </div>
             <div class="card-body">
                 <div th:if="${draft.partyId != null}" class="alert alert-success flex-wrap align-items-center mb-0">
@@ -116,14 +119,14 @@
                 <div th:if="${draft.partyId == null}">
                     <div class="alert alert-warning flex-wrap align-items-center mb-3">
                         <i data-lucide="user-plus"></i>
-                        <span><b>New party</b> — not in your address book. Confirm to create.</span>
+                        <span><b>New party</b> — not in your address book. Say yes to add them.</span>
                         <span class="badge bg-info ms-2" th:if="${draft.partyGstin == null}">B2C (unregistered)</span>
                         <span class="badge bg-primary ms-2" th:if="${draft.partyGstin != null}">B2B (GST-registered)</span>
                     </div>
                     <div class="form-check mb-3">
                         <input type="checkbox" name="confirmNewParty" value="true" id="confirmNewParty" class="form-check-input" th:checked="${form.confirmNewParty}" required>
                         <label for="confirmNewParty" class="form-check-label">
-                            <b>Yes, create this party</b> <span class="text-danger">(required)</span>
+                            <b>Yes, add this party</b> <span class="text-danger">(required)</span>
                         </label>
                     </div>
                     <div class="row">
@@ -371,7 +374,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-primary" id="apSubmit">Create &amp; select</button>
+                    <button type="button" class="btn btn-primary" id="apSubmit">Save and use</button>
                 </div>
             </div>
         </div>

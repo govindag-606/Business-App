@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='Balance Sheet', content=~{::.content})}">
+      th:replace="~{layout :: html(title='Balance sheet', content=~{::.content})}">
 <body>
 <div class="content">
     <div class="page-header">
         <div>
-            <h1>Balance Sheet</h1>
+            <h1>Balance sheet</h1>
             <div class="page-subtitle" th:text="|What the business owns and owes on ${#temporals.format(bs.asOf, 'dd MMM yyyy')}|"></div>
         </div>
         <div class="page-actions">

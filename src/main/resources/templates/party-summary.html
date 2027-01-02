@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='Party Summary', content=~{::.content})}">
+      th:replace="~{layout :: html(title='Party', content=~{::.content})}">
 
 <body>
 <div class="content">
@@ -9,42 +9,43 @@
         <div>
             <h1 th:text="${summary.party.name}"></h1>
             <p class="page-subtitle">
-                Party Summary · Last Transaction:
-                <span th:text="${summary.lastTransactionDate != null ? #temporals.format(summary.lastTransactionDate,'dd MMM yyyy') : 'No Transactions'}"></span>
+                Last bill:
+                <span th:text="${summary.lastTransactionDate != null ? #temporals.format(summary.lastTransactionDate,'dd MMM yyyy') : 'none yet'}"></span>
+                <th:block th:if="${summary.party.maxTransactionAmount != null}"> · Most for one bill or payment: <span th:text="|₹${@inr.fmt(summary.party.maxTransactionAmount)}|"></span></th:block>
             </p>
         </div>
-        <div class="page-actions">
+        <div class="page-actions" th:with="kind=${summary.party.type?.name()},pays=${summary.finalPayable > 0 or (summary.isSettled and summary.party.type?.name() == 'SUPPLIER')}">
             <a th:href="@{/parties}" class="btn btn-ghost">
                 <i data-lucide="arrow-left"></i> Back
             </a>
             <a th:href="@{'/parties/' + ${summary.party.id} + '/history'}"
-               class="btn btn-secondary" title="View Full Ledger">
-                <i data-lucide="book-open"></i> Ledger
+               class="btn btn-secondary">
+                <i data-lucide="book-open"></i> Full account
             </a>
-            <a th:if="${canEdit}" th:href="@{'/cash-payments/new?partyId=' + ${summary.party.id}}"
-               class="btn btn-secondary" title="Advance Cash Payment">
-                <i data-lucide="banknote"></i> Cash Payment
+            <a th:if="${canEdit}" th:href="@{/cash-payments/new(partyId=${summary.party.id},type=${pays ? 'PAID' : 'RECEIVED'})}"
+               class="btn btn-secondary">
+                <i data-lucide="banknote"></i> <span th:text="${pays ? 'Pay money' : 'Receive money'}"></span>
             </a>
-            <a th:if="${canEdit}" th:href="@{'/transactions/new?partyId=' + ${summary.party.id}}"
-               class="btn btn-primary" title="New Transaction">
-                <i data-lucide="arrow-left-right"></i> Transaction
+            <a th:if="${canEdit}" th:href="@{/transactions/new(partyId=${summary.party.id},type=${kind == 'BUYER' ? 'SALE' : kind == 'SUPPLIER' ? 'PURCHASE' : null})}"
+               class="btn btn-primary">
+                <i data-lucide="plus"></i> <span th:text="${kind == 'BUYER' ? 'New sale' : kind == 'SUPPLIER' ? 'New purchase' : 'New bill'}"></span>
             </a>
         </div>
     </div>
 
     <!-- Net position -->
     <div th:if="${summary.isSettled}" class="alert alert-info">
-        <i data-lucide="circle-check"></i> Fully Settled
+        <i data-lucide="circle-check"></i> Nothing open
     </div>
 
     <div th:if="${summary.finalPayable > 0}" class="alert alert-danger">
-        <h2 class="text-danger">You Need To Pay ₹
+        <h2 class="text-danger">You have to pay ₹
             <span th:text="${@inr.fmt(summary.finalPayable)}"></span>
         </h2>
     </div>
 
     <div th:if="${summary.finalReceivable > 0}" class="alert alert-success">
-        <h2 class="text-success">You Will Receive ₹
+        <h2 class="text-success">You will receive ₹
             <span th:text="${@inr.fmt(summary.finalReceivable)}"></span>
         </h2>
     </div>
@@ -60,11 +61,11 @@
             <div class="stat-value" th:text="|₹${@inr.fmt(summary.totalPurchases)}|"></div>
         </div>
         <div class="card stat-card" style="margin: 0;">
-            <div class="stat-label"><i data-lucide="circle-arrow-down" class="text-success"></i> They Owe Us</div>
+            <div class="stat-label"><i data-lucide="circle-arrow-down" class="text-success"></i> Open on sale bills</div>
             <div class="stat-value text-success" th:text="|₹${@inr.fmt(summary.salesDue)}|"></div>
         </div>
         <div class="card stat-card" style="margin: 0;">
-            <div class="stat-label"><i data-lucide="circle-arrow-up" class="text-danger"></i> We Owe Them</div>
+            <div class="stat-label"><i data-lucide="circle-arrow-up" class="text-danger"></i> Open on purchase bills</div>
             <div class="stat-value text-danger" th:text="|₹${@inr.fmt(summary.purchaseDue)}|"></div>
         </div>
     </div>
@@ -81,11 +82,11 @@
             <div class="stat-sub">Already taken off what we owe</div>
         </div>
         <div class="card stat-card" style="margin: 0;">
-            <div class="stat-label"><i data-lucide="wallet"></i> Advance We Gave / Old Due to Us</div>
+            <div class="stat-label"><i data-lucide="wallet"></i> Advance you gave, or old balance to get</div>
             <div class="stat-value" th:text="|₹${@inr.fmt(summary.advanceGiven)}|"></div>
         </div>
         <div class="card stat-card" style="margin: 0;">
-            <div class="stat-label"><i data-lucide="wallet"></i> Advance They Gave / Old Due to Them</div>
+            <div class="stat-label"><i data-lucide="wallet"></i> Advance you got, or old balance to pay</div>
             <div class="stat-value" th:text="|₹${@inr.fmt(summary.advanceReceived)}|"></div>
         </div>
         <div th:if="${summary.openingBalance != 0}" class="card stat-card" style="margin: 0;">

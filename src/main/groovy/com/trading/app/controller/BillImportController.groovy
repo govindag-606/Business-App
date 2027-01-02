@@ -111,7 +111,7 @@ class BillImportController {
             String saved = billCommitService.commit(draft, form)
             session.removeAttribute(DRAFT_ATTR_PREFIX + draftId)
             redirectAttributes.addFlashAttribute("success", saved)
-            return "redirect:/transactions"
+            return "redirect:/transactions?type=${form.direction ?: ''}"
         } catch (ValidationException e) {
             return refused(draft, form, e.message, redirectAttributes)
         } catch (Exception e) {

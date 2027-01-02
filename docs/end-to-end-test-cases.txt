@@ -20,7 +20,7 @@ BOOK CHECKS (run automatically after EVERY case, and after every step of the ful
   B2  Every bill: amount = quantity x rate - discount + GST + round-off (0 when cancelled); paid = sum of its payments; due = amount - paid - notes.
       A note on a bill that is already paid leaves nothing due; the party is then owed the note.
   B3  Every cash, bank and loan balance on the Accounts page equals its ledger.
-  B4  Every party: balance on the Parties page equals its bills, its notes, its ledger, its reconciliation and the Party Ledger page.
+  B4  Every party: balance on the Parties page equals its bills, its notes, its ledger, its reconciliation and the “Full account” page.
       Every line there has the date of the event, never of typing, and adds up line by line.
   B5  A party has an advance on one side only (they are ahead, or we are), never both, never negative.
       The advance ledgers equal the advances shown on the parties.
@@ -269,7 +269,7 @@ EQ-05  Bill typed by hand / same bill through Import Bill.
 EQ-06  Owner's money as bank opening balance / as income "owner capital".   (only "money came in" may differ: an opening balance came in earlier)
 EQ-07  Party adjustment screen (they say they owe 250 less) / cash receipt of 250.
 EQ-08  One bill of 10 / the same as two bills of 5.
-EQ-09  Profit on Dashboard, Business Summary, Profit & Loss (both views), Daily Ledger and CSV.   Success: one figure.
+EQ-09  Profit on Dashboard, Business Summary, Profit & Loss (both views), Cash book of a day and CSV.   Success: one figure.
 EQ-10  Money to receive / to pay on Dashboard, Business Summary, Balance Sheet and Parties.       Success: one figure.
 EQ-11  Stock value on Stock page, Dashboard and Inventory ledger after buying at two prices.      Success: one figure.
 EQ-12  The same bills typed in date order / typed in any order with the same dates.
@@ -291,7 +291,7 @@ RP-13  Print an imported sale with paise, and a sale saved before the rounding w
        second prints rounded, like the paper the customer already has.
 RP-14  Business Summary after a bill with odd paise, paid at once.   Success: the whole amount is money received; the rounding is a gain or a
        cost, with the right sign.
-RP-15  Small things on the pages: date of a new expense, kind of a new party, type on Add Payment, print button of a saved bill, opening
+RP-15  Small things on the pages: date of a new expense, kind of a new party, type on the payment for a bill, print button of a saved bill, opening
        balance in the receipts list.   Success: filled in or shown right; no page loads a file from the internet.
 RP-09  Names like Peter D'Souza or with script in them, on every page.      Success: shown as plain text, never run.
 RP-10  Export the bill list with a To-date at the end of the year.          Success: downloads the bills shown.

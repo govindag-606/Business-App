@@ -28,8 +28,9 @@ The script works in a copy under `/tmp`, so the owner's running app and `target/
 - After an edit in a test, a text or the docs: only that case again.
 - A new file or screen without a rule: add one line to `RULES` in the script.
 - Build must pass before a commit; keep files under 500 lines.
+- The full run comes last: first the leftover search for old words and the review of the diff, then the run (2027-01-02: started five times, because texts still changed after it).
 
-## Baseline (2027-01-02, after a1b798d)
+## Baseline (2027-01-02, after 5886821)
 269 run · 0 failures · 0 errors · 0 skipped as `impact.py --all` counts them, plus the dry run: 290 cases, 0 failed, none waiting for the owner. A change is clean when it adds no new failure/error.
 The 2 skipped are in `SampleInvoicesParseTest` (local-only, real bill values, git-ignored): the parser picks the firm's name / a wrong invoice number on 2 real PDFs.
 

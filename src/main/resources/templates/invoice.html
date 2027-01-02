@@ -71,7 +71,7 @@
 </head>
 <body>
     <div class="no-print">
-        <a href="/transactions">← Back</a>
+        <a th:href="@{/transactions(type=${transaction.type.name()})}">← Back</a>
         <button onclick="window.print()">Print</button>
     </div>
 

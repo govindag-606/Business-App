@@ -1,21 +1,22 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Assets',
+    title='Machines and vehicles',
     content=~{::.content}
 )}">
-<head><title>Assets</title></head>
+<head><title>Machines and vehicles</title></head>
 <body>
 <div class="content">
     <div class="page-header">
         <div>
-            <h1>Business Assets</h1>
+            <h1>Machines and vehicles</h1>
+            <div class="page-subtitle">Things the business keeps and uses for years, and what they are worth today.</div>
         </div>
         <div class="page-actions">
             <form th:if="${canEdit and !rows.?[asset.depreciationRatePercent != null and asset.disposedOn == null].isEmpty()}" method="post" th:action="@{/assets/record-depreciation}">
                 <button type="submit" class="btn btn-outline-secondary" title="Posts this month and every earlier month that is missing">Post depreciation</button>
             </form>
             <a th:if="${canEdit}" th:href="@{/assets/new}" class="btn btn-primary">
-                <i data-lucide="plus"></i> Record Asset
+                <i data-lucide="plus"></i> Add machine or vehicle
             </a>
         </div>
     </div>
@@ -31,8 +32,8 @@
         <div class="card-body p-0">
             <div th:if="${rows.empty}" class="empty-state">
                 <i data-lucide="building-2"></i>
-                <p class="mb-3">No assets recorded yet.</p>
-                <a th:if="${canEdit}" th:href="@{/assets/new}" class="btn btn-primary">Record First Asset</a>
+                <p class="mb-3">Nothing here yet.</p>
+                <a th:if="${canEdit}" th:href="@{/assets/new}" class="btn btn-primary">Add the first one</a>
             </div>
 
             <div class="table-responsive" th:unless="${rows.empty}">
@@ -43,7 +44,7 @@
                             <th>Acquired</th>
                             <th class="text-end">Cost</th>
                             <th>Depreciation</th>
-                            <th>Disposed</th>
+                            <th>Sold or scrapped</th>
                             <th class="text-end">Book Value (today)</th>
                             <th class="text-end">Actions</th>
                         </tr>
@@ -73,10 +74,10 @@
                                         class="btn btn-sm btn-ghost"
                                         data-bs-toggle="modal"
                                         th:data-bs-target="'#disposeModal-' + ${r.asset.id}">
-                                    <i data-lucide="external-link"></i> Dispose
+                                    <i data-lucide="external-link"></i> Sell or scrap
                                 </button>
                                 <form th:if="${canDelete}" method="post" th:action="@{/assets/{id}/delete(id=${r.asset.id})}" style="display:inline"
-                                      onsubmit="return confirm('Delete this asset?');">
+                                      onsubmit="return confirm('Delete this machine or vehicle?');">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">
                                         <i data-lucide="trash-2"></i> Delete
                                     </button>
@@ -89,7 +90,7 @@
                                         <div class="modal-content">
                                             <form th:if="${canEdit}" method="post" th:action="@{/assets/{id}/dispose(id=${r.asset.id})}">
                                                 <div class="modal-header">
-                                                    <h5 class="modal-title">Dispose: <span th:text="${r.asset.name}"></span></h5>
+                                                    <h5 class="modal-title">Sell or scrap: <span th:text="${r.asset.name}"></span></h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                                 </div>
                                                 <div class="modal-body">

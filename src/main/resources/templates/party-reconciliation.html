@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Party Reconciliation',
+    title='Compare balances',
     content=~{::.content}
 )}">
-<head><title>Party Reconciliation</title></head>
+<head><title>Compare balances</title></head>
 <body>
 <div class="content">
     <style>
@@ -14,7 +14,7 @@
 
     <div class="page-header">
         <div>
-            <h1>Reconcile: <span th:text="${report.party.name}"></span></h1>
+            <h1>Compare balances: <span th:text="${report.party.name}"></span></h1>
             <p class="page-subtitle">Compare our books with the balance the party claims.</p>
         </div>
         <div class="page-actions">
@@ -69,7 +69,7 @@
                     Enter claimed balance to compute
                 </div>
                 <span th:if="${report.reconciled and report.claimedBalance != null}"
-                      class="badge bg-success">Reconciled</span>
+                      class="badge bg-success">Both agree</span>
             </div>
         </div>
     </div>

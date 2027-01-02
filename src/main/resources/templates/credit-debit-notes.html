@@ -1,30 +1,30 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Credit / Debit Notes',
+    title=${filterType == 'CREDIT' ? 'Returns from customers' : filterType == 'DEBIT' ? 'Returns to suppliers' : 'Returns'},
     content=~{::.content}
 )}">
-<head><title>Credit / Debit Notes</title></head>
+<head><title>Returns</title></head>
 <body>
 <div class="content">
     <div class="page-header">
         <div>
-            <h1>Credit &amp; Debit Notes</h1>
-            <p class="text-muted mb-0">Goods returned or a price lowered after the bill. A note also takes its share of the GST back.</p>
+            <h1 th:text="${filterType == 'CREDIT' ? 'Returns from customers' : filterType == 'DEBIT' ? 'Returns to suppliers' : 'Returns'}">Returns</h1>
+            <p class="page-subtitle">Goods returned or a price lowered after the bill. A note also takes its share of the GST back.</p>
         </div>
         <div class="page-actions d-flex gap-2">
             <a th:if="${canEdit}" th:href="@{/credit-debit-notes/new(type='CREDIT')}" class="btn btn-primary">
-                <i data-lucide="file-minus"></i> New Credit Note
+                <i data-lucide="file-minus"></i> Return from a customer
             </a>
             <a th:if="${canEdit}" th:href="@{/credit-debit-notes/new(type='DEBIT')}" class="btn btn-outline-primary">
-                <i data-lucide="file-plus"></i> New Debit Note
+                <i data-lucide="file-plus"></i> Return to a supplier
             </a>
         </div>
     </div>
 
     <ul class="nav nav-pills mb-3">
         <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'ALL'}    ? 'active'" th:href="@{/credit-debit-notes}">All</a></li>
-        <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'CREDIT'}  ? 'active'" th:href="@{/credit-debit-notes(type='CREDIT')}">Credit Notes</a></li>
-        <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'DEBIT'}   ? 'active'" th:href="@{/credit-debit-notes(type='DEBIT')}">Debit Notes</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'CREDIT'}  ? 'active'" th:href="@{/credit-debit-notes(type='CREDIT')}">From customers (credit notes)</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${filterType == 'DEBIT'}   ? 'active'" th:href="@{/credit-debit-notes(type='DEBIT')}">To suppliers (debit notes)</a></li>
     </ul>
 
     <div class="card">

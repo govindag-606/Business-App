@@ -24,6 +24,20 @@
             <span class="brand-mark"><i data-lucide="trending-up"></i></span>
             <span>Trading Business</span>
         </a>
+        <!-- the error page knows no roles: compare, so that an empty one counts as no -->
+        <div class="dropdown me-3" th:if="${canEdit == true and isAdmin != true}">
+            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="dropdown" aria-expanded="false"><i data-lucide="plus"></i> New</button>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" th:href="@{/transactions/new(type='SALE')}">New sale</a>
+                <a class="dropdown-item" th:href="@{/transactions/new(type='PURCHASE')}">New purchase</a>
+                <div class="dropdown-divider"></div>
+                <a class="dropdown-item" th:href="@{/cash-payments/new(type='RECEIVED')}">Receive money</a>
+                <a class="dropdown-item" th:href="@{/cash-payments/new(type='PAID')}">Pay money</a>
+                <a class="dropdown-item" th:href="@{/expenses/new}">Add expense</a>
+                <div class="dropdown-divider"></div>
+                <a class="dropdown-item" th:href="@{/parties/new}">Add party</a>
+            </div>
+        </div>
         <form method="get" action="/search" class="d-flex me-3" role="search" style="max-width: 260px;">
             <input class="form-control form-control-sm" type="search" name="q" placeholder="Search…" required>
         </form>
@@ -32,8 +46,8 @@
             <span th:text="${currentUsername}"></span>
         </span>
         <form th:if="${currentUsername != null}" method="post" action="/logout" style="display:inline;">
-            <button type="submit" class="btn btn-ghost btn-sm">
-                <i data-lucide="log-out"></i> Logout
+            <button type="submit" class="btn btn-ghost btn-sm btn-logout" title="Logout">
+                <i data-lucide="log-out"></i> <span>Logout</span>
             </button>
         </form>
     </nav>
@@ -47,46 +61,53 @@
             </div>
             <div class="offcanvas-body">
                 <nav class="nav">
-                    <th:block th:unless="${isAdmin}">
-                        <a class="nav-link" th:href="@{/}">
-                            <i data-lucide="layout-dashboard"></i> Dashboard
-                        </a>
-                        <a class="nav-link" th:href="@{/reports}"><i data-lucide="bar-chart-3"></i> Business Summary</a>
-
-                        <div class="nav-section">Operate</div>
-                        <a class="nav-link" th:href="@{/parties}"><i data-lucide="users"></i> Parties</a>
-                        <a class="nav-link" th:href="@{/products}"><i data-lucide="package"></i> Products</a>
-                        <a class="nav-link" th:href="@{/transactions}"><i data-lucide="arrow-left-right"></i> Transactions</a>
-                        <a class="nav-link" th:href="@{/inventory}"><i data-lucide="clipboard-list"></i> Stock</a>
-                        <a class="nav-link" th:href="@{/cash-payments}"><i data-lucide="wallet"></i> Receipts / Payments</a>
-
-                        <div class="nav-section">Position</div>
-                        <a class="nav-link" th:href="@{/accounts}"><i data-lucide="landmark"></i> Cash, Bank &amp; Loans</a>
-                        <a class="nav-link" th:href="@{/assets}"><i data-lucide="building-2"></i> Fixed Assets</a>
-                        <a class="nav-link" th:href="@{/balance-sheet}"><i data-lucide="scale"></i> Balance Sheet</a>
-
-                        <div class="nav-section">Activity</div>
-                        <a class="nav-link" th:href="@{/income}"><i data-lucide="piggy-bank"></i> Income</a>
-                        <a class="nav-link" th:href="@{/expenses}"><i data-lucide="receipt"></i> Expenses</a>
-
-                        <div class="nav-section">
-                            <a href="#accountantTools" data-bs-toggle="collapse" class="text-decoration-none">
-                                Accountant Tools <i data-lucide="chevron-down" class="icon-sm"></i>
-                            </a>
+                    <th:block th:unless="${isAdmin}" th:with="place=${@menu.placeOf(menuPath, menuType ?: transaction?.type?.name())}">
+                        <a class="nav-link" th:href="@{/}" th:classappend="${place == 'home'} ? 'active'"><i data-lucide="layout-dashboard"></i> Home</a>
+                        <a class="nav-link" th:href="@{/transactions(type='SALE')}" th:classappend="${place == 'sales'} ? 'active'"><i data-lucide="receipt"></i> Sales</a>
+                        <div class="nav-sub" th:if="${place == 'sales'}">
+                            <a class="nav-link" th:href="@{/transactions(type='SALE')}">Bills</a>
+                            <a class="nav-link" th:href="@{/cash-payments(type='RECEIVED')}">Money received</a>
+                            <a class="nav-link" th:href="@{/credit-debit-notes(type='CREDIT')}">Returns</a>
                         </div>
-                        <div class="collapse" id="accountantTools">
-                            <a class="nav-link ms-2" th:href="@{/pnl}"><i data-lucide="line-chart"></i> Profit &amp; Loss</a>
-                            <a class="nav-link ms-2" th:href="@{/credit-debit-notes}"><i data-lucide="file-minus"></i> Credit / Debit Notes</a>
-                            <a class="nav-link ms-2" th:href="@{/day-book}"><i data-lucide="book-open"></i> Day Book</a>
-                            <a class="nav-link ms-2" th:href="@{/trial-balance}"><i data-lucide="list-checks"></i> Trial Balance</a>
-                            <a class="nav-link ms-2" th:href="@{/daily-ledger}"><i data-lucide="calendar"></i> Daily Ledger</a>
-                            <a class="nav-link ms-2" th:href="@{/reconciliation}"><i data-lucide="file-check"></i> Bank Statement Check</a>
+                        <a class="nav-link" th:href="@{/transactions(type='PURCHASE')}" th:classappend="${place == 'purchases'} ? 'active'"><i data-lucide="shopping-cart"></i> Purchases</a>
+                        <div class="nav-sub" th:if="${place == 'purchases'}">
+                            <a class="nav-link" th:href="@{/transactions(type='PURCHASE')}">Bills</a>
+                            <a th:if="${canEdit == true and canImportBill == true}" class="nav-link" th:href="@{/transactions/import-bill}">Read a bill from PDF</a>
+                            <a class="nav-link" th:href="@{/cash-payments(type='PAID')}">Money paid</a>
+                            <a class="nav-link" th:href="@{/credit-debit-notes(type='DEBIT')}">Returns</a>
                         </div>
-
-                        <div class="nav-section">Admin</div>
-                        <a th:if="${isFirmAdmin}" class="nav-link" th:href="@{/firm/users}"><i data-lucide="users"></i> Users &amp; Access</a>
-                        <a class="nav-link" th:href="@{/settings}"><i data-lucide="settings"></i> Settings</a>
-                        <a th:if="${canBackupRestore}" class="nav-link" th:href="@{/backup}"><i data-lucide="hard-drive"></i> Backup</a>
+                        <a class="nav-link" th:href="@{/parties}" th:classappend="${place == 'parties'} ? 'active'"><i data-lucide="users"></i> Parties</a>
+                        <a class="nav-link" th:href="@{/accounts}" th:classappend="${place == 'money'} ? 'active'"><i data-lucide="wallet"></i> Money</a>
+                        <div class="nav-sub" th:if="${place == 'money'}">
+                            <a class="nav-link" th:href="@{/accounts}">Cash and bank</a>
+                            <a class="nav-link" th:href="@{/cash-payments}">Received and paid</a>
+                            <a class="nav-link" th:href="@{/expenses}">Expenses</a>
+                            <a class="nav-link" th:href="@{/income}">Other income</a>
+                            <a th:if="${@menu.hasMachines()}" class="nav-link" th:href="@{/assets}">Machines and vehicles</a>
+                            <a class="nav-link" th:href="@{/reconciliation}">Bank statement check</a>
+                        </div>
+                        <a class="nav-link" th:href="@{/products}" th:classappend="${place == 'stock'} ? 'active'"><i data-lucide="package"></i> Stock</a>
+                        <div class="nav-sub" th:if="${place == 'stock'}">
+                            <a class="nav-link" th:href="@{/products}">Products</a>
+                            <a class="nav-link" th:href="@{/inventory}">What is left</a>
+                        </div>
+                        <a class="nav-link" th:href="@{/reports}" th:classappend="${place == 'reports'} ? 'active'"><i data-lucide="bar-chart-3"></i> Reports</a>
+                        <div class="nav-sub" th:if="${place == 'reports'}">
+                            <a class="nav-link" th:href="@{/reports}">Business summary</a>
+                            <div class="nav-section">For your accountant</div>
+                            <a class="nav-link" th:href="@{/pnl}">Profit and loss</a>
+                            <a class="nav-link" th:href="@{/balance-sheet}">Balance sheet</a>
+                            <a class="nav-link" th:href="@{/trial-balance}">Trial balance</a>
+                            <a class="nav-link" th:href="@{/day-book}">Day book</a>
+                            <a class="nav-link" th:href="@{/daily-ledger}">Cash book of a day</a>
+                        </div>
+                        <a class="nav-link" th:href="@{/settings}" th:classappend="${place == 'settings'} ? 'active'"><i data-lucide="settings"></i> Settings</a>
+                        <div class="nav-sub" th:if="${place == 'settings'}">
+                            <a class="nav-link" th:href="@{/settings}">Your firm</a>
+                            <a th:if="${isFirmAdmin}" class="nav-link" th:href="@{/firm/users}">Staff</a>
+                            <a th:if="${canBackupRestore}" class="nav-link" th:href="@{/backup}">Backup</a>
+                            <a class="nav-link" th:href="@{/me/change-password}">Change password</a>
+                        </div>
                     </th:block>
                     <a th:if="${isAdmin}" class="nav-link" th:href="@{/admin/firms}">
                         <i data-lucide="building-2"></i> Firms
@@ -107,6 +128,7 @@
             </div>
             <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
                 <i data-lucide="check-circle"></i> <span th:text="${success}"></span>
+                <a th:if="${nextUrl}" th:href="@{${nextUrl}}" th:text="${nextText}" class="alert-link ms-2">Next step</a>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:replace="${content}"></div>
@@ -319,14 +341,15 @@
             window.location.href = '/transactions/' + transactionId + '/add-payment';
         }
 
-        // Set active nav link
+        // The open place is marked by the server; here the page below it. A form or a single bill marks the list it belongs to.
         document.addEventListener('DOMContentLoaded', function() {
-            const currentPath = window.location.pathname;
-            document.querySelectorAll('.nav-link').forEach(link => {
-                if (link.getAttribute('href') === currentPath) {
-                    link.classList.add('active');
-                }
+            const here = window.location, type = new URLSearchParams(here.search).get('type');
+            const fits = [...document.querySelectorAll('.nav-sub .nav-link')].filter(link => {
+                const wanted = new URL(link.href), want = wanted.searchParams.get('type');
+                return (here.pathname + '/').startsWith(wanted.pathname + '/') && (!want || !type || want === type);
             });
+            const best = fits.sort((a, b) => b.pathname.length - a.pathname.length)[0];
+            if (best) { best.classList.add('active'); best.setAttribute('aria-current', 'page'); }
         });
 
         // Address picker: [data-addr-pick] dropdown fills address textarea

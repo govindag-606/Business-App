@@ -72,7 +72,7 @@ class TransactionController {
         all = filterService.filter(all, criteria)
         model.addAttribute("transactions",   all)
         model.addAttribute("parties",        partyService.getAllParties())
-        model.addAttribute("filterType",     type)
+        model.addAttribute("filterType",     type ?: null)
         model.addAttribute("filterPartyId",  partyId)
         model.addAttribute("filterFromDate", fromDate)
         model.addAttribute("filterToDate",   toDate)
@@ -82,8 +82,11 @@ class TransactionController {
 
     @GetMapping("/new")
     String newTransactionForm(Model model,
-                              @RequestParam(name = "partyId", required = false) Long partyId) {
+                              @RequestParam(name = "partyId", required = false) Long partyId,
+                              @RequestParam(name = "type", required = false) TransactionType type) {
         def parties  = partyService.getAllParties()
+        if (type) parties = parties.findAll { it.type == PartyType.BOTH || it.type == (type == TransactionType.SALE ? PartyType.BUYER : PartyType.SUPPLIER) }
+        model.addAttribute("billType", type?.name())
         def products = productService.getAllProducts()
         model.addAttribute("transaction",    new Transaction())
         model.addAttribute("parties",        parties)
@@ -97,11 +100,6 @@ class TransactionController {
         def previewFy = financialYearService.calculateFinancialYear(LocalDate.now())
         model.addAttribute("invoiceSequencePreview", "${previewFy}/${invoiceSequenceService.peekNextForFinancialYear(previewFy)}")
 
-        if (partyId) {
-            def party = partyService.getById(partyId)
-            if (party.type == PartyType.SUPPLIER) model.addAttribute("defaultType", "PURCHASE")
-            if (party.type == PartyType.BUYER)    model.addAttribute("defaultType", "SALE")
-        }
         return "transaction-form"
     }
 
@@ -208,7 +206,7 @@ class TransactionController {
                                                com.trading.app.entity.DocumentKind.PRIMARY_BILL, null)
             } catch (Exception e) {
                 log.warn("Failed to save bill for transaction {}: {}", created.id, e.message)
-                redirectAttributes.addFlashAttribute("warning", "Transaction saved, but the bill could not be attached. You can add it again from the transaction.")
+                redirectAttributes.addFlashAttribute("warning", "Saved, but the bill could not be attached. You can add it again here.")
             }
         }
         // Supporting documents (0..N) — transport, e-way, clearance, etc.
@@ -220,13 +218,13 @@ class TransactionController {
                                                        com.trading.app.entity.DocumentKind.SUPPORTING, docCategory?.trim() ?: null)
                     } catch (Exception e) {
                         log.warn("Failed to save document '{}' for transaction {}: {}", file.originalFilename, created.id, e.message)
-                        redirectAttributes.addFlashAttribute("warning", "Transaction saved, but one or more documents could not be attached. You can add them again from the transaction.")
+                        redirectAttributes.addFlashAttribute("warning", "Saved, but one or more documents could not be attached. You can add them again here.")
                     }
                 }
             }
         }
 
-        redirectAttributes.addFlashAttribute("success", "Transaction created successfully.")
+        redirectAttributes.addFlashAttribute("success", "${created.type == TransactionType.SALE ? 'Sale' : 'Purchase'} saved.".toString())
         return "redirect:/transactions/${created.id}/edit"
     }
 
@@ -351,8 +349,8 @@ class TransactionController {
         )
         autoSaveAddress(form.shippingAddress)
         autoSaveAddress(form.dispatchFrom)
-        redirectAttributes.addFlashAttribute("success", "Transaction updated successfully!")
-        return "redirect:/transactions"
+        redirectAttributes.addFlashAttribute("success", "${existing.type == TransactionType.SALE ? 'Sale' : 'Purchase'} saved.".toString())
+        return "redirect:/transactions?type=${existing.type}"
     }
 
     // The three copies of a GST invoice for goods, in the order they are printed.
@@ -378,9 +376,9 @@ class TransactionController {
 
         if (!transaction.isRegularInvoiceViewable()) {
             if (transaction.type != TransactionType.SALE) {
-                throw new ValidationException("No bill attached. Upload the vendor's invoice from the transaction edit page to view it here.")
+                throw new ValidationException("No bill attached. Attach the bill of the supplier on the page of this purchase to see it here.")
             } else {
-                throw new ValidationException("B2B transactions require e-Invoice system. Upload the signed invoice from the edit page to view it here.")
+                throw new ValidationException("A bill to a customer with a GSTIN needs an e-invoice. Attach the signed e-invoice on the page of this bill to see it here.")
             }
         }
         response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
@@ -471,7 +469,7 @@ class TransactionController {
         inputValidator.validateStringLength(tx.paymentTerms, "Payment terms", 100)
         inputValidator.validateStringLength(tx.ewayBillNumber, "E-way bill number", 20)
         if (tx.dueDate && tx.dueDate.isBefore(tx.transactionDate.toLocalDate()))
-            throw new ValidationException("Due date cannot be before the transaction date.")
+            throw new ValidationException("Due date cannot be before the date of the bill.")
     }
 
     // Silently add a new address to the book so it appears in the pick-list next time.

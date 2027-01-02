@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='Loan Repayment', content=~{::.content})}">
+      th:replace="~{layout :: html(title='Loan paid back', content=~{::.content})}">
 <body>
 <div class="content">
     <div class="mx-auto" style="max-width: 640px;">
         <div class="page-header">
             <div>
-                <h1 th:text="${entry == null ? 'Loan Repayment' : 'Correct Loan Repayment'}">Loan Repayment</h1>
+                <h1 th:text="${entry == null ? 'Loan paid back' : 'Change loan paid back'}">Loan paid back</h1>
                 <div class="page-subtitle">Record an EMI or lump-sum repayment. Enter principal and interest separately so P&amp;L shows interest correctly.</div>
             </div>
         </div>
@@ -58,7 +58,7 @@
 
                     <div class="d-flex justify-content-end gap-2 mt-2">
                         <a th:href="@{/accounts}" class="btn btn-ghost">Cancel</a>
-                        <button type="submit" th:if="${canEdit}" class="btn btn-primary"><i data-lucide="check"></i> <span th:text="${entry == null ? 'Record Repayment' : 'Save correction'}"></span></button>
+                        <button type="submit" th:if="${canEdit}" class="btn btn-primary"><i data-lucide="check"></i> <span th:text="${entry == null ? 'Save' : 'Save correction'}"></span></button>
                     </div>
                 </form>
             </div>

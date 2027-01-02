@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='Business Summary', content=~{::.content})}">
+      th:replace="~{layout :: html(title='Business summary', content=~{::.content})}">
 
 <body>
 <div class="content">
@@ -13,7 +13,7 @@
 
     <div class="page-header">
         <div>
-            <h1>Business Summary</h1>
+            <h1>Business summary</h1>
             <div class="page-subtitle"
                  th:text="|${#temporals.format(fromDate, 'dd MMM yyyy')} to ${#temporals.format(toDate, 'dd MMM yyyy')}|"></div>
         </div>

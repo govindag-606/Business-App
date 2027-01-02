@@ -310,8 +310,8 @@ def validateCashOnlyConstraints() {
 def validatePartyTypeConstraints() {
     if (this.party?.type == PartyType.PROPRIETOR) {
         throw new IllegalStateException(
-            "The proprietor party cannot be used in SALE or PURCHASE transactions. " +
-            "Use Cash Payments / Income / Expense for capital contributions and drawings."
+            "The owner of the firm cannot be the party of a bill. " +
+            "Enter money the owner puts in under Other income, and money the owner takes home under Expenses."
         )
     }
     if (this.type == TransactionType.PURCHASE) {

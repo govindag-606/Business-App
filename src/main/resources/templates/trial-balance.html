@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='Trial Balance', content=~{::.content})}">
+      th:replace="~{layout :: html(title='Trial balance', content=~{::.content})}">
 <body>
 <div class="content">
     <div class="page-header">
-        <h1>Trial Balance</h1>
+        <div>
+            <h1>Trial balance</h1>
+            <p class="page-subtitle">All accounts of the books on one date. Both sides have to be equal.</p>
+        </div>
         <div class="page-actions">
             <form method="get" class="d-flex gap-2">
                 <input type="date" name="asOf" class="form-control" th:value="${tb.asOf}">

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Cash Payments',
+    title=${moneyType == 'RECEIVED' ? 'Money received' : moneyType == 'PAID' ? 'Money paid' : 'Received and paid'},
     content=~{::.content}
 )}">
 <head>
-    <title>Cash Payments - Trading App</title>
+    <title>Received and paid</title>
 </head>
 <body>
     <div class="content">
@@ -16,12 +16,15 @@
 
         <div class="page-header">
             <div>
-                <h1>Cash Payments</h1>
-                <div class="page-subtitle">Money received from and paid to parties</div>
+                <h1 th:text="${moneyType == 'RECEIVED' ? 'Money received' : moneyType == 'PAID' ? 'Money paid' : 'Received and paid'}">Received and paid</h1>
+                <div class="page-subtitle" th:text="${moneyType == 'RECEIVED' ? 'Money from customers and other parties. A payment typed on a bill stands with that bill.' : moneyType == 'PAID' ? 'Money to suppliers and other parties. A payment typed on a bill stands with that bill.' : 'Money received from and paid to parties, and their old balances. A payment typed on a bill stands with that bill.'}"></div>
             </div>
             <div class="page-actions">
-                <a th:if="${canEdit}" th:href="@{/cash-payments/new}" class="btn btn-primary">
-                    <i data-lucide="plus"></i> New Payment
+                <a th:if="${canEdit and moneyType != 'PAID'}" th:href="@{/cash-payments/new(type='RECEIVED')}" class="btn btn-primary">
+                    <i data-lucide="plus"></i> Receive money
+                </a>
+                <a th:if="${canEdit and moneyType != 'RECEIVED'}" th:href="@{/cash-payments/new(type='PAID')}" class="btn" th:classappend="${moneyType == 'PAID' ? 'btn-primary' : 'btn-outline-primary'}">
+                    <i data-lucide="plus"></i> Pay money
                 </a>
             </div>
         </div>
@@ -65,7 +68,7 @@
                             <td class="text-end">
                                 <form th:if="${canDelete}" method="post" th:action="@{/cash-payments/{id}/delete(id=${payment.id})}" style="display:inline"
                                       onsubmit="return confirm('Delete this payment? The account and party balances will be corrected.');">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i data-lucide="trash-2"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                                 </form>
                             </td>
                         </tr>
@@ -73,7 +76,7 @@
                             <td colspan="10">
                                 <div class="empty-state">
                                     <i data-lucide="wallet"></i>
-                                    <div>No cash payments found</div>
+                                    <div>Nothing here yet</div>
                                 </div>
                             </td>
                         </tr>

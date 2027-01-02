@@ -19,8 +19,8 @@ class TradeCases {
         check('PA-15') {
             def b = ok(party('Buyer', 'BUYER', -7000)), r = ok(product('Rice', 0, 100, 50)); ok sell(b, r, 1, 10107); def stored = { jdbc.queryForList('SELECT ID, VERSION, CURRENT_BALANCE FROM PARTY WHERE FIRM_ID = ? ORDER BY ID', firm).toString() }
             jdbc.update('UPDATE PARTY SET CURRENT_BALANCE = 1 WHERE ID = ?', b); def before = stored()
-            expect page('/search?q=Buyer').model.values().find { it instanceof List }.find { it.type == 'Party' }.description.contains('They owe ₹17,107'), 'search'; eq 17107, page('/parties').model.parties.find { it.id == b }.netBalance, 'Parties page'
-            expect page('/').text.contains('They owe: ₹<span>17,107'), 'Home'; expect stored() == before, 'opening a page changed the party'; jdbc.update('UPDATE PARTY SET CURRENT_BALANCE = 10107 WHERE ID = ?', b)
+            expect page('/search?q=Buyer').model.values().find { it instanceof List }.find { it.type == 'Party' }.description.contains('You will receive ₹17,107'), 'search'; eq 17107, page('/parties').model.parties.find { it.id == b }.netBalance, 'Parties page'
+            expect page('/').text.contains('You will receive ₹<span>17,107'), 'Home'; expect stored() == before, 'opening a page changed the party'; jdbc.update('UPDATE PARTY SET CURRENT_BALANCE = 10107 WHERE ID = ?', b)
         }
         check('PA-02') { sides ok(party('Buyer', 'BUYER', -1000)), 1000, 0, 0, 0 }
         check('PA-03') { sides ok(party('Supplier', 'SUPPLIER', 1000)), 0, 1000, 0, 0 }

@@ -48,7 +48,7 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --nav-h: 56px;
-  --sidebar-w: 240px;
+  --sidebar-w: 212px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -291,8 +291,10 @@ small, .small { font-size: 12px; }
 }
 @media (max-width: 767.98px) {
   .main-content { padding: var(--s-4) var(--s-3); overflow-x: auto; }
-  .sidebar { display: none; }
+  .app-nav { padding: 0 var(--s-2); }
+  .app-nav .brand span:last-child, .app-nav .btn-logout span { display: none; }
 }
+.app-nav svg, .btn svg { flex-shrink: 0; }
 
 /* Sidebar nav */
 .sidebar .nav { display: flex; flex-direction: column; gap: 1px; }
@@ -318,7 +320,10 @@ small, .small { font-size: 12px; }
   .nav-link.active { color: #c7d2fe; }
 }
 .nav-link svg, .nav-link i { width: 16px; height: 16px; flex-shrink: 0; }
-.nav-link.ms-2 { padding-left: calc(var(--s-3) + var(--s-3)); }
+.nav-sub { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 var(--s-2) calc(var(--s-3) + 7px); padding-left: var(--s-2); border-left: 1px solid var(--border); }
+.nav-sub .nav-link { padding: 5px var(--s-3); font-weight: 400; font-size: 13px; }
+.nav-sub .nav-link.active { font-weight: 600; }
+.sidebar .nav-sub .nav-section { padding: var(--s-2) var(--s-3) 2px; text-transform: none; letter-spacing: 0; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -567,12 +572,15 @@ tfoot td { font-weight: 600; background: var(--surface-2); }
 .offcanvas-backdrop.show { opacity: 1; }
 
 /* Responsive offcanvas (offcanvas-md behaves like a drawer below md, static above) */
+@media (max-width: 767.98px) {
+  .offcanvas-md { position: fixed; top: 0; bottom: 0; left: 0; width: 280px; z-index: 1050; padding: 0; visibility: hidden; transform: translateX(-100%); transition: transform .25s ease; }
+  .offcanvas-md.showing, .offcanvas-md.show:not(.hiding) { visibility: visible; transform: none; }
+}
 @media (min-width: 768px) {
   .offcanvas-md {
     position: static;
     transform: none !important;
     box-shadow: none;
-    width: auto;
     background: transparent;
     display: block;
   }
@@ -717,6 +725,9 @@ details > .details-body, details > :not(summary) { padding: 0 var(--s-3) var(--s
 
 /* Responsive helpers for buttons inline */
 .btn-icon { padding: 6px; width: 32px; height: 32px; }
+/* Words instead of icons at the end of a row */
+.row-actions { display: flex; justify-content: flex-end; flex-wrap: nowrap; }
+.row-actions .btn { padding: 4px 7px; color: var(--accent); white-space: nowrap; }
 
 /* Focus ring for a11y on links */
 a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }

@@ -157,8 +157,8 @@ class StaffAccessTest {
     void onlyTheOwnerAndTheAdminDownloadABackup() {
         Long id = staff('ed', 'FIRM_EDITOR'); grant(id, 'CAN_BACKUP_RESTORE'); grant(id, 'CAN_MANAGE_USERS'); def editor = login("${tag}ed")
         ['/backup', '/backup/download', '/firm/users'].each { assertEquals(403, page(editor, it).status, it) }
-        assertFalse(page(editor, '/parties').contentAsString.contains('href="/backup"'))
-        assertTrue(page(boss, '/parties').contentAsString.contains('href="/backup"'))
+        assertFalse(page(editor, '/settings').contentAsString.contains('href="/backup"'))
+        assertTrue(page(boss, '/settings').contentAsString.contains('href="/backup"'))
         ['/backup', '/backup/download'].each { assertEquals(200, page(boss, it).status, it) }
         assertEquals(200, page(admin, "/admin/firms/${firm}/backup").status)
     }

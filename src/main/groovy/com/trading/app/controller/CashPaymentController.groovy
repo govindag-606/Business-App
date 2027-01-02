@@ -4,6 +4,8 @@ import com.trading.app.dto.CashPaymentForm
 import com.trading.app.entity.account.Account
 import com.trading.app.entity.account.AccountType
 import com.trading.app.entity.ledger.CashPayment
+import com.trading.app.entity.ledger.PaymentMode
+import com.trading.app.entity.ledger.PaymentType
 import com.trading.app.entity.party.Party
 import com.trading.app.exception.ValidationException
 import com.trading.app.service.AccountService
@@ -50,14 +52,18 @@ class CashPaymentController {
     }
 
     @GetMapping("/cash-payments")
-    String cashPayments(Model model) {
-        model.addAttribute("payments", cashPaymentService.getAllCashPayments())
+    String cashPayments(Model model, @RequestParam(name = "type", required = false) PaymentType type) {
+        // An opening balance is no money that moved, so it stands only in the full list.
+        model.addAttribute("payments", cashPaymentService.getAllCashPayments().findAll { type == null || (it.type == type && it.paymentMode != PaymentMode.OPENING) })
+        model.addAttribute("moneyType", type?.name())
         return "cash-payments"
     }
 
     @GetMapping("/cash-payments/new")
     String newCashPaymentForm(Model model,
-                              @RequestParam(name = "partyId", required = false) Long partyId) {
+                              @RequestParam(name = "partyId", required = false) Long partyId,
+                              @RequestParam(name = "type", required = false) PaymentType type) {
+        model.addAttribute("moneyType",       type?.name())
         model.addAttribute("payment",         new CashPayment())
         model.addAttribute("parties",         partyService.getAllParties())
         model.addAttribute("accounts",        accountService.getAssetAccounts())
@@ -83,8 +89,8 @@ class CashPaymentController {
         }
         cashPaymentService.createCashPaymentWithAdvanceUpdate(
             cashPaymentFactory.build(form, party, account, date), party)
-        flash.addFlashAttribute("success", "Cash payment created successfully.")
-        return "redirect:/cash-payments"
+        flash.addFlashAttribute("success", "Money ${form.type == 'PAID' ? 'paid' : 'received'}: saved.".toString())
+        return "redirect:/cash-payments?type=${form.type == 'PAID' ? 'PAID' : 'RECEIVED'}"
     }
 
     /** NEW-J delete cash payment; posts a today-dated journal reversal (owner-approved 2026-12-30). */
@@ -95,7 +101,7 @@ class CashPaymentController {
         try {
             inputValidator.validateId(id, "cash payment")
             cashPaymentService.deleteCashPayment(id)
-            flash.addFlashAttribute("success", "Cash payment deleted; reversal posted in today's journal. Verify party advance balances if needed.")
+            flash.addFlashAttribute("success", "Payment deleted. The account and the balance of the party are corrected.")
         } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             flash.addFlashAttribute("error", e.message)
         }

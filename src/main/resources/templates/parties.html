@@ -11,11 +11,11 @@
         <div class="page-header">
             <div>
                 <h1>Parties</h1>
-                <p class="page-subtitle">Suppliers and buyers, with what is outstanding on each side.</p>
+                <p class="page-subtitle">Customers and suppliers: who will pay you, and whom you have to pay.</p>
             </div>
             <div class="page-actions">
                 <a th:if="${canEdit}" th:href="@{/parties/new}" class="btn btn-primary">
-                    <i data-lucide="user-plus"></i> Add New Party
+                    <i data-lucide="user-plus"></i> Add party
                 </a>
             </div>
         </div>
@@ -27,13 +27,10 @@
                     <thead>
                         <tr>
                             <th>Name</th>
-                            <th>Contact Person</th>
                             <th>Phone</th>
-                            <th>Type</th>
-                            <th>GSTIN</th>
-                            <th>Max Txn Amount</th>
+                            <th>Kind</th>
                             <th>Balance</th>
-                            <th>Actions</th>
+                            <th class="text-end">What to do</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -43,10 +40,13 @@
                                     <span class="d-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary fw-bold"
                                           style="width: 32px; height: 32px;" aria-hidden="true"
                                           th:text="${#strings.isEmpty(party.name) ? '?' : #strings.toUpperCase(#strings.substring(party.name, 0, 1))}"></span>
-                                    <span class="fw-semibold" th:text="${party.name}"></span>
+                                    <div>
+                                        <a class="fw-semibold" th:href="@{/parties/{id}/summary(id=${party.id})}" th:text="${party.name}"></a>
+                                        <div class="small text-muted" th:unless="${#strings.isEmpty(party.contactPerson) and #strings.isEmpty(party.gstNumber)}"
+                                             th:text="${(party.contactPerson ?: '') + (!#strings.isEmpty(party.contactPerson) and !#strings.isEmpty(party.gstNumber) ? ', ' : '') + (#strings.isEmpty(party.gstNumber) ? '' : 'GSTIN ' + party.gstNumber)}"></div>
+                                    </div>
                                 </div>
                             </td>
-                            <td class="text-muted" th:text="${party.contactPerson}"></td>
                             <td class="text-muted text-nowrap" th:text="${party.phone}"></td>
                             <td>
                                 <span th:switch="${party.type?.name()}">
@@ -55,11 +55,9 @@
                                     <span th:case="'BOTH'"       class="badge bg-info">Both</span>
                                 </span>
                             </td>
-                            <td class="text-muted" th:text="${party.gstNumber ?: '-'}"></td>
-                            <td class="text-muted text-nowrap" th:text="${party.maxTransactionAmount != null ? '₹' + @inr.fmt(party.maxTransactionAmount) : 'No cap'}"></td>
                             <td>
-                                <span th:if="${party.netBalance > 0}" class="text-success fw-bold">They owe: ₹<span th:text="${@inr.fmt(party.netBalance)}"></span></span>
-                                <span th:if="${party.netBalance < 0}" class="text-danger fw-bold">We owe: ₹<span th:text="${@inr.fmt(-party.netBalance)}"></span></span>
+                                <span th:if="${party.netBalance > 0}" class="text-success fw-bold">You will receive ₹<span th:text="${@inr.fmt(party.netBalance)}"></span></span>
+                                <span th:if="${party.netBalance < 0}" class="text-danger fw-bold">You have to pay ₹<span th:text="${@inr.fmt(-party.netBalance)}"></span></span>
                                 <span th:if="${party.netBalance == 0}" class="text-muted">Settled</span>
                                 <div th:if="${party.advanceBalance != 0 and party.currentBalance != 0}" class="small text-muted">
                                     Bills <span th:text="${'₹' + @inr.fmt(party.currentBalance.abs()) + (party.currentBalance > 0 ? ' to get' : ' to pay')}"></span>,
@@ -67,32 +65,17 @@
                                 </div>
                             </td>
                             <td>
-                                <div class="d-flex gap-1">
-                                    <a th:href="@{'/parties/' + ${party.id} + '/history'}"
-                                       class="btn btn-ghost btn-icon" title="Ledger" aria-label="Ledger">
-                                        <i data-lucide="book-open"></i>
-                                    </a>
-                                    <a th:href="@{'/parties/' + ${party.id} + '/summary'}"
-                                       class="btn btn-ghost btn-icon" title="Summary" aria-label="Summary">
-                                        <i data-lucide="clipboard-list"></i>
-                                    </a>
-                                    <a th:if="${canEdit}" th:href="@{'/parties/' + ${party.id} + '/edit'}"
-                                       class="btn btn-ghost btn-icon" title="Edit Party" aria-label="Edit Party">
-                                        <i data-lucide="pencil"></i>
-                                    </a>
-                                    <a th:if="${canEdit}" th:href="@{'/transactions/new?partyId=' + ${party.id}}"
-                                       class="btn btn-ghost btn-icon" title="New Transaction" aria-label="New Transaction">
-                                        <i data-lucide="arrow-left-right"></i>
-                                    </a>
-                                    <a th:if="${canEdit}" th:href="@{'/cash-payments/new?partyId=' + ${party.id}}"
-                                       class="btn btn-ghost btn-icon" title="Cash Payment" aria-label="Cash Payment">
-                                        <i data-lucide="banknote"></i>
-                                    </a>
+                                <div class="row-actions" th:with="kind=${party.type?.name()},pays=${party.netBalance < 0 or (party.netBalance == 0 and party.type?.name() == 'SUPPLIER')}">
+                                    <a class="btn btn-sm btn-ghost" th:href="@{/parties/{id}/history(id=${party.id})}">Full account</a>
+                                    <a th:if="${canEdit}" class="btn btn-sm btn-ghost" th:href="@{/cash-payments/new(partyId=${party.id},type=${pays ? 'PAID' : 'RECEIVED'})}" th:text="${pays ? 'Pay money' : 'Receive money'}"></a>
+                                    <a th:if="${canEdit}" class="btn btn-sm btn-ghost" th:href="@{/transactions/new(partyId=${party.id},type=${kind == 'BUYER' ? 'SALE' : kind == 'SUPPLIER' ? 'PURCHASE' : null})}"
+                                       th:text="${kind == 'BUYER' ? 'New sale' : kind == 'SUPPLIER' ? 'New purchase' : 'New bill'}"></a>
+                                    <a th:if="${canEdit}" class="btn btn-sm btn-ghost" th:href="@{/parties/{id}/edit(id=${party.id})}">Change</a>
                                 </div>
                             </td>
                         </tr>
                         <tr th:if="${parties.empty}">
-                            <td colspan="8">
+                            <td colspan="5">
                                 <div class="empty-state">
                                     <i data-lucide="users"></i>
                                     <div>No parties found. <a th:if="${canEdit}" th:href="@{/parties/new}">Add your first party</a></div>

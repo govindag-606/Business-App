@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='Income', content=~{::.content})}">
+      th:replace="~{layout :: html(title='Other income', content=~{::.content})}">
 <body>
 <div class="content">
   <div class="page-header">
-    <h1>Secondary Income</h1>
+    <div>
+        <h1>Other income</h1>
+        <p class="page-subtitle">Money that came in without a bill: bank interest, the owner’s own money, a refund.</p>
+    </div>
     <div class="page-actions">
-      <a th:if="${canEdit}" th:href="@{/income/new}" class="btn btn-primary"><i data-lucide="plus"></i> Record Income</a>
+      <a th:if="${canEdit}" th:href="@{/income/new}" class="btn btn-primary"><i data-lucide="plus"></i> Add other income</a>
     </div>
   </div>
 
@@ -29,11 +32,11 @@
             <td class="text-end fw-semibold text-success text-nowrap" th:text="${'₹' + @inr.fmt(e.amount)}"></td>
             <td>
               <a th:if="${canEdit}" th:href="@{/income/{id}/edit(id=${e.id})}"
-                 class="btn btn-sm btn-ghost" aria-label="Edit"><i data-lucide="edit-3"></i></a>
+                 class="btn btn-sm btn-ghost">Change</a>
               <form th:if="${canDelete}" th:action="@{/income/{id}/delete(id=${e.id})}" method="post" class="d-inline"
                     th:data-amount="${e.amount}"
                     onsubmit="return confirm('Delete income of ₹' + this.dataset.amount + '? The account balance will be corrected.')">
-                <button type="submit" class="btn btn-sm btn-ghost" aria-label="Delete"><i data-lucide="trash-2"></i></button>
+                <button type="submit" class="btn btn-sm btn-ghost">Delete</button>
               </form>
             </td>
           </tr>

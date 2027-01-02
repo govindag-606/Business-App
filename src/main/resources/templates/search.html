@@ -14,12 +14,15 @@
         </style>
 
         <div class="page-header">
-            <h1>Search</h1>
+            <div>
+                <h1>Search</h1>
+                <p class="page-subtitle">Finds a party, a product, a bill by its number, or an expense.</p>
+            </div>
         </div>
 
         <form method="get" action="/search" class="d-flex gap-2 mb-4">
             <input type="text" name="q" class="form-control form-control-lg"
-                   placeholder="Search transactions, parties, products, expenses..."
+                   placeholder="Search bills, parties, products, expenses..."
                    th:value="${query}" autofocus>
             <button type="submit" class="btn btn-primary btn-lg">
                 <i data-lucide="search"></i> Search
@@ -28,7 +31,7 @@
 
         <div th:if="${query.length() == 0}" class="empty-state">
             <i data-lucide="search"></i>
-            <div>Enter a search term to find transactions, parties, products, or expenses.</div>
+            <div>Enter a search term to find bills, parties, products, or expenses.</div>
         </div>
 
         <div th:if="${query.length() > 0}">
@@ -48,7 +51,7 @@
                             <a th:href="${result.link}" class="text-decoration-none">
                                 <h6 class="mb-1">
                                     <span th:class="'badge bg-' + ${result.type == 'Transaction' ? 'primary' : result.type == 'Party' ? 'success' : result.type == 'Product' ? 'warning' : 'info'}"
-                                          th:text="${result.type}"></span>
+                                          th:text="${result.type == 'Transaction' ? 'Bill' : result.type}"></span>
                                     <span class="ms-2" th:text="${result.title}"></span>
                                 </h6>
                             </a>

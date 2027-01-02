@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Import Bill',
+    title='Read a bill from PDF',
     content=~{::.content}
 )}">
-<head><title>Import Bill</title></head>
+<head><title>Read a bill from PDF</title></head>
 <body>
 <div class="content">
     <div class="page-header">
-        <h1>Import Bill (PDF)</h1>
-        <a th:href="@{/transactions}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+        <div>
+            <h1>Read a bill from PDF</h1>
+            <p class="page-subtitle">Take the PDF of the bill; the app reads party, products and amounts, and you check them before saving.</p>
+        </div>
+        <a th:href="@{/transactions(type='PURCHASE')}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
     </div>
 
     <div class="card">

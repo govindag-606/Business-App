@@ -19,19 +19,23 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW60 | Overdue count on Home ignores an advance that covers the bill | PartyRankingService.groovy:76 |
 | NEW61 | Reconciliation adjustment has mode CASH on any account | PartyReconciliationService.groovy:180 |
 | NEW62 | The vouchers of a bill name it only when its number was typed: the reference is empty and the cost-of-goods text says #id for the app's own number | BillVoucherService.groovy:159, InventoryService.groovy:211 |
+| NEW65 | An unknown address answers 404 with an empty body, no "Page not found" page | GlobalExceptionHandler.handleNotFound |
+| NEW66 | Browser leaves while a file is sent: logged as "Unexpected error" plus a second error from writing the error page | GlobalExceptionHandler (ClientAbortException) |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
-| NEW51 | UPI, transfer and cheque need a bank account, cash the cash account; the form preselects account and direction (CP-15) | after a1b798d |
-| NEW52 | One bill number on list, bill, print, search and CSV (Transaction.getBillNumber); the sale form refuses a number another sale of the year has, the import only warns when it is another customer (TX-25) | after a1b798d |
-| NEW53 | Every row of an imported bill opens its one PDF (BI-19) | after a1b798d |
-| NEW54 | One party total everywhere, worked out without writing when Home, Parties, search or ledger is opened (PA-15) | after a1b798d |
-| NEW55 | Font, icons and Bootstrap script are served from static/vendor; no page loads them from the internet (RP-15) | after a1b798d |
-| NEW56 | Bill list fits 1366 px, print button after saving, opening rows, expense date, party kind, type on Add Payment, walk-in switch without circles (RP-15) | after a1b798d |
-| NEW63 | The page of a bill with an attached file broke off in the middle and could not be saved: the file size used a class Thymeleaf refuses | after a1b798d |
+| I-01 to I-06, I-14 | Menu of 8 places with the pages of the open one below it, "New" on every page, one name per thing, next step after saving (ideas of docs/improvements) | after 5886821 |
+| NEW64 | The menu did not open on a phone: `.sidebar { display: none }` also hid the drawer | after 5886821 |
+| NEW51 | UPI, transfer and cheque need a bank account, cash the cash account; the form preselects account and direction (CP-15) | 5886821 |
+| NEW52 | One bill number on list, bill, print, search and CSV (Transaction.getBillNumber); the sale form refuses a number another sale of the year has, the import only warns when it is another customer (TX-25) | 5886821 |
+| NEW53 | Every row of an imported bill opens its one PDF (BI-19) | 5886821 |
+| NEW54 | One party total everywhere, worked out without writing when Home, Parties, search or ledger is opened (PA-15) | 5886821 |
+| NEW55 | Font, icons and Bootstrap script are served from static/vendor; no page loads them from the internet (RP-15) | 5886821 |
+| NEW56 | Bill list fits 1366 px, print button after saving, opening rows, expense date, party kind, type on Add Payment, walk-in switch without circles (RP-15) | 5886821 |
+| NEW63 | The page of a bill with an attached file broke off in the middle and could not be saved: the file size used a class Thymeleaf refuses | 5886821 |
 | NEW48 | Bank statement check: every line is compared with all entries of that bank account, and both sides show what the other lacks (BR-01 to BR-10) | 4ab7b12 |
-| NEW49 | Depreciation: a button on the Assets page posts this month and every missing one of an open year, never more than the cost (AS-05, AS-09) | 4ab7b12 |
+| NEW49 | Depreciation: a button on /assets posts this month and every missing one of an open year, never more than the cost (AS-05, AS-09) | 4ab7b12 |
 | NEW43 | Import: a goods line that was not read can be added on the page (BI-18) | 4ab7b12 |
 | NEW46 | "7 Up" as the first product of a bill without a serial column is read (BillLayoutsTest) | 4ab7b12 |
 | NEW40 | The backup pages tell how many attached files are gone from the disk (BackupFaultsTest) | 4ab7b12 |
@@ -129,7 +133,7 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 #06 one active cash account · #11 edit can't change party/type · #13 no such issue · JM4 opening-balance-as-advance · L46f (B2B block, CGST/SGST/IGST ledgers, intra-state e-way bill; round-off was taken up as NEW14)
 · L46a / L46b / L46e (2026-12-30: current always-to-advance routing matches firm's intent)
 · A5 / NEW-G (2026-12-30: no GST tracked on expenses, no remittance flow)
-· OI45 (2026-12-30: no monthly depreciation screen; CA lump-sums at FY close; 2027-01-02: one button on the Assets page posts all missing months, NEW49)
+· OI45 (2026-12-30: no monthly depreciation screen; CA lump-sums at FY close; 2027-01-02: one button on `/assets` posts all missing months, NEW49)
 · NEW-N (2026-12-30: backup.html vs data-admin.html are different audiences, not a dup)
 · G40 / G40-JS (previously stamped stale/re-scoped — 0e2b5bd)
 

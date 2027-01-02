@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Firm Settings',
+    title='Your firm',
     content=~{::.content}
 )}">
-<head><title>Firm Settings</title></head>
+<head><title>Your firm</title></head>
 <body>
 <div class="content">
     <div class="mx-auto" style="max-width: 880px;">
     <div class="page-header">
         <div>
-            <h1>Firm Settings</h1>
+            <h1>Your firm</h1>
             <p class="page-subtitle">Firm details used on invoices and reports.</p>
         </div>
         <div class="page-actions">
-            <a th:href="@{/}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Dashboard</a>
+            <a th:href="@{/}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Home</a>
         </div>
     </div>
 
@@ -166,7 +166,7 @@
                     </select>
                     <div th:if="${bankAccounts.isEmpty()}" class="alert alert-info py-2 small mb-0">
                         No bank accounts yet.
-                        <a th:href="@{/accounts}">Create one</a> to have its details printed on invoices.
+                        <a th:href="@{/accounts}">Add one</a> to have its details printed on invoices.
                     </div>
                     <div class="form-text">Bank name, A/C number, IFSC, branch and holder name are all read from the selected account.</div>
                 </div>

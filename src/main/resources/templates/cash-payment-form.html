@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Cash Payment',
+    title=${moneyType == 'RECEIVED' ? 'Receive money' : moneyType == 'PAID' ? 'Pay money' : 'Receive or pay money'},
     content=~{::.content}
 )}">
 <head>
-    <title>Cash Payment - Trading App</title>
+    <title>Receive or pay money</title>
 </head>
 <body>
     <div class="content">
@@ -22,11 +22,11 @@
         <div class="cp-form mx-auto">
             <div class="page-header">
                 <div>
-                    <h1>Cash Payment</h1>
-                    <div class="page-subtitle">Record money received or paid</div>
+                    <h1 th:text="${moneyType == 'RECEIVED' ? 'Receive money' : moneyType == 'PAID' ? 'Pay money' : 'Receive or pay money'}">Receive or pay money</h1>
+                    <div class="page-subtitle" >It clears an old balance first, the rest stays as an advance. Is it for one bill? Then enter it on the page of that bill.</div>
                 </div>
                 <div class="page-actions">
-                    <a th:href="@{/cash-payments}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+                    <a th:href="@{/cash-payments(type=${moneyType})}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
                 </div>
             </div>
 
@@ -39,7 +39,7 @@
                         </div>
 
                         <div class="mb-3">
-                            <span class="form-label" id="paymentModeLabel">Payment Mode *</span>
+                            <span class="form-label" id="paymentModeLabel">How? *</span>
                             <div class="seg" role="radiogroup" aria-labelledby="paymentModeLabel">
                                 <input type="radio" id="paymentMode" name="paymentMode" value="CASH" required>
                                 <label for="paymentMode">Cash</label>
@@ -67,20 +67,21 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="col-12 col-md-6">
+                            <input th:if="${moneyType != null}" type="hidden" id="type" name="type" th:value="${moneyType}">
+                            <div class="col-12 col-md-6" th:if="${moneyType == null}">
                                 <div class="mb-3">
-                                    <label for="type" class="form-label">Payment Type *</label>
+                                    <label for="type" class="form-label">Did money come in or go out? *</label>
                                     <select class="form-control" id="type" name="type" required>
-                                        <option value="">Select Type</option>
-                                        <option value="RECEIVED">Received (they paid us)</option>
-                                        <option value="PAID">Paid (we paid them)</option>
+                                        <option value="">Select</option>
+                                        <option value="RECEIVED">It came in (they paid us)</option>
+                                        <option value="PAID">It went out (we paid them)</option>
                                     </select>
                                 </div>
                             </div>
                         </div>
 
                         <div class="mb-3">
-                            <label for="accountId" class="form-label">Pay From / Receive Into *</label>
+                            <label for="accountId" class="form-label" th:text="${moneyType == 'RECEIVED' ? 'Into which account? *' : moneyType == 'PAID' ? 'From which account? *' : 'Which account? *'}">Which account? *</label>
                             <select class="form-control" id="accountId" name="accountId" required>
                                 <option value="">— Select account —</option>
                                 <option th:each="acc : ${accounts}"
@@ -97,7 +98,7 @@
                         <div class="row">
                             <div class="col-12 col-md-6">
                                 <div class="mb-3">
-                                    <label for="paymentDate" class="form-label">Payment Date *</label>
+                                    <label for="paymentDate" class="form-label">Date *</label>
                                     <input type="date" class="form-control" id="paymentDate" name="paymentDate"
                                            th:value="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}"
                                            th:attr="max=${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}" required>
@@ -125,8 +126,8 @@
                         </div>
 
                         <div class="d-flex justify-content-end gap-2">
-                            <a th:href="@{/cash-payments}" class="btn btn-ghost">Cancel</a>
-                            <button type="submit" th:if="${canEdit}" class="btn btn-primary"><i data-lucide="check"></i> Record Payment</button>
+                            <a th:href="@{/cash-payments(type=${moneyType})}" class="btn btn-ghost">Cancel</a>
+                            <button type="submit" th:if="${canEdit}" class="btn btn-primary"><i data-lucide="check"></i> Save</button>
                         </div>
                     </form>
                 </div>
@@ -140,6 +141,7 @@
 
                 // Only a first guess: a refund goes the other way, so both stay open.
                 function guessType() {
+                    if (type.tagName !== 'SELECT') return;      // came as "Receive money" or "Pay money"
                     const kind = party.selectedOptions[0].dataset.type;
                     type.value = kind === 'SUPPLIER' ? 'PAID' : kind === 'BUYER' ? 'RECEIVED' : '';
                 }

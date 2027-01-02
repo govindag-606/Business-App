@@ -50,7 +50,7 @@ class LoanController {
                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate receiveDate,
                    @RequestParam(required = false) Long entry,
                    RedirectAttributes redirect) {
-        answer(redirect, entry == null ? "Loan receipt recorded." : "Loan receipt corrected.") {
+        answer(redirect, entry == null ? "Loan received: saved." : "Loan received: corrected.") {
             loanService.receive(loanAccountId, bankAccountId, amount, receiveDate ?: LocalDate.now(), remarks?.trim(), entry)
         }
     }
@@ -65,7 +65,7 @@ class LoanController {
                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paymentDate,
                  @RequestParam(required = false) Long entry,
                  RedirectAttributes redirect) {
-        answer(redirect, entry == null ? "Loan repayment recorded." : "Loan repayment corrected.") {
+        answer(redirect, entry == null ? "Loan paid back: saved." : "Loan paid back: corrected.") {
             loanService.repay(loanAccountId, bankAccountId, principal, interest, paymentDate ?: LocalDate.now(), remarks?.trim(), entry)
         }
     }

@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='New Note',
+    title='Return',
     content=~{::.content}
 )}">
-<head><title>New Credit / Debit Note</title></head>
+<head><title>Return</title></head>
 <body>
 <div class="content">
     <div class="page-header">
-        <h1 th:text="${noteType == 'CREDIT'} ? 'New Credit Note' : 'New Debit Note'">New Note</h1>
-        <a th:href="@{/credit-debit-notes}" class="btn btn-outline-secondary"><i data-lucide="arrow-left"></i> Back</a>
+        <div>
+            <h1 th:text="${noteType == 'CREDIT'} ? 'Return from a customer (credit note)' : 'Return to a supplier (debit note)'">New Note</h1>
+            <p class="page-subtitle">Pick the bill, then say what came back or by how much the price was lowered.</p>
+        </div>
+        <a th:href="@{/credit-debit-notes(type=${noteType})}" class="btn btn-outline-secondary"><i data-lucide="arrow-left"></i> Back</a>
     </div>
 
     <div class="card">

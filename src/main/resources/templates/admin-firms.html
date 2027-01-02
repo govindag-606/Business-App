@@ -50,28 +50,28 @@
                             <div class="d-flex gap-1 justify-content-end">
                                 <a th:if="${f.deletedAt == null}" th:href="@{/admin/firms/{id}/users(id=${f.id})}"
                                    class="btn btn-ghost btn-sm" title="Manage users">
-                                    <i data-lucide="users"></i>
+                                    <i data-lucide="users"></i> Users
                                 </a>
                                 <a th:if="${f.deletedAt == null}" th:href="@{/admin/firms/{id}/backup(id=${f.id})}"
                                    class="btn btn-ghost btn-sm" title="Download backup">
-                                    <i data-lucide="download"></i>
+                                    <i data-lucide="download"></i> Backup
                                 </a>
                                 <form th:if="${f.deletedAt == null}" th:action="@{/admin/firms/{id}/deactivate(id=${f.id})}" method="post" class="d-inline"
                                       onsubmit="return confirm('Deactivate this firm? All its users will be locked out.');">
                                     <button class="btn btn-ghost btn-sm" title="Deactivate firm">
-                                        <i data-lucide="power"></i>
+                                        <i data-lucide="power"></i> Deactivate
                                     </button>
                                 </form>
                                 <form th:unless="${f.deletedAt == null}" th:action="@{/admin/firms/{id}/activate(id=${f.id})}" method="post" class="d-inline">
                                     <button class="btn btn-ghost btn-sm" title="Reactivate firm">
-                                        <i data-lucide="power"></i>
+                                        <i data-lucide="power"></i> Activate
                                     </button>
                                 </form>
                                 <form th:if="${f.deletedAt == null}" th:action="@{/admin/firms/{id}/delete(id=${f.id})}" method="post" class="d-inline"
                                       th:data-name="${f.name}"
                                       onsubmit="return confirm('Permanently delete firm &quot;' + this.dataset.name + '&quot; and ALL its data? This cannot be undone.');">
                                     <button class="btn btn-outline-danger btn-sm" title="Delete firm and data">
-                                        <i data-lucide="trash-2"></i>
+                                        <i data-lucide="trash-2"></i> Delete
                                     </button>
                                 </form>
                             </div>

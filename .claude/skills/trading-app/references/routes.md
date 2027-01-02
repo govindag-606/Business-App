@@ -9,12 +9,12 @@ Template name usually equals the route noun (`/parties/new` → `party-form.html
 | PartyReconciliationController | `/parties/{id}/reconciliation` | GET; POST `/adjust` |
 | ProductController | `/products` | GET list, `/new`, `/{id}/edit`; POST create, `/{id}`, `/{id}/delete`, `/api` (JSON); GET `/hsn?q=` (JSON, HSN list) |
 | InventoryController | `/inventory` | GET |
-| TransactionController | `/transactions` | GET list, `/new`, `/{id}/edit`, `/{id}/invoice`; POST create, `/{id}/edit` |
+| TransactionController | `/transactions` | GET list `?type=SALE\|PURCHASE`, `/new?type=&partyId=`, `/{id}/edit`, `/{id}/invoice`; POST create, `/{id}/edit` |
 | BillCancellationController | `/transactions` | POST `/{id}/cancel` (FIRM_ADMIN) |
 | TransactionPaymentController | `/transactions` | GET/POST `/{id}/add-payment`; POST `/{transactionId}/delete-payment/{paymentId}` |
 | TransactionExportController | `/transactions` | GET `/export` |
 | BillImportController | `/transactions/import-bill` | GET upload; POST upload; GET `/{draftId}/review`; POST `/{draftId}/commit` |
-| CashPaymentController | | GET `/cash-payments`, `/cash-payments/new`; POST `/cash-payments`, `/cash-payments/{id}/delete` |
+| CashPaymentController | | GET `/cash-payments?type=RECEIVED\|PAID`, `/cash-payments/new?type=&partyId=`; POST `/cash-payments`, `/cash-payments/{id}/delete` |
 | AccountController | | GET `/accounts`, `/accounts/new`, `/accounts/{id}/edit`; POST `/accounts`, `/accounts/{id}`, `/accounts/{id}/deactivate` |
 | AccountTransferController | `/transfers` | POST create, `/{transferId}/delete`, `/{transferId}/reconcile`, `/api/bulk-reconcile` |
 | LoanController | | GET, POST `/loan-receive`, `/loan-repay` (`?entry=ID` corrects one); POST `/loans/{entry}/delete` (FIRM_ADMIN) |
@@ -37,4 +37,4 @@ Template name usually equals the route noun (`/parties/new` → `party-form.html
 | SelfServiceController | `/me` | GET `/change-password`; POST `/change-password` (any authenticated user) |
 | AjaxController | `/api` | GET `/parties/{id}/advance-balance`, `/parties/{id}/available-advance`, `/products/{id}/stock`, `/transactions/{transactionId}/stock` |
 | WellKnownController | | GET `/.well-known/**` (real mapping, not log suppression) |
-| GlobalExceptionHandler, TemplateContextAdvice | | error page; adds `currentUsername`, `isAdmin`, `isFirmAdmin`, `canEdit`, `canDelete`, `canExport`, `canBackupRestore`, `canImportBill`, `canManageUsers` to every model |
+| GlobalExceptionHandler, TemplateContextAdvice | | error page; adds `currentUsername`, `isAdmin`, `isFirmAdmin`, `canEdit`, `canDelete`, `canExport`, `canBackupRestore`, `canImportBill`, `canManageUsers`, `menuPath`, `menuType` to every model but the error page |

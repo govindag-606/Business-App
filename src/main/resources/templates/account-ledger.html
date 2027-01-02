@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='Account Ledger', content=~{::.content})}">
+      th:replace="~{layout :: html(title='Account', content=~{::.content})}">
 <body>
 <div class="content">
     <!-- Inside .content so the layout keeps it: drops row rules for a borderless ledger -->
@@ -12,7 +12,7 @@
                 <span th:text="${ledger.account.accountHolderName}"></span>
                 <small class="chip" th:text="${ledger.account.category}"></small>
             </h1>
-            <div class="page-subtitle">Account ledger</div>
+            <div class="page-subtitle">Every entry of this account.</div>
         </div>
         <form method="get" class="d-flex gap-2 align-items-center">
             <input type="date" name="from" class="form-control" th:value="${ledger.from}" aria-label="From date">

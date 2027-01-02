@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.security.Capabilities
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.bind.annotation.ControllerAdvice
@@ -19,6 +20,13 @@ class TemplateContextAdvice {
         if (auth.getPrincipal() == "anonymousUser") return null
         return auth.getName()
     }
+
+    // For the menu: the address of the page and its ?type=
+    @ModelAttribute("menuPath")
+    String menuPath(HttpServletRequest request) { request.requestURI }
+
+    @ModelAttribute("menuType")
+    String menuType(HttpServletRequest request) { request.getParameter("type") }
 
     @ModelAttribute("isAdmin")
     boolean isAdmin()      { hasAuth("ROLE_ADMIN") }

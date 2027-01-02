@@ -57,7 +57,7 @@ class SearchService {
                 results << new SearchResult(
                     type: "Transaction",
                     id: t.id,
-                    title: "${t.type} - ${t.party?.name ?: 'N/A'}",
+                    title: "${t.type == TransactionType.SALE ? 'Sale' : 'Purchase'} - ${t.party?.name ?: 'N/A'}",
                     description: "${t.billNumber ? "No. ${t.billNumber} • " : ''}${t.product?.name ?: 'N/A'} • ${t.cancelledAt != null ? 'Cancelled' : '₹' + t.amount}",
                     link: "/transactions/${t.id}/edit",
                     date: java.sql.Timestamp.valueOf(t.transactionDate)
@@ -108,7 +108,7 @@ class SearchService {
     private static String balanceText(PartyDTO party) {
         BigDecimal due = party.netBalance      // + = they owe us
         if (due.signum() == 0) return "Settled"
-        return due.signum() > 0 ? "They owe ₹${new Inr().fmt(due)}" : "You owe ₹${new Inr().fmt(due.abs())}"
+        return due.signum() > 0 ? "You will receive ₹${new Inr().fmt(due)}" : "You have to pay ₹${new Inr().fmt(due.abs())}"
     }
 
     static class SearchResult {

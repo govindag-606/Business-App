@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Edit Transaction',
+    title=${transaction.type.name() == 'SALE' ? 'Sale' : 'Purchase'},
     content=~{::.content}
 )}">
 <head>
-    <title>Edit Transaction - Trading App</title>
+    <title>Bill</title>
 </head>
 <body>
     <div class="content mx-auto" style="max-width: 960px;">
         <div class="page-header">
             <div>
-                <h1>Edit Transaction</h1>
-                <p class="page-subtitle"><th:block th:if="${transaction.billNumber != null}">Bill <b th:text="${transaction.billNumber}"></b>. </th:block>Party and type are fixed once a transaction is created.</p>
+                <h1 th:text="${transaction.type.name() == 'SALE' ? 'Sale' : 'Purchase'}">Bill</h1>
+                <p class="page-subtitle"><th:block th:if="${transaction.billNumber != null}">Bill <b th:text="${transaction.billNumber}"></b>. </th:block>Party and type stay as they are once a bill is saved.</p>
             </div>
             <div class="page-actions">
-                <a th:href="@{/transactions}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
+                <a th:href="@{/transactions(type=${transaction.type.name()})}" class="btn btn-sm btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
                 <a th:if="${canPrint}" th:href="@{/transactions/{id}/invoice(id=${transaction.id})}" target="_blank" class="btn btn-primary">
                     <i data-lucide="printer"></i> View and print bill</a>
             </div>
@@ -25,7 +25,7 @@
             <div id="validationErrors" style="display: none;"></div>
             <div class="alert alert-warning" th:if="${transaction.cancelledAt != null}">
                 <span>This bill was cancelled on <span th:text="${#dates.format(transaction.cancelledAt, 'dd MMM yyyy')}"></span>.
-                It keeps its number for your records and counts for nothing. To bill again, enter a new transaction.</span>
+                It keeps its number for your records and counts for nothing. To bill again, write a new one.</span>
             </div>
             <th:block th:with="onBill=${transaction.gstRateUnlikeProduct()}">
             <div class="alert alert-warning" id="gstDiffers" th:if="${onBill != null}">
@@ -38,22 +38,22 @@
             <!-- Amount Summary (Display Only) -->
             <div class="grid-stats mb-4">
                 <div class="card stat-card">
-                    <div class="stat-label">Current Amount</div>
+                    <div class="stat-label">Bill amount</div>
                     <div class="stat-value" id="amountDisplay" th:text="${'₹' + @inr.fmt(transaction.amount)}"></div>
                 </div>
                 <div class="card stat-card m-0">
-                    <div class="stat-label">Paid Amount</div>
+                    <div class="stat-label">Paid so far</div>
                     <div class="stat-value text-success" id="paidAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.paidAmount)}"></div>
-                    <div class="stat-sub">Initial + Additional payments</div>
+                    <div class="stat-sub">With the bill and later</div>
                 </div>
                 <div class="card stat-card m-0">
-                    <div class="stat-label">Due Amount</div>
+                    <div class="stat-label">Still open</div>
                     <div class="stat-value text-warning" id="dueAmountDisplay" th:text="${'₹' + @inr.fmt(transaction.dueAmount)}"></div>
                 </div>
             </div>
 
             <div class="card">
-                <div class="card-header">Transaction</div>
+                <div class="card-header">Bill</div>
                 <div class="card-body p-4">
                     <!-- Party and Product Selection -->
                     <div class="row">
@@ -67,12 +67,12 @@
                                            placeholder="Customer name (required)">
                                     <input type="tel" class="form-control" id="customerPhone"
                                            th:field="*{customerPhone}" maxlength="20" placeholder="Phone (optional)">
-                                    <div class="form-text text-muted">Walk-in (POS) sale. Name shows on the receipt. Party cannot change after creation.</div>
+                                    <div class="form-text text-muted">Sale to a walk-in customer. The name is printed on the bill.</div>
                                 </th:block>
                                 <th:block th:unless="${transaction.party.isWalkIn}">
                                     <input type="text" class="form-control" readonly
                                            th:value="${transaction.customerName + ' (' + transaction.party.type + ')'}">
-                                    <div class="form-text text-muted">Party cannot be changed after creation.</div>
+                                    <div class="form-text text-muted">The party of a saved bill stays.</div>
                                 </th:block>
                                 <input type="hidden" id="party" th:field="*{partyId}">
                             </div>
@@ -89,22 +89,22 @@
                                             th:selected="${product.id == form.productId}">
                                     </option>
                                 </select>
-                                <div class="form-text text-muted">Changing product re-checks stock — SALE will be blocked if insufficient.</div>
+                                <div class="form-text text-muted">A sale needs enough stock of the new product.</div>
                             </div>
                         </div>
 
                         <!-- Transaction Details -->
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label">Transaction Type</label>
-                                <input type="text" class="form-control" readonly th:value="*{type}">
+                                <label class="form-label">Sale or purchase</label>
+                                <input type="text" class="form-control" readonly th:value="${transaction.type.name() == 'SALE' ? 'Sale' : 'Purchase'}">
                                 <input type="hidden" id="type" th:field="*{type}">
-                                <div class="form-text text-muted">Type cannot be changed after creation.</div>
+                                <div class="form-text text-muted">A saved bill stays what it is.</div>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="transactionDate" class="form-label">Transaction Date *</label>
+                                <label for="transactionDate" class="form-label">Date *</label>
                                 <input type="date" class="form-control" id="transactionDate" th:field="*{transactionDate}" required
                                        th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
                                 <div class="form-text">Must stay in the same financial year.</div>
@@ -201,11 +201,9 @@
                                 <td th:text="${payment.referenceNumber} ?: '-'"></td>
                                 <td th:text="${payment.remarks} ?: '-'"></td>
                                 <td style="text-align: right;">
-                                    <button type="button" th:if="${canDelete}" class="btn btn-icon btn-outline-danger"
+                                    <button type="button" th:if="${canDelete}" class="btn btn-outline-danger"
                                             th:onclick="'deletePayment(' + ${payment.id} + ')'"
-                                            title="Delete Payment">
-                                        <i data-lucide="trash-2"></i>
-                                    </button>
+                                            title="Delete Payment">Delete</button>
                                 </td>
                             </tr>
                         </tbody>
@@ -217,7 +215,7 @@
             <div class="d-flex justify-content-end mt-3 mb-3">
                 <a th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
                    class="btn btn-secondary" th:if="${canEdit and transaction.dueAmount > 0}">
-                    <i data-lucide="plus"></i> Add New Payment
+                    <i data-lucide="plus"></i> <span th:text="${transaction.type.name() == 'SALE' ? 'Receive money' : 'Pay money'}"></span>
                 </a>
             </div>
 
@@ -345,15 +343,11 @@
                             <a th:href="@{/documents/{id}/view(id=${primaryBill.id})}" target="_blank" class="btn btn-sm btn-outline-secondary">
                                 <i data-lucide="eye"></i> View
                             </a>
-                            <a th:href="@{/documents/{id}/download(id=${primaryBill.id})}" class="btn btn-icon btn-ghost">
-                                <i data-lucide="download"></i>
-                            </a>
+                            <a th:href="@{/documents/{id}/download(id=${primaryBill.id})}" class="btn btn-ghost">Download</a>
                             <form method="post" th:if="${canDelete}" th:action="@{/documents/{id}/delete(id=${primaryBill.id})}" style="display:inline;">
                                 <input type="hidden" name="transactionId" th:value="${transaction.id}">
-                                <button type="submit" class="btn btn-icon btn-outline-danger"
-                                        onclick="return confirm('Remove the stored bill? The app-generated invoice will be shown instead.')">
-                                    <i data-lucide="trash-2"></i>
-                                </button>
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        onclick="return confirm('Remove the stored bill? The app-generated invoice will be shown instead.')">Delete</button>
                             </form>
                         </div>
                     </div>
@@ -368,7 +362,7 @@
                                     <small class="text-muted" th:if="${primaryBill != null}">Uploading a new file <strong>replaces</strong> the current bill above.</small>
                                 </div>
                                 <div class="col-md-4">
-                                    <button type="submit" class="btn btn-secondary w-100">
+                                    <button type="submit" class="btn btn-sm btn-secondary w-100">
                                         <i data-lucide="upload"></i> <span th:text="${primaryBill == null ? 'Attach Bill' : 'Replace Bill'}"></span>
                                     </button>
                                 </div>
@@ -423,17 +417,11 @@
                                     <td><small th:text="${#dates.format(doc.uploadedAt, 'dd MMM yyyy')}"></small></td>
                                     <td><small th:text="${doc.notes ?: '-'}" class="text-muted"></small></td>
                                     <td class="text-nowrap" style="text-align: right;">
-                                        <a th:href="@{/documents/{id}/view(id=${doc.id})}" target="_blank" class="btn btn-icon btn-ghost">
-                                            <i data-lucide="eye"></i>
-                                        </a>
-                                        <a th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-icon btn-ghost">
-                                            <i data-lucide="download"></i>
-                                        </a>
+                                        <a th:href="@{/documents/{id}/view(id=${doc.id})}" target="_blank" class="btn btn-ghost">View</a>
+                                        <a th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-sm btn-ghost">Download</a>
                                         <form method="post" th:if="${canDelete}" th:action="@{/documents/{id}/delete(id=${doc.id})}" style="display: inline;">
                                             <input type="hidden" name="transactionId" th:value="${transaction.id}">
-                                            <button type="submit" class="btn btn-icon btn-outline-danger" onclick="return confirm('Delete this document?')">
-                                                <i data-lucide="trash-2"></i>
-                                            </button>
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this document?')">Delete</button>
                                         </form>
                                     </td>
                                 </tr>
@@ -453,8 +441,8 @@
                   onsubmit="return confirm('Cancel this bill? It keeps its number, and its amount, GST and stock are taken out of your books. This cannot be undone.')">
                 <button type="submit" class="btn btn-outline-danger btn-lg"><i data-lucide="ban"></i> Cancel this bill</button>
             </form>
-            <a th:href="@{/transactions}" class="btn btn-ghost">Back</a>
-            <button type="submit" form="transactionForm" th:if="${canEdit}" class="btn btn-primary btn-lg"><i data-lucide="check"></i> Update Transaction</button>
+            <a th:href="@{/transactions(type=${transaction.type.name()})}" class="btn btn-ghost">Back</a>
+            <button type="submit" form="transactionForm" th:if="${canEdit}" class="btn btn-primary btn-lg"><i data-lucide="check"></i> Save</button>
         </div>
 
         <script th:inline="javascript">

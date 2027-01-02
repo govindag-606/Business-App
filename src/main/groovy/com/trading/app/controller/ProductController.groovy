@@ -79,7 +79,7 @@ class ProductController {
         deriveOpeningRate(product, openingStockTotal)
         inputValidator.validateProduct(product)
         productService.createProduct(product)
-        redirectAttributes.addFlashAttribute("success", "Product created successfully.")
+        redirectAttributes.addFlashAttribute("success", "Product saved.")
         return "redirect:/products"
     }
 
@@ -131,7 +131,7 @@ class ProductController {
         deriveOpeningRate(details, openingStockTotal)
         inputValidator.validateProduct(details)
         productService.updateProduct(id, details)
-        redirectAttributes.addFlashAttribute("success", "Product updated successfully.")
+        redirectAttributes.addFlashAttribute("success", "Product saved.")
         return "redirect:/products"
     }
 
@@ -148,7 +148,7 @@ class ProductController {
     String deleteProduct(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         inputValidator.validateId(id, "product")
         productService.deleteProduct(id)
-        redirectAttributes.addFlashAttribute("success", "Product deleted successfully.")
+        redirectAttributes.addFlashAttribute("success", "Product deleted.")
         return "redirect:/products"
     }
 }

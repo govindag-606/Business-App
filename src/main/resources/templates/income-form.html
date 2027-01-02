@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: html(title='New Income', content=~{::.content})}">
+      th:replace="~{layout :: html(title=(${editingId != null} ? 'Change other income' : 'Add other income'), content=~{::.content})}">
 <body>
 <div class="content">
 <div style="max-width: 760px;">
   <div class="page-header">
     <div>
-      <h1>Record Income</h1>
+      <h1 th:text="${editingId != null} ? 'Change other income' : 'Add other income'">Add other income</h1>
       <p class="page-subtitle">Bank interest, owner capital, refunds, asset sales — anything that lands in a cash/bank account but isn't a sale to a party.</p>
     </div>
     <div class="page-actions">
@@ -75,7 +75,7 @@
     </div>
     <div class="card-footer d-flex justify-content-end gap-2">
       <a th:href="@{/income}" class="btn btn-outline-secondary">Cancel</a>
-      <button type="submit" th:if="${canEdit}" class="btn btn-primary"><i data-lucide="check"></i> Record Income</button>
+      <button type="submit" th:if="${canEdit}" class="btn btn-primary"><i data-lucide="check"></i> Save</button>
     </div>
   </form>
 </div>

@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title=(${asset.id} ? 'Edit Asset' : 'New Asset'),
+    title=(${asset.id} ? 'Change machine or vehicle' : 'Add machine or vehicle'),
     content=~{::.content}
 )}">
 <head><title>Asset</title></head>
 <body>
 <div class="content" style="max-width: 760px;">
     <div class="page-header">
-        <h1 th:text="${asset.id} ? 'Edit Asset' : 'New Asset'">Asset</h1>
+        <div>
+            <h1 th:text="${asset.id} ? 'Change machine or vehicle' : 'Add machine or vehicle'">Asset</h1>
+            <p class="page-subtitle">Something the firm uses for years: a machine, a vehicle, a computer. Its cost is spread over those years.</p>
+        </div>
         <div class="page-actions">
             <a th:href="@{/assets}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
         </div>
@@ -39,9 +42,9 @@
             <small class="form-text text-muted">Straight-line, computed on read. Floored at ₹0.</small>
         </div>
         <div class="col-12 col-md-4 mb-3">
-            <label class="form-label">Disposed on</label>
+            <label class="form-label">Sold or scrapped on</label>
             <input type="date" class="form-control" th:field="*{disposedOn}" readonly>
-            <small class="form-text text-muted">Blank = still in use. To sell or scrap, use Dispose on the Assets list.</small>
+            <small class="form-text text-muted">Blank = still in use. To sell or scrap, use “Sell or scrap” in the list.</small>
         </div>
 
         <div class="col-12 col-md-6 mb-3" th:if="${accounts != null and asset.id == null}">

@@ -8,11 +8,12 @@
 <div class="content">
     <div class="page-header">
         <div>
-            <h1>Business Expenses</h1>
+            <h1>Expenses</h1>
+            <div class="page-subtitle">Rent, salary, transport and other costs of running the business.</div>
         </div>
         <div class="page-actions">
             <a th:if="${canEdit}" th:href="@{/expenses/new}" class="btn btn-primary">
-                <i data-lucide="plus"></i> Record Expense
+                <i data-lucide="plus"></i> Add expense
             </a>
         </div>
     </div>
@@ -36,7 +37,7 @@
             <div th:if="${expenses.empty}" class="empty-state">
                 <i data-lucide="receipt"></i>
                 <p class="mb-3">No expenses recorded yet.</p>
-                <a th:if="${canEdit}" th:href="@{/expenses/new}" class="btn btn-primary">Record First Expense</a>
+                <a th:if="${canEdit}" th:href="@{/expenses/new}" class="btn btn-primary">Add the first one</a>
             </div>
 
             <div class="table-responsive" th:unless="${expenses.empty}">
@@ -73,10 +74,10 @@
                                 th:text="${'₹' + @inr.fmt(exp.amount)}"></td>
                             <td>
                                 <a th:if="${canEdit}" th:href="@{/expenses/{id}/edit(id=${exp.id})}"
-                                   class="btn btn-sm btn-ghost" aria-label="Edit"><i data-lucide="edit-3"></i></a>
+                                   class="btn btn-sm btn-ghost">Change</a>
                                 <form th:if="${canDelete}" th:action="@{/expenses/{id}/delete(id=${exp.id})}" method="post" class="d-inline"
                                       th:onsubmit="|return confirm('Delete this expense of ₹' + ${exp.amount} + '? The account balance will be corrected.')|">
-                                    <button type="submit" class="btn btn-sm btn-ghost" aria-label="Delete"><i data-lucide="trash-2"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-ghost">Delete</button>
                                 </form>
                             </td>
                         </tr>

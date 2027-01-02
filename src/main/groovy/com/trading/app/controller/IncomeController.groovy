@@ -75,7 +75,7 @@ class IncomeController {
             income.account = accountService.getById(accountId)
             income.category = IncomeCategory.valueOf(category)
             incomeService.createIncome(income)
-            redirectAttributes.addFlashAttribute("success", "Income recorded successfully.")
+            redirectAttributes.addFlashAttribute("success", "Income saved.")
         } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
         }
@@ -111,7 +111,7 @@ class IncomeController {
             income.account = accountService.getById(accountId)
             income.category = IncomeCategory.valueOf(category)
             incomeService.updateIncome(id, income)
-            redirectAttributes.addFlashAttribute("success", "Income updated.")
+            redirectAttributes.addFlashAttribute("success", "Income saved.")
         } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
             return "redirect:/income/${id}/edit"

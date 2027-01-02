@@ -49,7 +49,7 @@ class AccountTransferService {
             throw new IllegalArgumentException("Cannot transfer to the same account")
         }
         // Loans never move through a plain transfer: a repayment may carry interest (P&L) and a
-        // drawdown is new borrowing, not your own money. Use "Loan Repaid" / "Loan Received".
+        // drawdown is new borrowing, not your own money. Use "Loan paid back" / "Loan received".
         [fromAccount, toAccount].each { AccountService.requireMoneyAccount(it, "Transfer between your own accounts") }
 
         LocalDate effectiveDate = transferDate ?: LocalDate.now()

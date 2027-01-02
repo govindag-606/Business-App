@@ -1,27 +1,30 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Transactions',
+    title=${filterType == 'SALE' ? 'Sales' : filterType == 'PURCHASE' ? 'Purchases' : 'All bills'},
     content=~{::.content}
 )}">
 <head>
-    <title>Transactions - Trading App</title>
+    <title>Bills</title>
 </head>
 <body>
     <div class="content">
         <div class="page-header">
             <div>
-                <h1>Transactions</h1>
-                <p class="page-subtitle">Purchases, sales and what is still due.</p>
+                <h1 th:text="${filterType == 'SALE' ? 'Sales' : filterType == 'PURCHASE' ? 'Purchases' : 'All bills'}">Bills</h1>
+                <p class="page-subtitle" th:text="${filterType == 'SALE' ? 'Bills you wrote, and what customers still have to pay.' : filterType == 'PURCHASE' ? 'Bills you got, and what you still have to pay.' : 'Sales and purchases together, and what is still to be paid.'}"></p>
             </div>
             <div class="page-actions">
                 <button th:if="${canExport}" type="button" class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#exportModal">
                     <i data-lucide="download"></i> Export
                 </button>
                 <a th:if="${canEdit and canImportBill}" th:href="@{/transactions/import-bill}" class="btn btn-outline-primary">
-                    <i data-lucide="upload"></i> Import Bill
+                    <i data-lucide="upload"></i> Read a bill from PDF
                 </a>
-                <a th:if="${canEdit}" th:href="@{/transactions/new}" class="btn btn-primary">
-                    <i data-lucide="plus"></i> New Transaction
+                <a th:if="${canEdit and filterType != 'PURCHASE'}" th:href="@{/transactions/new(type='SALE')}" class="btn btn-primary">
+                    <i data-lucide="plus"></i> New sale
+                </a>
+                <a th:if="${canEdit and filterType != 'SALE'}" th:href="@{/transactions/new(type='PURCHASE')}" class="btn" th:classappend="${filterType == 'PURCHASE' ? 'btn-primary' : 'btn-outline-primary'}">
+                    <i data-lucide="plus"></i> New purchase
                 </a>
             </div>
         </div>
@@ -32,7 +35,7 @@
                 <div>
                     <label class="form-label">Type</label>
                     <select name="type" class="form-select">
-                        <option value="" th:selected="${filterType == null}">All Types</option>
+                        <option value="" th:selected="${filterType == null}">Sales and purchases</option>
                         <option value="PURCHASE" th:selected="${filterType == 'PURCHASE'}">Purchase</option>
                         <option value="SALE"     th:selected="${filterType == 'SALE'}">Sale</option>
                     </select>
@@ -65,7 +68,7 @@
                 </div>
                 <div class="d-flex gap-2">
                     <button class="btn btn-secondary"><i data-lucide="filter"></i> Filter</button>
-                    <a href="/transactions" class="btn btn-ghost"><i data-lucide="x"></i> Clear</a>
+                    <a th:href="@{/transactions(type=${filterType})}" class="btn btn-ghost"><i data-lucide="x"></i> Clear</a>
                 </div>
             </form>
         </div>
@@ -75,7 +78,7 @@
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title"><i data-lucide="download"></i> Export Transactions</h5>
+                        <h5 class="modal-title"><i data-lucide="download"></i> Export bills</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
@@ -85,7 +88,7 @@
                                 <span class="form-check-label">Include payment history details</span>
                             </label>
                         </div>
-                        <p class="text-muted small">The file contains the transactions you see now, with the same filters.</p>
+                        <p class="text-muted small">The file contains the bills you see now, with the same filters.</p>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -124,7 +127,7 @@
         </script>
 
         <div class="card">
-            <div class="card-header">All Transactions</div>
+            <div class="card-header">Bills</div>
             <div class="table-responsive">
                 <table class="table">
                     <thead>
@@ -133,10 +136,10 @@
                             <th>Bill No</th>
                             <th>Party</th>
                             <th>Product</th>
-                            <th>Type</th>
+                            <th th:if="${filterType == null}">Type</th>
                             <th class="text-end">Amount</th>
-                            <th>Due Amount</th>
-                            <th class="text-end">Actions</th>
+                            <th>Still open</th>
+                            <th class="text-end">What to do</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -148,7 +151,7 @@
                                 <div th:text="${transaction.productName}"></div>
                                 <div class="small text-muted text-nowrap" th:text="${@inr.fmt(transaction.quantity) + ' ' + transaction.productUnit + ' × ₹' + @inr.fmt(transaction.rate)}"></div>
                             </td>
-                            <td>
+                            <td th:if="${filterType == null}">
                                 <span th:if="${transaction.type.name() == 'PURCHASE'}" class="badge bg-warning">Purchase</span>
                                 <span th:if="${transaction.type.name() == 'SALE'}" class="badge bg-success">Sale</span>
                                 <span th:if="${transaction.cancelled}" class="badge bg-secondary">Cancelled</span>
@@ -162,20 +165,20 @@
                                 <span th:if="${!transaction.cancelled and transaction.type.name() == 'PURCHASE'}"
                                       th:class="${transaction.dueAmount > 0} ? 'text-danger fw-bold' : 'text-success fw-bold'">
                                     <span th:if="${transaction.dueAmount > 0}">
-                                        I Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
+                                        You have to pay ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
                                     </span>
                                     <span th:if="${transaction.dueAmount <= 0}">
-                                        Paid Fully
+                                        Fully paid
                                     </span>
                                 </span>
 
                                 <span th:if="${!transaction.cancelled and transaction.type.name() == 'SALE'}"
                                       th:class="${transaction.dueAmount > 0} ? 'text-warning fw-bold' : 'text-success fw-bold'">
                                     <span th:if="${transaction.dueAmount > 0}">
-                                        They Owe: ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
+                                        You will receive ₹<span th:text="${@inr.fmt(transaction.dueAmount)}"></span>
                                     </span>
                                     <span th:if="${transaction.dueAmount <= 0}">
-                                        Received Fully
+                                        Fully paid
                                     </span>
                                 </span>
                                 <div class="small text-muted mt-1" th:if="${not transaction.paymentHistory?.empty}">
@@ -190,31 +193,15 @@
                                 <div class="small text-subtle" th:if="${transaction.paymentHistory?.empty}">No payments</div>
                             </td>
                             <td class="text-nowrap text-end">
-                                <div class="d-inline-flex gap-1">
-                                    <a th:href="@{/transactions/{id}/edit(id=${transaction.id})}" class="btn btn-icon btn-ghost" th:title="${canEdit and !transaction.cancelled ? 'Edit' : 'Open'}">
-                                        <i th:attr="data-lucide=${canEdit and !transaction.cancelled ? 'pencil' : 'eye'}"></i>
-                                    </a>
-                                    <!-- Only show cash payment button when due amount exists -->
-                                    <a th:if="${canEdit and transaction.dueAmount > 0}"
-                                       th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}"
-                                       class="btn btn-icon btn-ghost"
-                                       title="Add Payment">
-                                        <i data-lucide="banknote"></i>
-                                    </a>
-                                    <a th:if="${transaction.isInvoiceViewable()}"
-                                       th:href="@{/transactions/{id}/invoice(id=${transaction.id})}"
-                                       class="btn btn-icon btn-ghost"
-                                       target="_blank"
-                                       th:title="${transaction.hasPrimaryBill ? 'View Uploaded Bill' : 'View Invoice'}">
-                                        <i th:attr="data-lucide=${transaction.hasPrimaryBill ? 'file-text' : 'printer'}"></i>
-                                    </a>
-                                    <button type="button" th:if="${canEdit}"
-                                            class="btn btn-icon btn-ghost"
-                                            title="Attach Document"
+                                <div class="row-actions">
+                                    <a th:href="@{/transactions/{id}/edit(id=${transaction.id})}" class="btn btn-sm btn-ghost">Open</a>
+                                    <a th:if="${canEdit and transaction.dueAmount > 0}" th:href="@{/transactions/{id}/add-payment(id=${transaction.id})}" class="btn btn-sm btn-ghost"
+                                       th:text="${transaction.type.name() == 'SALE' ? 'Receive' : 'Pay'}" title="Write down money for this bill"></a>
+                                    <a th:if="${transaction.isInvoiceViewable()}" th:href="@{/transactions/{id}/invoice(id=${transaction.id})}" class="btn btn-sm btn-ghost" target="_blank"
+                                       th:text="${transaction.hasPrimaryBill ? 'PDF' : 'Print'}" th:title="${transaction.hasPrimaryBill ? 'See the attached bill' : 'See and print the bill'}"></a>
+                                    <button type="button" th:if="${canEdit}" class="btn btn-sm btn-ghost" title="Attach a file to this bill"
                                             th:data-id="${transaction.id}" th:data-label="${transaction.partyName + ' – ' + transaction.productName}"
-                                            onclick="openUploadModal(this.dataset.id, this.dataset.label)">
-                                        <i data-lucide="paperclip"></i>
-                                    </button>
+                                            onclick="openUploadModal(this.dataset.id, this.dataset.label)">Attach</button>
                                 </div>
                             </td>
                         </tr>
@@ -286,8 +273,8 @@
                             <td colspan="8">
                                 <div class="empty-state">
                                     <i data-lucide="arrow-left-right"></i>
-                                    <p class="mb-3">No transactions found</p>
-                                    <a th:if="${canEdit}" th:href="@{/transactions/new}" class="btn btn-primary"><i data-lucide="plus"></i> New Transaction</a>
+                                    <p class="mb-3">No bills here</p>
+                                    <a th:if="${canEdit}" th:href="@{/transactions/new(type=${filterType == 'PURCHASE' ? 'PURCHASE' : 'SALE'})}" class="btn btn-primary"><i data-lucide="plus"></i> <span th:text="${filterType == 'PURCHASE' ? 'New purchase' : 'New sale'}"></span></a>
                                 </div>
                             </td>
                         </tr>
@@ -301,7 +288,7 @@
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="uploadDocModalLabel"><i data-lucide="paperclip"></i> Attach Document</h5>
+                        <h5 class="modal-title" id="uploadDocModalLabel"><i data-lucide="paperclip"></i> Attach a file</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <form id="uploadDocForm" method="post" action="/documents/upload" enctype="multipart/form-data">

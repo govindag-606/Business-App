@@ -1,17 +1,18 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Product Form',
+    title='Product',
     content=~{::.content}
 )}">
 <head>
-    <title>Product Form - Trading App</title>
+    <title>Product</title>
 </head>
 <body>
     <div class="content" style="max-width: 760px;">
         <div class="page-header">
             <div>
-                <h1 th:if="${product.id == null}">Add New Product</h1>
-                <h1 th:unless="${product.id == null}">Edit Product</h1>
+                <h1 th:if="${product.id == null}">Add product</h1>
+                <h1 th:unless="${product.id == null}">Change product</h1>
+                <p class="page-subtitle">Name, unit, GST and rate. A bill takes them from here.</p>
             </div>
             <div class="page-actions">
                 <a th:href="@{/products}" class="btn btn-secondary"><i data-lucide="arrow-left"></i> Back</a>
@@ -139,8 +140,8 @@
                 <a th:href="@{/products}" class="btn btn-secondary"><i data-lucide="x"></i> Cancel</a>
                 <button type="submit" th:if="${canEdit}" class="btn btn-primary">
                     <i data-lucide="check"></i>
-                    <span th:if="${product.id == null}">Create Product</span>
-                    <span th:unless="${product.id == null}">Update Product</span>
+                    <span th:if="${product.id == null}">Save</span>
+                    <span th:unless="${product.id == null}">Save</span>
                 </button>
             </div>
         </form>

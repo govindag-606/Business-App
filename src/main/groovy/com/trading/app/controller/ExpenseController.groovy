@@ -70,7 +70,7 @@ class ExpenseController {
             account     : accountService.getById(form.accountId)
         )
         expenseService.createExpense(expense)
-        redirectAttributes.addFlashAttribute("success", "Expense recorded successfully.")
+        redirectAttributes.addFlashAttribute("success", "Expense saved.")
         return "redirect:/expenses"
     }
 
@@ -119,7 +119,7 @@ class ExpenseController {
                 account     : accountService.getById(form.accountId)
             )
             expenseService.updateExpense(id, updates)
-            redirectAttributes.addFlashAttribute("success", "Expense updated.")
+            redirectAttributes.addFlashAttribute("success", "Expense saved.")
         } catch (com.trading.app.exception.DomainException | IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
             return "redirect:/expenses/${id}/edit"
@@ -131,7 +131,7 @@ class ExpenseController {
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('FIRM_ADMIN')")
     String deleteExpense(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         expenseService.deleteExpense(id)
-        redirectAttributes.addFlashAttribute("success", "Expense deleted successfully.")
+        redirectAttributes.addFlashAttribute("success", "Expense deleted.")
         return "redirect:/expenses"
     }
 }

@@ -155,7 +155,7 @@ class BillTextParser {
             // Bill doesn't mention firm GSTIN at all — reject.
             throw new IllegalArgumentException(
                 "Firm GSTIN (${firmGstin}) not found on this bill. " +
-                "Either the bill is for a different firm, or your Firm Settings GSTIN is wrong.")
+                "Either the bill is for a different firm, or the GSTIN under Settings, Your firm is wrong.")
         }
 
         if (others.isEmpty()) {

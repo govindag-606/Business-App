@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Dashboard',
+    title='Home',
     content=~{::.content}
 )}">
 <head>
-    <title>Dashboard - Trading App</title>
+    <title>Home</title>
 </head>
 <body>
     <div class="content">
@@ -24,7 +24,7 @@
 
         <div class="page-header">
             <div>
-                <h1>Dashboard</h1>
+                <h1>Home</h1>
                 <div class="page-subtitle" th:text="${'Today: ' + #dates.format(#dates.createNow(), 'dd MMM yyyy')}"></div>
             </div>
         </div>
@@ -72,7 +72,7 @@
         <div class="card mb-4">
             <div class="card-header">
                 <span>Sales and profit</span>
-                <a th:href="@{/reports}" class="btn btn-sm btn-ghost">Business Summary</a>
+                <a th:href="@{/reports}" class="btn btn-sm btn-ghost">Business summary</a>
             </div>
             <div class="table-responsive">
                 <table class="table mb-0">
@@ -97,40 +97,49 @@
 
         <!-- Quick Actions -->
         <div class="card mb-4" th:if="${canEdit}">
-            <div class="card-header">Quick Actions</div>
+            <div class="card-header">What do you want to do?</div>
             <div class="card-body">
                 <!-- common day-to-day actions -->
                 <div class="d-flex flex-wrap gap-2 mb-2">
-                    <a th:href="@{/transactions/new}" class="btn btn-primary">
-                        <i data-lucide="arrow-left-right"></i> New Sale / Purchase
+                    <a th:href="@{/transactions/new(type='SALE')}" class="btn btn-primary">
+                        <i data-lucide="receipt"></i> New sale
                     </a>
-                    <a th:href="@{/cash-payments/new}" class="btn btn-outline-secondary">
-                        <i data-lucide="banknote"></i> Record Payment
+                    <a th:href="@{/transactions/new(type='PURCHASE')}" class="btn btn-outline-secondary">
+                        <i data-lucide="shopping-cart"></i> New purchase
+                    </a>
+                    <a th:href="@{/cash-payments/new(type='RECEIVED')}" class="btn btn-outline-secondary">
+                        <i data-lucide="arrow-down-left"></i> Receive money
+                    </a>
+                    <a th:href="@{/cash-payments/new(type='PAID')}" class="btn btn-outline-secondary">
+                        <i data-lucide="arrow-up-right"></i> Pay money
+                    </a>
+                    <a th:href="@{/expenses/new}" class="btn btn-outline-secondary">
+                        <i data-lucide="banknote"></i> Add expense
                     </a>
                     <a th:href="@{/parties/new}" class="btn btn-outline-secondary">
-                        <i data-lucide="user-plus"></i> Add Party
+                        <i data-lucide="user-plus"></i> Add party
                     </a>
                     <a th:href="@{/products/new}" class="btn btn-outline-secondary">
-                        <i data-lucide="plus-circle"></i> Add Product
+                        <i data-lucide="plus-circle"></i> Add product
                     </a>
                 </div>
                 <!-- specialised money moves -->
                 <div class="d-flex flex-wrap gap-2">
                     <a th:href="@{/loan-receive}" class="btn btn-sm btn-ghost"
                        title="Money you borrowed from a bank or a person">
-                        <i data-lucide="hand-coins"></i> Loan Received
+                        <i data-lucide="hand-coins"></i> Loan received
                     </a>
                     <a th:href="@{/loan-repay}" class="btn btn-sm btn-ghost"
                        title="EMI or any loan repayment, with its interest">
-                        <i data-lucide="hand-coins"></i> Loan Repaid
+                        <i data-lucide="hand-coins"></i> Loan paid back
                     </a>
                     <a th:href="@{/income/new(category='OWNER_CAPITAL')}" class="btn btn-sm btn-ghost"
                        title="Capital you put into the business from personal funds">
-                        <i data-lucide="wallet"></i> Owner Introduced
+                        <i data-lucide="wallet"></i> Owner put money in
                     </a>
                     <a th:href="@{/expenses/new(category='OWNER_DRAWING')}" class="btn btn-sm btn-ghost"
                        title="Money you took out of business for personal use">
-                        <i data-lucide="wallet"></i> Owner Took Money
+                        <i data-lucide="wallet"></i> Owner took money
                     </a>
                 </div>
             </div>
@@ -144,7 +153,7 @@
                     <div class="card-header">
                         <div class="d-flex align-items-center gap-2">
                             <i data-lucide="alert-triangle" class="text-danger"></i>
-                            <span>Low-stock alerts
+                            <span>Running low
                             (<span th:text="${lowStockAlerts.size()}">0</span>)</span>
                         </div>
                     </div>
@@ -152,9 +161,8 @@
                         <table class="table table-sm mb-0">
                             <thead>
                                 <tr>
-                                    <th>Product</th><th class="text-end">On hand</th>
-                                    <th class="text-end">Min</th><th class="text-end">Deficit</th>
-                                    <th>Severity</th>
+                                    <th>Product</th><th class="text-end">Left</th>
+                                    <th class="text-end">You wanted</th><th class="text-end">Short by</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -163,11 +171,6 @@
                                     <td class="text-end" th:text="${@inr.fmt(a.currentStock) + ' ' + a.unit}"></td>
                                     <td class="text-end" th:text="${@inr.fmt(a.minStockLevel)}"></td>
                                     <td class="text-end fw-bold text-danger" th:text="${@inr.fmt(a.deficit)}"></td>
-                                    <td>
-                                        <span class="badge"
-                                              th:classappend="${a.severity == 'CRITICAL' ? 'bg-danger' : (a.severity == 'WARNING' ? 'bg-warning text-dark' : 'bg-secondary')}"
-                                              th:text="${a.severity}">OK</span>
-                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -239,7 +242,7 @@
                         <div class="text-uppercase text-subtle fw-bold mb-2">Quick Links</div>
                         <div class="d-grid gap-1">
                             <a th:if="${canEdit}" th:href="@{/expenses/new}" class="btn btn-sm btn-outline-secondary">
-                                <i data-lucide="receipt"></i> Record Expense / Drawing
+                                <i data-lucide="receipt"></i> Add expense
                             </a>
                             <a th:href="@{/expenses}" class="btn btn-sm btn-outline-secondary">
                                 <i data-lucide="list"></i> View All Expenses
@@ -281,8 +284,8 @@
                                         </span>
                                     </td>
                                     <td>
-                                        <span th:if="${party.netBalance > 0}" class="text-success">They owe: ₹<span th:text="${@inr.fmt(party.netBalance)}"></span></span>
-                                        <span th:if="${party.netBalance < 0}" class="text-danger">We owe: ₹<span th:text="${@inr.fmt(-party.netBalance)}"></span></span>
+                                        <span th:if="${party.netBalance > 0}" class="text-success">You will receive ₹<span th:text="${@inr.fmt(party.netBalance)}"></span></span>
+                                        <span th:if="${party.netBalance < 0}" class="text-danger">You have to pay ₹<span th:text="${@inr.fmt(-party.netBalance)}"></span></span>
                                         <span th:if="${party.netBalance == 0}" class="text-muted">Settled</span>
                                         <div th:if="${party.advanceBalance != 0 and party.currentBalance != 0}" class="small text-muted">
                                             Bills <span th:text="${'₹' + @inr.fmt(party.currentBalance.abs()) + (party.currentBalance > 0 ? ' to get' : ' to pay')}"></span>,

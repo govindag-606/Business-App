@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(
-    title='Firm Users',
+    title='Staff',
     content=~{::.content}
 )}">
-<head><title>Firm Users</title></head>
+<head><title>Staff</title></head>
 <body>
 <div class="content">
     <div class="page-header">
         <div>
-            <h1 th:text="${firm != null} ? |Users — ${firm.name}| : 'Firm Users'">Firm Users</h1>
-            <p class="page-subtitle">Users who share this firm's data. Pick a role and the extra capabilities they get.</p>
+            <h1 th:text="${firm != null} ? |Staff — ${firm.name}| : 'Staff'">Staff</h1>
+            <p class="page-subtitle">People who work with the books of this firm, and what each of them may do.</p>
         </div>
         <div class="page-actions">
             <a th:if="${backPath}" th:href="@{${backPath}}" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Back</a>
             <a th:href="@{${basePath + '/new'}}" class="btn btn-primary">
-                <i data-lucide="user-plus"></i> Add User
+                <i data-lucide="user-plus"></i> Add a person
             </a>
         </div>
     </div>
@@ -22,7 +22,7 @@
     <div class="card">
         <div th:if="${users.empty}" class="empty-state">
             <i data-lucide="users" class="mx-auto"></i>
-            <div>No users yet. <a th:href="@{${basePath + '/new'}}">Add one.</a></div>
+            <div>Nobody yet. <a th:href="@{${basePath + '/new'}}">Add one.</a></div>
         </div>
         <div class="table-responsive" th:unless="${users.empty}">
             <table class="table table-hover">
@@ -31,7 +31,7 @@
                         <th>User</th>
                         <th>Role</th>
                         <th>Active</th>
-                        <th>Created</th>
+                        <th>Added on</th>
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
@@ -60,20 +60,20 @@
                                     <i data-lucide="edit-3"></i> Edit
                                 </a>
                                 <form th:if="${u.active}" th:action="@{${basePath + '/' + u.id + '/deactivate'}}" method="post" class="d-inline">
-                                    <button class="btn btn-ghost btn-sm btn-icon" title="Deactivate"><i data-lucide="user-x"></i></button>
+                                    <button class="btn btn-ghost btn-sm" title="Deactivate">Switch off</button>
                                 </form>
                                 <form th:unless="${u.active}" th:action="@{${basePath + '/' + u.id + '/activate'}}" method="post" class="d-inline">
-                                    <button class="btn btn-ghost btn-sm btn-icon" title="Reactivate"><i data-lucide="user-check"></i></button>
+                                    <button class="btn btn-ghost btn-sm" title="Reactivate">Switch on</button>
                                 </form>
                                 <form th:if="${u.username != currentUsername}" th:action="@{${basePath + '/' + u.id + '/reset-password'}}" method="post" class="d-inline"
                                       onsubmit="var p=prompt('Enter a new temporary password (min 6 chars):'); if(!p){return false;} this.newPassword.value=p;">
                                     <input type="hidden" name="newPassword" value="">
-                                    <button class="btn btn-ghost btn-sm btn-icon" title="Reset password"><i data-lucide="key-round"></i></button>
+                                    <button class="btn btn-ghost btn-sm" title="Reset password">New password</button>
                                 </form>
                                 <form th:action="@{${basePath + '/' + u.id + '/delete'}}" method="post" class="d-inline"
                                       th:data-username="${u.username}"
                                       onsubmit="return confirm('Remove user &quot;' + this.dataset.username + '&quot;? Firm data is NOT affected.');">
-                                    <button class="btn btn-outline-danger btn-sm btn-icon" title="Remove user"><i data-lucide="trash-2"></i></button>
+                                    <button class="btn btn-outline-danger btn-sm" title="Remove user">Remove</button>
                                 </form>
                             </div>
                         </td>

@@ -39,7 +39,7 @@
                             <th class="num">Opening Stock</th>
                             <th class="num">Min Stock</th>
                             <th class="num">Current Stock</th>
-                            <th>Created Date</th>
+                            <th>Added on</th>
                             <th class="num">Actions</th>
                         </tr>
                     </thead>
@@ -59,14 +59,10 @@
                             <td class="text-muted text-nowrap" th:text="${#dates.format(product.dateCreated, 'dd MMM yyyy')}"></td>
                             <td class="num">
                                 <a th:if="${canEdit}" th:href="@{'/products/' + ${product.id} + '/edit'}"
-                                   class="btn btn-sm btn-outline-secondary btn-icon" title="Edit Product" aria-label="Edit Product">
-                                    <i data-lucide="pencil"></i>
-                                </a>
+                                   class="btn btn-sm btn-outline-secondary">Change</a>
                                 <form th:if="${canDelete}" th:action="@{'/products/' + ${product.id} + '/delete'}" method="post" class="d-inline"
                                       onsubmit="return confirm('Are you sure you want to delete this product?')">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger btn-icon" title="Delete Product" aria-label="Delete Product">
-                                        <i data-lucide="trash-2"></i>
-                                    </button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                                 </form>
                             </td>
                         </tr>

@@ -89,7 +89,7 @@ class AccountController {
             openingBalance: form.openingBalance ?: 0.0
         )
         accountService.createAccount(account)
-        redirectAttributes.addFlashAttribute("success", "Account created successfully.")
+        redirectAttributes.addFlashAttribute("success", "Account saved.")
         return "redirect:/accounts"
     }
 
@@ -145,7 +145,7 @@ class AccountController {
             form.ifscCode,
             form.bankBranch,
             form.openingBalance ?: 0.0)
-        redirectAttributes.addFlashAttribute("success", "Account updated successfully.")
+        redirectAttributes.addFlashAttribute("success", "Account saved.")
         return "redirect:/accounts"
     }
 
