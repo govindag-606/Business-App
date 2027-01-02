@@ -12,15 +12,16 @@ Owner rule (2026-12-30): one line per row, no per-fix notes.
 | NEW39 | Backups are built in memory: 300 MB of attached files tried, 1 GB and more not | FullBackupBundle.zipDirectory, DataPortabilityService |
 | NEW43 | Import: cess is not taken over, a heading only in Hindi is not read, and of a name over two rows only the row with the figures is taken | BillTable, BillLineItems |
 | NEW47 | The HSN search does not know many trade names (poha, kurti, zip, kettle) or puts a wrong code first; the owner reads the text beside the code before picking | HsnList.ALSO |
+| NEW50 | Bank statement check, rare: a file without a balance column in which most rows have a comma in the text is read one column off; the page does not name the entries on days between two files, nor say that only the first 200 open lines get a choice | BankStatementParser.parse, reconciliation.html |
 
 ## Fixed (recent)
 | ID | What | Commit |
 |---|---|---|
-| NEW48 | Bank statement check: every line is compared with all entries of that bank account, and both sides show what the other lacks (BR-01 to BR-10) | HASH |
-| NEW49 | Depreciation: a button on the Assets page posts this month and every missing one of an open year, never more than the cost (AS-05, AS-09) | HASH |
-| NEW43 | Import: a goods line that was not read can be added on the page (BI-18) | HASH |
-| NEW46 | "7 Up" as the first product of a bill without a serial column is read (BillLayoutsTest) | HASH |
-| NEW40 | The backup pages tell how many attached files are gone from the disk (BackupFaultsTest) | HASH |
+| NEW48 | Bank statement check: every line is compared with all entries of that bank account, and both sides show what the other lacks (BR-01 to BR-10) | 4ab7b12 |
+| NEW49 | Depreciation: a button on the Assets page posts this month and every missing one of an open year, never more than the cost (AS-05, AS-09) | 4ab7b12 |
+| NEW43 | Import: a goods line that was not read can be added on the page (BI-18) | 4ab7b12 |
+| NEW46 | "7 Up" as the first product of a bill without a serial column is read (BillLayoutsTest) | 4ab7b12 |
+| NEW40 | The backup pages tell how many attached files are gone from the disk (BackupFaultsTest) | 4ab7b12 |
 | NEW45 | The official HSN/SAC list is in the app: the HSN field of a product searches it by code or words, and a code has 4, 6 or 8 digits (PR-11, HsnListTest) | a1becea, 56ed7a1 |
 | NEW44 | Bill import: long units below the quantity, "Qty. + Free" headings and "10 + 2" are read, KM-77 and km-77 are one bill (BillLayoutsTest, BI-14) | a1becea, 56ed7a1 |
 | NEW42 | Bills of most layouts are read by the place of the words, all pages, with unit, discount and rate per 10 KG; the product is found by its name and can be searched (BillLayoutsTest, BI-15 to BI-17) | ec3fd2a |

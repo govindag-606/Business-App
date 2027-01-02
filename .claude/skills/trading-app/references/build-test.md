@@ -16,7 +16,7 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 | **Tests of the area of impact, before a commit** | the same with `--run` (1-2.5 min); `--also FY,CP-07` for what the callers tell you |
 | All tests | the same with `--all` (about 3 min; only when it prints ALL, see Test policy) |
 | One class | `./mvnw -q -o test -Dtest=GstCalculatorTest` |
-| End-to-end dry run (269 cases, 2-5 min) | `./mvnw -o test -Dtest=EndToEndDryRunTest`; some cases: `-Ddry.only=TE-01,PM-08`; result in `target/dry-run-report.txt` |
+| End-to-end dry run (285 cases, 2-5 min) | `./mvnw -o test -Dtest=EndToEndDryRunTest`; some cases: `-Ddry.only=TE-01,PM-08`; result in `target/dry-run-report.txt` |
 | Stale-class check | `./mvnw -o verify` runs `scripts/check-stale-classes.sh` (phantom `.class` after rename/move → ConflictingBeanDefinition); fix with `./mvnw clean` |
 | Run app | `./mvnw spring-boot:run` → http://127.0.0.1:8080 (stop it by its own PID when done) |
 | Results | `target/surefire-reports/*.txt` |
@@ -29,8 +29,8 @@ The script works in a copy under `/tmp`, so the owner's running app and `target/
 - A new file or screen without a rule: add one line to `RULES` in the script.
 - Build must pass before a commit; keep files under 500 lines.
 
-## Baseline (2027-01-02, e82f648)
-242 run · 0 failures · 0 errors · 2 skipped, plus the dry run: 269 cases, 0 failed, none waiting for the owner. A change is clean when it adds no new failure/error.
+## Baseline (2027-01-02, 4ab7b12)
+269 run · 0 failures · 0 errors · 0 skipped as `impact.py --all` counts them, plus the dry run: 285 cases, 0 failed, none waiting for the owner. A change is clean when it adds no new failure/error.
 The 2 skipped are in `SampleInvoicesParseTest` (local-only, real bill values, git-ignored): the parser picks the firm's name / a wrong invoice number on 2 real PDFs.
 
 ## Test map
