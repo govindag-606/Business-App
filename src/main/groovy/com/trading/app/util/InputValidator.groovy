@@ -268,7 +268,7 @@ class InputValidator {
         validateRequired(product.name, "Product name")
         validateStringLength(product.name, "Product name", 255)
         validateRequired(product.unit, "Product unit")
-        if (product.hsnCode) validateStringLength(product.hsnCode, "HSN code", 8)
+        if (product.hsnCode?.trim() && !(product.hsnCode.trim() ==~ /\d{4}(\d{2}){0,2}/)) throw new ValidationException("An HSN or SAC code has 4, 6 or 8 digits, not '${product.hsnCode.trim().take(20)}'")
     }
 
     /**

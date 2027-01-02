@@ -29,7 +29,7 @@ class ImportReading {
             eq 0, transactions.count(), 'bills after the refusals'; eq 0, book(cash), 'cash after the refusals'
             def saved = save(app, page, [:], [paidAmount: 2730]); ok saved; eq 630, paidOn(r), 'rice'; eq 2100, paidOn(g), 'sugar'; eq(-2730, book(cash), 'cash, paid once'); eq 0, net(s), 'nothing owed'
             expect saved.msg.contains('2 lines'), "message: ${saved.msg}"
-            ok save(app, paper(), [:], [invoiceNumber: 'A-5']); no({ told = save(app, paper(), [:], [invoiceNumber: ' A-5 ']) }, 'the same bill again'); expect told.msg?.contains('A-5'), "message: ${told.msg}"
+            ok save(app, paper(), [:], [invoiceNumber: 'A-5']); no({ told = save(app, paper(), [:], [invoiceNumber: ' a-5 ']) }, 'the same bill again, in small letters'); expect told.msg?.toUpperCase()?.contains('A-5'), "message: ${told.msg}"
             page = paper(); page.getAttribute('billDraft_dry').duplicateOfTransactionId = 1L; expect review(app, page).contains('name="invoiceNumber"'), 'a number that was read wrongly cannot be corrected'; ok save(app, page, [:], [invoiceNumber: 'A-6']), 'with the number corrected'
             ok save(app, paper(), [:], [invoiceNumber: 'A-5', invoiceDate: com.trading.app.util.FinancialYears.startOf(today).minusDays(1)]), 'the number of this year on a bill of last year'
         }

@@ -7,7 +7,7 @@ Template name usually equals the route noun (`/parties/new` → `party-form.html
 | LoginController | | GET `/login` |
 | PartyController | `/parties` | GET list, `/new`, `/{id}/edit`, `/{id}/history`, `/{id}/summary`; POST create, `/{id}` |
 | PartyReconciliationController | `/parties/{id}/reconciliation` | GET; POST `/adjust` |
-| ProductController | `/products` | GET list, `/new`, `/{id}/edit`; POST create, `/{id}`, `/{id}/delete`, `/api` (JSON) |
+| ProductController | `/products` | GET list, `/new`, `/{id}/edit`; POST create, `/{id}`, `/{id}/delete`, `/api` (JSON); GET `/hsn?q=` (JSON, HSN list) |
 | InventoryController | `/inventory` | GET |
 | TransactionController | `/transactions` | GET list, `/new`, `/{id}/edit`, `/{id}/invoice`; POST create, `/{id}/edit` |
 | BillCancellationController | `/transactions` | POST `/{id}/cancel` (FIRM_ADMIN) |

@@ -122,6 +122,7 @@
             apName.value = part(row, 'name').textContent.trim();
             apUnit.value = row.dataset.unit || 'KG';
             apHsn.value = part(row, 'hsn') ? part(row, 'hsn').textContent.trim() : '';
+            apHsn.dispatchEvent(new Event('change'));      // tells what the code stands for
             apGst.value = part(row, 'gst').value || '';
             modal.show();
             setTimeout(function () { apName.focus(); }, 200);

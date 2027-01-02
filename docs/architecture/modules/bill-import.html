@@ -63,7 +63,7 @@ sequenceDiagram
   S->>S: validateFirmName(draft, settings, lines)
   S->>PR: findByGstNumber(partyGstin)  (or name fallback)
   S->>PrR: findAll() — compared by name, HSN code adds to it
-  S->>TR: findByInvoiceNumberAndPartyId / findByInvoiceNumber  (dup check)
+  S->>TR: findBy…InvoiceNumberIgnoreCaseAndPartyId / …IgnoreCase  (dup check)
   S->>S: addWarnings(draft) — missing fields, unmatched lines, sum vs total mismatch
   S->>S: stash raw PDF bytes on draft (filename + contentType) for commit-time persist
   S-->>C: BillDraftDTO
@@ -123,7 +123,7 @@ sequenceDiagram
   end
   C->>PS: getEntityById(partyId)
   C->>C: type-vs-direction warning (SUPPLIER+SALE, BUYER+PURCHASE → warn only)
-  C->>TR: findByInvoiceNumberAndPartyId(invNo, partyId)  in this financial year (duplicate → refused)
+  C->>TR: findBy…InvoiceNumberIgnoreCaseAndPartyId(invNo, partyId)  in this financial year (duplicate → refused)
   C->>PrS: getById(productId)
   C->>C: gst-mismatch warning (bill vs product master)
   C->>C: build Transaction(party, product, qty, rate, type, invoiceNumber, initialPayment, remarks, transactionDate = bill date)

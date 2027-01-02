@@ -13,12 +13,6 @@
         .table tbody tr.table-warning td { background: var(--warning-soft); }
         .line-name { min-width: 110px; }
         .line-gst { min-width: 80px; }
-        .search-select { position: relative; flex: 1 1 auto; min-width: 220px; }
-        .search-select select { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-        .search-list { position: fixed; z-index: 1080; max-height: 280px; overflow: auto; margin: 0; padding: var(--s-1) 0; list-style: none; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.15); font-size: 13px; }
-        .search-list li { padding: var(--s-2) var(--s-3); cursor: pointer; }
-        .search-list li[aria-selected=true] { background: var(--accent-soft); color: var(--accent); }
-        .search-list .note { cursor: default; color: var(--fg-subtle); }
         .line-num { min-width: 84px; }
     </style>
 
@@ -362,13 +356,15 @@
                         </div>
                         <div class="col-4 mb-2">
                             <label class="form-label">HSN</label>
-                            <input type="text" id="apHsn" class="form-control" maxlength="8">
+                            <input type="text" id="apHsn" class="form-control" maxlength="100" placeholder="1507 or soya oil"
+                                   data-search-url="/products/hsn" data-search-from="apName" data-search-tells="apHsnText">
                         </div>
                         <div class="col-4 mb-2">
                             <label class="form-label">GST %</label>
                             <input type="number" id="apGst" class="form-control" step="0.01" min="0" max="100">
                         </div>
                     </div>
+                    <div class="form-text" id="apHsnText"></div>
                     <div class="form-text">Opening stock is 0 — edit product later to set it.</div>
                 </div>
                 <div class="modal-footer">

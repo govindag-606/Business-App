@@ -15,7 +15,8 @@ class BillLineItems {
     private static final Pattern AMOUNT =
         ~/(?:₹|Rs\.?)?\s*([\d]{1,3}(?:,\d{2,3})*\.\d{2}|\d+\.\d{2})/
     private static final Pattern FIGURE = ~/(?i)^[^\p{Alnum}\-]{0,3}(?:rs\.?)?[^\p{Alnum}\-]?(\d{1,3}(?:,\d{2,3})+|\d+)(\.\d+)?(?:(%)|[^\p{Alnum}%]?(%?))[^\p{Alnum}]?([A-Za-z]{0,10})\.?\)?$/
-    private static final Pattern WITH_FREE = ~/^(\d+)\+(\d+)$/        // "10+2": 2 are free
+    private static final Pattern WITH_FREE = ~/(?i)^(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)(?:f|free)?$/        // "10+2": 2 are free
+    private static final Pattern BOTH = ~/(?i)^(\d+(?:\.\d+)?)\s*([+\/(]|\s)\s*(\d+(?:\.\d+)?)\s*\)?\s*(?:f|free)?$/
     private static final Pattern HSN = ~/^(\d{4}|\d{6}|\d{8})$/
     private static final Pattern HSN_BELOW = ~/(?i)\b(?:hsn|sac)\b[^\d]{0,12}(\d{4}|\d{6}|\d{8})\b/
 
@@ -73,7 +74,7 @@ class BillLineItems {
             if (table != null && BillTable.isTaxSummary(row)) break
             if (out && GRAND_TOTAL.matcher(row.text).find() && BillTable.find([row]) == null) below = 2
             else if (out && !below && PLAIN_TOTAL.matcher(row.text).matches()) below = 1
-            List<Word> words = row.words
+            List<Word> words = withFree(row.words, table)
             String serial = words.size() > 1 && SERIAL.matcher(words[0].text).matches() && (table == null || table.roleOf(words[0]) == Role.SERIAL || !table.has(Role.SERIAL) && !(table.roleOf(words[0]) in [Role.QTY, Role.OTHER_QTY])) ? words[0].text.replaceAll(/\D/, "") : null
             // "7 Up": without a column for it, a number that does not go on belongs to the name.
             if (serial && table && !table.has(Role.SERIAL) && words[1].x1 - words[0].x2 <= words[0].size && (serial as int) != ((out && out[-1].serial ? out[-1].serial : '0') as int) + 1) serial = null
@@ -127,6 +128,20 @@ class BillLineItems {
         return out
     }
 
+    /** "10 + 2" in the column of the quantity is one figure, like "10+2"; below "Qty / Free" also "10 / 2", "10 (2)" and "10   2". */
+    private static List<Word> withFree(List<Word> words, BillTable table) {
+        if (table == null) return words
+        List<Word> out = words
+        words.findAll { table.roleOf(it) == Role.QTY }.groupBy { table.columnOf(it) }.each { column, all ->
+            List<Word> figures = all.findAll { it.text ==~ /(?i)[\d.+\/()]+(?:f|free)?/ }
+            def m = BOTH.matcher(figures*.text.join(" "))
+            if (!m.matches() || !(m.group(2).contains("+") || column.at.text =~ /(?i)\b(?:free|sch)/)) return
+            Word one = new Word(text: m.group(1) + "+" + m.group(3), x1: figures[0].x1, x2: figures[-1].x2, size: figures[0].size)
+            out = out.collect { it.is(figures[0]) ? one : it }.findAll { w -> !figures.any { it.is(w) } }
+        }
+        return out
+    }
+
     /** "10 KG" may stand left of its heading, where the name ends. A gap in front tells it from a pack size in the name. */
     private static List<Word> withoutFigures(List<Word> name) {
         for (int i = 1; i < name.size(); i++)
@@ -143,11 +158,11 @@ class BillLineItems {
         Figure closest = unit ? quantities.findAll { !it.unit }.min { Math.max(it.word.x1 - unit.x2, unit.x1 - it.word.x2) } : null
         if (closest) closest.unit = UnitOfMeasure.of(unit.text)
     }
-    /** Some bills print the unit below the quantity; "500 GM" in the second row of a name is not it. */
+    /** Some bills print the unit below the quantity, on its own; "500 GM" or "Tin" in the second row of a name is not it. */
     private static void unitsBelow(List<Figure> figures, List<Row> rows, int i, BillTable table) {
         if (table == null) return
-        List<Word> under = rows.drop(i + 1).takeWhile { it.y - rows[i].y <= 20.0f && !it.words.any { w -> !w.text.contains('%') && FIGURE.matcher(w.text).matches() && !table.inName(w) } }*.words.flatten().findAll { !table.inName(it as Word) } as List<Word>
-        figures.findAll { it.role in [Role.QTY, Role.OTHER_QTY] && !it.unit }.each { f -> f.unit = under.findAll { table.columnOf(it).is(table.columnOf(f.word)) }.findResult { UnitOfMeasure.of(it.text) } }
+        List<Word> under = rows.drop(i + 1).takeWhile { it.y - rows[i].y <= 20.0f && !it.words.any { w -> !w.text.contains('%') && FIGURE.matcher(w.text).matches() && !table.inName(w) } }*.cells.flatten() as List<Word>
+        figures.findAll { it.role in [Role.QTY, Role.OTHER_QTY] && !it.unit }.each { f -> f.unit = under.findAll { table.columnOf(it).is(table.columnOf(f.word)) && !(it.text =~ /\d/) && (it.overlaps(f.word) || !table.inName(it)) }.findResult { UnitOfMeasure.of(it.text) } }
     }
     /** KG for "60.00/Kg", for "Kg" in the column "per", and for the heading "Rate/Kg". */
     private static String unitOfRate(Figure rate, List<Word> words, BillTable table) {

@@ -35,13 +35,13 @@ interface TransactionRepository extends JpaRepository<Transaction, Long> {
     List<Transaction> findByProductId(Long productId)
 
     // Bill-import duplicate detection: same invoice number for same party
-    List<Transaction> findByCancelledAtIsNullAndInvoiceNumberAndPartyId(String invoiceNumber, Long partyId)
+    List<Transaction> findByCancelledAtIsNullAndInvoiceNumberIgnoreCaseAndPartyId(String invoiceNumber, Long partyId)
 
     /**
      * Bill-import duplicate detection: check if invoice number exists for ANY party.
      * Used to warn user about possible duplicates even if party isn't matched.
      */
-    List<Transaction> findByCancelledAtIsNullAndInvoiceNumber(String invoiceNumber)
+    List<Transaction> findByCancelledAtIsNullAndInvoiceNumberIgnoreCase(String invoiceNumber)
 
     @Query("SELECT DISTINCT t FROM Transaction t LEFT JOIN FETCH t.paymentHistory WHERE t.id = :id")
     Optional<Transaction> findByIdWithPayments(@Param("id") Long id)

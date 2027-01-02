@@ -90,6 +90,13 @@ class TradeCases {
             no({ product('') }, 'blank name'); no({ product('A', 0, -1, 5) }, 'negative stock')
             no({ product('B', 0, 1, -5) }, 'negative rate'); no({ product('C', 150) }, 'GST 150%')
         }
+        check('PR-11') {
+            def found = page('/products/hsn?q=soya+oil'); expect found.status == 200 && found.text.startsWith('[{"code":"1507",'), "answer: ${found.text.take(80)}"
+            expect page('/products/new').text.contains('data-search-url="/products/hsn"'), 'the field searches'
+            def r = ok(product('Soya Oil', 5, 0, 0, [hsnCode: ' 15079010 '])); eq 15079010, products.findById(r).get().hsnCode as BigDecimal, 'code'
+            ['150', '15079', '1507901', 'soya oil', '150790101'].each { code -> no({ product("With ${code}", 5, 0, 0, [hsnCode: code]) }, "code ${code}"); no({ editProduct(r, [hsnCode: code]) }, "changed to ${code}"); no({ sendJson('/products/api', [name: "Quick ${code}", unit: 'kg', hsnCode: code]) }, "quick-add with ${code}") }
+            ok editProduct(r, [hsnCode: '1234']); ok editProduct(r, [hsnCode: '']); eq 1, products.count(), 'products'
+        }
     } }
 
     private static void bills(DryRun app) { app.with {

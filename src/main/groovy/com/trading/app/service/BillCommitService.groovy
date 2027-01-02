@@ -191,7 +191,7 @@ class BillCommitService {
     /** The number as typed, not as read. It comes back every financial year, and a sale may have the number of a purchase. */
     private void refuseDuplicate(Party party, BillImportForm form, LocalDate day) {
         def number = form.invoiceNumber?.trim()
-        def same = number ? transactionRepository.findByCancelledAtIsNullAndInvoiceNumberAndPartyId(number, party.id).find {
+        def same = number ? transactionRepository.findByCancelledAtIsNullAndInvoiceNumberIgnoreCaseAndPartyId(number, party.id).find {
             it.type == form.direction && FinancialYears.startOf(it.transactionDate.toLocalDate()) == FinancialYears.startOf(day) } : null
         if (same) throw new ValidationException("Bill ${number} of '${party.name}' is already saved as transaction #${same.id}. If the number was read wrongly, correct it.")
     }

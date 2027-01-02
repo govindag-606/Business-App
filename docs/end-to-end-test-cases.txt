@@ -55,6 +55,8 @@ PR-06  Change GST rate after a bill.        Success: old bill keeps its GST, new
 PR-07  Delete an unused product.            Success: NEVER-HAPPENED.
 PR-08  Delete a product that has bills.     Success: refused.
 PR-10  Stock value left empty by an update.   Success: worked out again from the bills when the app starts.
+PR-11  Search the HSN list by words; save a product with a code of 4, 6 or 8 digits, with one of 3, 5, 7 or 9 digits, with words, and with a code not in the list.
+       Success: soya oil gives 1507 first; the wrong lengths and the words are refused in every form; a code that is not in the list is saved.
 PR-09  Blank name, negative stock, negative rate, GST 150%.   Success: each refused.
 
 C. NEW BILLS

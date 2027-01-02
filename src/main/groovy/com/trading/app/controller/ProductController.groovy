@@ -1,6 +1,7 @@
 package com.trading.app.controller
 
 import com.trading.app.entity.Product
+import com.trading.app.service.HsnList
 import com.trading.app.service.ProductService
 import com.trading.app.util.InputValidator
 import org.slf4j.Logger
@@ -20,9 +21,11 @@ class ProductController {
 
     private final ProductService productService
     private final InputValidator inputValidator
+    private final HsnList hsnList
 
-    ProductController(ProductService productService, InputValidator inputValidator) {
+    ProductController(ProductService productService, InputValidator inputValidator, HsnList hsnList) {
         this.productService = productService
+        this.hsnList = hsnList
         this.inputValidator = inputValidator
     }
 
@@ -55,6 +58,13 @@ class ProductController {
         if (gstRate != null && gstRate >= 0.0G && gstRate <= 100.0G) product.gstRate = gstRate
         model.addAttribute("product", product)
         return "product-form"
+    }
+
+    /** For the HSN field: part of a code, or words like "soya oil". */
+    @GetMapping(value = "/hsn", produces = "application/json")
+    @ResponseBody
+    List<Map<String, String>> hsnCodes(@RequestParam(name = "q", defaultValue = "") String q) {
+        return hsnList.find(q.take(100))
     }
 
     @PostMapping

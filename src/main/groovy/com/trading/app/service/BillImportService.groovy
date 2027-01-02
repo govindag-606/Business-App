@@ -84,7 +84,7 @@ class BillImportService {
         // A number comes back every financial year, and a sale may have the number of a purchase.
         def sameYear = { Transaction t -> !draft.invoiceDate || FinancialYears.startOf(t.transactionDate.toLocalDate()) == FinancialYears.startOf(draft.invoiceDate) }
         if (draft.partyId) {
-            def dupe = transactionRepository.findByCancelledAtIsNullAndInvoiceNumberAndPartyId(draft.invoiceNumber.trim(), draft.partyId).find { it.type == draft.direction && sameYear(it) }
+            def dupe = transactionRepository.findByCancelledAtIsNullAndInvoiceNumberIgnoreCaseAndPartyId(draft.invoiceNumber.trim(), draft.partyId).find { it.type == draft.direction && sameYear(it) }
             if (dupe) {
                 draft.duplicateOfTransactionId = dupe.id
                 return
@@ -92,7 +92,7 @@ class BillImportService {
         }
         
         // Also warn if same invoice exists for ANY party (could be duplicate with wrong party match)
-        def allWithInvoice = transactionRepository.findByCancelledAtIsNullAndInvoiceNumber(draft.invoiceNumber.trim()).findAll { it.party?.id != draft.partyId && sameYear(it) }
+        def allWithInvoice = transactionRepository.findByCancelledAtIsNullAndInvoiceNumberIgnoreCase(draft.invoiceNumber.trim()).findAll { it.party?.id != draft.partyId && sameYear(it) }
         if (!allWithInvoice.isEmpty()) {
             def partyName = allWithInvoice[0].party?.name ?: "unknown"
             draft.warnings << "Invoice number '${draft.invoiceNumber}' already exists (for party: ${partyName}). Verify this is not a duplicate."

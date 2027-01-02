@@ -34,6 +34,7 @@ class ProductService {
             throw new IllegalStateException("No tenant context available for product creation")
         }
         product.firmId = currentUserId
+        product.hsnCode = product.hsnCode?.trim() ?: null
 
         def saved = productRepository.save(product)
         inventoryService.initialize(saved)

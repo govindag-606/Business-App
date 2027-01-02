@@ -27,7 +27,8 @@ Paths are under `src/main/groovy/com/trading/app/`. Verify the name still exists
 | Balance maths without DB | `BalanceCalculator.calculateBalancesByType`, `calculateNetPosition`, `calculateSettlementStatus`, `sumTransactionsDue` |
 | Advance usable / consume / reverse | `AdvanceBalanceCalculator.calculateAvailableAdvance`, `calculateUsableAdvance`, `consumeForTransaction`, `reverseConsumption`, `recordGiven`, `recordReceived`, `refundReceived`, `validateAdvanceAmount`, `refreshFromEvents(party, cashPayments, transactions)` (re-derives cached advanceReceived/Given from event stream after a delete/edit) |
 | Post opposite journal entry (reversal, for delete/edit) | `JournalService.reverseBySourceRef(sourceRef, reversalDate, reversalFinancialYear?)` — per-original-entry idempotent, swaps Dr/Cr, writes `reverse:entry:<id>` marker |
-| Searchable dropdown | any `<select data-search="hint">` + `js/search-select.js`; `data-suggested="3,7"` puts options first |
+| Searchable dropdown | any `<select data-search="hint">` + `js/search-select.js`; `data-suggested="3,7"` puts options first; `<input data-search-url="/products/hsn">` asks the server |
+| Find an HSN/SAC code by digits or words | `HsnList.find(text)` |
 | Unit spelling, KG/MT/QTL, LTR/KL conversion | `util/UnitOfMeasure.of`, `factor(from, to)` |
 | How alike two product names are | `util/BillNameMatcher.productLikeness` |
 | Fuzzy firm-name match (for bill import) | `util/BillNameMatcher.normalizeName`, `levenshteinDistance`, `fuzzyNameMatch` |

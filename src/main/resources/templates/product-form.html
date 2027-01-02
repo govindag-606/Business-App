@@ -62,9 +62,10 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="hsnCode" class="form-label">HSN/SAC Code</label>
-                                <input type="text" maxlength="8" class="form-control" id="hsnCode"
-                                       th:field="*{hsnCode}" placeholder="73102110" pattern="[0-9]{4,8}">
-                                <div class="form-text">Printed on invoices. 4–8 digits.</div>
+                                <input type="text" maxlength="100" class="form-control" id="hsnCode"
+                                       th:field="*{hsnCode}" placeholder="1507 or soya oil" pattern="[0-9]{4}([0-9]{2}){0,2}" title="4, 6 or 8 digits: pick the code from the list"
+                                       data-search-url="/products/hsn" data-search-from="name" data-search-tells="hsnText">
+                                <div class="form-text" id="hsnText">Printed on invoices.</div>
                             </div>
                         </div>
                     </div>
@@ -143,6 +144,7 @@
                 </button>
             </div>
         </form>
+        <script th:src="@{/static/js/search-select.js}"></script>
     </div>
 </body>
 </html>

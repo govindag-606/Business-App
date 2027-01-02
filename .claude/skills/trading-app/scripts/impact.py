@@ -23,6 +23,7 @@ RULES = [
     (r'^(Settings|FirmSettings|firm-settings)', 'FY RP-01 SC-17', ''), (r'^AjaxController', 'PA PR PM', ''), (r'^AdminController', 'SC', ''), (r'^journal-reconciliation', 'CA-08 RP-01', ''),
     (r'^(Party|party|parties)(?!Ledger|Reconc)', 'PA CP EQ', 'BalanceCalculatorTest'),
     (r'^PartyReconciliation|^party-reconciliation|^Settlement', 'EQ CP', ''),
+    (r'^HsnList|^hsn-sac|^search-select', 'PR-11 BI-16', 'HsnListTest'),
     (r'^(Product|product)|^Inventory|^inventory|^StockAlert', 'PR TX TE CN', ''),
     (r'^Transaction(Service|Controller|Validator|\.)|^transaction-(form|edit)|^BillVoucher|^InvoiceLineItem', 'TX TE PM CA CN ST', 'TransactionGstRulesTest TransactionDiscountTest GstAndPaymentDateTest'),
     (r'^Transaction(Query|Filter|Export)|^transactions\.', 'RP', 'CsvBundleExportTest'),

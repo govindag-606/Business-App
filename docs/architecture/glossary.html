@@ -41,7 +41,7 @@
 <section id="term-gst"><h3>GST / GSTIN</h3>
 <p>GSTIN = 15-char tax ID. Stored on <a href="data-model.html#firmsettings">FirmSettings</a>.<code>gstNumber</code> (firm) and <a href="data-model.html#party">Party</a>.<code>gstNumber</code> (counterparty). First 2 digits = state code.</p></section>
 <section id="term-hsn"><h3>HSN</h3>
-<p>Harmonized System of Nomenclature. 4-8 digit product code on <a href="data-model.html#product">Product</a>.<code>hsnCode</code>. Snapshotted onto <a href="data-model.html#invoicelineitem">InvoiceLineItem</a>.<code>hsnCode</code> at creation.</p></section>
+<p>Harmonized System of Nomenclature: a code of 4, 6 or 8 digits for a kind of goods; SAC is the same for services. The official list is in the app (<code>HsnList</code>). On <a href="data-model.html#product">Product</a>.<code>hsnCode</code>. Snapshotted onto <a href="data-model.html#invoicelineitem">InvoiceLineItem</a>.<code>hsnCode</code> at creation.</p></section>
 <section id="term-b2b-b2c"><h3>B2B / B2C</h3>
 <p>B2B: party has GSTIN (<code>Party.isRegistered()</code> at <code>Party.groovy:119</code>). B2C: no GSTIN. Also classified via <a href="data-model.html#partycategory">PartyCategory</a> (BUSINESS/INDIVIDUAL) by <code>GstCalculator</code>. See <a href="#inv-b2b">INV-B2B-01</a>.</p></section>
 <section id="term-place-of-supply"><h3>Place of Supply</h3>
