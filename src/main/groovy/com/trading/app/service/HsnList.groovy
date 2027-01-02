@@ -30,12 +30,12 @@ class HsnList {
         (~/\b(?:green|black)\s+gram\b/): "moong", (~/\b(?:jowar|bajra|ragi)\s+(?:atta|flour)\b/): "cereal flour", (~/\b(makka|maize|corn|rice|chawal|chana|gram|soya)\s+atta\b/): '$1 flour', (~/\bchilli\s+sauce\b/): "sauce",
         (~/\b(?:cattle|poultry|animal)\s+feed\b/): "animal feeding", (~/\bdry\s+fruits?\b/): "fruit dried", (~/\bice\s+cream\b/): "icecream", (~/\bhair\s+oil\b/): "hair preparation", (~/\b(?:gold|silver)\s+(?:ring|chain|necklace|bangle|earring)s?\b/): "jewellery",
         (~/\b(?:washing|detergent)\s+powder\b/): "detergent", (~/\bhand\s*wash\b/): "soap", (~/\b(?:match\s*box|machis)\b/): "matches", (~/\bbed\s*sheets?\b/): "bed linen", (~/\b(?:engine|motor|gear)\s+oil\b/): "lubricating oil", (~/\belectric(?:al)?\s+wire\b/): "insulated wire",
-        (~/\bwall\s+paint\b/): "paint varnish", (~/\b(?:a4|copier)\s+paper\b/): "uncoated paper writing", (~/\b(?:(?:mobile|phone|laptop|battery)\s+)?charger\b/): "static converter", (~/\bbutter\s+milk\b/): "buttermilk", (~/\btable\s+(?=fan\b|lamp\b|salt\b)/): "", (~/\b(?:dry|pencil)\s+(?:cell|battery)\b/): "primary cell"
+        (~/\bwall\s+paint\b/): "paint varnish", (~/\b(?:a4|copier)\s+paper\b/): "uncoated paper writing", (~/\b(?:(?:mobile|phone|laptop|battery)\s+)?charger\b/): "static converter", (~/\b(?:sugar\s+)?cand(?:y|ies)\b/): "confectionery", (~/\bbutter\s+milk\b/): "buttermilk", (~/\btable\s+(?=fan\b|lamp\b|salt\b)/): "", (~/\b(?:dry|pencil)\s+(?:cell|battery)\b/): "primary cell"
     ]
     /** Say nothing about the goods ("Red Chilli", "Black Salt"); they only put the finer code that has them first. */
     private static final List<String> COLOUR = " red green white black yellow golden royal special super premium pure fresh loose brand new".split("(?= )").toList()
     /** Left out when the list does not have them together with the rest: the pack first ("Wheat Bag", but "Paper Bag"), then these ("Tata Tea Gold", but "Milk Powder"). */
-    private static final List<String> PACK = UnitOfMeasure.SPELLINGS.keySet().collect { " " + it } + [" sack", " katta", " bori", " dabba"], EXTRA = [" gold", " silver", " dry", " powder"]
+    private static final List<String> PACK = UnitOfMeasure.SPELLINGS.findAll { !(it.value in ["MTR", "FT"]) }.collect { " " + it.key } + [" sack", " katta", " bori", " dabba"], EXTRA = [" gold", " silver", " dry", " powder"]
 
     private static class Code {
         String code, text, words, joined      // words: small letters, a space around each; joined: "groundnut" for "ground-nut"

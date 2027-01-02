@@ -138,13 +138,14 @@ class BillLineItems {
             // "10 PCS + 2 PCS" is wider than a narrow column: what is only a space away on either side may belong to it.
             int first = words.findIndexOf { it.is(all[0]) }, last = words.findIndexOf { it.is(all[-1]) }, from = first, to = last
             while (from > 0 && close(words[from - 1], words[from]) && counts(words[from - 1])) from--
-            while (to < words.size() - 1 && close(words[to], words[to + 1]) && counts(words[to + 1])) to++
+            while (to < words.size() - 1 && close(words[to], words[to + 1]) && counts(words[to + 1]) && (words[to + 1].text =~ /\d/ || !table.inName(words[to + 1]))) to++
             for (List<Word> part in (from..first).collectMany { int f -> (to..last).collect { int l -> words[f..l] } } + [all]) {
-                List<Word> figures = part.findAll(counts)
+                // The unit stands behind the figure. In front of it, it is the one of a pack: "Tin 10 PCS + 2".
+                List<Word> figures = part.findAll(counts).dropWhile { !(it.text =~ /\d/) }, own = figures.findAll { w -> all.any { it.is(w) } }
                 String text = figures*.text.join(" "), unit = (text =~ /\p{L}+/).collect { it as String }.find { UnitOfMeasure.of(it) }
                 def m = BOTH.matcher(text.replaceAll(/\p{L}+\.?/, " ").trim())
-                if (!m.matches() || !(m.group(2).contains("+") || part.is(all) && column.at.text =~ /(?i)\b(?:free|sch)/)) continue
-                List<Word> read = [(m.group(1) + "+" + m.group(3)).replace(",", ""), unit].findAll().collect { new Word(text: it, x1: all[0].x1, x2: all[-1].x2, size: all[0].size) }
+                if (!own || !m.matches() || !(m.group(2).contains("+") || part.is(all) && column.at.text =~ /(?i)\b(?:free|sch)/)) continue
+                List<Word> read = [(m.group(1) + "+" + m.group(3)).replace(",", ""), unit].findAll().collect { new Word(text: it, x1: own[0].x1, x2: own[0].x2, size: own[0].size) }
                 out = out.collectMany { it.is(figures[0]) ? read : [it] }.findAll { w -> !figures.any { it.is(w) } }
                 break
             }

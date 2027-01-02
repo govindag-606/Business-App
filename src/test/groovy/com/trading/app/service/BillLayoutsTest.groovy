@@ -219,6 +219,12 @@ class BillLayoutsTest {
         ['1,000 PCS + 20 PCS', '1,000 + 20 PCS', '1,000 PCS+20'].each { both -> [[left, 280], [COLUMNS, -300]].each { heading, x ->
             assert read([HEAD + [heading as Map<Integer, String>, [60: 'Soap', 200: '3401', (x): both, (-380): '20.00', (-520): '20,000.00']]]).with { lines(it) == ['1000 PCS 20 0 20000'] && it.lines[0].rawName == 'Soap' && it.warnings[0].startsWith('Free goods (20)') }: "${both} at ${x}"
         } }
+        // A pack a space in front of the quantity does not give it its unit, and stays where it is.
+        ['10 PCS + 2', '10 PCS+2', '10PCS + 2PCS'].each { both -> ['1 KG', '500 GM', 'TIN'].each { pack ->
+            assert read([HEAD + [[60: 'Description', (-226): 'Pack', 230: 'Qty', (-380): 'Rate', (-520): 'Amount'] as Map<Integer, String>, [60: 'Soap', (-226): pack, 230: both, (-380): '20.00', (-520): '200.00']]]).with { lines(it) == ['10 PCS 20 0 200'] && it.lines[0].rawName == 'Soap' && it.warnings[0].startsWith('Free goods (2)') }: "${pack} ${both}"
+        } }
+        assert read([HEAD + [[60: 'Description', 200: 'Qty', (-380): 'Rate', (-520): 'Amount'] as Map<Integer, String>, [60: 'Fortune Soya Refined Oil Special Tin', 200: '10 PCS + 2', (-380): '20.00', (-520): '200.00']]]).with { lines(it) == ['10 PCS 20 0 200'] && it.lines[0].rawName == 'Fortune Soya Refined Oil Special Tin' }
+        assert read([HEAD + [[30: 'Qty', 100: 'Description', (-380): 'Rate', (-520): 'Amount'] as Map<Integer, String>, [30: '10 PCS+2', 100: 'Soap', (-380): '20.00', (-520): '200.00']]]).with { lines(it) == ['10 PCS 20 0 200'] && it.lines[0].rawName == 'Soap' && it.warnings[0].startsWith('Free goods (2)') }
         assert read([HEAD + [COLUMNS, [60: 'Maggi', 130: '1+1', 200: '1902', (-300): '10', (-380): '20.00', (-520): '200.00']]]).with { lines(it) == ['10 null 20 0 200'] && it.lines[0].rawName == 'Maggi 1+1' && !it.warnings }
         assert lines(read([HEAD + [COLUMNS, row(1, 'Soap', '10/2', '20.00', '200.00')]])) != ['10 null 20 0 200'], 'without the heading nobody knows what 10/2 is'
         [190, 210, 230].each { x -> ['500 GM', 'Tin'].each { size -> assert lines(read([HEAD + [wide, [60: 'Soap', (-330): '10', (-400): '20.00', (-520): '200.00'], [60: 'Batch A1', (x): size]]])) == ['10 null 20 0 200']: "${size} at ${x}" } }
