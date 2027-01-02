@@ -111,6 +111,25 @@ class CorrectionCases {
             def y = ok(sell(b, r, 3, 33.33)); ok note('CREDIT', y, 50); ok edit(y, rate: 33.5); ok note('CREDIT', y, tx(y).amount - 50)
             ['Sales', 'GST Output', 'Round Off'].each { eq 0, book(it), "left in ${it} though all was given back" }; eq 0, net(b), 'party'
         }
+        check('CN-21') {      // section 34(2): GST can be taken back up to 30 November after the year of the bill
+            shop(); def old = yearStart.minusYears(1).minusDays(1), x = ok(sell(b, r, 10, 80, date: old)), lastDay = java.time.LocalDate.of(old.year, 11, 30)
+            def late = note('CREDIT', x, 84, date: lastDay.plusDays(1)); ok late; expect late.warning?.contains('4.00') as boolean, 'no warning a day after the limit'
+            def inTime = note('CREDIT', x, 84, date: lastDay); ok inTime; expect !inTime.warning, 'warned on the last day'
+            def plain = ok(product('Salt', 0, 100, 5)), noGst = note('CREDIT', ok(sell(b, plain, 1, 50, date: old)), 50); ok noGst; expect !noGst.warning, 'warned though the bill has no GST'
+        }
+        check('CN-22') {
+            shop(); def before = yearStart.minusDays(1), x = ok(sell(b, r, 10, 80, date: before)), p = ok(buy(s, r, 10, 60, date: before))
+            [before, before, today, today].each { ok note('CREDIT', x, 84, date: it); ok note('DEBIT', p, 63, date: it) }
+            def numbers = notes.findAll().groupBy { it.financialYear }.collectEntries { y, all -> [y, all*.noteNumber.sort()] }; expect numbers.size() == 2, "years: ${numbers.keySet()}"
+            numbers.each { y, all -> expect all == ['CN-0001', 'CN-0002', 'DN-0001', 'DN-0002'], "${y}: ${all}" }
+        }
+        check('CN-23') {      // the note came after the full payment, so the customer is ahead; the bill itself is still right
+            shop()
+            [[paid: 840], [:]].each { how ->
+                def owed = net(b), x = ok(sell(how, b, r, 10, 80)); if (!how) ok pay(x, 840)
+                ok note('CREDIT', x, 84); ok edit(x, remarks: 'Sent by tempo'); ok edit(x, rate: 90); no({ edit(x, rate: 70) }, 'amount below what is paid'); eq 945 - 840 - 84, net(b) - owed, 'owed'
+            }
+        }
         check('CN-19') { shop(); ok note('CREDIT', null, 50, party: b); eq 0, book('GST Output'), 'no bill, so no GST known'; eq(-50, net(b), 'we owe them') }
     } }
 

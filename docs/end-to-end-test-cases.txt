@@ -235,6 +235,9 @@ CN-17  Edit a bill whose goods partly came back.   Success: product fixed, quant
 CN-18  Correct a purchase rate after goods from it were sold and came back.   Success: RIGHT-FIRST-TIME.
 CN-19  Note without a bill.                 Success: GST does not move, since it is not known.
 CN-20  Correct a bill, and its GST rate, between two notes that add up to it.   Success: sales, GST and round-off all back to zero.
+CN-21  Note with GST after 30 November following the bill's year.   Success: saved, with a warning to ask the accountant; no warning on the last day or without GST.
+CN-22  Notes in two financial years.         Success: saved; each year's numbers start again at 0001.
+CN-23  Edit a fully paid bill that got a note afterwards.   Success: saved; below the amount paid is refused.
 CN-10  Raise the payment at billing above what is left after a note.   Success: refused; exactly what is left is accepted.
 
 K. TWO WAYS, SAME RESULT

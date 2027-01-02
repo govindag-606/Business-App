@@ -202,7 +202,7 @@ class DryRun {
         String msg = flash?.get('success') ?: flash?.get('error') ?: result.modelAndView?.model?.get('error') ?:
             bindingMessage(result) ?: (status >= 400 ? "HTTP ${status}" : null)
         boolean crash = !saved && (status >= 500 || (msg ?: '').toLowerCase().contains('something went wrong'))
-        return [ok: saved, msg: msg, status: status, crash: crash]
+        return [ok: saved, msg: msg, status: status, crash: crash, warning: flash?.get('warning')]
     }
     /** The app forgets the firm when a request ends, as it must; the next read here needs it again. */
     private def perform(def request) {
@@ -273,8 +273,8 @@ class DryRun {
         send("/transactions/${id}/add-payment", [paymentAmount: amt, paymentMode: opt.mode ?: (opt.account ? 'ONLINE' : 'CASH'),
                                                  accountId: opt.account, paymentDate: opt.date, remarks: opt.remarks])
     }
-    Map useAdvance(Long id, def amt) {
-        send("/transactions/${id}/add-payment", [paymentAmount: 0, useAdvancePayment: true, advanceAmountPayment: amt])
+    Map useAdvance(Map opt = [:], Long id, def amt) {
+        send("/transactions/${id}/add-payment", [paymentAmount: 0, useAdvancePayment: true, advanceAmountPayment: amt, paymentDate: opt.date])
     }
     Map deletePayment(Long id, Closure which) {
         send("/transactions/${id}/delete-payment/${tx(id).paymentHistory.find(which).id}")

@@ -44,10 +44,13 @@ class PathCases {
     } }
 
     static Map importBill(DryRun app, Long party, Long product, def qty, def rate, def date, def paid = 0, String type = 'PURCHASE') {
+        app.send('/transactions/import-bill/dry/commit', [direction: type, verified: true, productId: product, quantity: qty, rate: rate,
+                                                          invoiceNumber: 'INV-7', invoiceDate: date, paidAmount: paid], billDraft(type, party))
+    }
+    private static MockHttpSession billDraft(String type, Long party) {
         def session = new MockHttpSession()
         session.setAttribute('billDraft_dry', new BillDraftDTO(draftId: 'dry', direction: TransactionType.valueOf(type), partyId: party, lines: []))
-        app.send('/transactions/import-bill/dry/commit', [direction: type, verified: true, productId: product, quantity: qty, rate: rate,
-                                                          invoiceNumber: 'INV-7', invoiceDate: date, paidAmount: paid], session)
+        return session
     }
 
     /** A small firm with a bit of everything; returns the ids. */
@@ -103,9 +106,9 @@ class PathCases {
     }
 
     /** What was saved or refused is told by layout.html alone, so every page shows it, and shows it once. */
-    private static void messageOnce(DryRun app, List<String> urls) {
+    private static void messageOnce(DryRun app, List<String> urls, MockHttpSession session = new MockHttpSession()) {
         urls.each { url -> ['success', 'error', 'warning'].each { kind ->
-            int shown = app.mvc.perform(MockMvcRequestBuilders.get(url).flashAttr(kind, 'ZQMSG')).andReturn().response.contentAsString.count('ZQMSG')
+            int shown = app.mvc.perform(MockMvcRequestBuilders.get(url).session(session).flashAttr(kind, 'ZQMSG')).andReturn().response.contentAsString.count('ZQMSG')
             app.expect shown == 1, "${url} shows the ${kind} message ${shown} times"
         } }
     }
@@ -113,12 +116,16 @@ class PathCases {
     private static void reports(DryRun app) { app.with {
         check('RP-01') {
             def i = busyFirm(app)
+            Long owner = users.findByUsername(ownerLogin).get().id
             def urls = PAGES + ["/parties/${i.b}/summary", "/parties/${i.b}/history", "/parties/${i.b}/edit", "/parties/${i.b}/reconciliation", "/products/${i.r}/edit",
                 "/transactions/${i.sale}/edit", "/transactions/${i.sale}/add-payment", "/transactions/${i.sale}/invoice", "/expenses/${i.expense}/edit", "/income/${i.income}/edit",
                 "/assets/${i.asset}/edit", "/accounts/${bank}/edit", "/account-ledger/${bank}"]*.toString()
-            opens(app, urls); messageOnce(app, urls.findAll { !it.endsWith('/invoice') } + ['/firm/users', '/firm/users/new', '/me/change-password'])      // the invoice is a print page
+            opens(app, urls); messageOnce(app, urls.findAll { !it.endsWith('/invoice') } + ['/firm/users', '/firm/users/new', "/firm/users/${owner}/edit".toString(), '/me/change-password',
+                '/backup', '/reconciliation', '/reconciliation/import', '/transactions/import-bill'])      // the invoice is a print page
+            messageOnce(app, ['/transactions/import-bill/dry/review'], billDraft('SALE', i.b))
             com.trading.app.security.TenantContext.clear(); signIn('admin', ['ROLE_ADMIN'])
-            messageOnce(app, ['/admin/firms', '/admin/firms/new', "/admin/firms/${firm}/users", "/admin/firms/${firm}/users/new", '/admin/data', '/admin/accounting/reconciliation']*.toString()); useFirm(firm, ownerLogin)
+            messageOnce(app, ['/admin/firms', '/admin/firms/new', "/admin/firms/${firm}/users", "/admin/firms/${firm}/users/new", "/admin/firms/${firm}/users/${owner}/edit", "/admin/users/${owner}/change-password",
+                '/admin/data', '/admin/accounting/reconciliation']*.toString()); useFirm(firm, ownerLogin)
         }
         check('RP-02') { opens(app, PAGES + CSVS) }
         check('RP-03') {

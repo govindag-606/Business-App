@@ -82,6 +82,8 @@ class CreditDebitNoteController {
                 quantity
             )
             redirectAttributes.addFlashAttribute("success", "Note ${note.noteNumber} created.")
+            String late = noteService.lateGstWarning(note)
+            if (late) redirectAttributes.addFlashAttribute("warning", late)
         } catch (ValidationException | IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.message)
             return "redirect:/credit-debit-notes/new?type=${noteType}"

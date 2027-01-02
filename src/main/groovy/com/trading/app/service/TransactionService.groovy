@@ -340,7 +340,9 @@ class TransactionService {
         BigDecimal oldInitial = existing?.amount ?: 0.0G
         BigDecimal finalInitial = newInitialAmount != null ? newInitialAmount : oldInitial
         BigDecimal otherPaymentsTotal = transaction.paymentHistory?.findAll { !it.is(existing) }?.sum { it.amount } ?: 0.0G
-        BigDecimal maxInitialAllowed = transaction.amount - otherPaymentsTotal - (transaction.notedAmount ?: 0.0G)
+        BigDecimal maxInitialAllowed = transaction.amount - otherPaymentsTotal
+        // A note given after the bill was paid puts the customer ahead; it only limits taking more money.
+        if (finalInitial > oldInitial) maxInitialAllowed -= (transaction.notedAmount ?: 0.0G)
 
         if (finalInitial > maxInitialAllowed)
             throw new ValidationException("Initial payment (₹${finalInitial}) exceeds remaining transaction amount (₹${maxInitialAllowed})")

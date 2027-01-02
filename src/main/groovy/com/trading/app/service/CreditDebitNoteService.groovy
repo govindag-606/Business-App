@@ -11,6 +11,7 @@ import com.trading.app.repository.AccountRepository
 import com.trading.app.repository.CreditDebitNoteRepository
 import com.trading.app.repository.PartyRepository
 import com.trading.app.repository.TransactionRepository
+import com.trading.app.util.FinancialYears
 import com.trading.app.util.InputValidator
 import groovy.transform.PackageScope
 import org.springframework.beans.factory.annotation.Autowired
@@ -167,6 +168,16 @@ class CreditDebitNoteService {
         balanceCalculator.recalculatePartyBalance(party, transactionRepository.findByPartyId(party.id))
         partyRepository.save(party)
         return saved
+    }
+
+    /** Section 34(2) CGST Act: a note changes the GST of a bill only up to 30 November after the bill's year. The owner is told; the accountant decides. */
+    @Transactional(readOnly = true)
+    String lateGstWarning(CreditDebitNote note) {
+        if (note.originalTransactionId == null || note.gstAmount.signum() == 0) return null
+        LocalDate billDate = transactionRepository.findById(note.originalTransactionId).get().transactionDate.toLocalDate()
+        LocalDate lastDay = FinancialYears.startOf(billDate).plusYears(1).withMonth(11).withDayOfMonth(30)
+        if (!note.noteDate.isAfter(lastDay)) return null
+        return "Note ${note.noteNumber} takes back ₹${note.gstAmount} of GST, but the last day for that was ${lastDay.format(java.time.format.DateTimeFormatter.ofPattern('d MMM yyyy'))} (bill of ${FinancialYears.labelOf(billDate)}). Ask your accountant before you file the GST return."
     }
 
     private void checkReturnedGoods(BigDecimal quantity, Transaction original, List<CreditDebitNote> earlier) {

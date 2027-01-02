@@ -591,7 +591,9 @@ function hideStockInfo() {
         }
     });
 
-    let maxInitial = totalAmount - otherPaymentsTotal - notedAmount;
+    // As on the server: a note given after the payment does not make the saved payment wrong, it only limits taking more.
+    const savedInitial = parseFloat(document.getElementById('initialAmount').defaultValue) || 0;
+    let maxInitial = Math.max(totalAmount - otherPaymentsTotal - notedAmount, Math.min(savedInitial, totalAmount - otherPaymentsTotal));
     if (maxInitial < 0) maxInitial = 0;
     document.getElementById('maxInitialAmountHelp').innerHTML =
     '<span class="text-muted">Maximum: ₹' + maxInitial.toLocaleString('en-IN',{minimumFractionDigits:2}) + '</span>';
